@@ -1,0 +1,247 @@
+{
+  "about": "The renderer's device records of the 3.4.x line on a device that used it, under the keys that line keeps them (invented values).",
+  "storage": {
+    "deck-shelves-account-v1": {
+      "salt": "0123456789abcdef0123456789abcdef",
+      "last": "a1b2c3d4e5f60718",
+      "synced": "a1b2c3d4e5f60718",
+      "switched": true
+    },
+    "deck-shelves-settings-cache-v3": {
+      "schemaVersion": 2,
+      "enabled": true,
+      "shelves": [
+        {
+          "id": "s-1",
+          "updatedAt": 1791000000000,
+          "title": "Cached copy, older than the file",
+          "source": {
+            "type": "tab",
+            "tab": "installed"
+          }
+        }
+      ],
+      "smartShelves": [
+        {
+          "id": "m-1",
+          "updatedAt": 1791000000000,
+          "title": "Deck picks",
+          "mode": "deck_picks"
+        }
+      ],
+      "profiles": [
+        {
+          "id": "prof_a",
+          "name": "Docked",
+          "createdAt": "2026-09-01T10:00:00.000Z",
+          "snapshot": {
+            "enabled": true
+          },
+          "linkShelves": true
+        }
+      ],
+      "activeProfileName": "Docked",
+      "devModeEnabled": true,
+      "cloudSyncEnabled": true,
+      "accountSettings": {
+        "owner": "a1b2c3d4e5f60718",
+        "buckets": {
+          "0f1e2d3c4b5a6978": {
+            "shelves": []
+          }
+        }
+      },
+      "hubConfig": {
+        "values": {
+          "layout": "compact"
+        },
+        "updatedAt": {
+          "layout": 1791000000000
+        }
+      }
+    },
+    "deck-shelves-last-save-ok": "1",
+    "ds-pinned-games-v1": [
+      1019,
+      1004
+    ],
+    "ds-history-v1": [
+      1015,
+      1001,
+      1025
+    ],
+    "ds-temp-queue-v1": [
+      1003
+    ],
+    "ds-custom-tags-v1": {
+      "1001": [
+        "Comfort"
+      ],
+      "1006": [
+        "Story",
+        "Comfort",
+        "comfort",
+        "  "
+      ]
+    },
+    "ds_usage_v1": {
+      "v": 1,
+      "days": {
+        "2026-10-14": {
+          "shelfViews": {
+            "s-1": 4
+          },
+          "cardLaunches": {
+            "game": 2
+          },
+          "featureUse": {
+            "profile": 1
+          }
+        },
+        "2026-10-15": {
+          "shelfViews": {
+            "s-1": 1
+          },
+          "cardLaunches": {},
+          "featureUse": {}
+        }
+      }
+    },
+    "ds_device_history_v1": {
+      "v": 1,
+      "signals": {
+        "charging": {
+          "count": 12,
+          "lastSeenMs": 1792000000000
+        },
+        "externalDisplay": {
+          "count": 3,
+          "lastSeenMs": 1791900000000
+        }
+      }
+    },
+    "ds-notified-suggestions": [
+      "suggest-backlog",
+      "suggest-remove-empty"
+    ],
+    "ds-trigger-baseline-v1": {
+      "name": "Docked",
+      "settings": {
+        "schemaVersion": 2,
+        "enabled": true,
+        "shelves": [
+          {
+            "id": "s-1",
+            "updatedAt": 1791000000000,
+            "title": "Before the trigger",
+            "source": {
+              "type": "tab",
+              "tab": "installed"
+            }
+          }
+        ],
+        "smartShelves": [
+          {
+            "id": "m-1",
+            "updatedAt": 1791000000000,
+            "title": "Deck picks",
+            "mode": "deck_picks"
+          }
+        ],
+        "profiles": [
+          {
+            "id": "prof_a",
+            "name": "Docked",
+            "createdAt": "2026-09-01T10:00:00.000Z",
+            "snapshot": {
+              "enabled": true
+            },
+            "linkShelves": true
+          }
+        ],
+        "activeProfileName": "Docked",
+        "devModeEnabled": true,
+        "cloudSyncEnabled": true,
+        "accountSettings": {
+          "owner": "a1b2c3d4e5f60718",
+          "buckets": {
+            "0f1e2d3c4b5a6978": {
+              "shelves": []
+            }
+          }
+        },
+        "hubConfig": {
+          "values": {
+            "layout": "compact"
+          },
+          "updatedAt": {
+            "layout": 1791000000000
+          }
+        }
+      },
+      "applied": {
+        "schemaVersion": 2,
+        "enabled": true,
+        "shelves": [
+          {
+            "id": "s-1",
+            "updatedAt": 1791000000000,
+            "title": "Applied by the trigger",
+            "source": {
+              "type": "tab",
+              "tab": "installed"
+            }
+          }
+        ],
+        "smartShelves": [
+          {
+            "id": "m-1",
+            "updatedAt": 1791000000000,
+            "title": "Deck picks",
+            "mode": "deck_picks"
+          }
+        ],
+        "profiles": [
+          {
+            "id": "prof_a",
+            "name": "Docked",
+            "createdAt": "2026-09-01T10:00:00.000Z",
+            "snapshot": {
+              "enabled": true
+            },
+            "linkShelves": true
+          }
+        ],
+        "activeProfileName": "Docked",
+        "devModeEnabled": true,
+        "cloudSyncEnabled": true,
+        "accountSettings": {
+          "owner": "a1b2c3d4e5f60718",
+          "buckets": {
+            "0f1e2d3c4b5a6978": {
+              "shelves": []
+            }
+          }
+        },
+        "hubConfig": {
+          "values": {
+            "layout": "compact"
+          },
+          "updatedAt": {
+            "layout": 1791000000000
+          }
+        }
+      }
+    },
+    "ds-price-cache-v1": {
+      "1003": {
+        "ts": 1792076400000,
+        "data": {
+          "price": 2999,
+          "discount": 40,
+          "currency": "USD"
+        }
+      }
+    }
+  }
+}

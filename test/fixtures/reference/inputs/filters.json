@@ -1,0 +1,1609 @@
+{
+  "about": "Filter groups evaluated over the invented library at the reference clock; each case names its group.",
+  "cases": [
+    {
+      "id": "installed",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "installed"
+          }
+        ]
+      }
+    },
+    {
+      "id": "installed-inverted",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "installed",
+            "inverted": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "favorites",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "favorites"
+          }
+        ]
+      }
+    },
+    {
+      "id": "nonSteam",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "nonSteam"
+          }
+        ]
+      }
+    },
+    {
+      "id": "hidden-exclude",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "hidden",
+            "params": {
+              "mode": "exclude"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "hidden-only",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "hidden",
+            "params": {
+              "mode": "only"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "hidden-include",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "hidden",
+            "params": {
+              "mode": "include"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "updatePending",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "updatePending"
+          }
+        ]
+      }
+    },
+    {
+      "id": "isNew",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "isNew"
+          }
+        ]
+      }
+    },
+    {
+      "id": "deck-verified",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "deckCompatibility",
+            "params": {
+              "levels": [
+                "verified"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "deck-playable-unsupported",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "deckCompatibility",
+            "params": {
+              "levels": [
+                "playable",
+                "unsupported"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "deck-no-levels",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "deckCompatibility",
+            "params": {
+              "levels": []
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "device-verified",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "deviceCompatibility",
+            "params": {
+              "levels": [
+                "verified"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "steamos-verified",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "steamosCompatibility",
+            "params": {
+              "levels": [
+                "verified"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "machine-playable",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "machineCompatibility",
+            "params": {
+              "levels": [
+                "playable"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "frame-unsupported",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "frameCompatibility",
+            "params": {
+              "levels": [
+                "unsupported"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "played-7-days-default",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "playedWithinDays"
+          }
+        ]
+      }
+    },
+    {
+      "id": "played-30-days",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "playedWithinDays",
+            "params": {
+              "days": 30
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "playtime-at-least-10h",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "playtimeRange",
+            "params": {
+              "minHours": 10
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "playtime-at-most-1h",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "playtimeRange",
+            "params": {
+              "maxHours": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "playtime-1h-to-30h",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "playtimeRange",
+            "params": {
+              "minHours": 1,
+              "maxHours": 30
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "recently-active-default",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "recentlyActive"
+          }
+        ]
+      }
+    },
+    {
+      "id": "recently-active-100min",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "recentlyActive",
+            "params": {
+              "minMinutes": 100
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "neglected-default",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "neglected"
+          }
+        ]
+      }
+    },
+    {
+      "id": "neglected-90-days",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "neglected",
+            "params": {
+              "days": 90
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "name-includes-aurora",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "nameIncludes",
+            "params": {
+              "text": "aurora"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "name-includes-empty",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "nameIncludes",
+            "params": {
+              "text": ""
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "name-regex-a-to-f",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "nameRegex",
+            "params": {
+              "pattern": "^[A-F]"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "name-regex-invalid",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "nameRegex",
+            "params": {
+              "pattern": "("
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "name-regex-racer",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "nameRegex",
+            "params": {
+              "pattern": "racer\\s64"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "friends",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "friends"
+          }
+        ]
+      }
+    },
+    {
+      "id": "friendsPlayingNow",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "friendsPlayingNow"
+          }
+        ]
+      }
+    },
+    {
+      "id": "friends-played-recently",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "friendsPlayedRecently",
+            "params": {
+              "days": 14
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "friends-played-recently-0-days",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "friendsPlayedRecently",
+            "params": {
+              "days": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "storeTag",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "storeTag",
+            "params": {
+              "tags": [
+                "Roguelike"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "achievements",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "achievements"
+          }
+        ]
+      }
+    },
+    {
+      "id": "collection-couch",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "collection",
+            "params": {
+              "collectionId": "uc-couch"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "collection-empty-id",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "collection",
+            "params": {
+              "collectionId": ""
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "collection-unknown",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "collection",
+            "params": {
+              "collectionId": "uc-missing"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "developer-iron-pine",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "developer",
+            "params": {
+              "developers": [
+                "Iron Pine"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "developer-none-selected",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "developer",
+            "params": {
+              "developers": []
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "publisher-lumen-lowercase",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "publisher",
+            "params": {
+              "publishers": [
+                "lumen house"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "app-id-list",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "appIdList",
+            "params": {
+              "appIds": [
+                1001,
+                1015,
+                9
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "app-id-list-empty",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "appIdList",
+            "params": {
+              "appIds": []
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "cloudAvailable",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "cloudAvailable"
+          }
+        ]
+      }
+    },
+    {
+      "id": "controller-partial-or-full",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "controllerSupport"
+          }
+        ]
+      }
+    },
+    {
+      "id": "controller-full",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "controllerSupport",
+            "params": {
+              "min": 2
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "systemCompatibility",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "systemCompatibility"
+          }
+        ]
+      }
+    },
+    {
+      "id": "remote-only-default",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "remotePlayLocation"
+          }
+        ]
+      }
+    },
+    {
+      "id": "remote-local",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "remotePlayLocation",
+            "params": {
+              "mode": "local"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "remote-both",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "remotePlayLocation",
+            "params": {
+              "mode": "both"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "library-internal-default",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "libraryLocation"
+          }
+        ]
+      }
+    },
+    {
+      "id": "library-sd-category",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "libraryLocation",
+            "params": {
+              "category": "sd"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "library-ids",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "libraryLocation",
+            "params": {
+              "libraryIds": [
+                "sd-1"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "library-ids-empty",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "libraryLocation",
+            "params": {
+              "libraryIds": []
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "merge-or",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "merge",
+            "params": {
+              "mode": "or",
+              "items": [
+                {
+                  "type": "favorites"
+                },
+                {
+                  "type": "nonSteam"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "merge-empty",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "merge",
+            "params": {
+              "mode": "and",
+              "items": []
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "shortcut-game-default",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "shortcutType"
+          }
+        ]
+      }
+    },
+    {
+      "id": "shortcut-link",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "shortcutType",
+            "params": {
+              "kinds": [
+                "link"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "shortcut-tool-demo-music",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "shortcutType",
+            "params": {
+              "kinds": [
+                "tool",
+                "demo",
+                "music"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "shortcut-dlc-video-software",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "shortcutType",
+            "params": {
+              "kinds": [
+                "dlc",
+                "video",
+                "software"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "status-queued",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "appStatus",
+            "params": {
+              "groups": [
+                "queued"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "status-not-installed",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "appStatus",
+            "params": {
+              "groups": [
+                "not_installed"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "status-installed-idle",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "appStatus",
+            "params": {
+              "groups": [
+                "installed_idle"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "discount-at-least-30",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "discount",
+            "params": {
+              "minDiscount": 30
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "price-10-to-20",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "priceRange",
+            "params": {
+              "minPrice": 10,
+              "maxPrice": 20
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "price-at-most-5",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "priceRange",
+            "params": {
+              "maxPrice": 5
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "familySharing",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "familySharing"
+          }
+        ]
+      }
+    },
+    {
+      "id": "vrSupport",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "vrSupport"
+          }
+        ]
+      }
+    },
+    {
+      "id": "demo",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "demo"
+          }
+        ]
+      }
+    },
+    {
+      "id": "comingSoon",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "comingSoon"
+          }
+        ]
+      }
+    },
+    {
+      "id": "soundtrackOwned",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "soundtrackOwned"
+          }
+        ]
+      }
+    },
+    {
+      "id": "neverCompleted",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "neverCompleted"
+          }
+        ]
+      }
+    },
+    {
+      "id": "installedNeverPlayed",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "installedNeverPlayed"
+          }
+        ]
+      }
+    },
+    {
+      "id": "compatDataQuality",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "compatDataQuality"
+          }
+        ]
+      }
+    },
+    {
+      "id": "emuDeckSystem",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "emuDeckSystem"
+          }
+        ]
+      }
+    },
+    {
+      "id": "retroDeckSystem",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "retroDeckSystem"
+          }
+        ]
+      }
+    },
+    {
+      "id": "heroicLauncher",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "heroicLauncher"
+          }
+        ]
+      }
+    },
+    {
+      "id": "lutrisApp",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "lutrisApp"
+          }
+        ]
+      }
+    },
+    {
+      "id": "chiakiApp",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "chiakiApp"
+          }
+        ]
+      }
+    },
+    {
+      "id": "moonlightApp",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "moonlightApp"
+          }
+        ]
+      }
+    },
+    {
+      "id": "hiddenLauncherShortcuts",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "hiddenLauncherShortcuts"
+          }
+        ]
+      }
+    },
+    {
+      "id": "review-metacritic-85",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "reviewScore",
+            "params": {
+              "value": 85,
+              "op": ">=",
+              "source": "metacritic"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "review-steam-90",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "reviewScore",
+            "params": {
+              "value": 90,
+              "op": ">=",
+              "source": "steam"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "review-metacritic-at-most-70",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "reviewScore",
+            "params": {
+              "value": 70,
+              "op": "<="
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "released-after-2025",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "releaseDate",
+            "params": {
+              "op": "after",
+              "ts": 1735689600
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "released-before-2016",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "releaseDate",
+            "params": {
+              "op": "before",
+              "ts": 1451606400
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "genres",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "genres",
+            "params": {
+              "genres": [
+                "RPG"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "categories",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "categories",
+            "params": {
+              "categories": [
+                "Online Co-op"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "franchise",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "franchise",
+            "params": {
+              "franchise": "Aurora"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "multiplayer-coop",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "multiplayerType",
+            "params": {
+              "kind": "coop"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "dlcOwned",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "dlcOwned",
+            "params": {
+              "minCount": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "launch-count-at-least-10",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "launchCount",
+            "params": {
+              "min": 10
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "avg-session-at-least-60",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "avgSessionMinutes",
+            "params": {
+              "min": 60
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "recently-abandoned-default",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "recentlyAbandoned"
+          }
+        ]
+      }
+    },
+    {
+      "id": "recently-abandoned-1-to-10",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "recentlyAbandoned",
+            "params": {
+              "minDaysAgo": 1,
+              "maxDaysAgo": 10
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "played-once-default",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "playedOnce"
+          }
+        ]
+      }
+    },
+    {
+      "id": "played-once-100",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "playedOnce",
+            "params": {
+              "maxMinutes": 100
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "achievementPercentRange",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "achievementPercentRange",
+            "params": {
+              "min": 50,
+              "max": 100
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "storage-ssd",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "storageDevice",
+            "params": {
+              "device": "ssd"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "size-at-least-10000mb",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "installedSizeRange",
+            "params": {
+              "minMB": 10000
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "executableType",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "executableType",
+            "params": {
+              "ext": "exe"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "launchOptionTags",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "launchOptionTags",
+            "params": {
+              "tags": [
+                "gamemode"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "custom-tags-comfort",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "customTags",
+            "params": {
+              "tags": [
+                "Comfort"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "custom-tags-story-lowercase",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "customTags",
+            "params": {
+              "tags": [
+                "story"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "parser-n64",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "parserCategories",
+            "params": {
+              "tags": [
+                "Nintendo 64"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "weighted-2-of-3",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "weightedFilter",
+            "params": {
+              "threshold": 2,
+              "children": [
+                {
+                  "type": "installed"
+                },
+                {
+                  "type": "favorites"
+                },
+                {
+                  "type": "cloudAvailable",
+                  "weight": 1
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "priority-any",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "priorityFilter",
+            "params": {
+              "children": [
+                {
+                  "type": "nonSteam"
+                },
+                {
+                  "type": "favorites"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "exclusion-nonsteam-or-hidden",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "exclusionGroup",
+            "params": {
+              "children": [
+                {
+                  "type": "nonSteam"
+                },
+                {
+                  "type": "hidden",
+                  "params": {
+                    "mode": "only"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "external-filter",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "ext.longGames"
+          }
+        ]
+      }
+    },
+    {
+      "id": "unregistered-filter",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "ext.unregistered"
+          }
+        ]
+      }
+    },
+    {
+      "id": "group-and",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "installed"
+          },
+          {
+            "type": "deckCompatibility",
+            "params": {
+              "levels": [
+                "verified"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "group-or",
+      "group": {
+        "mode": "or",
+        "items": [
+          {
+            "type": "favorites"
+          },
+          {
+            "type": "nonSteam"
+          }
+        ]
+      }
+    },
+    {
+      "id": "group-empty",
+      "group": {
+        "mode": "and",
+        "items": []
+      }
+    },
+    {
+      "id": "group-inverted-in-or",
+      "group": {
+        "mode": "or",
+        "items": [
+          {
+            "type": "installed",
+            "inverted": true
+          },
+          {
+            "type": "hidden",
+            "params": {
+              "mode": "only"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

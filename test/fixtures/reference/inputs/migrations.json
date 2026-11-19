@@ -1,0 +1,284 @@
+{
+  "about": "Documents for the migrations alone, already in the parsed shape.",
+  "cases": [
+    {
+      "id": "v1-hidden-condition",
+      "document": {
+        "shelves": [],
+        "smartShelves": [
+          {
+            "id": "no-condition",
+            "title": "no-condition",
+            "mode": "custom",
+            "enabled": true,
+            "hidden": false
+          },
+          {
+            "id": "depth-two",
+            "title": "depth-two",
+            "mode": "custom",
+            "enabled": true,
+            "hidden": false,
+            "filterGroup": {
+              "mode": "and",
+              "items": [
+                {
+                  "type": "merge",
+                  "params": {
+                    "mode": "and",
+                    "items": [
+                      {
+                        "type": "merge",
+                        "params": {
+                          "mode": "or",
+                          "items": [
+                            {
+                              "type": "hidden",
+                              "inverted": false,
+                              "params": {
+                                "mode": "exclude"
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "id": "or-group",
+            "title": "or-group",
+            "mode": "custom",
+            "enabled": true,
+            "hidden": false,
+            "filterGroup": {
+              "mode": "or",
+              "items": [
+                {
+                  "type": "installed"
+                },
+                {
+                  "type": "favorites"
+                }
+              ]
+            }
+          },
+          {
+            "id": "malformed",
+            "title": "malformed",
+            "mode": "custom",
+            "enabled": true,
+            "hidden": false,
+            "filterGroup": {
+              "mode": "and",
+              "items": "installed"
+            }
+          },
+          {
+            "id": "clock-50",
+            "title": "clock-50",
+            "mode": "custom",
+            "enabled": true,
+            "hidden": false,
+            "updatedAt": 50,
+            "filterGroup": {
+              "mode": "and",
+              "items": [
+                {
+                  "type": "installed"
+                }
+              ]
+            }
+          },
+          {
+            "id": "include-mode",
+            "title": "include-mode",
+            "mode": "custom",
+            "enabled": true,
+            "hidden": false,
+            "filterGroup": {
+              "mode": "and",
+              "items": [
+                {
+                  "type": "merge",
+                  "params": {
+                    "mode": "and",
+                    "items": [
+                      {
+                        "type": "hidden",
+                        "params": {
+                          "mode": "only"
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "savedFilters": [],
+        "savedSmartFilters": [],
+        "profiles": [],
+        "schemaVersion": 1
+      }
+    },
+    {
+      "id": "v2-no-condition-added",
+      "document": {
+        "shelves": [],
+        "smartShelves": [
+          {
+            "id": "plain",
+            "title": "plain",
+            "mode": "custom",
+            "enabled": true,
+            "hidden": false
+          }
+        ],
+        "savedFilters": [],
+        "savedSmartFilters": [],
+        "profiles": [],
+        "schemaVersion": 2
+      }
+    },
+    {
+      "id": "v0-recent-tab",
+      "document": {
+        "shelves": [
+          {
+            "id": "s-recent",
+            "title": "Recent",
+            "enabled": true,
+            "hidden": false,
+            "limit": 10,
+            "source": {
+              "type": "tab",
+              "tab": "recent"
+            }
+          },
+          {
+            "id": "s-installed",
+            "title": "Installed",
+            "enabled": true,
+            "hidden": false,
+            "limit": 10,
+            "source": {
+              "type": "tab",
+              "tab": "installed"
+            }
+          }
+        ],
+        "smartShelves": [],
+        "savedFilters": [],
+        "savedSmartFilters": [],
+        "profiles": []
+      }
+    },
+    {
+      "id": "v2-duplicates-and-no-clocks",
+      "document": {
+        "shelves": [
+          {
+            "id": "s-a",
+            "title": "A",
+            "enabled": true,
+            "hidden": false,
+            "limit": 10,
+            "source": {
+              "type": "tab",
+              "tab": "all"
+            }
+          },
+          {
+            "id": "s-a",
+            "title": "A2",
+            "enabled": true,
+            "hidden": false,
+            "limit": 10,
+            "source": {
+              "type": "tab",
+              "tab": "all"
+            }
+          },
+          {
+            "id": "s-b",
+            "title": "B",
+            "enabled": true,
+            "hidden": false,
+            "limit": 10,
+            "source": {
+              "type": "tab",
+              "tab": "all"
+            }
+          }
+        ],
+        "smartShelves": [
+          {
+            "id": "m-a",
+            "title": "m-a",
+            "mode": "custom",
+            "enabled": true,
+            "hidden": false
+          },
+          {
+            "id": "m-a",
+            "title": "m-a",
+            "mode": "custom",
+            "enabled": true,
+            "hidden": false
+          }
+        ],
+        "savedFilters": [],
+        "savedSmartFilters": [],
+        "profiles": [],
+        "schemaVersion": 2
+      }
+    },
+    {
+      "id": "v3-untouched",
+      "document": {
+        "shelves": [
+          {
+            "id": "s-a",
+            "title": "A",
+            "enabled": true,
+            "hidden": false,
+            "limit": 10,
+            "source": {
+              "type": "tab",
+              "tab": "all"
+            }
+          },
+          {
+            "id": "s-a",
+            "title": "A2",
+            "enabled": true,
+            "hidden": false,
+            "limit": 10,
+            "source": {
+              "type": "tab",
+              "tab": "all"
+            }
+          }
+        ],
+        "smartShelves": [
+          {
+            "id": "m-a",
+            "title": "m-a",
+            "mode": "custom",
+            "enabled": true,
+            "hidden": false
+          }
+        ],
+        "savedFilters": [],
+        "savedSmartFilters": [],
+        "profiles": [],
+        "schemaVersion": 3
+      }
+    }
+  ]
+}

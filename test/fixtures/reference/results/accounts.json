@@ -1,0 +1,348 @@
+{
+  "decisions": [
+    {
+      "id": "owner-is-this-key",
+      "decision": "none"
+    },
+    {
+      "id": "no-owner-last-key-is-this",
+      "decision": "assign"
+    },
+    {
+      "id": "no-owner-last-key-other",
+      "decision": "ask-legacy"
+    },
+    {
+      "id": "no-owner-no-last-key",
+      "decision": "ask-legacy"
+    },
+    {
+      "id": "other-owner-with-bucket",
+      "decision": "restore"
+    },
+    {
+      "id": "other-owner-without-bucket",
+      "decision": "ask-new"
+    },
+    {
+      "id": "shared-mode",
+      "decision": "none"
+    }
+  ],
+  "moves": [
+    {
+      "id": "assign",
+      "result": {
+        "accountSettings": {
+          "owner": "bbbbbbbbbbbbbbbb"
+        },
+        "perAccount": true,
+        "shelves": [
+          "s-b"
+        ],
+        "allShelvesOrder": [
+          "s-b"
+        ],
+        "activeProfileName": null,
+        "globalLogoSize": 120
+      }
+    },
+    {
+      "id": "restore",
+      "result": {
+        "accountSettings": {
+          "owner": "bbbbbbbbbbbbbbbb",
+          "buckets": {
+            "aaaaaaaaaaaaaaaa": {
+              "shelves": [
+                {
+                  "id": "s-a",
+                  "title": "A's shelf",
+                  "enabled": true,
+                  "hidden": false,
+                  "limit": 20,
+                  "matchNativeSize": false,
+                  "highlightFirst": false,
+                  "highlightAll": false,
+                  "hideStatusLine": false,
+                  "hideNewBadge": false,
+                  "hideDiscountBadge": false,
+                  "hideCompatIcons": false,
+                  "hideNonSteamBadge": false,
+                  "hideShelfTitle": false,
+                  "hideGameNames": false,
+                  "hideInstallIndicator": false,
+                  "hideSeeMore": false,
+                  "hideRefreshCard": false,
+                  "source": {
+                    "type": "tab",
+                    "tab": "installed"
+                  },
+                  "updatedAt": 1
+                }
+              ],
+              "smartShelves": [],
+              "allShelvesOrder": [
+                "s-a"
+              ],
+              "savedFilters": [],
+              "savedSmartFilters": [],
+              "profiles": [],
+              "activeProfileName": null,
+              "syncTombstones": {},
+              "showcaseShelfIds": []
+            }
+          }
+        },
+        "perAccount": true,
+        "shelves": [
+          "s-b"
+        ],
+        "allShelvesOrder": [
+          "s-b"
+        ],
+        "activeProfileName": null,
+        "globalLogoSize": 120
+      }
+    },
+    {
+      "id": "keep-earlier-settings",
+      "result": {
+        "accountSettings": {
+          "owner": "bbbbbbbbbbbbbbbb",
+          "buckets": {}
+        },
+        "perAccount": true,
+        "shelves": [
+          "s-a"
+        ],
+        "allShelvesOrder": [
+          "s-a"
+        ],
+        "activeProfileName": null,
+        "globalLogoSize": 120
+      }
+    },
+    {
+      "id": "fresh-without-owner",
+      "result": {
+        "accountSettings": {
+          "owner": "bbbbbbbbbbbbbbbb",
+          "buckets": {
+            "legacy": {
+              "shelves": [
+                {
+                  "id": "s-a",
+                  "title": "A's shelf",
+                  "enabled": true,
+                  "hidden": false,
+                  "limit": 20,
+                  "matchNativeSize": false,
+                  "highlightFirst": false,
+                  "highlightAll": false,
+                  "hideStatusLine": false,
+                  "hideNewBadge": false,
+                  "hideDiscountBadge": false,
+                  "hideCompatIcons": false,
+                  "hideNonSteamBadge": false,
+                  "hideShelfTitle": false,
+                  "hideGameNames": false,
+                  "hideInstallIndicator": false,
+                  "hideSeeMore": false,
+                  "hideRefreshCard": false,
+                  "source": {
+                    "type": "tab",
+                    "tab": "installed"
+                  },
+                  "updatedAt": 1
+                }
+              ],
+              "smartShelves": [],
+              "allShelvesOrder": [
+                "s-a"
+              ],
+              "savedFilters": [],
+              "savedSmartFilters": [],
+              "profiles": [],
+              "activeProfileName": null,
+              "syncTombstones": {},
+              "showcaseShelfIds": []
+            }
+          }
+        },
+        "perAccount": true,
+        "shelves": [],
+        "allShelvesOrder": [],
+        "activeProfileName": null,
+        "globalLogoSize": 120
+      }
+    },
+    {
+      "id": "keep-for-new-account",
+      "result": {
+        "accountSettings": {
+          "owner": "bbbbbbbbbbbbbbbb",
+          "buckets": {
+            "aaaaaaaaaaaaaaaa": {
+              "shelves": [
+                {
+                  "id": "s-a",
+                  "title": "A's shelf",
+                  "enabled": true,
+                  "hidden": false,
+                  "limit": 20,
+                  "matchNativeSize": false,
+                  "highlightFirst": false,
+                  "highlightAll": false,
+                  "hideStatusLine": false,
+                  "hideNewBadge": false,
+                  "hideDiscountBadge": false,
+                  "hideCompatIcons": false,
+                  "hideNonSteamBadge": false,
+                  "hideShelfTitle": false,
+                  "hideGameNames": false,
+                  "hideInstallIndicator": false,
+                  "hideSeeMore": false,
+                  "hideRefreshCard": false,
+                  "source": {
+                    "type": "tab",
+                    "tab": "installed"
+                  },
+                  "updatedAt": 1
+                }
+              ],
+              "smartShelves": [],
+              "allShelvesOrder": [
+                "s-a"
+              ],
+              "savedFilters": [],
+              "savedSmartFilters": [],
+              "profiles": [],
+              "activeProfileName": null,
+              "syncTombstones": {},
+              "showcaseShelfIds": []
+            }
+          }
+        },
+        "perAccount": true,
+        "shelves": [
+          "s-a"
+        ],
+        "allShelvesOrder": [
+          "s-a"
+        ],
+        "activeProfileName": null,
+        "globalLogoSize": 120
+      }
+    },
+    {
+      "id": "fresh-for-new-account",
+      "result": {
+        "accountSettings": {
+          "owner": "bbbbbbbbbbbbbbbb",
+          "buckets": {
+            "aaaaaaaaaaaaaaaa": {
+              "shelves": [
+                {
+                  "id": "s-a",
+                  "title": "A's shelf",
+                  "enabled": true,
+                  "hidden": false,
+                  "limit": 20,
+                  "matchNativeSize": false,
+                  "highlightFirst": false,
+                  "highlightAll": false,
+                  "hideStatusLine": false,
+                  "hideNewBadge": false,
+                  "hideDiscountBadge": false,
+                  "hideCompatIcons": false,
+                  "hideNonSteamBadge": false,
+                  "hideShelfTitle": false,
+                  "hideGameNames": false,
+                  "hideInstallIndicator": false,
+                  "hideSeeMore": false,
+                  "hideRefreshCard": false,
+                  "source": {
+                    "type": "tab",
+                    "tab": "installed"
+                  },
+                  "updatedAt": 1
+                }
+              ],
+              "smartShelves": [],
+              "allShelvesOrder": [
+                "s-a"
+              ],
+              "savedFilters": [],
+              "savedSmartFilters": [],
+              "profiles": [],
+              "activeProfileName": null,
+              "syncTombstones": {},
+              "showcaseShelfIds": []
+            }
+          }
+        },
+        "perAccount": true,
+        "shelves": [],
+        "allShelvesOrder": [],
+        "activeProfileName": null,
+        "globalLogoSize": 120
+      }
+    },
+    {
+      "id": "shared-on",
+      "result": {
+        "accountSettings": {
+          "owner": "aaaaaaaaaaaaaaaa",
+          "buckets": {},
+          "mode": "shared"
+        },
+        "perAccount": false,
+        "shelves": [
+          "s-a"
+        ],
+        "allShelvesOrder": [
+          "s-a"
+        ],
+        "activeProfileName": null,
+        "globalLogoSize": 120
+      }
+    },
+    {
+      "id": "shared-off",
+      "result": {
+        "accountSettings": {
+          "buckets": {},
+          "owner": "aaaaaaaaaaaaaaaa"
+        },
+        "perAccount": true,
+        "shelves": [
+          "s-a"
+        ],
+        "allShelvesOrder": [
+          "s-a"
+        ],
+        "activeProfileName": null,
+        "globalLogoSize": 120
+      }
+    },
+    {
+      "id": "count-others",
+      "result": 3
+    }
+  ],
+  "keys": [
+    {
+      "id": "key-1",
+      "key": "571c1a208962da47"
+    },
+    {
+      "id": "key-2",
+      "key": "725714201fe6c052"
+    },
+    {
+      "id": "key-other-salt",
+      "key": "f370fd9cb7aa4147"
+    }
+  ]
+}

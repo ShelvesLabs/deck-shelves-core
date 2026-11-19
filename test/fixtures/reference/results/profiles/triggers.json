@@ -1,0 +1,218 @@
+[
+  {
+    "id": "time-window-match",
+    "each": [
+      {
+        "name": "Afternoon",
+        "matches": true
+      }
+    ],
+    "resolved": "Afternoon",
+    "nextClockFlip": "2026-10-15T18:00:00.000Z"
+  },
+  {
+    "id": "time-window-miss",
+    "each": [
+      {
+        "name": "Night",
+        "matches": false
+      }
+    ],
+    "resolved": null,
+    "nextClockFlip": "2026-10-15T22:00:00.000Z"
+  },
+  {
+    "id": "day-of-week",
+    "each": [
+      {
+        "name": "Thursday",
+        "matches": true
+      }
+    ],
+    "resolved": "Thursday",
+    "nextClockFlip": "2026-10-16T00:00:00.000Z"
+  },
+  {
+    "id": "weekend",
+    "each": [
+      {
+        "name": "Weekend",
+        "matches": false
+      },
+      {
+        "name": "Weekday",
+        "matches": true
+      }
+    ],
+    "resolved": "Weekday",
+    "nextClockFlip": "2026-10-17T00:00:00.000Z"
+  },
+  {
+    "id": "time-of-day-period",
+    "each": [
+      {
+        "name": "Evening",
+        "matches": false
+      },
+      {
+        "name": "Afternoon",
+        "matches": true
+      }
+    ],
+    "resolved": "Afternoon",
+    "nextClockFlip": "2026-10-15T17:00:00.000Z"
+  },
+  {
+    "id": "season-and-holiday",
+    "each": [
+      {
+        "name": "Summer",
+        "matches": false
+      },
+      {
+        "name": "October",
+        "matches": true
+      }
+    ],
+    "resolved": "October",
+    "nextClockFlip": null
+  },
+  {
+    "id": "charging-with-data",
+    "each": [
+      {
+        "name": "Charging",
+        "matches": true
+      }
+    ],
+    "resolved": "Charging",
+    "nextClockFlip": null
+  },
+  {
+    "id": "not-charging",
+    "each": [
+      {
+        "name": "On battery",
+        "matches": false
+      }
+    ],
+    "resolved": null,
+    "nextClockFlip": null
+  },
+  {
+    "id": "display-without-data-all",
+    "each": [
+      {
+        "name": "Docked",
+        "matches": false
+      }
+    ],
+    "resolved": null,
+    "nextClockFlip": null
+  },
+  {
+    "id": "display-without-data-any",
+    "each": [
+      {
+        "name": "Docked",
+        "matches": true
+      }
+    ],
+    "resolved": "Docked",
+    "nextClockFlip": null
+  },
+  {
+    "id": "only-rules-without-data",
+    "each": [
+      {
+        "name": "Docked",
+        "matches": false
+      }
+    ],
+    "resolved": null,
+    "nextClockFlip": null
+  },
+  {
+    "id": "unknown-kind",
+    "each": [
+      {
+        "name": "Future",
+        "matches": false
+      },
+      {
+        "name": "Future and time",
+        "matches": true
+      }
+    ],
+    "resolved": "Future and time",
+    "nextClockFlip": null
+  },
+  {
+    "id": "first-match-wins",
+    "each": [
+      {
+        "name": "No trigger",
+        "matches": false
+      },
+      {
+        "name": "Empty",
+        "matches": false
+      },
+      {
+        "name": "First",
+        "matches": true
+      },
+      {
+        "name": "Second",
+        "matches": true
+      }
+    ],
+    "resolved": "First",
+    "nextClockFlip": null
+  },
+  {
+    "id": "session-and-perf",
+    "each": [
+      {
+        "name": "Busy",
+        "matches": false
+      },
+      {
+        "name": "Playing",
+        "matches": true
+      }
+    ],
+    "resolved": "Playing",
+    "nextClockFlip": null
+  },
+  {
+    "id": "peripheral-before-reading",
+    "each": [
+      {
+        "name": "Pad",
+        "matches": false
+      }
+    ],
+    "resolved": null,
+    "nextClockFlip": null
+  },
+  {
+    "id": "clock-boundaries",
+    "each": [
+      {
+        "name": "Evening",
+        "matches": false
+      },
+      {
+        "name": "Thursday",
+        "matches": true
+      },
+      {
+        "name": "Charging",
+        "matches": false
+      }
+    ],
+    "resolved": "Thursday",
+    "nextClockFlip": "2026-10-15T18:00:00.000Z"
+  }
+]

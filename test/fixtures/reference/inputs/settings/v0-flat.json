@@ -1,0 +1,104 @@
+{
+  "about": "A document from before schema versions: flat, shelf and filter flags as 0 and 1, a repeated shelf id and a repeated smart shelf id, a shelf on the old 'recent' tab, smart shelves without the hidden-games condition and without clocks.",
+  "document": {
+    "enabled": true,
+    "hideRecents": false,
+    "shelves": [
+      {
+        "id": "s-recent",
+        "title": "Recently played",
+        "enabled": 1,
+        "hidden": 0,
+        "limit": 12,
+        "source": {
+          "type": "tab",
+          "tab": "recent"
+        }
+      },
+      {
+        "id": "s-couch",
+        "title": "Couch",
+        "enabled": true,
+        "hidden": false,
+        "limit": 10,
+        "source": {
+          "type": "collection",
+          "collectionId": "uc-couch"
+        }
+      },
+      {
+        "id": "s-couch",
+        "title": "Couch (repeat)",
+        "enabled": true,
+        "hidden": false,
+        "limit": 10,
+        "source": {
+          "type": "collection",
+          "collectionId": "uc-couch"
+        }
+      },
+      {
+        "id": "s-filter",
+        "title": "Installed, short",
+        "limit": 15,
+        "source": {
+          "type": "filter",
+          "filter": {
+            "installed": 1,
+            "maxPlaytimeMinutes": 600,
+            "sort": "playtime",
+            "sortReverse": 1
+          }
+        }
+      }
+    ],
+    "smartShelvesEnabled": true,
+    "smartShelves": [
+      {
+        "id": "m-quick",
+        "title": "Quick play",
+        "mode": "quick_play",
+        "enabled": 1,
+        "hidden": 0
+      },
+      {
+        "id": "m-or",
+        "title": "Either",
+        "mode": "custom",
+        "filterGroup": {
+          "mode": "or",
+          "items": [
+            {
+              "type": "installed"
+            },
+            {
+              "type": "favorites",
+              "inverted": 0
+            }
+          ]
+        }
+      },
+      {
+        "id": "m-quick",
+        "title": "Quick play (repeat)",
+        "mode": "quick_play"
+      }
+    ],
+    "savedFilters": [
+      {
+        "id": "f-1",
+        "name": "Installed",
+        "group": {
+          "mode": "and",
+          "items": [
+            {
+              "type": "installed"
+            }
+          ]
+        }
+      }
+    ],
+    "activeProfileName": null,
+    "cloudSyncEnabled": false
+  }
+}

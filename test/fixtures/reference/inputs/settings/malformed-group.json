@@ -1,0 +1,35 @@
+{
+  "about": "A version 1 document whose smart shelf has a filter group whose items are not a list: validation fails and the reader keeps the document.",
+  "document": {
+    "schemaVersion": 1,
+    "enabled": true,
+    "shelves": [
+      {
+        "id": "s-1",
+        "title": "One",
+        "source": {
+          "type": "tab",
+          "tab": "all"
+        }
+      }
+    ],
+    "smartShelves": [
+      {
+        "id": "m-ok",
+        "title": "Fine",
+        "mode": "quick_play"
+      },
+      {
+        "id": "m-bad",
+        "title": "Malformed group",
+        "mode": "custom",
+        "filterGroup": {
+          "mode": "and",
+          "items": {
+            "type": "installed"
+          }
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "about": "The renderer's device records the 3.4.1 game lists and price filters read, keyed as that release keeps them.",
+  "storage": {
+    "ds-pinned-games-v1": [
+      1019,
+      1004,
+      3100000003
+    ],
+    "ds-history-v1": [
+      1015,
+      1001,
+      1025,
+      1021,
+      3100000001
+    ],
+    "ds-temp-queue-v1": [
+      1003,
+      1018
+    ],
+    "ds-custom-tags-v1": {
+      "1001": [
+        "Comfort"
+      ],
+      "1006": [
+        "Comfort",
+        "Story"
+      ],
+      "3100000003": [
+        "Story"
+      ]
+    },
+    "ds-price-cache-v1": {
+      "1003": {
+        "ts": 1792076400000,
+        "data": {
+          "price": 2999,
+          "discount": 40,
+          "currency": "USD"
+        }
+      },
+      "1018": {
+        "ts": 1792076400000,
+        "data": {
+          "price": 1499,
+          "discount": 0,
+          "currency": "USD"
+        }
+      },
+      "1007": {
+        "ts": 1792076400000,
+        "data": {
+          "unpriced": true
+        }
+      }
+    }
+  },
+  "globals": {
+    "__ds_session_queue": [
+      1009
+    ]
+  }
+}

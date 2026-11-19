@@ -1,0 +1,199 @@
+{
+  "input": "settings/profiles-and-filters.json",
+  "schemaValid": false,
+  "issues": [
+    "profiles.2.id",
+    "profiles.3.name",
+    "profiles.4.snapshot"
+  ],
+  "parsed": {
+    "enabled": true,
+    "hideRecents": false,
+    "recentsReplaceSource": false,
+    "hideHomeTabs": false,
+    "shelfHeroBackground": false,
+    "gameContextMenuEnabled": true,
+    "globalMatchNativeSize": false,
+    "globalHighlightFirst": false,
+    "globalHighlightAll": false,
+    "globalHideStatusLine": false,
+    "globalHideNewBadge": false,
+    "globalHideDiscountBadge": false,
+    "globalHideCompatIcons": false,
+    "globalHideNonSteamBadge": false,
+    "globalHideShelfTitle": false,
+    "globalHideGameNames": false,
+    "globalHideInstallIndicator": false,
+    "globalHideSeeMore": false,
+    "globalHideRefreshCard": false,
+    "globalHeroEnabled": false,
+    "globalGameInfoAbove": false,
+    "globalFriendsPlayingOverlay": false,
+    "globalFriendsPlayingOverlayRecent": false,
+    "globalDedupeByName": false,
+    "shelves": [],
+    "smartShelvesEnabled": false,
+    "smartShelvesAtBottom": false,
+    "smartShelves": [],
+    "smartSurpriseMe": false,
+    "smartSurpriseMeCount": 0,
+    "savedFilters": [
+      {
+        "id": "f-1",
+        "updatedAt": 1791000000101,
+        "name": "Couch",
+        "description": "Local co-op",
+        "group": {
+          "mode": "or",
+          "items": [
+            {
+              "type": "collection",
+              "params": {
+                "collectionId": "uc-couch"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "savedSmartFilters": [
+      {
+        "id": "ssf-1",
+        "updatedAt": 1791000000102,
+        "name": "Rediscover",
+        "mode": "rediscover",
+        "smartParams": {
+          "minDaysSince": 30
+        },
+        "filterGroup": {
+          "mode": "and",
+          "items": []
+        },
+        "sort": [
+          "recent"
+        ],
+        "sortReverse": [
+          true
+        ],
+        "limit": 8
+      }
+    ],
+    "updateNotifyEnabled": true,
+    "onlineFeaturesEnabled": false,
+    "onlineWishlistEnabled": true,
+    "onlinePriceSortEnabled": true,
+    "onlinePrivacyAccepted": false,
+    "onlineMetadataEnabled": false,
+    "onlineHideOwnedGames": false,
+    "onlineHideOwnedNonSteam": false,
+    "onlineHideOwnedNonSteamCloud": false,
+    "forceThemeCss": false,
+    "ownQamTabEnabled": false,
+    "showcaseModeEnabled": false,
+    "showcaseStartAfterSeconds": 60,
+    "showcaseDwellSeconds": 10,
+    "showcaseRandomize": false,
+    "showcaseStopOnInteraction": true,
+    "showcaseShelfIds": [],
+    "showcasePanCards": true,
+    "showcaseCardsPerShelf": 5,
+    "showcaseCardDwellSeconds": 4,
+    "qamHiddenToggles": [],
+    "qamHiddenSections": [],
+    "unifiedListEnabled": false,
+    "allShelvesOrder": [],
+    "lightModeEnabled": false,
+    "advancedModeEnabled": false,
+    "templateSuggestionsEnabled": false,
+    "offlineModeEnabled": false,
+    "featureToggles": {},
+    "profiles": [
+      {
+        "id": "prof_full",
+        "updatedAt": 1791000000100,
+        "name": "Full",
+        "createdAt": "2026-08-01T08:00:00.000Z",
+        "snapshot": {
+          "enabled": true,
+          "hideRecents": true
+        },
+        "hidden": true,
+        "linkShelves": true,
+        "trigger": {
+          "mode": "all",
+          "rules": [
+            {
+              "kind": "timeWindow",
+              "start": 20,
+              "end": 23
+            }
+          ]
+        }
+      },
+      {
+        "id": "prof_plain",
+        "name": "Plain",
+        "createdAt": "2026-08-02T08:00:00.000Z",
+        "snapshot": {},
+        "updatedAt": 1
+      },
+      {
+        "name": "No id",
+        "createdAt": "2026-08-03T08:00:00.000Z",
+        "snapshot": {},
+        "updatedAt": 1
+      },
+      {
+        "id": "prof_noname",
+        "createdAt": "2026-08-03T08:00:00.000Z",
+        "snapshot": {},
+        "updatedAt": 1
+      },
+      {
+        "id": "prof_listsnap",
+        "name": "List snapshot",
+        "createdAt": "2026-08-03T08:00:00.000Z",
+        "snapshot": [
+          1,
+          2
+        ],
+        "updatedAt": 1
+      }
+    ],
+    "integrationsEnabled": {},
+    "cardActionShortcutsEnabled": true,
+    "buttonBindings": {
+      "cardHideRemove": "X",
+      "cardHighlightToggle": "Y",
+      "cardQuickLaunch": "VIEW",
+      "navSearch": "L1+R1",
+      "navSideNav": "L1+L1"
+    },
+    "buttonBindingsDisabled": [],
+    "keyboardBindings": {},
+    "keyboardBindingsDisabled": [],
+    "screensaverShelvesEnabled": false,
+    "screensaverShelvesIncludeScreenshots": false,
+    "screensaverOnlineScreenshotsEnabled": false,
+    "screensaverIdleBackupAcSec": null,
+    "screensaverIdleBackupBatterySec": null,
+    "screensaverStartAfterSeconds": 60,
+    "screensaverDwellSeconds": 8,
+    "screensaverLogoEnabled": true,
+    "screensaverLogoSize": 100,
+    "screensaverLogoPosition": "left",
+    "screensaverLogoAtTop": false,
+    "screensaverLogoOffset": 8,
+    "screensaverLogoOnScreenshots": true,
+    "screensaverShelfBatchSize": 5,
+    "screensaverDescriptionEnabled": false,
+    "screensaverDescriptionAboveLogo": false,
+    "screensaverDescriptionLogoGap": 10,
+    "cloudSyncEnabled": false,
+    "cloudSyncLastSyncedAt": null,
+    "syncTombstones": {},
+    "preferencesUpdatedAt": 0,
+    "schemaVersion": 2
+  },
+  "readAgainUnchanged": true
+}

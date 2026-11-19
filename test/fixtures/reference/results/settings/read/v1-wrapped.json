@@ -1,0 +1,216 @@
+{
+  "input": "settings/v1-wrapped.json",
+  "schemaValid": true,
+  "issues": [],
+  "parsed": {
+    "schemaVersion": 2,
+    "enabled": true,
+    "hideRecents": false,
+    "recentsReplaceSource": false,
+    "hideHomeTabs": false,
+    "shelfHeroBackground": false,
+    "gameContextMenuEnabled": true,
+    "globalMatchNativeSize": false,
+    "globalHighlightFirst": false,
+    "globalHighlightAll": false,
+    "globalHideStatusLine": false,
+    "globalHideNewBadge": false,
+    "globalHideDiscountBadge": false,
+    "globalHideCompatIcons": false,
+    "globalHideNonSteamBadge": false,
+    "globalHideShelfTitle": false,
+    "globalHideGameNames": false,
+    "globalHideInstallIndicator": false,
+    "globalHideSeeMore": false,
+    "globalHideRefreshCard": false,
+    "globalDedupeByName": false,
+    "globalHeroEnabled": false,
+    "globalGameInfoAbove": false,
+    "globalFriendsPlayingOverlay": false,
+    "globalFriendsPlayingOverlayRecent": false,
+    "shelves": [
+      {
+        "id": "s-weekend",
+        "updatedAt": 1790000000000,
+        "title": "Weekend",
+        "enabled": true,
+        "hidden": false,
+        "limit": 8,
+        "sort": "recent",
+        "matchNativeSize": false,
+        "highlightFirst": false,
+        "highlightAll": false,
+        "hideStatusLine": false,
+        "hideNewBadge": false,
+        "hideDiscountBadge": false,
+        "hideCompatIcons": false,
+        "hideNonSteamBadge": false,
+        "hideShelfTitle": false,
+        "hideGameNames": false,
+        "hideInstallIndicator": false,
+        "hideSeeMore": false,
+        "hideRefreshCard": false,
+        "source": {
+          "type": "tab",
+          "tab": "tab-weekend"
+        }
+      }
+    ],
+    "smartShelvesEnabled": true,
+    "smartShelvesAtBottom": false,
+    "smartShelves": [
+      {
+        "id": "m-plain",
+        "updatedAt": 51,
+        "title": "Not started",
+        "mode": "not_started",
+        "enabled": true,
+        "hidden": false,
+        "filterGroup": {
+          "mode": "and",
+          "items": [
+            {
+              "type": "hidden",
+              "inverted": false,
+              "params": {
+                "mode": "exclude"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "m-nested",
+        "updatedAt": 70,
+        "title": "Nested hidden",
+        "mode": "custom",
+        "enabled": true,
+        "hidden": false,
+        "filterGroup": {
+          "mode": "and",
+          "items": [
+            {
+              "type": "merge",
+              "params": {
+                "mode": "or",
+                "items": [
+                  {
+                    "type": "hidden",
+                    "params": {
+                      "mode": "include"
+                    }
+                  },
+                  {
+                    "type": "favorites"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "m-or",
+        "title": "Or group",
+        "mode": "custom",
+        "enabled": true,
+        "hidden": false,
+        "filterGroup": {
+          "mode": "and",
+          "items": [
+            {
+              "type": "merge",
+              "inverted": false,
+              "params": {
+                "mode": "or",
+                "items": [
+                  {
+                    "type": "nonSteam"
+                  },
+                  {
+                    "type": "playedWithinDays",
+                    "params": {
+                      "days": 30
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "type": "hidden",
+              "inverted": false,
+              "params": {
+                "mode": "exclude"
+              }
+            }
+          ]
+        },
+        "updatedAt": 2
+      }
+    ],
+    "smartSurpriseMe": false,
+    "smartSurpriseMeCount": 0,
+    "savedFilters": [],
+    "savedSmartFilters": [],
+    "updateNotifyEnabled": true,
+    "onlineFeaturesEnabled": false,
+    "onlineWishlistEnabled": true,
+    "onlinePriceSortEnabled": true,
+    "onlinePrivacyAccepted": false,
+    "onlineMetadataEnabled": false,
+    "onlineHideOwnedGames": false,
+    "onlineHideOwnedNonSteam": false,
+    "onlineHideOwnedNonSteamCloud": false,
+    "forceThemeCss": false,
+    "ownQamTabEnabled": false,
+    "showcaseModeEnabled": false,
+    "showcaseStartAfterSeconds": 60,
+    "showcaseDwellSeconds": 10,
+    "showcaseRandomize": false,
+    "showcaseStopOnInteraction": true,
+    "showcaseShelfIds": [],
+    "showcasePanCards": true,
+    "showcaseCardsPerShelf": 5,
+    "showcaseCardDwellSeconds": 4,
+    "qamHiddenToggles": [],
+    "qamHiddenSections": [],
+    "unifiedListEnabled": false,
+    "allShelvesOrder": [],
+    "lightModeEnabled": false,
+    "advancedModeEnabled": false,
+    "templateSuggestionsEnabled": false,
+    "offlineModeEnabled": false,
+    "featureToggles": {},
+    "profiles": [],
+    "integrationsEnabled": {},
+    "cardActionShortcutsEnabled": true,
+    "buttonBindings": {},
+    "buttonBindingsDisabled": [],
+    "keyboardBindings": {},
+    "keyboardBindingsDisabled": [],
+    "screensaverShelvesEnabled": false,
+    "screensaverShelvesIncludeScreenshots": false,
+    "screensaverOnlineScreenshotsEnabled": false,
+    "screensaverIdleBackupAcSec": null,
+    "screensaverIdleBackupBatterySec": null,
+    "screensaverStartAfterSeconds": 60,
+    "screensaverDwellSeconds": 8,
+    "screensaverLogoEnabled": true,
+    "screensaverLogoSize": 100,
+    "screensaverLogoPosition": "left",
+    "screensaverLogoAtTop": false,
+    "screensaverLogoOffset": 8,
+    "screensaverLogoOnScreenshots": true,
+    "screensaverShelfBatchSize": 5,
+    "screensaverDescriptionEnabled": false,
+    "screensaverDescriptionAboveLogo": false,
+    "screensaverDescriptionLogoGap": 10,
+    "cloudSyncEnabled": false,
+    "cloudSyncLastSyncedAt": null,
+    "syncTombstones": {
+      "s-old": 1780000000000
+    },
+    "preferencesUpdatedAt": 1790000000000
+  },
+  "readAgainUnchanged": true
+}

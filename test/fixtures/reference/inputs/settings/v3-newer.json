@@ -1,0 +1,36 @@
+{
+  "about": "A document a newer release wrote (version 3): repeated ids, missing clocks and fields this release does not know, all to be left as they are.",
+  "document": {
+    "schemaVersion": 3,
+    "enabled": true,
+    "futureField": {
+      "kept": true
+    },
+    "shelves": [
+      {
+        "id": "s-a",
+        "title": "A",
+        "source": {
+          "type": "tab",
+          "tab": "all"
+        },
+        "futureShelfField": 1
+      },
+      {
+        "id": "s-a",
+        "title": "A again",
+        "source": {
+          "type": "tab",
+          "tab": "all"
+        }
+      }
+    ],
+    "smartShelves": [
+      {
+        "id": "m-a",
+        "title": "M",
+        "mode": "quick_play"
+      }
+    ]
+  }
+}

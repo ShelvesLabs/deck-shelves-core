@@ -1,0 +1,97 @@
+{
+  "about": "Profiles carrying every field the plugin writes, saved filters and saved smart filters with clocks, profiles without an id, a name or an object snapshot.",
+  "document": {
+    "schemaVersion": 2,
+    "enabled": true,
+    "profiles": [
+      {
+        "id": "prof_full",
+        "updatedAt": 1791000000100,
+        "name": "Full",
+        "createdAt": "2026-08-01T08:00:00.000Z",
+        "snapshot": {
+          "enabled": true,
+          "hideRecents": true
+        },
+        "hidden": true,
+        "linkShelves": true,
+        "trigger": {
+          "mode": "all",
+          "rules": [
+            {
+              "kind": "timeWindow",
+              "start": 20,
+              "end": 23
+            }
+          ]
+        }
+      },
+      {
+        "id": "prof_plain",
+        "name": "Plain",
+        "createdAt": "2026-08-02T08:00:00.000Z",
+        "snapshot": {}
+      },
+      {
+        "name": "No id",
+        "createdAt": "2026-08-03T08:00:00.000Z",
+        "snapshot": {}
+      },
+      {
+        "id": "prof_noname",
+        "createdAt": "2026-08-03T08:00:00.000Z",
+        "snapshot": {}
+      },
+      {
+        "id": "prof_listsnap",
+        "name": "List snapshot",
+        "createdAt": "2026-08-03T08:00:00.000Z",
+        "snapshot": [
+          1,
+          2
+        ]
+      }
+    ],
+    "savedFilters": [
+      {
+        "id": "f-1",
+        "updatedAt": 1791000000101,
+        "name": "Couch",
+        "description": "Local co-op",
+        "group": {
+          "mode": "or",
+          "items": [
+            {
+              "type": "collection",
+              "params": {
+                "collectionId": "uc-couch"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "savedSmartFilters": [
+      {
+        "id": "ssf-1",
+        "updatedAt": 1791000000102,
+        "name": "Rediscover",
+        "mode": "rediscover",
+        "smartParams": {
+          "minDaysSince": 30
+        },
+        "filterGroup": {
+          "mode": "and",
+          "items": []
+        },
+        "sort": [
+          "recent"
+        ],
+        "sortReverse": [
+          true
+        ],
+        "limit": 8
+      }
+    ]
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "about": "A version 2 document whose third shelf has a limit out of range and a smart shelf with an unknown mode: validation fails, and the reader keeps every shelf.",
+  "document": {
+    "schemaVersion": 2,
+    "enabled": true,
+    "shelves": [
+      {
+        "id": "s-1",
+        "title": "One",
+        "limit": 10,
+        "source": {
+          "type": "tab",
+          "tab": "all"
+        }
+      },
+      {
+        "id": "s-2",
+        "title": "Two",
+        "limit": 10,
+        "source": {
+          "type": "tab",
+          "tab": "installed"
+        }
+      },
+      {
+        "id": "s-3",
+        "title": "Three",
+        "limit": 500,
+        "source": {
+          "type": "tab",
+          "tab": "favorites"
+        },
+        "sort": "no_such_sort"
+      },
+      {
+        "id": "s-4",
+        "title": "Four",
+        "limit": 10,
+        "source": {
+          "type": "collection",
+          "collectionId": "uc-couch"
+        }
+      },
+      {
+        "id": "s-5",
+        "title": "Five",
+        "limit": 10,
+        "source": {
+          "type": "tab",
+          "tab": "nonsteam"
+        }
+      }
+    ],
+    "smartShelves": [
+      {
+        "id": "m-1",
+        "title": "M1",
+        "mode": "quick_play"
+      },
+      {
+        "id": "m-2",
+        "title": "M2",
+        "mode": "no_such_mode"
+      },
+      {
+        "id": "m-3",
+        "title": "M3",
+        "mode": "rediscover"
+      }
+    ]
+  }
+}

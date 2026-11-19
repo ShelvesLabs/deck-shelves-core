@@ -1,0 +1,325 @@
+[
+  {
+    "id": "v1-hidden-condition",
+    "once": {
+      "shelves": [],
+      "smartShelves": [
+        {
+          "id": "no-condition",
+          "title": "no-condition",
+          "mode": "custom",
+          "enabled": true,
+          "hidden": false,
+          "updatedAt": 2,
+          "filterGroup": {
+            "mode": "and",
+            "items": [
+              {
+                "type": "hidden",
+                "inverted": false,
+                "params": {
+                  "mode": "exclude"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "depth-two",
+          "title": "depth-two",
+          "mode": "custom",
+          "enabled": true,
+          "hidden": false,
+          "filterGroup": {
+            "mode": "and",
+            "items": [
+              {
+                "type": "merge",
+                "params": {
+                  "mode": "and",
+                  "items": [
+                    {
+                      "type": "merge",
+                      "params": {
+                        "mode": "or",
+                        "items": [
+                          {
+                            "type": "hidden",
+                            "inverted": false,
+                            "params": {
+                              "mode": "exclude"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "updatedAt": 1
+        },
+        {
+          "id": "or-group",
+          "title": "or-group",
+          "mode": "custom",
+          "enabled": true,
+          "hidden": false,
+          "filterGroup": {
+            "mode": "and",
+            "items": [
+              {
+                "type": "merge",
+                "inverted": false,
+                "params": {
+                  "mode": "or",
+                  "items": [
+                    {
+                      "type": "installed"
+                    },
+                    {
+                      "type": "favorites"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "hidden",
+                "inverted": false,
+                "params": {
+                  "mode": "exclude"
+                }
+              }
+            ]
+          },
+          "updatedAt": 2
+        },
+        {
+          "id": "malformed",
+          "title": "malformed",
+          "mode": "custom",
+          "enabled": true,
+          "hidden": false,
+          "filterGroup": {
+            "mode": "and",
+            "items": "installed"
+          },
+          "updatedAt": 1
+        },
+        {
+          "id": "clock-50",
+          "title": "clock-50",
+          "mode": "custom",
+          "enabled": true,
+          "hidden": false,
+          "updatedAt": 51,
+          "filterGroup": {
+            "mode": "and",
+            "items": [
+              {
+                "type": "installed"
+              },
+              {
+                "type": "hidden",
+                "inverted": false,
+                "params": {
+                  "mode": "exclude"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "include-mode",
+          "title": "include-mode",
+          "mode": "custom",
+          "enabled": true,
+          "hidden": false,
+          "filterGroup": {
+            "mode": "and",
+            "items": [
+              {
+                "type": "merge",
+                "params": {
+                  "mode": "and",
+                  "items": [
+                    {
+                      "type": "hidden",
+                      "params": {
+                        "mode": "only"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "updatedAt": 1
+        }
+      ],
+      "savedFilters": [],
+      "savedSmartFilters": [],
+      "profiles": [],
+      "schemaVersion": 2,
+      "syncTombstones": {},
+      "preferencesUpdatedAt": 1
+    },
+    "twiceUnchanged": true
+  },
+  {
+    "id": "v2-no-condition-added",
+    "once": {
+      "shelves": [],
+      "smartShelves": [
+        {
+          "id": "plain",
+          "title": "plain",
+          "mode": "custom",
+          "enabled": true,
+          "hidden": false,
+          "updatedAt": 1
+        }
+      ],
+      "savedFilters": [],
+      "savedSmartFilters": [],
+      "profiles": [],
+      "schemaVersion": 2,
+      "syncTombstones": {},
+      "preferencesUpdatedAt": 1
+    },
+    "twiceUnchanged": true
+  },
+  {
+    "id": "v0-recent-tab",
+    "once": {
+      "shelves": [
+        {
+          "id": "s-recent",
+          "title": "Recent",
+          "enabled": true,
+          "hidden": false,
+          "limit": 10,
+          "source": {
+            "type": "filter",
+            "filter": {
+              "sort": "recent"
+            }
+          },
+          "updatedAt": 1
+        },
+        {
+          "id": "s-installed",
+          "title": "Installed",
+          "enabled": true,
+          "hidden": false,
+          "limit": 10,
+          "source": {
+            "type": "tab",
+            "tab": "installed"
+          },
+          "updatedAt": 1
+        }
+      ],
+      "smartShelves": [],
+      "savedFilters": [],
+      "savedSmartFilters": [],
+      "profiles": [],
+      "syncTombstones": {},
+      "preferencesUpdatedAt": 1,
+      "schemaVersion": 2
+    },
+    "twiceUnchanged": true
+  },
+  {
+    "id": "v2-duplicates-and-no-clocks",
+    "once": {
+      "shelves": [
+        {
+          "id": "s-a",
+          "title": "A",
+          "enabled": true,
+          "hidden": false,
+          "limit": 10,
+          "source": {
+            "type": "tab",
+            "tab": "all"
+          },
+          "updatedAt": 1
+        },
+        {
+          "id": "s-b",
+          "title": "B",
+          "enabled": true,
+          "hidden": false,
+          "limit": 10,
+          "source": {
+            "type": "tab",
+            "tab": "all"
+          },
+          "updatedAt": 1
+        }
+      ],
+      "smartShelves": [
+        {
+          "id": "m-a",
+          "title": "m-a",
+          "mode": "custom",
+          "enabled": true,
+          "hidden": false,
+          "updatedAt": 1
+        }
+      ],
+      "savedFilters": [],
+      "savedSmartFilters": [],
+      "profiles": [],
+      "schemaVersion": 2,
+      "syncTombstones": {},
+      "preferencesUpdatedAt": 1
+    },
+    "twiceUnchanged": true
+  },
+  {
+    "id": "v3-untouched",
+    "once": {
+      "shelves": [
+        {
+          "id": "s-a",
+          "title": "A",
+          "enabled": true,
+          "hidden": false,
+          "limit": 10,
+          "source": {
+            "type": "tab",
+            "tab": "all"
+          }
+        },
+        {
+          "id": "s-a",
+          "title": "A2",
+          "enabled": true,
+          "hidden": false,
+          "limit": 10,
+          "source": {
+            "type": "tab",
+            "tab": "all"
+          }
+        }
+      ],
+      "smartShelves": [
+        {
+          "id": "m-a",
+          "title": "m-a",
+          "mode": "custom",
+          "enabled": true,
+          "hidden": false
+        }
+      ],
+      "savedFilters": [],
+      "savedSmartFilters": [],
+      "profiles": [],
+      "schemaVersion": 3
+    },
+    "twiceUnchanged": true
+  }
+]

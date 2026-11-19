@@ -1,0 +1,5 @@
+{
+  "about": "The account's roaming value of the 3.4.x line: a string under its key holding the write time and the payload without the local-only fields.",
+  "key": "deck-shelves-settings-sync-v2",
+  "value": "{\"updatedAt\": 1791700000000, \"settings\": {\"schemaVersion\": 2, \"enabled\": true, \"shelves\": [{\"id\": \"s-1\", \"updatedAt\": 1791000000000, \"title\": \"Cloud copy\", \"source\": {\"type\": \"tab\", \"tab\": \"installed\"}}, {\"id\": \"s-cloud\", \"updatedAt\": 1791700000000, \"title\": \"Only in the cloud copy\", \"source\": {\"type\": \"tab\", \"tab\": \"favorites\"}}], \"smartShelves\": [{\"id\": \"m-1\", \"updatedAt\": 1791000000000, \"title\": \"Deck picks\", \"mode\": \"deck_picks\"}], \"profiles\": [{\"id\": \"prof_a\", \"name\": \"Docked\", \"createdAt\": \"2026-09-01T10:00:00.000Z\", \"snapshot\": {\"enabled\": true}, \"linkShelves\": true}], \"hubConfig\": {\"values\": {\"layout\": \"compact\"}, \"updatedAt\": {\"layout\": 1791000000000}}, \"globalLogoSize\": 150, \"syncActiveProfile\": \"Docked\"}}"
+}

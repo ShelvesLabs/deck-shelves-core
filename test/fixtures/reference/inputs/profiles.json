@@ -1,0 +1,415 @@
+{
+  "about": "A script of profile actions on one document: each step runs one action of the release's profile controller, or edits the shown document, or puts a file where the backend reads it.",
+  "document": {
+    "schemaVersion": 2,
+    "enabled": true,
+    "globalLogoSize": 100,
+    "showcaseSeen": false,
+    "devModeEnabled": true,
+    "ownQamTabEnabled": true,
+    "screensaverIdleBackupAcSec": 300,
+    "shelves": [
+      {
+        "id": "s-home",
+        "title": "Home",
+        "source": {
+          "type": "tab",
+          "tab": "installed"
+        }
+      }
+    ],
+    "allShelvesOrder": [
+      "s-home"
+    ],
+    "smartShelves": [],
+    "profiles": []
+  },
+  "steps": [
+    {
+      "action": "createProfile",
+      "args": [
+        "Docked",
+        true
+      ]
+    },
+    {
+      "action": "createProfile",
+      "args": [
+        "Handheld"
+      ]
+    },
+    {
+      "action": "createProfile",
+      "args": [
+        "docked"
+      ]
+    },
+    {
+      "action": "createProfile",
+      "args": [
+        "Padrão"
+      ]
+    },
+    {
+      "action": "createProfile",
+      "args": [
+        "   "
+      ]
+    },
+    {
+      "action": "createProfile",
+      "args": [
+        "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL"
+      ]
+    },
+    {
+      "action": "edit",
+      "fields": {
+        "globalLogoSize": 150,
+        "showcaseSeen": true,
+        "devModeEnabled": false,
+        "shelves": [
+          {
+            "id": "s-couch",
+            "title": "Couch",
+            "source": {
+              "type": "collection",
+              "collectionId": "uc-couch"
+            }
+          }
+        ],
+        "allShelvesOrder": [
+          "s-couch"
+        ]
+      }
+    },
+    {
+      "action": "applyProfile",
+      "args": [
+        {
+          "profile": "Docked"
+        }
+      ]
+    },
+    {
+      "action": "applyProfile",
+      "args": [
+        {
+          "profile": "Handheld"
+        }
+      ]
+    },
+    {
+      "action": "applyProfile",
+      "args": [
+        {
+          "profile": "Handheld"
+        }
+      ]
+    },
+    {
+      "action": "applyProfile",
+      "args": [
+        "prof_unknown"
+      ]
+    },
+    {
+      "action": "setProfileLinkShelves",
+      "args": [
+        {
+          "profile": "Handheld"
+        },
+        true
+      ]
+    },
+    {
+      "action": "setProfileLinkShelves",
+      "args": [
+        {
+          "profile": "Handheld"
+        },
+        true
+      ]
+    },
+    {
+      "action": "setProfileLinkShelves",
+      "args": [
+        {
+          "profile": "Handheld"
+        },
+        false
+      ]
+    },
+    {
+      "action": "duplicateProfile",
+      "args": [
+        {
+          "profile": "Docked"
+        }
+      ]
+    },
+    {
+      "action": "duplicateProfile",
+      "args": [
+        {
+          "profile": "Docked"
+        }
+      ]
+    },
+    {
+      "action": "renameProfile",
+      "args": [
+        {
+          "profile": "Handheld"
+        },
+        "Portable"
+      ]
+    },
+    {
+      "action": "renameProfile",
+      "args": [
+        {
+          "profile": "Portable"
+        },
+        "DOCKED"
+      ]
+    },
+    {
+      "action": "updateProfileSnapshot",
+      "args": [
+        {
+          "profile": "Docked"
+        }
+      ]
+    },
+    {
+      "action": "toggleProfileHidden",
+      "args": [
+        {
+          "profile": "Docked (copy)"
+        }
+      ]
+    },
+    {
+      "action": "setProfilesOrder",
+      "args": [
+        [
+          {
+            "profile": "Portable"
+          },
+          {
+            "profile": "Docked"
+          }
+        ]
+      ]
+    },
+    {
+      "action": "setProfilesOrder",
+      "args": [
+        [
+          {
+            "profile": "Docked"
+          },
+          "prof_unknown"
+        ]
+      ]
+    },
+    {
+      "action": "setProfileTrigger",
+      "args": [
+        {
+          "profile": "Docked"
+        },
+        {
+          "mode": "both",
+          "rules": [
+            {
+              "kind": "externalDisplay"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "action": "setProfileTrigger",
+      "args": [
+        {
+          "profile": "Portable"
+        },
+        {
+          "mode": "all",
+          "rules": []
+        }
+      ]
+    },
+    {
+      "action": "setProfileTrigger",
+      "args": [
+        "__factory__",
+        {
+          "mode": "all",
+          "rules": [
+            {
+              "kind": "charging"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "action": "clearActiveProfile",
+      "args": []
+    },
+    {
+      "action": "exportProfiles",
+      "args": [
+        "/export/all.json"
+      ]
+    },
+    {
+      "action": "exportProfiles",
+      "args": [
+        "/export/one.json",
+        {
+          "profile": "Docked"
+        }
+      ]
+    },
+    {
+      "action": "writeFile",
+      "path": "/import/merge.json",
+      "content": {
+        "profileVersion": 1,
+        "profiles": [
+          {
+            "name": "Docked",
+            "createdAt": "2026-01-01T00:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 170
+            },
+            "linkShelves": true
+          },
+          {
+            "name": "Docked",
+            "snapshot": {
+              "globalLogoSize": 171
+            }
+          },
+          {
+            "name": "",
+            "snapshot": {}
+          },
+          {
+            "name": "List snapshot",
+            "snapshot": [
+              1
+            ]
+          },
+          {
+            "name": "Travel",
+            "createdAt": 12345,
+            "snapshot": {
+              "globalLogoSize": 80
+            },
+            "linkShelves": "yes",
+            "trigger": {
+              "mode": "any",
+              "rules": [
+                {
+                  "kind": "charging",
+                  "not": true
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "action": "importProfiles",
+      "args": [
+        "/import/merge.json",
+        "merge"
+      ]
+    },
+    {
+      "action": "writeFile",
+      "path": "/import/nothing.json",
+      "content": {
+        "profiles": [
+          {
+            "name": "",
+            "snapshot": {}
+          }
+        ]
+      }
+    },
+    {
+      "action": "importProfiles",
+      "args": [
+        "/import/nothing.json",
+        "merge"
+      ]
+    },
+    {
+      "action": "writeFile",
+      "path": "/import/bare-list.json",
+      "content": [
+        {
+          "name": "Bare",
+          "snapshot": {
+            "hideRecents": true
+          }
+        }
+      ]
+    },
+    {
+      "action": "importProfiles",
+      "args": [
+        "/import/bare-list.json",
+        "replace"
+      ]
+    },
+    {
+      "action": "applyProfile",
+      "args": [
+        {
+          "profile": "Bare"
+        }
+      ]
+    },
+    {
+      "action": "applyFactoryProfile",
+      "args": [
+        false
+      ]
+    },
+    {
+      "action": "edit",
+      "fields": {
+        "globalLogoSize": 140
+      }
+    },
+    {
+      "action": "applyFactoryProfile",
+      "args": [
+        true
+      ]
+    },
+    {
+      "action": "createProfile",
+      "args": [
+        "Last",
+        true
+      ]
+    },
+    {
+      "action": "deleteProfile",
+      "args": [
+        {
+          "profile": "Last"
+        }
+      ]
+    }
+  ]
+}

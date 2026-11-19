@@ -1,0 +1,1272 @@
+{
+  "about": "Shelf sources resolved over the invented library, its collections, tabs and device lists at the reference clock, with online features off. Each case is one call of the resolver: the source, the limit, the shelf's sort and reverse flag, its id and the options.",
+  "cases": [
+    {
+      "id": "collection",
+      "source": {
+        "type": "collection",
+        "collectionId": "uc-couch"
+      },
+      "limit": 20
+    },
+    {
+      "id": "collection-by-name",
+      "source": {
+        "type": "collection",
+        "collectionId": "Couch Co-op"
+      },
+      "limit": 20
+    },
+    {
+      "id": "collection-sorted",
+      "source": {
+        "type": "collection",
+        "collectionId": "uc-couch"
+      },
+      "limit": 20,
+      "sort": "playtime"
+    },
+    {
+      "id": "collection-with-hidden",
+      "source": {
+        "type": "collection",
+        "collectionId": "uc-with-hidden"
+      },
+      "limit": 20
+    },
+    {
+      "id": "collection-child-filter",
+      "source": {
+        "type": "collection",
+        "collectionId": "uc-couch",
+        "childFilter": {
+          "mode": "and",
+          "items": [
+            {
+              "type": "nonSteam",
+              "inverted": true
+            }
+          ]
+        }
+      },
+      "limit": 20
+    },
+    {
+      "id": "collection-empty",
+      "source": {
+        "type": "collection",
+        "collectionId": "uc-empty"
+      },
+      "limit": 20
+    },
+    {
+      "id": "collection-unknown",
+      "source": {
+        "type": "collection",
+        "collectionId": "uc-missing"
+      },
+      "limit": 20
+    },
+    {
+      "id": "collection-limit-2",
+      "source": {
+        "type": "collection",
+        "collectionId": "uc-backlog"
+      },
+      "limit": 2
+    },
+    {
+      "id": "tab-all",
+      "source": {
+        "type": "tab",
+        "tab": "all"
+      },
+      "limit": 20
+    },
+    {
+      "id": "tab-installed",
+      "source": {
+        "type": "tab",
+        "tab": "installed"
+      },
+      "limit": 20
+    },
+    {
+      "id": "tab-favorites",
+      "source": {
+        "type": "tab",
+        "tab": "favorites"
+      },
+      "limit": 20
+    },
+    {
+      "id": "tab-hidden",
+      "source": {
+        "type": "tab",
+        "tab": "hidden"
+      },
+      "limit": 20
+    },
+    {
+      "id": "tab-nonsteam",
+      "source": {
+        "type": "tab",
+        "tab": "nonsteam"
+      },
+      "limit": 20
+    },
+    {
+      "id": "tab-recent",
+      "source": {
+        "type": "tab",
+        "tab": "recent"
+      },
+      "limit": 20
+    },
+    {
+      "id": "tab-great_on_deck",
+      "source": {
+        "type": "tab",
+        "tab": "great_on_deck"
+      },
+      "limit": 20
+    },
+    {
+      "id": "tab-path",
+      "source": {
+        "type": "tab",
+        "tab": "/library/installed"
+      },
+      "limit": 20
+    },
+    {
+      "id": "tab-store",
+      "source": {
+        "type": "tab",
+        "tab": "tab-weekend"
+      },
+      "limit": 20
+    },
+    {
+      "id": "tab-store-by-name",
+      "source": {
+        "type": "tab",
+        "tab": "Weekend"
+      },
+      "limit": 20
+    },
+    {
+      "id": "tab-unknown",
+      "source": {
+        "type": "tab",
+        "tab": "no-such-tab"
+      },
+      "limit": 20
+    },
+    {
+      "id": "tab-child-filter",
+      "source": {
+        "type": "tab",
+        "tab": "all",
+        "childFilter": {
+          "mode": "and",
+          "items": [
+            {
+              "type": "nonSteam",
+              "inverted": true
+            }
+          ]
+        }
+      },
+      "limit": 40
+    },
+    {
+      "id": "tab-sorted",
+      "source": {
+        "type": "tab",
+        "tab": "installed"
+      },
+      "limit": 20,
+      "sort": "release_date",
+      "reverse": true
+    },
+    {
+      "id": "filter-installed-playtime",
+      "source": {
+        "type": "filter",
+        "filter": {
+          "installed": true,
+          "sort": "playtime"
+        }
+      },
+      "limit": 20
+    },
+    {
+      "id": "filter-favorites",
+      "source": {
+        "type": "filter",
+        "filter": {
+          "favorites": true
+        }
+      },
+      "limit": 20
+    },
+    {
+      "id": "filter-non-steam",
+      "source": {
+        "type": "filter",
+        "filter": {
+          "nonSteam": true
+        }
+      },
+      "limit": 20
+    },
+    {
+      "id": "filter-hidden-only",
+      "source": {
+        "type": "filter",
+        "filter": {
+          "hidden": "only"
+        }
+      },
+      "limit": 20
+    },
+    {
+      "id": "filter-played-30-days",
+      "source": {
+        "type": "filter",
+        "filter": {
+          "playedWithinDays": 30
+        }
+      },
+      "limit": 20
+    },
+    {
+      "id": "filter-name-includes",
+      "source": {
+        "type": "filter",
+        "filter": {
+          "nameIncludes": "ro"
+        }
+      },
+      "limit": 20
+    },
+    {
+      "id": "filter-deck-verified",
+      "source": {
+        "type": "filter",
+        "filter": {
+          "deckCompatibility": [
+            "verified"
+          ]
+        }
+      },
+      "limit": 20
+    },
+    {
+      "id": "filter-playtime-range",
+      "source": {
+        "type": "filter",
+        "filter": {
+          "minPlaytimeMinutes": 100,
+          "maxPlaytimeMinutes": 2000
+        }
+      },
+      "limit": 20
+    },
+    {
+      "id": "filter-update-pending",
+      "source": {
+        "type": "filter",
+        "filter": {
+          "updatePending": true
+        }
+      },
+      "limit": 20
+    },
+    {
+      "id": "filter-sort-only",
+      "source": {
+        "type": "filter",
+        "filter": {
+          "sort": "recent"
+        }
+      },
+      "limit": 40
+    },
+    {
+      "id": "filter-empty",
+      "source": {
+        "type": "filter",
+        "filter": {}
+      },
+      "limit": 40
+    },
+    {
+      "id": "filter-group",
+      "source": {
+        "type": "filter",
+        "filter": {
+          "filterGroup": {
+            "mode": "and",
+            "items": [
+              {
+                "type": "installed"
+              },
+              {
+                "type": "playtimeRange",
+                "params": {
+                  "minHours": 1
+                }
+              }
+            ]
+          }
+        }
+      },
+      "limit": 20,
+      "sort": [
+        "deck_compat",
+        "alphabetical"
+      ],
+      "reverse": [
+        true,
+        false
+      ]
+    },
+    {
+      "id": "filter-dedupe-by-name",
+      "source": {
+        "type": "filter",
+        "filter": {
+          "nonSteam": true
+        }
+      },
+      "limit": 20,
+      "options": {
+        "dedupeByName": true
+      }
+    },
+    {
+      "id": "filter-hidden-app-ids",
+      "source": {
+        "type": "filter",
+        "filter": {
+          "installed": true
+        }
+      },
+      "limit": 20,
+      "options": {
+        "hiddenAppIds": [
+          1001,
+          1015
+        ]
+      }
+    },
+    {
+      "id": "filter-limit-3",
+      "source": {
+        "type": "filter",
+        "filter": {
+          "installed": true,
+          "sort": "alphabetical"
+        }
+      },
+      "limit": 3
+    },
+    {
+      "id": "external",
+      "source": {
+        "type": "external",
+        "sourceId": "ext.picks"
+      },
+      "limit": 20
+    },
+    {
+      "id": "external-sorted",
+      "source": {
+        "type": "external",
+        "sourceId": "ext.picks"
+      },
+      "limit": 20,
+      "sort": "alphabetical"
+    },
+    {
+      "id": "external-absent",
+      "source": {
+        "type": "external",
+        "sourceId": "ext.missing"
+      },
+      "limit": 20
+    },
+    {
+      "id": "builtin-pinned_games",
+      "source": {
+        "type": "builtin",
+        "sourceId": "pinned_games"
+      },
+      "limit": 20
+    },
+    {
+      "id": "builtin-history_source",
+      "source": {
+        "type": "builtin",
+        "sourceId": "history_source"
+      },
+      "limit": 20
+    },
+    {
+      "id": "builtin-session_queue_source",
+      "source": {
+        "type": "builtin",
+        "sourceId": "session_queue_source"
+      },
+      "limit": 20
+    },
+    {
+      "id": "builtin-temporary_queue_source",
+      "source": {
+        "type": "builtin",
+        "sourceId": "temporary_queue_source"
+      },
+      "limit": 20
+    },
+    {
+      "id": "builtin-dlc_source",
+      "source": {
+        "type": "builtin",
+        "sourceId": "dlc_source"
+      },
+      "limit": 20
+    },
+    {
+      "id": "builtin-soundtrack_source",
+      "source": {
+        "type": "builtin",
+        "sourceId": "soundtrack_source"
+      },
+      "limit": 20
+    },
+    {
+      "id": "builtin-recently_updated",
+      "source": {
+        "type": "builtin",
+        "sourceId": "recently_updated"
+      },
+      "limit": 20
+    },
+    {
+      "id": "builtin-controller_specific_source",
+      "source": {
+        "type": "builtin",
+        "sourceId": "controller_specific_source"
+      },
+      "limit": 20
+    },
+    {
+      "id": "builtin-emudeck_collections",
+      "source": {
+        "type": "builtin",
+        "sourceId": "emudeck_collections"
+      },
+      "limit": 20
+    },
+    {
+      "id": "builtin-retrodeck_collections",
+      "source": {
+        "type": "builtin",
+        "sourceId": "retrodeck_collections"
+      },
+      "limit": 20
+    },
+    {
+      "id": "builtin-heroic_library",
+      "source": {
+        "type": "builtin",
+        "sourceId": "heroic_library"
+      },
+      "limit": 20
+    },
+    {
+      "id": "builtin-lutris_library",
+      "source": {
+        "type": "builtin",
+        "sourceId": "lutris_library"
+      },
+      "limit": 20
+    },
+    {
+      "id": "builtin-moonlight_sessions",
+      "source": {
+        "type": "builtin",
+        "sourceId": "moonlight_sessions"
+      },
+      "limit": 20
+    },
+    {
+      "id": "builtin-chiaki_sessions",
+      "source": {
+        "type": "builtin",
+        "sourceId": "chiaki_sessions"
+      },
+      "limit": 20
+    },
+    {
+      "id": "builtin-dynamic_collections",
+      "source": {
+        "type": "builtin",
+        "sourceId": "dynamic_collections"
+      },
+      "limit": 20
+    },
+    {
+      "id": "builtin-followed_games",
+      "source": {
+        "type": "builtin",
+        "sourceId": "followed_games"
+      },
+      "limit": 20
+    },
+    {
+      "id": "builtin-ignored_games",
+      "source": {
+        "type": "builtin",
+        "sourceId": "ignored_games"
+      },
+      "limit": 20
+    },
+    {
+      "id": "builtin-with_events",
+      "source": {
+        "type": "builtin",
+        "sourceId": "with_events"
+      },
+      "limit": 20
+    },
+    {
+      "id": "builtin-with_workshop_updates",
+      "source": {
+        "type": "builtin",
+        "sourceId": "with_workshop_updates"
+      },
+      "limit": 20
+    },
+    {
+      "id": "builtin-no_such_builtin",
+      "source": {
+        "type": "builtin",
+        "sourceId": "no_such_builtin"
+      },
+      "limit": 20
+    },
+    {
+      "id": "builtin-pinned-sorted",
+      "source": {
+        "type": "builtin",
+        "sourceId": "pinned_games"
+      },
+      "limit": 20,
+      "sort": "alphabetical"
+    },
+    {
+      "id": "smart-quick_play",
+      "source": {
+        "type": "smart",
+        "mode": "quick_play"
+      },
+      "limit": 10,
+      "shelfId": "m-quick_play"
+    },
+    {
+      "id": "smart-not_started",
+      "source": {
+        "type": "smart",
+        "mode": "not_started"
+      },
+      "limit": 10,
+      "shelfId": "m-not_started"
+    },
+    {
+      "id": "smart-deck_picks",
+      "source": {
+        "type": "smart",
+        "mode": "deck_picks"
+      },
+      "limit": 10,
+      "shelfId": "m-deck_picks"
+    },
+    {
+      "id": "smart-rediscover",
+      "source": {
+        "type": "smart",
+        "mode": "rediscover"
+      },
+      "limit": 10,
+      "shelfId": "m-rediscover"
+    },
+    {
+      "id": "smart-best_unplayed",
+      "source": {
+        "type": "smart",
+        "mode": "best_unplayed"
+      },
+      "limit": 10,
+      "shelfId": "m-best_unplayed"
+    },
+    {
+      "id": "smart-interrupted",
+      "source": {
+        "type": "smart",
+        "mode": "interrupted"
+      },
+      "limit": 10,
+      "shelfId": "m-interrupted"
+    },
+    {
+      "id": "smart-time_of_day",
+      "source": {
+        "type": "smart",
+        "mode": "time_of_day"
+      },
+      "limit": 10,
+      "shelfId": "m-time_of_day"
+    },
+    {
+      "id": "smart-daily_pick",
+      "source": {
+        "type": "smart",
+        "mode": "daily_pick"
+      },
+      "limit": 10,
+      "shelfId": "m-daily_pick"
+    },
+    {
+      "id": "smart-on_deck",
+      "source": {
+        "type": "smart",
+        "mode": "on_deck"
+      },
+      "limit": 10,
+      "shelfId": "m-on_deck"
+    },
+    {
+      "id": "smart-recently_played",
+      "source": {
+        "type": "smart",
+        "mode": "recently_played"
+      },
+      "limit": 10,
+      "shelfId": "m-recently_played"
+    },
+    {
+      "id": "smart-long_session",
+      "source": {
+        "type": "smart",
+        "mode": "long_session"
+      },
+      "limit": 10,
+      "shelfId": "m-long_session"
+    },
+    {
+      "id": "smart-non_steam",
+      "source": {
+        "type": "smart",
+        "mode": "non_steam"
+      },
+      "limit": 10,
+      "shelfId": "m-non_steam"
+    },
+    {
+      "id": "smart-random_pick",
+      "source": {
+        "type": "smart",
+        "mode": "random_pick"
+      },
+      "limit": 10,
+      "shelfId": "m-random_pick"
+    },
+    {
+      "id": "smart-forgotten",
+      "source": {
+        "type": "smart",
+        "mode": "forgotten"
+      },
+      "limit": 10,
+      "shelfId": "m-forgotten"
+    },
+    {
+      "id": "smart-spare_time",
+      "source": {
+        "type": "smart",
+        "mode": "spare_time"
+      },
+      "limit": 10,
+      "shelfId": "m-spare_time"
+    },
+    {
+      "id": "smart-soundtracks",
+      "source": {
+        "type": "smart",
+        "mode": "soundtracks"
+      },
+      "limit": 10,
+      "shelfId": "m-soundtracks"
+    },
+    {
+      "id": "smart-videos",
+      "source": {
+        "type": "smart",
+        "mode": "videos"
+      },
+      "limit": 10,
+      "shelfId": "m-videos"
+    },
+    {
+      "id": "smart-demos",
+      "source": {
+        "type": "smart",
+        "mode": "demos"
+      },
+      "limit": 10,
+      "shelfId": "m-demos"
+    },
+    {
+      "id": "smart-cloud_games",
+      "source": {
+        "type": "smart",
+        "mode": "cloud_games"
+      },
+      "limit": 10,
+      "shelfId": "m-cloud_games"
+    },
+    {
+      "id": "smart-backlog_rescue",
+      "source": {
+        "type": "smart",
+        "mode": "backlog_rescue"
+      },
+      "limit": 10,
+      "shelfId": "m-backlog_rescue"
+    },
+    {
+      "id": "smart-forgotten_gems",
+      "source": {
+        "type": "smart",
+        "mode": "forgotten_gems"
+      },
+      "limit": 10,
+      "shelfId": "m-forgotten_gems"
+    },
+    {
+      "id": "smart-weekly_rotation",
+      "source": {
+        "type": "smart",
+        "mode": "weekly_rotation"
+      },
+      "limit": 10,
+      "shelfId": "m-weekly_rotation"
+    },
+    {
+      "id": "smart-short_battery",
+      "source": {
+        "type": "smart",
+        "mode": "short_battery"
+      },
+      "limit": 10,
+      "shelfId": "m-short_battery"
+    },
+    {
+      "id": "smart-long_session_night",
+      "source": {
+        "type": "smart",
+        "mode": "long_session_night"
+      },
+      "limit": 10,
+      "shelfId": "m-long_session_night"
+    },
+    {
+      "id": "smart-travel_mode",
+      "source": {
+        "type": "smart",
+        "mode": "travel_mode"
+      },
+      "limit": 10,
+      "shelfId": "m-travel_mode"
+    },
+    {
+      "id": "smart-hidden_gems",
+      "source": {
+        "type": "smart",
+        "mode": "hidden_gems"
+      },
+      "limit": 10,
+      "shelfId": "m-hidden_gems"
+    },
+    {
+      "id": "smart-never_touched_classics",
+      "source": {
+        "type": "smart",
+        "mode": "never_touched_classics"
+      },
+      "limit": 10,
+      "shelfId": "m-never_touched_classics"
+    },
+    {
+      "id": "smart-recent_hidden_installs",
+      "source": {
+        "type": "smart",
+        "mode": "recent_hidden_installs"
+      },
+      "limit": 10,
+      "shelfId": "m-recent_hidden_installs"
+    },
+    {
+      "id": "smart-monthly_spotlight",
+      "source": {
+        "type": "smart",
+        "mode": "monthly_spotlight"
+      },
+      "limit": 10,
+      "shelfId": "m-monthly_spotlight"
+    },
+    {
+      "id": "smart-seasonal_rotation",
+      "source": {
+        "type": "smart",
+        "mode": "seasonal_rotation"
+      },
+      "limit": 10,
+      "shelfId": "m-seasonal_rotation"
+    },
+    {
+      "id": "smart-low_battery_mode",
+      "source": {
+        "type": "smart",
+        "mode": "low_battery_mode"
+      },
+      "limit": 10,
+      "shelfId": "m-low_battery_mode"
+    },
+    {
+      "id": "smart-almost_finished",
+      "source": {
+        "type": "smart",
+        "mode": "almost_finished"
+      },
+      "limit": 10,
+      "shelfId": "m-almost_finished"
+    },
+    {
+      "id": "smart-couch_gaming",
+      "source": {
+        "type": "smart",
+        "mode": "couch_gaming"
+      },
+      "limit": 10,
+      "shelfId": "m-couch_gaming"
+    },
+    {
+      "id": "smart-coop_ready",
+      "source": {
+        "type": "smart",
+        "mode": "coop_ready"
+      },
+      "limit": 10,
+      "shelfId": "m-coop_ready"
+    },
+    {
+      "id": "smart-party_games",
+      "source": {
+        "type": "smart",
+        "mode": "party_games"
+      },
+      "limit": 10,
+      "shelfId": "m-party_games"
+    },
+    {
+      "id": "smart-friends_playing",
+      "source": {
+        "type": "smart",
+        "mode": "friends_playing"
+      },
+      "limit": 10,
+      "shelfId": "m-friends_playing"
+    },
+    {
+      "id": "smart-custom",
+      "source": {
+        "type": "smart",
+        "mode": "custom"
+      },
+      "limit": 10,
+      "shelfId": "m-custom"
+    },
+    {
+      "id": "smart-low-battery-on-battery",
+      "source": {
+        "type": "smart",
+        "mode": "low_battery_mode"
+      },
+      "limit": 10,
+      "shelfId": "m-low-battery-2",
+      "battery": {
+        "hasBattery": true,
+        "state": "discharging",
+        "level": 0.15
+      }
+    },
+    {
+      "id": "smart-params",
+      "source": {
+        "type": "smart",
+        "mode": "quick_play",
+        "smartParams": {
+          "maxMinutes": 30
+        }
+      },
+      "limit": 10,
+      "shelfId": "m-params"
+    },
+    {
+      "id": "smart-filter-group",
+      "source": {
+        "type": "smart",
+        "mode": "recently_played",
+        "filterGroup": {
+          "mode": "and",
+          "items": [
+            {
+              "type": "nonSteam",
+              "inverted": true
+            }
+          ]
+        }
+      },
+      "limit": 10,
+      "shelfId": "m-filtered"
+    },
+    {
+      "id": "smart-sorted",
+      "source": {
+        "type": "smart",
+        "mode": "on_deck"
+      },
+      "limit": 10,
+      "sort": "alphabetical",
+      "shelfId": "m-sorted"
+    },
+    {
+      "id": "smart-composite-union",
+      "source": {
+        "type": "smart",
+        "mode": "recently_played",
+        "compositeModes": [
+          "not_started"
+        ],
+        "compositeCombine": "union"
+      },
+      "limit": 10,
+      "shelfId": "m-comp-u"
+    },
+    {
+      "id": "smart-composite-intersection",
+      "source": {
+        "type": "smart",
+        "mode": "deck_picks",
+        "compositeModes": [
+          "on_deck"
+        ],
+        "compositeCombine": "intersection"
+      },
+      "limit": 10,
+      "shelfId": "m-comp-i"
+    },
+    {
+      "id": "smart-external-mode",
+      "source": {
+        "type": "smart",
+        "mode": "ext_trending"
+      },
+      "limit": 10,
+      "shelfId": "m-ext"
+    },
+    {
+      "id": "smart-unknown-mode",
+      "source": {
+        "type": "smart",
+        "mode": "no_such_mode"
+      },
+      "limit": 10,
+      "shelfId": "m-unknown"
+    },
+    {
+      "id": "wishlist",
+      "source": {
+        "type": "wishlist"
+      },
+      "limit": 20
+    },
+    {
+      "id": "store",
+      "source": {
+        "type": "store"
+      },
+      "limit": 20
+    },
+    {
+      "id": "composite-union-pinned-history",
+      "source": {
+        "type": "composite",
+        "combine": "union",
+        "sources": [
+          {
+            "type": "builtin",
+            "sourceId": "pinned_games"
+          },
+          {
+            "type": "builtin",
+            "sourceId": "history_source"
+          }
+        ]
+      },
+      "limit": 20
+    },
+    {
+      "id": "composite-union-pinned-history-recent",
+      "source": {
+        "type": "composite",
+        "combine": "union",
+        "sources": [
+          {
+            "type": "builtin",
+            "sourceId": "pinned_games"
+          },
+          {
+            "type": "builtin",
+            "sourceId": "history_source"
+          }
+        ]
+      },
+      "limit": 20,
+      "sort": "recent"
+    },
+    {
+      "id": "composite-union-pinned-history-manual",
+      "source": {
+        "type": "composite",
+        "combine": "union",
+        "sources": [
+          {
+            "type": "builtin",
+            "sourceId": "pinned_games"
+          },
+          {
+            "type": "builtin",
+            "sourceId": "history_source"
+          }
+        ]
+      },
+      "limit": 20,
+      "sort": "manual"
+    },
+    {
+      "id": "composite-union-pinned-history-random",
+      "source": {
+        "type": "composite",
+        "combine": "union",
+        "sources": [
+          {
+            "type": "builtin",
+            "sourceId": "pinned_games"
+          },
+          {
+            "type": "builtin",
+            "sourceId": "history_source"
+          }
+        ]
+      },
+      "limit": 20,
+      "sort": "random",
+      "shelfId": "s-comp-random"
+    },
+    {
+      "id": "composite-intersection",
+      "source": {
+        "type": "composite",
+        "combine": "intersection",
+        "sources": [
+          {
+            "type": "collection",
+            "collectionId": "uc-couch"
+          },
+          {
+            "type": "tab",
+            "tab": "installed"
+          }
+        ]
+      },
+      "limit": 20
+    },
+    {
+      "id": "composite-intersection-order",
+      "source": {
+        "type": "composite",
+        "combine": "intersection",
+        "sources": [
+          {
+            "type": "tab",
+            "tab": "installed"
+          },
+          {
+            "type": "collection",
+            "collectionId": "uc-couch"
+          }
+        ]
+      },
+      "limit": 20
+    },
+    {
+      "id": "composite-nested",
+      "source": {
+        "type": "composite",
+        "combine": "union",
+        "sources": [
+          {
+            "type": "collection",
+            "collectionId": "uc-backlog"
+          },
+          {
+            "type": "composite",
+            "combine": "union",
+            "sources": [
+              {
+                "type": "builtin",
+                "sourceId": "temporary_queue_source"
+              },
+              {
+                "type": "collection",
+                "collectionId": "uc-couch"
+              }
+            ]
+          }
+        ]
+      },
+      "limit": 20
+    },
+    {
+      "id": "composite-depth-cap",
+      "source": {
+        "type": "composite",
+        "combine": "union",
+        "sources": [
+          {
+            "type": "composite",
+            "combine": "union",
+            "sources": [
+              {
+                "type": "composite",
+                "combine": "union",
+                "sources": [
+                  {
+                    "type": "composite",
+                    "combine": "union",
+                    "sources": [
+                      {
+                        "type": "composite",
+                        "combine": "union",
+                        "sources": [
+                          {
+                            "type": "collection",
+                            "collectionId": "uc-couch"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "limit": 20
+    },
+    {
+      "id": "composite-child-filter",
+      "source": {
+        "type": "composite",
+        "combine": "union",
+        "sources": [
+          {
+            "type": "collection",
+            "collectionId": "uc-couch"
+          },
+          {
+            "type": "tab",
+            "tab": "favorites"
+          }
+        ],
+        "childFilter": {
+          "mode": "and",
+          "items": [
+            {
+              "type": "nonSteam",
+              "inverted": true
+            }
+          ]
+        }
+      },
+      "limit": 20
+    },
+    {
+      "id": "composite-empty",
+      "source": {
+        "type": "composite",
+        "combine": "union",
+        "sources": []
+      },
+      "limit": 20
+    },
+    {
+      "id": "composite-online-child",
+      "source": {
+        "type": "composite",
+        "combine": "union",
+        "sources": [
+          {
+            "type": "wishlist"
+          },
+          {
+            "type": "collection",
+            "collectionId": "uc-backlog"
+          }
+        ]
+      },
+      "limit": 20
+    },
+    {
+      "id": "composite-limit-3",
+      "source": {
+        "type": "composite",
+        "combine": "union",
+        "sources": [
+          {
+            "type": "builtin",
+            "sourceId": "pinned_games"
+          },
+          {
+            "type": "builtin",
+            "sourceId": "history_source"
+          }
+        ]
+      },
+      "limit": 3
+    },
+    {
+      "id": "unknown-type",
+      "source": {
+        "type": "no_such_type"
+      },
+      "limit": 20
+    }
+  ]
+}

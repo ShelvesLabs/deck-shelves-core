@@ -1,0 +1,84 @@
+{
+  "about": "A wrapped record (state, rev, updatedAt) at schema version 1: smart shelves that need the hidden-games condition, one already carrying it inside a merge item, clocks on some entities.",
+  "document": {
+    "state": {
+      "schemaVersion": 1,
+      "enabled": true,
+      "shelves": [
+        {
+          "id": "s-weekend",
+          "updatedAt": 1790000000000,
+          "title": "Weekend",
+          "limit": 8,
+          "source": {
+            "type": "tab",
+            "tab": "tab-weekend"
+          },
+          "sort": "recent"
+        }
+      ],
+      "smartShelvesEnabled": true,
+      "smartShelves": [
+        {
+          "id": "m-plain",
+          "updatedAt": 50,
+          "title": "Not started",
+          "mode": "not_started"
+        },
+        {
+          "id": "m-nested",
+          "updatedAt": 70,
+          "title": "Nested hidden",
+          "mode": "custom",
+          "filterGroup": {
+            "mode": "and",
+            "items": [
+              {
+                "type": "merge",
+                "params": {
+                  "mode": "or",
+                  "items": [
+                    {
+                      "type": "hidden",
+                      "params": {
+                        "mode": "include"
+                      }
+                    },
+                    {
+                      "type": "favorites"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "m-or",
+          "title": "Or group",
+          "mode": "custom",
+          "filterGroup": {
+            "mode": "or",
+            "items": [
+              {
+                "type": "nonSteam"
+              },
+              {
+                "type": "playedWithinDays",
+                "params": {
+                  "days": 30
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "syncTombstones": {
+        "s-old": 1780000000000
+      },
+      "preferencesUpdatedAt": 1790000000000
+    },
+    "rev": 41,
+    "updatedAt": 1790000000000
+  }
+}

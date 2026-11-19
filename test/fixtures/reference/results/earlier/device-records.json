@@ -1,0 +1,40 @@
+{
+  "pinned": [
+    1019,
+    1004
+  ],
+  "history": [
+    1015,
+    1001,
+    1025
+  ],
+  "temporaryQueue": [
+    1003
+  ],
+  "customTags": {
+    "1001": [
+      "Comfort"
+    ],
+    "1006": [
+      "Story",
+      "Comfort",
+      "comfort",
+      "  "
+    ]
+  },
+  "usageSummary": {
+    "shelfViews": {
+      "s-1": 5
+    },
+    "cardLaunches": {
+      "game": 2
+    },
+    "featureUse": {
+      "profile": 1
+    },
+    "totalDays": 2,
+    "totalShelfViews": 5,
+    "totalCardLaunches": 2,
+    "totalFeatureUse": 1
+  }
+}

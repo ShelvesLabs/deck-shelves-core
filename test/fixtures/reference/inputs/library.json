@@ -1,0 +1,549 @@
+{
+  "about": "An invented Steam library: every id, name, studio, collection and time is made up. Times are UTC; the reference clock is 2026-10-15T15:00:00Z.",
+  "apps": [
+    {
+      "appId": 1001,
+      "name": "Aurora Drift",
+      "kind": "game",
+      "installed": true,
+      "status": "ready",
+      "deckCompatibility": "verified",
+      "steamosCompatibility": "verified",
+      "lastPlayed": "2026-10-14T21:00:00Z",
+      "playtimeMinutes": 1260,
+      "playtimeTwoWeeksMinutes": 300,
+      "addedAt": "2025-03-02T12:00:00Z",
+      "purchasedAt": "2025-03-02T12:00:00Z",
+      "releaseDate": "2024-11-20T00:00:00Z",
+      "sizeOnDiskBytes": 12000000000,
+      "metacritic": 86,
+      "reviewPercent": 92,
+      "developer": "Northwind Forge",
+      "publisher": "Lumen House",
+      "storeCategories": [
+        "Single-player",
+        "Full controller support"
+      ],
+      "controllerSupport": "full",
+      "cloudAvailable": true,
+      "achievementPercent": 64,
+      "libraryCategory": "internal",
+      "libraryId": "internal-0"
+    },
+    {
+      "appId": 1002,
+      "name": "Basalt Kingdom",
+      "kind": "game",
+      "installed": true,
+      "status": "ready",
+      "favorite": true,
+      "deckCompatibility": "playable",
+      "lastPlayed": "2026-09-01T18:30:00Z",
+      "playtimeMinutes": 5400,
+      "releaseDate": "2019-05-10T00:00:00Z",
+      "sizeOnDiskBytes": 35000000000,
+      "metacritic": 78,
+      "reviewPercent": 81,
+      "developer": "Iron Pine",
+      "publisher": "Lumen House",
+      "storeCategories": [
+        "Single-player",
+        "Online Co-op"
+      ],
+      "controllerSupport": "partial",
+      "achievementPercent": 20,
+      "libraryCategory": "sd",
+      "libraryId": "sd-1"
+    },
+    {
+      "appId": 1003,
+      "name": "Cinder Atlas",
+      "kind": "game",
+      "installed": false,
+      "status": "not-installed",
+      "deckCompatibility": "verified",
+      "playtimeMinutes": 0,
+      "addedAt": "2026-10-10T09:00:00Z",
+      "purchasedAt": "2026-10-10T09:00:00Z",
+      "releaseDate": "2026-09-30T00:00:00Z",
+      "metacritic": 90,
+      "reviewPercent": 95,
+      "developer": "Northwind Forge",
+      "publisher": "Northwind Forge",
+      "storeCategories": [
+        "Single-player"
+      ]
+    },
+    {
+      "appId": 1004,
+      "name": "Dune Relay",
+      "kind": "game",
+      "installed": true,
+      "status": "ready",
+      "deckCompatibility": "unsupported",
+      "lastPlayed": "2024-12-24T20:00:00Z",
+      "playtimeMinutes": 90,
+      "releaseDate": "2015-02-02T00:00:00Z",
+      "sizeOnDiskBytes": 2000000000,
+      "metacritic": 61,
+      "reviewPercent": 70,
+      "developer": "Sable Bit",
+      "publisher": "Sable Bit",
+      "storeCategories": [
+        "Multi-player",
+        "Local Co-op",
+        "Shared/Split Screen"
+      ],
+      "controllerSupport": "none"
+    },
+    {
+      "appId": 1005,
+      "name": "Ember Tactics",
+      "kind": "game",
+      "installed": true,
+      "status": "update-queued",
+      "updatePending": true,
+      "deckCompatibility": "verified",
+      "lastPlayed": "2026-10-10T19:00:00Z",
+      "playtimeMinutes": 45,
+      "playtimeTwoWeeksMinutes": 45,
+      "addedAt": "2026-10-01T10:00:00Z",
+      "releaseDate": "2023-08-08T00:00:00Z",
+      "sizeOnDiskBytes": 8000000000,
+      "developer": "Iron Pine",
+      "publisher": "Iron Pine",
+      "storeCategories": [
+        "Single-player",
+        "Steam Cloud"
+      ],
+      "cloudAvailable": true
+    },
+    {
+      "appId": 1006,
+      "name": "Fjord Lantern",
+      "kind": "game",
+      "installed": true,
+      "status": "ready",
+      "favorite": true,
+      "deckCompatibility": "playable",
+      "lastPlayed": "2026-06-15T22:00:00Z",
+      "playtimeMinutes": 2400,
+      "releaseDate": "2021-12-12T00:00:00Z",
+      "sizeOnDiskBytes": 20000000000,
+      "metacritic": 83,
+      "reviewPercent": 88,
+      "developer": "Quiet Harbor",
+      "publisher": "Lumen House",
+      "storeCategories": [
+        "Single-player",
+        "Remote Play on TV"
+      ],
+      "cloudAvailable": true,
+      "achievementPercent": 45
+    },
+    {
+      "appId": 1007,
+      "name": "Gale Sprint",
+      "kind": "game",
+      "installed": false,
+      "status": "not-installed",
+      "deckCompatibility": "playable",
+      "installedRemote": true,
+      "lastPlayed": "2025-11-02T17:00:00Z",
+      "playtimeMinutes": 600,
+      "releaseDate": "2022-04-01T00:00:00Z",
+      "developer": "Sable Bit",
+      "publisher": "Sable Bit"
+    },
+    {
+      "appId": 1008,
+      "name": "Harbor of Echoes",
+      "kind": "game",
+      "installed": true,
+      "status": "ready",
+      "hidden": true,
+      "deckCompatibility": "verified",
+      "lastPlayed": "2026-08-20T20:00:00Z",
+      "playtimeMinutes": 300,
+      "releaseDate": "2020-10-10T00:00:00Z",
+      "sizeOnDiskBytes": 5000000000
+    },
+    {
+      "appId": 1009,
+      "name": "Iris Protocol",
+      "kind": "game",
+      "installed": true,
+      "status": "ready",
+      "deckCompatibility": "unknown",
+      "playtimeMinutes": 0,
+      "addedAt": "2025-01-15T08:00:00Z",
+      "releaseDate": "2018-03-03T00:00:00Z",
+      "sizeOnDiskBytes": 15000000000
+    },
+    {
+      "appId": 1010,
+      "name": "Juniper Run Demo",
+      "kind": "demo",
+      "installed": true,
+      "status": "ready",
+      "deckCompatibility": "verified",
+      "playtimeMinutes": 20,
+      "lastPlayed": "2026-07-07T12:00:00Z",
+      "releaseDate": "2026-07-07T00:00:00Z",
+      "sizeOnDiskBytes": 1000000000
+    },
+    {
+      "appId": 1011,
+      "name": "Kestrel Sound Soundtrack",
+      "kind": "music",
+      "installed": true,
+      "sizeOnDiskBytes": 300000000
+    },
+    {
+      "appId": 1012,
+      "name": "Lumen Trail Making Of",
+      "kind": "video",
+      "installed": false
+    },
+    {
+      "appId": 1013,
+      "name": "Moss Engine Tool",
+      "kind": "tool",
+      "installed": true,
+      "sizeOnDiskBytes": 600000000
+    },
+    {
+      "appId": 1014,
+      "name": "Nimbus Patch Pack",
+      "kind": "dlc",
+      "installed": true
+    },
+    {
+      "appId": 1015,
+      "name": "Orchard Fury",
+      "kind": "game",
+      "installed": true,
+      "status": "ready",
+      "deckCompatibility": "verified",
+      "lastPlayed": "2026-10-15T10:00:00Z",
+      "playtimeMinutes": 9000,
+      "playtimeTwoWeeksMinutes": 900,
+      "releaseDate": "2017-01-01T00:00:00Z",
+      "sizeOnDiskBytes": 40000000000,
+      "metacritic": 92,
+      "reviewPercent": 97,
+      "developer": "Quiet Harbor",
+      "publisher": "Quiet Harbor",
+      "storeCategories": [
+        "Multi-player",
+        "Online Co-op",
+        "Local Co-op"
+      ],
+      "controllerSupport": "full"
+    },
+    {
+      "appId": 1016,
+      "name": "Pebble Quest",
+      "kind": "game",
+      "installed": true,
+      "status": "ready",
+      "deckCompatibility": "verified",
+      "lastPlayed": "2026-10-12T16:00:00Z",
+      "playtimeMinutes": 120,
+      "releaseDate": "2026-10-20T00:00:00Z",
+      "sizeOnDiskBytes": 4000000000
+    },
+    {
+      "appId": 1017,
+      "name": "Quartz Garden",
+      "kind": "game",
+      "installed": true,
+      "status": "ready",
+      "deckCompatibility": "playable",
+      "lastPlayed": "2023-05-05T15:00:00Z",
+      "playtimeMinutes": 50,
+      "releaseDate": "2012-06-06T00:00:00Z",
+      "sizeOnDiskBytes": 900000000,
+      "metacritic": 70
+    },
+    {
+      "appId": 1018,
+      "name": "Rook and Rampart",
+      "kind": "game",
+      "installed": false,
+      "status": "not-installed",
+      "deckCompatibility": "verified",
+      "playtimeMinutes": 0,
+      "purchasedAt": "2025-06-01T12:00:00Z",
+      "releaseDate": "2025-05-05T00:00:00Z",
+      "developer": "Iron Pine",
+      "publisher": "Lumen House"
+    },
+    {
+      "appId": 1019,
+      "name": "Saffron Skies",
+      "kind": "game",
+      "installed": true,
+      "status": "ready",
+      "deckCompatibility": "verified",
+      "lastPlayed": "2026-10-01T20:00:00Z",
+      "playtimeMinutes": 1500,
+      "releaseDate": "2024-02-14T00:00:00Z",
+      "sizeOnDiskBytes": 10000000000,
+      "metacritic": 88,
+      "reviewPercent": 90
+    },
+    {
+      "appId": 1020,
+      "name": "The Tidewatch",
+      "sortAs": "Tidewatch",
+      "kind": "game",
+      "installed": true,
+      "status": "ready",
+      "deckCompatibility": "verified",
+      "lastPlayed": "2026-03-03T21:00:00Z",
+      "playtimeMinutes": 700,
+      "releaseDate": "2016-09-09T00:00:00Z",
+      "sizeOnDiskBytes": 7000000000
+    },
+    {
+      "appId": 1021,
+      "name": "Umbra Lines",
+      "kind": "game",
+      "installed": true,
+      "status": "ready",
+      "deckCompatibility": "playable",
+      "lastPlayed": "2026-10-13T22:00:00Z",
+      "playtimeMinutes": 200,
+      "releaseDate": "2025-10-01T00:00:00Z",
+      "sizeOnDiskBytes": 3000000000,
+      "storeCategories": [
+        "Single-player"
+      ],
+      "achievementPercent": 98
+    },
+    {
+      "appId": 1022,
+      "name": "Velvet Static",
+      "kind": "game",
+      "installed": true,
+      "status": "ready",
+      "deckCompatibility": "verified",
+      "steamosCompatibility": "verified",
+      "machineCompatibility": "playable",
+      "frameCompatibility": "unsupported",
+      "lastPlayed": "2026-09-20T19:00:00Z",
+      "playtimeMinutes": 350,
+      "releaseDate": "2023-03-03T00:00:00Z",
+      "sizeOnDiskBytes": 6000000000
+    },
+    {
+      "appId": 1023,
+      "name": "Willow Circuit",
+      "kind": "game",
+      "installed": true,
+      "status": "ready",
+      "deckCompatibility": "unknown",
+      "lastPlayed": "2026-02-02T13:00:00Z",
+      "playtimeMinutes": 30,
+      "releaseDate": "2014-04-04T00:00:00Z",
+      "sizeOnDiskBytes": 1500000000,
+      "metacritic": 50,
+      "reviewPercent": 55
+    },
+    {
+      "appId": 1024,
+      "name": "Xeno Orchard",
+      "kind": "game",
+      "installed": true,
+      "status": "ready",
+      "deckCompatibility": "verified",
+      "availableOnPlatform": false,
+      "playtimeMinutes": 0,
+      "releaseDate": "2022-02-22T00:00:00Z",
+      "sizeOnDiskBytes": 9000000000
+    },
+    {
+      "appId": 1025,
+      "name": "Yarrow Keep",
+      "kind": "game",
+      "installed": true,
+      "status": "ready",
+      "deckCompatibility": "verified",
+      "lastPlayed": "2026-10-14T18:00:00Z",
+      "playtimeMinutes": 10,
+      "addedAt": "2026-10-14T09:00:00Z",
+      "purchasedAt": "2026-10-14T09:00:00Z",
+      "releaseDate": "2026-10-14T00:00:00Z",
+      "sizeOnDiskBytes": 2500000000
+    },
+    {
+      "appId": 3100000001,
+      "name": "Retro Racer 64",
+      "kind": "shortcut",
+      "sizeOnDiskBytes": 1,
+      "lastPlayed": "2026-10-11T20:00:00Z",
+      "playtimeMinutes": 240
+    },
+    {
+      "appId": 3100000002,
+      "name": "Retro Racer 64",
+      "kind": "shortcut",
+      "sizeOnDiskBytes": 1,
+      "playtimeMinutes": 10
+    },
+    {
+      "appId": 3100000003,
+      "name": "Pixel Bastion",
+      "kind": "shortcut",
+      "sizeOnDiskBytes": 1,
+      "lastPlayed": "2026-10-09T21:00:00Z",
+      "playtimeMinutes": 600
+    },
+    {
+      "appId": 3100000004,
+      "name": "Cloud Stream Client",
+      "kind": "shortcut",
+      "sizeOnDiskBytes": 1,
+      "playtimeMinutes": 5
+    },
+    {
+      "appId": 3100000005,
+      "name": "Aurora Drift",
+      "kind": "shortcut",
+      "sizeOnDiskBytes": 1,
+      "playtimeMinutes": 15
+    },
+    {
+      "appId": 3100000006,
+      "name": "Lantern Arcade",
+      "kind": "shortcut",
+      "installed": false
+    }
+  ],
+  "collections": [
+    {
+      "id": "favorite",
+      "name": "Favorites",
+      "appIds": [
+        1002,
+        1006,
+        1019
+      ]
+    },
+    {
+      "id": "uc-couch",
+      "name": "Couch Co-op",
+      "appIds": [
+        1004,
+        1015,
+        1021,
+        3100000001
+      ]
+    },
+    {
+      "id": "uc-backlog",
+      "name": "Backlog",
+      "appIds": [
+        1003,
+        1009,
+        1018,
+        1024
+      ]
+    },
+    {
+      "id": "uc-empty",
+      "name": "Empty Shelf",
+      "appIds": []
+    },
+    {
+      "id": "uc-with-hidden",
+      "name": "With Hidden",
+      "appIds": [
+        1008,
+        1001
+      ]
+    }
+  ],
+  "tabs": [
+    {
+      "id": "tab-weekend",
+      "name": "Weekend",
+      "appIds": [
+        1015,
+        1006,
+        1002
+      ]
+    }
+  ],
+  "friends": {
+    "playingNow": {
+      "1015": 3,
+      "1001": 1
+    },
+    "playedRecently": [
+      1002,
+      1015
+    ]
+  },
+  "launchers": {
+    "emudeck": [
+      "Retro Racer 64"
+    ],
+    "retrodeck": [],
+    "heroic": [
+      "Pixel Bastion"
+    ],
+    "lutris": [],
+    "moonlight": [
+      "Cloud Stream Client"
+    ],
+    "chiaki": []
+  },
+  "shortcutTags": {
+    "3100000001": [
+      "Nintendo 64",
+      "Racing"
+    ],
+    "3100000002": [
+      "Nintendo 64"
+    ]
+  },
+  "external": {
+    "sources": {
+      "ext.picks": [
+        1019,
+        1001,
+        4000000,
+        1003,
+        3100000002,
+        3100000001
+      ]
+    },
+    "smart": {
+      "ext_trending": [
+        1015,
+        1006,
+        1003
+      ]
+    },
+    "filters": {
+      "ext.longGames": {
+        "appIds": [
+          1002,
+          1015,
+          1006
+        ]
+      }
+    },
+    "sorts": {
+      "ext.byStudio": {
+        "order": [
+          1006,
+          1015,
+          1001
+        ]
+      }
+    }
+  }
+}

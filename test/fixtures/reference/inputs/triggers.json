@@ -1,0 +1,434 @@
+{
+  "about": "Profile triggers at the reference clock (Thursday 15:00 UTC). `context` is what each context reading says now (true, false, or null for a reading that has not arrived); a kind it does not list has no reading. The profiles are the candidates in list order.",
+  "now": "2026-10-15T15:00:00Z",
+  "cases": [
+    {
+      "id": "time-window-match",
+      "context": {},
+      "profiles": [
+        {
+          "name": "Afternoon",
+          "trigger": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "timeWindow",
+                "start": 14,
+                "end": 18
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "time-window-miss",
+      "context": {},
+      "profiles": [
+        {
+          "name": "Night",
+          "trigger": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "timeWindow",
+                "start": 22,
+                "end": 6
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "day-of-week",
+      "context": {},
+      "profiles": [
+        {
+          "name": "Thursday",
+          "trigger": {
+            "mode": "all",
+            "rules": [
+              {
+                "kind": "dayOfWeek",
+                "days": [
+                  4
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "weekend",
+      "context": {},
+      "profiles": [
+        {
+          "name": "Weekend",
+          "trigger": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "weekend",
+                "value": "weekend"
+              }
+            ]
+          }
+        },
+        {
+          "name": "Weekday",
+          "trigger": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "weekend",
+                "value": "weekday"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "time-of-day-period",
+      "context": {},
+      "profiles": [
+        {
+          "name": "Evening",
+          "trigger": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "timeOfDayPeriod",
+                "period": "evening"
+              }
+            ]
+          }
+        },
+        {
+          "name": "Afternoon",
+          "trigger": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "timeOfDayPeriod",
+                "period": "afternoon"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "season-and-holiday",
+      "context": {},
+      "profiles": [
+        {
+          "name": "Summer",
+          "trigger": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "season",
+                "season": "summer"
+              }
+            ]
+          }
+        },
+        {
+          "name": "October",
+          "trigger": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "holiday",
+                "ranges": [
+                  {
+                    "start": "10-01",
+                    "end": "10-31"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "charging-with-data",
+      "context": {
+        "charging": true
+      },
+      "profiles": [
+        {
+          "name": "Charging",
+          "trigger": {
+            "mode": "all",
+            "rules": [
+              {
+                "kind": "charging"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "not-charging",
+      "context": {
+        "charging": true
+      },
+      "profiles": [
+        {
+          "name": "On battery",
+          "trigger": {
+            "mode": "all",
+            "rules": [
+              {
+                "kind": "charging",
+                "not": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "display-without-data-all",
+      "context": {
+        "charging": true,
+        "externalDisplay": null
+      },
+      "profiles": [
+        {
+          "name": "Docked",
+          "trigger": {
+            "mode": "all",
+            "rules": [
+              {
+                "kind": "charging"
+              },
+              {
+                "kind": "externalDisplay"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "display-without-data-any",
+      "context": {
+        "charging": true,
+        "externalDisplay": null
+      },
+      "profiles": [
+        {
+          "name": "Docked",
+          "trigger": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "externalDisplay"
+              },
+              {
+                "kind": "charging"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "only-rules-without-data",
+      "context": {
+        "externalDisplay": null
+      },
+      "profiles": [
+        {
+          "name": "Docked",
+          "trigger": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "externalDisplay"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "unknown-kind",
+      "context": {},
+      "profiles": [
+        {
+          "name": "Future",
+          "trigger": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "moonPhase"
+              }
+            ]
+          }
+        },
+        {
+          "name": "Future and time",
+          "trigger": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "moonPhase"
+              },
+              {
+                "kind": "timeWindow",
+                "start": 14,
+                "end": 18
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "first-match-wins",
+      "context": {
+        "charging": true
+      },
+      "profiles": [
+        {
+          "name": "No trigger",
+          "trigger": null
+        },
+        {
+          "name": "Empty",
+          "trigger": {
+            "mode": "any",
+            "rules": []
+          }
+        },
+        {
+          "name": "First",
+          "trigger": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "charging"
+              }
+            ]
+          }
+        },
+        {
+          "name": "Second",
+          "trigger": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "timeWindow",
+                "start": 0,
+                "end": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "session-and-perf",
+      "context": {
+        "gameRunning": true,
+        "highCpu": null
+      },
+      "profiles": [
+        {
+          "name": "Busy",
+          "trigger": {
+            "mode": "all",
+            "rules": [
+              {
+                "kind": "gameRunning"
+              },
+              {
+                "kind": "highCpu"
+              }
+            ]
+          }
+        },
+        {
+          "name": "Playing",
+          "trigger": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "gameRunning"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "peripheral-before-reading",
+      "context": {},
+      "profiles": [
+        {
+          "name": "Pad",
+          "trigger": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "controllerConnected"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "clock-boundaries",
+      "context": {},
+      "profiles": [
+        {
+          "name": "Evening",
+          "trigger": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "timeWindow",
+                "start": 18,
+                "end": 23
+              }
+            ]
+          }
+        },
+        {
+          "name": "Thursday",
+          "trigger": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "dayOfWeek",
+                "days": [
+                  4
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "Charging",
+          "trigger": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "charging"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

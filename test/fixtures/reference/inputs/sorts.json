@@ -1,0 +1,492 @@
+{
+  "about": "Sort keys applied to the invented library's ids (all of them, in library order, unless a case lists its own), and manual orders.",
+  "cases": [
+    {
+      "id": "alphabetical",
+      "sort": "alphabetical"
+    },
+    {
+      "id": "alphabetical-reversed",
+      "sort": "alphabetical",
+      "reverse": true
+    },
+    {
+      "id": "recent",
+      "sort": "recent"
+    },
+    {
+      "id": "recent-reversed",
+      "sort": "recent",
+      "reverse": true
+    },
+    {
+      "id": "playtime",
+      "sort": "playtime"
+    },
+    {
+      "id": "playtime-reversed",
+      "sort": "playtime",
+      "reverse": true
+    },
+    {
+      "id": "release_date",
+      "sort": "release_date"
+    },
+    {
+      "id": "release_date-reversed",
+      "sort": "release_date",
+      "reverse": true
+    },
+    {
+      "id": "size_on_disk",
+      "sort": "size_on_disk"
+    },
+    {
+      "id": "size_on_disk-reversed",
+      "sort": "size_on_disk",
+      "reverse": true
+    },
+    {
+      "id": "metacritic",
+      "sort": "metacritic"
+    },
+    {
+      "id": "metacritic-reversed",
+      "sort": "metacritic",
+      "reverse": true
+    },
+    {
+      "id": "review_score",
+      "sort": "review_score"
+    },
+    {
+      "id": "review_score-reversed",
+      "sort": "review_score",
+      "reverse": true
+    },
+    {
+      "id": "added",
+      "sort": "added"
+    },
+    {
+      "id": "added-reversed",
+      "sort": "added",
+      "reverse": true
+    },
+    {
+      "id": "app_status",
+      "sort": "app_status"
+    },
+    {
+      "id": "app_status-reversed",
+      "sort": "app_status",
+      "reverse": true
+    },
+    {
+      "id": "deck_compat",
+      "sort": "deck_compat"
+    },
+    {
+      "id": "deck_compat-reversed",
+      "sort": "deck_compat",
+      "reverse": true
+    },
+    {
+      "id": "controller_support",
+      "sort": "controller_support"
+    },
+    {
+      "id": "controller_support-reversed",
+      "sort": "controller_support",
+      "reverse": true
+    },
+    {
+      "id": "price_low",
+      "sort": "price_low"
+    },
+    {
+      "id": "price_low-reversed",
+      "sort": "price_low",
+      "reverse": true
+    },
+    {
+      "id": "discount_high",
+      "sort": "discount_high"
+    },
+    {
+      "id": "discount_high-reversed",
+      "sort": "discount_high",
+      "reverse": true
+    },
+    {
+      "id": "original_price_high",
+      "sort": "original_price_high"
+    },
+    {
+      "id": "original_price_high-reversed",
+      "sort": "original_price_high",
+      "reverse": true
+    },
+    {
+      "id": "most_launched",
+      "sort": "most_launched"
+    },
+    {
+      "id": "most_launched-reversed",
+      "sort": "most_launched",
+      "reverse": true
+    },
+    {
+      "id": "least_launched",
+      "sort": "least_launched"
+    },
+    {
+      "id": "least_launched-reversed",
+      "sort": "least_launched",
+      "reverse": true
+    },
+    {
+      "id": "longest_session",
+      "sort": "longest_session"
+    },
+    {
+      "id": "longest_session-reversed",
+      "sort": "longest_session",
+      "reverse": true
+    },
+    {
+      "id": "shortest_session",
+      "sort": "shortest_session"
+    },
+    {
+      "id": "shortest_session-reversed",
+      "sort": "shortest_session",
+      "reverse": true
+    },
+    {
+      "id": "most_ignored",
+      "sort": "most_ignored"
+    },
+    {
+      "id": "most_ignored-reversed",
+      "sort": "most_ignored",
+      "reverse": true
+    },
+    {
+      "id": "rediscovered_recently",
+      "sort": "rediscovered_recently"
+    },
+    {
+      "id": "rediscovered_recently-reversed",
+      "sort": "rediscovered_recently",
+      "reverse": true
+    },
+    {
+      "id": "completion_percent",
+      "sort": "completion_percent"
+    },
+    {
+      "id": "completion_percent-reversed",
+      "sort": "completion_percent",
+      "reverse": true
+    },
+    {
+      "id": "closest_to_completion",
+      "sort": "closest_to_completion"
+    },
+    {
+      "id": "closest_to_completion-reversed",
+      "sort": "closest_to_completion",
+      "reverse": true
+    },
+    {
+      "id": "rarest_achievements",
+      "sort": "rarest_achievements"
+    },
+    {
+      "id": "rarest_achievements-reversed",
+      "sort": "rarest_achievements",
+      "reverse": true
+    },
+    {
+      "id": "newest_installed",
+      "sort": "newest_installed"
+    },
+    {
+      "id": "newest_installed-reversed",
+      "sort": "newest_installed",
+      "reverse": true
+    },
+    {
+      "id": "oldest_installed",
+      "sort": "oldest_installed"
+    },
+    {
+      "id": "oldest_installed-reversed",
+      "sort": "oldest_installed",
+      "reverse": true
+    },
+    {
+      "id": "oldest_unplayed",
+      "sort": "oldest_unplayed"
+    },
+    {
+      "id": "oldest_unplayed-reversed",
+      "sort": "oldest_unplayed",
+      "reverse": true
+    },
+    {
+      "id": "newest_purchased",
+      "sort": "newest_purchased"
+    },
+    {
+      "id": "newest_purchased-reversed",
+      "sort": "newest_purchased",
+      "reverse": true
+    },
+    {
+      "id": "largest_install",
+      "sort": "largest_install"
+    },
+    {
+      "id": "largest_install-reversed",
+      "sort": "largest_install",
+      "reverse": true
+    },
+    {
+      "id": "smallest_install",
+      "sort": "smallest_install"
+    },
+    {
+      "id": "smallest_install-reversed",
+      "sort": "smallest_install",
+      "reverse": true
+    },
+    {
+      "id": "ssd_priority",
+      "sort": "ssd_priority"
+    },
+    {
+      "id": "ssd_priority-reversed",
+      "sort": "ssd_priority",
+      "reverse": true
+    },
+    {
+      "id": "sd_priority",
+      "sort": "sd_priority"
+    },
+    {
+      "id": "sd_priority-reversed",
+      "sort": "sd_priority",
+      "reverse": true
+    },
+    {
+      "id": "friends_playing_now",
+      "sort": "friends_playing_now"
+    },
+    {
+      "id": "friends_playing_now-reversed",
+      "sort": "friends_playing_now",
+      "reverse": true
+    },
+    {
+      "id": "most_friends_owning",
+      "sort": "most_friends_owning"
+    },
+    {
+      "id": "most_friends_owning-reversed",
+      "sort": "most_friends_owning",
+      "reverse": true
+    },
+    {
+      "id": "trending_among_friends",
+      "sort": "trending_among_friends"
+    },
+    {
+      "id": "trending_among_friends-reversed",
+      "sort": "trending_among_friends",
+      "reverse": true
+    },
+    {
+      "id": "owned_games",
+      "sort": "owned_games"
+    },
+    {
+      "id": "owned_games-reversed",
+      "sort": "owned_games",
+      "reverse": true
+    },
+    {
+      "id": "family_shared_games",
+      "sort": "family_shared_games"
+    },
+    {
+      "id": "family_shared_games-reversed",
+      "sort": "family_shared_games",
+      "reverse": true
+    },
+    {
+      "id": "weighted_random",
+      "sort": "weighted_random"
+    },
+    {
+      "id": "weighted_random-reversed",
+      "sort": "weighted_random",
+      "reverse": true
+    },
+    {
+      "id": "smart_random",
+      "sort": "smart_random"
+    },
+    {
+      "id": "smart_random-reversed",
+      "sort": "smart_random",
+      "reverse": true
+    },
+    {
+      "id": "seeded_random",
+      "sort": "seeded_random"
+    },
+    {
+      "id": "seeded_random-reversed",
+      "sort": "seeded_random",
+      "reverse": true
+    },
+    {
+      "id": "rotating_daily_random",
+      "sort": "rotating_daily_random"
+    },
+    {
+      "id": "rotating_daily_random-reversed",
+      "sort": "rotating_daily_random",
+      "reverse": true
+    },
+    {
+      "id": "avoid_recently_shown",
+      "sort": "avoid_recently_shown"
+    },
+    {
+      "id": "avoid_recently_shown-reversed",
+      "sort": "avoid_recently_shown",
+      "reverse": true
+    },
+    {
+      "id": "ext.byStudio",
+      "sort": "ext.byStudio"
+    },
+    {
+      "id": "ext.byStudio-reversed",
+      "sort": "ext.byStudio",
+      "reverse": true
+    },
+    {
+      "id": "no_such_sort",
+      "sort": "no_such_sort"
+    },
+    {
+      "id": "no_such_sort-reversed",
+      "sort": "no_such_sort",
+      "reverse": true
+    },
+    {
+      "id": "random",
+      "sort": "random",
+      "shelfId": "s-random"
+    },
+    {
+      "id": "random-reverse-ignored",
+      "sort": "random",
+      "reverse": true,
+      "shelfId": "s-random-2"
+    },
+    {
+      "id": "manual-key-alone",
+      "sort": "manual"
+    },
+    {
+      "id": "chain-deck-then-alphabetical",
+      "sort": [
+        "deck_compat",
+        "alphabetical"
+      ]
+    },
+    {
+      "id": "chain-recent-reversed-then-playtime",
+      "sort": [
+        "recent",
+        "playtime"
+      ],
+      "reverse": [
+        true,
+        false
+      ]
+    },
+    {
+      "id": "chain-one-key-array",
+      "sort": [
+        "playtime"
+      ],
+      "reverse": [
+        false
+      ]
+    },
+    {
+      "id": "chain-empty",
+      "sort": []
+    },
+    {
+      "id": "subset-in-given-order",
+      "sort": "playtime",
+      "ids": [
+        1017,
+        3100000001,
+        1002,
+        4000000
+      ]
+    }
+  ],
+  "manual": [
+    {
+      "id": "manual-order",
+      "ids": [
+        1001,
+        1002,
+        1003,
+        1004,
+        1005
+      ],
+      "manualOrder": [
+        1004,
+        1001,
+        9999
+      ]
+    },
+    {
+      "id": "manual-order-hidden",
+      "ids": [
+        1001,
+        1002,
+        1003,
+        1004,
+        1005
+      ],
+      "manualOrder": [
+        1004,
+        1001,
+        9999
+      ],
+      "hiddenAppIds": [
+        1001,
+        1003
+      ]
+    },
+    {
+      "id": "manual-order-empty",
+      "ids": [
+        1003,
+        1001
+      ],
+      "manualOrder": []
+    }
+  ]
+}

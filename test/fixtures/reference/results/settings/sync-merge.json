@@ -1,0 +1,186 @@
+[
+  {
+    "id": "newer-remote",
+    "merged": {
+      "schemaVersion": 2,
+      "enabled": true,
+      "smartShelves": [],
+      "savedFilters": [],
+      "savedSmartFilters": [],
+      "profiles": [],
+      "preferencesUpdatedAt": 2000,
+      "globalLogoSize": 160,
+      "cloudSyncEnabled": true,
+      "activeProfileName": "Local",
+      "devModeEnabled": true,
+      "syncTombstones": {
+        "s-deleted-here": 900,
+        "s-local-only": 1000
+      },
+      "shelves": [
+        {
+          "id": "s-both",
+          "title": "Remote edit",
+          "enabled": true,
+          "hidden": false,
+          "limit": 10,
+          "source": {
+            "type": "tab",
+            "tab": "all"
+          },
+          "updatedAt": 700
+        },
+        {
+          "id": "s-remote-only",
+          "title": "Theirs",
+          "enabled": true,
+          "hidden": false,
+          "limit": 10,
+          "source": {
+            "type": "tab",
+            "tab": "all"
+          },
+          "updatedAt": 400
+        }
+      ]
+    }
+  },
+  {
+    "id": "keep-local-scalars",
+    "merged": {
+      "schemaVersion": 2,
+      "enabled": true,
+      "smartShelves": [],
+      "savedFilters": [],
+      "savedSmartFilters": [],
+      "profiles": [],
+      "preferencesUpdatedAt": 1000,
+      "globalLogoSize": 100,
+      "cloudSyncEnabled": true,
+      "activeProfileName": "Local",
+      "devModeEnabled": true,
+      "syncTombstones": {
+        "s-deleted-here": 900,
+        "s-local-only": 1000
+      },
+      "shelves": [
+        {
+          "id": "s-both",
+          "title": "Remote edit",
+          "enabled": true,
+          "hidden": false,
+          "limit": 10,
+          "source": {
+            "type": "tab",
+            "tab": "all"
+          },
+          "updatedAt": 700
+        },
+        {
+          "id": "s-remote-only",
+          "title": "Theirs",
+          "enabled": true,
+          "hidden": false,
+          "limit": 10,
+          "source": {
+            "type": "tab",
+            "tab": "all"
+          },
+          "updatedAt": 400
+        }
+      ]
+    }
+  },
+  {
+    "id": "newer-local",
+    "merged": {
+      "schemaVersion": 2,
+      "enabled": true,
+      "smartShelves": [],
+      "savedFilters": [],
+      "savedSmartFilters": [],
+      "profiles": [],
+      "preferencesUpdatedAt": 3000,
+      "globalLogoSize": 100,
+      "cloudSyncEnabled": true,
+      "activeProfileName": "Local",
+      "devModeEnabled": true,
+      "syncTombstones": {
+        "s-deleted-here": 900,
+        "s-local-only": 1000
+      },
+      "shelves": [
+        {
+          "id": "s-both",
+          "title": "Remote edit",
+          "enabled": true,
+          "hidden": false,
+          "limit": 10,
+          "source": {
+            "type": "tab",
+            "tab": "all"
+          },
+          "updatedAt": 700
+        },
+        {
+          "id": "s-remote-only",
+          "title": "Theirs",
+          "enabled": true,
+          "hidden": false,
+          "limit": 10,
+          "source": {
+            "type": "tab",
+            "tab": "all"
+          },
+          "updatedAt": 400
+        }
+      ]
+    }
+  },
+  {
+    "id": "schema-versions",
+    "merged": {
+      "schemaVersion": 2,
+      "enabled": true,
+      "smartShelves": [],
+      "savedFilters": [],
+      "savedSmartFilters": [],
+      "profiles": [],
+      "preferencesUpdatedAt": 9,
+      "globalLogoSize": 100,
+      "cloudSyncEnabled": true,
+      "activeProfileName": "Local",
+      "devModeEnabled": true,
+      "syncTombstones": {
+        "s-deleted-here": 900,
+        "s-local-only": 1000
+      },
+      "shelves": [
+        {
+          "id": "s-both",
+          "title": "Remote edit",
+          "enabled": true,
+          "hidden": false,
+          "limit": 10,
+          "source": {
+            "type": "tab",
+            "tab": "all"
+          },
+          "updatedAt": 700
+        },
+        {
+          "id": "s-remote-only",
+          "title": "Theirs",
+          "enabled": true,
+          "hidden": false,
+          "limit": 10,
+          "source": {
+            "type": "tab",
+            "tab": "all"
+          },
+          "updatedAt": 400
+        }
+      ]
+    }
+  }
+]

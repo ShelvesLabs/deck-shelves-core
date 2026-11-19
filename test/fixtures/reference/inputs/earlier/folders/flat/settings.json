@@ -1,0 +1,21 @@
+{
+  "enabled": true,
+  "shelves": [
+    {
+      "id": "s-flat",
+      "title": "Flat record",
+      "enabled": 1,
+      "source": {
+        "type": "tab",
+        "tab": "recent"
+      }
+    }
+  ],
+  "smartShelves": [
+    {
+      "id": "m-flat",
+      "title": "Quick",
+      "mode": "quick_play"
+    }
+  ]
+}

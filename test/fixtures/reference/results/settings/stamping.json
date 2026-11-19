@@ -1,0 +1,232 @@
+[
+  {
+    "id": "lists-changed",
+    "stamped": {
+      "globalLogoSize": 100,
+      "preferencesUpdatedAt": 400,
+      "shelves": [
+        {
+          "id": "s-edit",
+          "title": "B",
+          "enabled": true,
+          "hidden": false,
+          "limit": 10,
+          "source": {
+            "type": "tab",
+            "tab": "all"
+          },
+          "updatedAt": 1792076400000
+        },
+        {
+          "id": "s-keep",
+          "title": "Keep",
+          "enabled": true,
+          "hidden": false,
+          "limit": 10,
+          "source": {
+            "type": "tab",
+            "tab": "all"
+          },
+          "updatedAt": 200
+        },
+        {
+          "id": "s-new",
+          "title": "New",
+          "enabled": true,
+          "hidden": false,
+          "limit": 10,
+          "source": {
+            "type": "tab",
+            "tab": "all"
+          },
+          "updatedAt": 1792076400000
+        },
+        {
+          "id": "s-recreated",
+          "title": "Back",
+          "enabled": true,
+          "hidden": false,
+          "limit": 10,
+          "source": {
+            "type": "tab",
+            "tab": "all"
+          },
+          "updatedAt": 1792076400000
+        }
+      ],
+      "smartShelves": [],
+      "savedFilters": [],
+      "savedSmartFilters": [],
+      "profiles": [],
+      "syncTombstones": {
+        "s-removed": 1792076400000
+      }
+    }
+  },
+  {
+    "id": "scalar-changed",
+    "stamped": {
+      "globalLogoSize": 120,
+      "preferencesUpdatedAt": 1792076400000,
+      "shelves": [
+        {
+          "id": "s-edit",
+          "title": "A",
+          "enabled": true,
+          "hidden": false,
+          "limit": 10,
+          "source": {
+            "type": "tab",
+            "tab": "all"
+          },
+          "updatedAt": 100
+        },
+        {
+          "id": "s-keep",
+          "title": "Keep",
+          "enabled": true,
+          "hidden": false,
+          "limit": 10,
+          "source": {
+            "type": "tab",
+            "tab": "all"
+          },
+          "updatedAt": 200
+        },
+        {
+          "id": "s-removed",
+          "title": "Gone",
+          "enabled": true,
+          "hidden": false,
+          "limit": 10,
+          "source": {
+            "type": "tab",
+            "tab": "all"
+          },
+          "updatedAt": 300
+        }
+      ],
+      "smartShelves": [],
+      "savedFilters": [],
+      "savedSmartFilters": [],
+      "profiles": [],
+      "syncTombstones": {
+        "s-recreated": 1791990000000
+      }
+    }
+  },
+  {
+    "id": "nothing-changed",
+    "stamped": {
+      "globalLogoSize": 100,
+      "preferencesUpdatedAt": 400,
+      "shelves": [
+        {
+          "id": "s-edit",
+          "title": "A",
+          "enabled": true,
+          "hidden": false,
+          "limit": 10,
+          "source": {
+            "type": "tab",
+            "tab": "all"
+          },
+          "updatedAt": 100
+        },
+        {
+          "id": "s-keep",
+          "title": "Keep",
+          "enabled": true,
+          "hidden": false,
+          "limit": 10,
+          "source": {
+            "type": "tab",
+            "tab": "all"
+          },
+          "updatedAt": 200
+        },
+        {
+          "id": "s-removed",
+          "title": "Gone",
+          "enabled": true,
+          "hidden": false,
+          "limit": 10,
+          "source": {
+            "type": "tab",
+            "tab": "all"
+          },
+          "updatedAt": 300
+        }
+      ],
+      "smartShelves": [],
+      "savedFilters": [],
+      "savedSmartFilters": [],
+      "profiles": [],
+      "syncTombstones": {
+        "s-recreated": 1791990000000
+      }
+    }
+  },
+  {
+    "id": "no-previous",
+    "stamped": {
+      "globalLogoSize": 100,
+      "preferencesUpdatedAt": 1792076400000,
+      "shelves": [
+        {
+          "id": "s-edit",
+          "title": "B",
+          "enabled": true,
+          "hidden": false,
+          "limit": 10,
+          "source": {
+            "type": "tab",
+            "tab": "all"
+          },
+          "updatedAt": 1792076400000
+        },
+        {
+          "id": "s-keep",
+          "title": "Keep",
+          "enabled": true,
+          "hidden": false,
+          "limit": 10,
+          "source": {
+            "type": "tab",
+            "tab": "all"
+          },
+          "updatedAt": 1792076400000
+        },
+        {
+          "id": "s-new",
+          "title": "New",
+          "enabled": true,
+          "hidden": false,
+          "limit": 10,
+          "source": {
+            "type": "tab",
+            "tab": "all"
+          },
+          "updatedAt": 1792076400000
+        },
+        {
+          "id": "s-recreated",
+          "title": "Back",
+          "enabled": true,
+          "hidden": false,
+          "limit": 10,
+          "source": {
+            "type": "tab",
+            "tab": "all"
+          },
+          "updatedAt": 1792076400000
+        }
+      ],
+      "smartShelves": [],
+      "savedFilters": [],
+      "savedSmartFilters": [],
+      "profiles": [],
+      "syncTombstones": {}
+    }
+  }
+]

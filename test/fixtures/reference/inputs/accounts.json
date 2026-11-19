@@ -1,0 +1,550 @@
+{
+  "about": "Settings per account: documents and account keys (16 hex characters, invented) for the release's decisions and moves between the top level and the buckets. Salts and account ids are invented too.",
+  "decisions": [
+    {
+      "id": "owner-is-this-key",
+      "document": {
+        "schemaVersion": 2,
+        "enabled": true,
+        "globalLogoSize": 120,
+        "shelves": [
+          {
+            "id": "s-b",
+            "title": "B's shelf",
+            "source": {
+              "type": "tab",
+              "tab": "favorites"
+            }
+          }
+        ],
+        "smartShelves": [],
+        "savedFilters": [],
+        "savedSmartFilters": [],
+        "profiles": [],
+        "activeProfileName": null,
+        "allShelvesOrder": [
+          "s-b"
+        ],
+        "accountSettings": {
+          "owner": "bbbbbbbbbbbbbbbb",
+          "buckets": {}
+        }
+      },
+      "key": "bbbbbbbbbbbbbbbb",
+      "previous": "aaaaaaaaaaaaaaaa"
+    },
+    {
+      "id": "no-owner-last-key-is-this",
+      "document": {
+        "schemaVersion": 2,
+        "enabled": true,
+        "globalLogoSize": 120,
+        "shelves": [
+          {
+            "id": "s-b",
+            "title": "B's shelf",
+            "source": {
+              "type": "tab",
+              "tab": "favorites"
+            }
+          }
+        ],
+        "smartShelves": [],
+        "savedFilters": [],
+        "savedSmartFilters": [],
+        "profiles": [],
+        "activeProfileName": null,
+        "allShelvesOrder": [
+          "s-b"
+        ]
+      },
+      "key": "bbbbbbbbbbbbbbbb",
+      "previous": "bbbbbbbbbbbbbbbb"
+    },
+    {
+      "id": "no-owner-last-key-other",
+      "document": {
+        "schemaVersion": 2,
+        "enabled": true,
+        "globalLogoSize": 120,
+        "shelves": [
+          {
+            "id": "s-a",
+            "title": "A's shelf",
+            "source": {
+              "type": "tab",
+              "tab": "installed"
+            }
+          }
+        ],
+        "smartShelves": [],
+        "savedFilters": [],
+        "savedSmartFilters": [],
+        "profiles": [],
+        "activeProfileName": null,
+        "allShelvesOrder": [
+          "s-a"
+        ]
+      },
+      "key": "bbbbbbbbbbbbbbbb",
+      "previous": "aaaaaaaaaaaaaaaa"
+    },
+    {
+      "id": "no-owner-no-last-key",
+      "document": {
+        "schemaVersion": 2,
+        "enabled": true,
+        "globalLogoSize": 120,
+        "shelves": [
+          {
+            "id": "s-a",
+            "title": "A's shelf",
+            "source": {
+              "type": "tab",
+              "tab": "installed"
+            }
+          }
+        ],
+        "smartShelves": [],
+        "savedFilters": [],
+        "savedSmartFilters": [],
+        "profiles": [],
+        "activeProfileName": null,
+        "allShelvesOrder": [
+          "s-a"
+        ]
+      },
+      "key": "bbbbbbbbbbbbbbbb"
+    },
+    {
+      "id": "other-owner-with-bucket",
+      "document": {
+        "schemaVersion": 2,
+        "enabled": true,
+        "globalLogoSize": 120,
+        "shelves": [
+          {
+            "id": "s-a",
+            "title": "A's shelf",
+            "source": {
+              "type": "tab",
+              "tab": "installed"
+            }
+          }
+        ],
+        "smartShelves": [],
+        "savedFilters": [],
+        "savedSmartFilters": [],
+        "profiles": [],
+        "activeProfileName": null,
+        "allShelvesOrder": [
+          "s-a"
+        ],
+        "accountSettings": {
+          "owner": "aaaaaaaaaaaaaaaa",
+          "buckets": {
+            "bbbbbbbbbbbbbbbb": {
+              "shelves": [
+                {
+                  "id": "s-b",
+                  "title": "B's shelf",
+                  "source": {
+                    "type": "tab",
+                    "tab": "favorites"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "key": "bbbbbbbbbbbbbbbb",
+      "previous": "aaaaaaaaaaaaaaaa"
+    },
+    {
+      "id": "other-owner-without-bucket",
+      "document": {
+        "schemaVersion": 2,
+        "enabled": true,
+        "globalLogoSize": 120,
+        "shelves": [
+          {
+            "id": "s-a",
+            "title": "A's shelf",
+            "source": {
+              "type": "tab",
+              "tab": "installed"
+            }
+          }
+        ],
+        "smartShelves": [],
+        "savedFilters": [],
+        "savedSmartFilters": [],
+        "profiles": [],
+        "activeProfileName": null,
+        "allShelvesOrder": [
+          "s-a"
+        ],
+        "accountSettings": {
+          "owner": "aaaaaaaaaaaaaaaa",
+          "buckets": {}
+        }
+      },
+      "key": "bbbbbbbbbbbbbbbb",
+      "previous": "aaaaaaaaaaaaaaaa"
+    },
+    {
+      "id": "shared-mode",
+      "document": {
+        "schemaVersion": 2,
+        "enabled": true,
+        "globalLogoSize": 120,
+        "shelves": [
+          {
+            "id": "s-a",
+            "title": "A's shelf",
+            "source": {
+              "type": "tab",
+              "tab": "installed"
+            }
+          }
+        ],
+        "smartShelves": [],
+        "savedFilters": [],
+        "savedSmartFilters": [],
+        "profiles": [],
+        "activeProfileName": null,
+        "allShelvesOrder": [
+          "s-a"
+        ],
+        "accountSettings": {
+          "owner": "aaaaaaaaaaaaaaaa",
+          "buckets": {},
+          "mode": "shared"
+        }
+      },
+      "key": "bbbbbbbbbbbbbbbb",
+      "previous": "aaaaaaaaaaaaaaaa"
+    }
+  ],
+  "moves": [
+    {
+      "id": "assign",
+      "op": "assignOwner",
+      "document": {
+        "schemaVersion": 2,
+        "enabled": true,
+        "globalLogoSize": 120,
+        "shelves": [
+          {
+            "id": "s-b",
+            "title": "B's shelf",
+            "source": {
+              "type": "tab",
+              "tab": "favorites"
+            }
+          }
+        ],
+        "smartShelves": [],
+        "savedFilters": [],
+        "savedSmartFilters": [],
+        "profiles": [],
+        "activeProfileName": null,
+        "allShelvesOrder": [
+          "s-b"
+        ]
+      },
+      "key": "bbbbbbbbbbbbbbbb"
+    },
+    {
+      "id": "restore",
+      "op": "restoreAccount",
+      "document": {
+        "schemaVersion": 2,
+        "enabled": true,
+        "globalLogoSize": 120,
+        "shelves": [
+          {
+            "id": "s-a",
+            "title": "A's shelf",
+            "source": {
+              "type": "tab",
+              "tab": "installed"
+            }
+          }
+        ],
+        "smartShelves": [],
+        "savedFilters": [],
+        "savedSmartFilters": [],
+        "profiles": [],
+        "activeProfileName": null,
+        "allShelvesOrder": [
+          "s-a"
+        ],
+        "accountSettings": {
+          "owner": "aaaaaaaaaaaaaaaa",
+          "buckets": {
+            "bbbbbbbbbbbbbbbb": {
+              "shelves": [
+                {
+                  "id": "s-b",
+                  "title": "B's shelf",
+                  "source": {
+                    "type": "tab",
+                    "tab": "favorites"
+                  }
+                }
+              ],
+              "allShelvesOrder": [
+                "s-b"
+              ]
+            }
+          }
+        }
+      },
+      "key": "bbbbbbbbbbbbbbbb"
+    },
+    {
+      "id": "keep-earlier-settings",
+      "op": "chooseForAccount",
+      "choice": "keep",
+      "document": {
+        "schemaVersion": 2,
+        "enabled": true,
+        "globalLogoSize": 120,
+        "shelves": [
+          {
+            "id": "s-a",
+            "title": "A's shelf",
+            "source": {
+              "type": "tab",
+              "tab": "installed"
+            }
+          }
+        ],
+        "smartShelves": [],
+        "savedFilters": [],
+        "savedSmartFilters": [],
+        "profiles": [],
+        "activeProfileName": null,
+        "allShelvesOrder": [
+          "s-a"
+        ]
+      },
+      "key": "bbbbbbbbbbbbbbbb"
+    },
+    {
+      "id": "fresh-without-owner",
+      "op": "chooseForAccount",
+      "choice": "fresh",
+      "document": {
+        "schemaVersion": 2,
+        "enabled": true,
+        "globalLogoSize": 120,
+        "shelves": [
+          {
+            "id": "s-a",
+            "title": "A's shelf",
+            "source": {
+              "type": "tab",
+              "tab": "installed"
+            }
+          }
+        ],
+        "smartShelves": [],
+        "savedFilters": [],
+        "savedSmartFilters": [],
+        "profiles": [],
+        "activeProfileName": null,
+        "allShelvesOrder": [
+          "s-a"
+        ]
+      },
+      "key": "bbbbbbbbbbbbbbbb"
+    },
+    {
+      "id": "keep-for-new-account",
+      "op": "chooseForAccount",
+      "choice": "keep",
+      "document": {
+        "schemaVersion": 2,
+        "enabled": true,
+        "globalLogoSize": 120,
+        "shelves": [
+          {
+            "id": "s-a",
+            "title": "A's shelf",
+            "source": {
+              "type": "tab",
+              "tab": "installed"
+            }
+          }
+        ],
+        "smartShelves": [],
+        "savedFilters": [],
+        "savedSmartFilters": [],
+        "profiles": [],
+        "activeProfileName": null,
+        "allShelvesOrder": [
+          "s-a"
+        ],
+        "accountSettings": {
+          "owner": "aaaaaaaaaaaaaaaa",
+          "buckets": {}
+        }
+      },
+      "key": "bbbbbbbbbbbbbbbb"
+    },
+    {
+      "id": "fresh-for-new-account",
+      "op": "chooseForAccount",
+      "choice": "fresh",
+      "document": {
+        "schemaVersion": 2,
+        "enabled": true,
+        "globalLogoSize": 120,
+        "shelves": [
+          {
+            "id": "s-a",
+            "title": "A's shelf",
+            "source": {
+              "type": "tab",
+              "tab": "installed"
+            }
+          }
+        ],
+        "smartShelves": [],
+        "savedFilters": [],
+        "savedSmartFilters": [],
+        "profiles": [],
+        "activeProfileName": null,
+        "allShelvesOrder": [
+          "s-a"
+        ],
+        "accountSettings": {
+          "owner": "aaaaaaaaaaaaaaaa",
+          "buckets": {}
+        }
+      },
+      "key": "bbbbbbbbbbbbbbbb"
+    },
+    {
+      "id": "shared-on",
+      "op": "setPerAccount",
+      "perAccount": false,
+      "document": {
+        "schemaVersion": 2,
+        "enabled": true,
+        "globalLogoSize": 120,
+        "shelves": [
+          {
+            "id": "s-a",
+            "title": "A's shelf",
+            "source": {
+              "type": "tab",
+              "tab": "installed"
+            }
+          }
+        ],
+        "smartShelves": [],
+        "savedFilters": [],
+        "savedSmartFilters": [],
+        "profiles": [],
+        "activeProfileName": null,
+        "allShelvesOrder": [
+          "s-a"
+        ],
+        "accountSettings": {
+          "owner": "aaaaaaaaaaaaaaaa",
+          "buckets": {}
+        }
+      },
+      "key": "aaaaaaaaaaaaaaaa"
+    },
+    {
+      "id": "shared-off",
+      "op": "setPerAccount",
+      "perAccount": true,
+      "document": {
+        "schemaVersion": 2,
+        "enabled": true,
+        "globalLogoSize": 120,
+        "shelves": [
+          {
+            "id": "s-a",
+            "title": "A's shelf",
+            "source": {
+              "type": "tab",
+              "tab": "installed"
+            }
+          }
+        ],
+        "smartShelves": [],
+        "savedFilters": [],
+        "savedSmartFilters": [],
+        "profiles": [],
+        "activeProfileName": null,
+        "allShelvesOrder": [
+          "s-a"
+        ],
+        "accountSettings": {
+          "buckets": {},
+          "mode": "shared"
+        }
+      },
+      "key": "aaaaaaaaaaaaaaaa"
+    },
+    {
+      "id": "count-others",
+      "op": "otherAccountCount",
+      "document": {
+        "schemaVersion": 2,
+        "enabled": true,
+        "globalLogoSize": 120,
+        "shelves": [
+          {
+            "id": "s-a",
+            "title": "A's shelf",
+            "source": {
+              "type": "tab",
+              "tab": "installed"
+            }
+          }
+        ],
+        "smartShelves": [],
+        "savedFilters": [],
+        "savedSmartFilters": [],
+        "profiles": [],
+        "activeProfileName": null,
+        "allShelvesOrder": [
+          "s-a"
+        ],
+        "accountSettings": {
+          "owner": "aaaaaaaaaaaaaaaa",
+          "buckets": {
+            "bbbbbbbbbbbbbbbb": {},
+            "cccccccccccccccc": {},
+            "legacy": {}
+          }
+        }
+      }
+    }
+  ],
+  "keys": [
+    {
+      "id": "key-1",
+      "salt": "0123456789abcdef0123456789abcdef",
+      "accountId": "invented-account-1"
+    },
+    {
+      "id": "key-2",
+      "salt": "0123456789abcdef0123456789abcdef",
+      "accountId": "invented-account-2"
+    },
+    {
+      "id": "key-other-salt",
+      "salt": "fedcba9876543210fedcba9876543210",
+      "accountId": "invented-account-1"
+    }
+  ]
+}

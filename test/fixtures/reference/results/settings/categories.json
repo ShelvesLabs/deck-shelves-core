@@ -1,0 +1,127 @@
+[
+  {
+    "id": "pick-shelves-profiles",
+    "result": {
+      "shelves": [
+        {
+          "id": "s-1",
+          "title": "One",
+          "enabled": true,
+          "hidden": false,
+          "limit": 10,
+          "source": {
+            "type": "tab",
+            "tab": "all"
+          }
+        }
+      ],
+      "allShelvesOrder": [
+        "s-1"
+      ],
+      "profiles": [
+        {
+          "id": "prof_a",
+          "name": "A",
+          "createdAt": "2026-09-01T00:00:00.000Z",
+          "snapshot": {}
+        }
+      ],
+      "activeProfileName": "A"
+    }
+  },
+  {
+    "id": "merge-visual",
+    "result": {
+      "schemaVersion": 2,
+      "enabled": true,
+      "shelves": [
+        {
+          "id": "s-1",
+          "title": "One",
+          "enabled": true,
+          "hidden": false,
+          "limit": 10,
+          "source": {
+            "type": "tab",
+            "tab": "all"
+          }
+        }
+      ],
+      "allShelvesOrder": [
+        "s-1"
+      ],
+      "profiles": [
+        {
+          "id": "prof_a",
+          "name": "A",
+          "createdAt": "2026-09-01T00:00:00.000Z",
+          "snapshot": {}
+        }
+      ],
+      "activeProfileName": "A",
+      "globalLogoSize": 90,
+      "screensaverShelvesEnabled": true,
+      "screensaverDwellSeconds": 20,
+      "accountSettings": {
+        "owner": "a1b2c3d4e5f60718",
+        "buckets": {}
+      }
+    }
+  },
+  {
+    "id": "reset-shelves-screensaver",
+    "result": {
+      "schemaVersion": 2,
+      "enabled": true,
+      "shelves": [],
+      "allShelvesOrder": [],
+      "profiles": [
+        {
+          "id": "prof_a",
+          "name": "A",
+          "createdAt": "2026-09-01T00:00:00.000Z",
+          "snapshot": {}
+        }
+      ],
+      "activeProfileName": "A",
+      "globalLogoSize": 140,
+      "screensaverShelvesEnabled": false,
+      "screensaverDwellSeconds": 8,
+      "accountSettings": {
+        "owner": "a1b2c3d4e5f60718",
+        "buckets": {}
+      },
+      "screensaverShelvesIncludeScreenshots": false,
+      "screensaverOnlineScreenshotsEnabled": false,
+      "screensaverIdleBackupAcSec": null,
+      "screensaverIdleBackupBatterySec": null,
+      "screensaverStartAfterSeconds": 60,
+      "screensaverLogoEnabled": true,
+      "screensaverLogoSize": 100,
+      "screensaverLogoPosition": "left",
+      "screensaverLogoAtTop": false,
+      "screensaverLogoOffset": 8,
+      "screensaverLogoOnScreenshots": true,
+      "screensaverShelfBatchSize": 5,
+      "screensaverDescriptionEnabled": false,
+      "screensaverDescriptionAboveLogo": false,
+      "screensaverDescriptionLogoGap": 10
+    }
+  },
+  {
+    "id": "detect-bare",
+    "result": [
+      "screensaver",
+      "shelves",
+      "visual_global"
+    ]
+  },
+  {
+    "id": "detect-wrapped",
+    "result": [
+      "screensaver",
+      "shelves",
+      "visual_global"
+    ]
+  }
+]

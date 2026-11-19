@@ -1,0 +1,197 @@
+{
+  "about": "A version 2 document with settings per account (owner, buckets and the shared mode off), profiles, tombstones, device-local fields, the place's own config entity and fields of every category.",
+  "document": {
+    "schemaVersion": 2,
+    "enabled": true,
+    "hideRecents": true,
+    "hideHomeTabs": false,
+    "globalLogoSize": 120,
+    "shelves": [
+      {
+        "id": "s-pinned",
+        "updatedAt": 1791000000000,
+        "title": "Pinned and recent",
+        "limit": 12,
+        "source": {
+          "type": "composite",
+          "combine": "union",
+          "sources": [
+            {
+              "type": "builtin",
+              "sourceId": "pinned_games"
+            },
+            {
+              "type": "builtin",
+              "sourceId": "history_source"
+            }
+          ]
+        }
+      },
+      {
+        "id": "s-backlog",
+        "updatedAt": 1791000000001,
+        "title": "Backlog",
+        "limit": 6,
+        "source": {
+          "type": "collection",
+          "collectionId": "uc-backlog"
+        },
+        "sort": [
+          "release_date",
+          "alphabetical"
+        ],
+        "sortReverse": [
+          true,
+          false
+        ]
+      }
+    ],
+    "allShelvesOrder": [
+      "s-backlog",
+      "s-pinned",
+      "m-deck"
+    ],
+    "smartShelvesEnabled": true,
+    "smartShelves": [
+      {
+        "id": "m-deck",
+        "updatedAt": 1791000000002,
+        "title": "Deck picks",
+        "mode": "deck_picks",
+        "filterGroup": {
+          "mode": "and",
+          "items": [
+            {
+              "type": "hidden",
+              "inverted": false,
+              "params": {
+                "mode": "exclude"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "savedSmartFilters": [
+      {
+        "id": "ssf-1",
+        "updatedAt": 1791000000003,
+        "name": "Short sessions",
+        "mode": "quick_play",
+        "smartParams": {
+          "maxMinutes": 30
+        },
+        "filterGroup": {
+          "mode": "and",
+          "items": [
+            {
+              "type": "hidden",
+              "inverted": false,
+              "params": {
+                "mode": "exclude"
+              }
+            }
+          ]
+        },
+        "sort": "recent",
+        "sortReverse": false,
+        "limit": 10,
+        "visibleHours": [
+          {
+            "start": 9,
+            "end": 12
+          }
+        ],
+        "visibleDaysOfWeek": [
+          0,
+          6
+        ]
+      }
+    ],
+    "profiles": [
+      {
+        "id": "prof_docked",
+        "updatedAt": 1791000000004,
+        "name": "Docked",
+        "createdAt": "2026-09-01T10:00:00.000Z",
+        "snapshot": {
+          "enabled": true,
+          "globalLogoSize": 160,
+          "shelves": []
+        },
+        "linkShelves": true,
+        "trigger": {
+          "mode": "any",
+          "rules": [
+            {
+              "kind": "externalDisplay"
+            }
+          ]
+        }
+      },
+      {
+        "id": "prof_handheld",
+        "updatedAt": 1791000000005,
+        "name": "Handheld",
+        "createdAt": "2026-09-02T10:00:00.000Z",
+        "snapshot": {
+          "enabled": true,
+          "globalLogoSize": 90
+        },
+        "hidden": true
+      }
+    ],
+    "activeProfileName": "Docked",
+    "profileTriggersEnabled": true,
+    "factoryProfileTrigger": {
+      "mode": "all",
+      "rules": [
+        {
+          "kind": "charging"
+        }
+      ]
+    },
+    "devModeEnabled": true,
+    "verboseLoggingEnabled": true,
+    "ownQamTabEnabled": true,
+    "screensaverIdleBackupAcSec": 300,
+    "cloudSyncEnabled": true,
+    "cloudSyncLastSyncedAt": 1791000000000,
+    "showcaseSeen": true,
+    "syncTombstones": {
+      "s-gone": 1791000000000,
+      "m-very-old": 1780000000000
+    },
+    "preferencesUpdatedAt": 1791000000006,
+    "hubConfig": {
+      "values": {
+        "pinnedTab": "home"
+      },
+      "updatedAt": {
+        "pinnedTab": 1791000000000
+      }
+    },
+    "accountSettings": {
+      "owner": "a1b2c3d4e5f60718",
+      "buckets": {
+        "0f1e2d3c4b5a6978": {
+          "shelves": [
+            {
+              "id": "s-other",
+              "title": "Other account",
+              "limit": 5,
+              "source": {
+                "type": "tab",
+                "tab": "installed"
+              }
+            }
+          ],
+          "activeProfileName": null
+        },
+        "legacy": {
+          "shelves": []
+        }
+      }
+    }
+  }
+}

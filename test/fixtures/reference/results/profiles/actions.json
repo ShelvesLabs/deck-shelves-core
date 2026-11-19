@@ -1,0 +1,4199 @@
+{
+  "defaultProfile": {
+    "id": "__factory__",
+    "storedName": "Padrão"
+  },
+  "steps": [
+    {
+      "step": 0,
+      "action": "createProfile",
+      "args": [
+        "Docked",
+        true
+      ],
+      "result": {
+        "id": "prof_hjtusaih",
+        "name": "Docked",
+        "createdAt": "2026-10-15T15:00:00.000Z",
+        "linkShelves": true,
+        "snapshotFields": [
+          "advancedModeEnabled",
+          "allShelvesOrder",
+          "buttonBindings",
+          "buttonBindingsDisabled",
+          "cardActionShortcutsEnabled",
+          "cloudSyncEnabled",
+          "cloudSyncLastSyncedAt",
+          "enabled",
+          "featureToggles",
+          "forceThemeCss",
+          "gameContextMenuEnabled",
+          "globalDedupeByName",
+          "globalFriendsPlayingOverlay",
+          "globalFriendsPlayingOverlayRecent",
+          "globalGameInfoAbove",
+          "globalHeroEnabled",
+          "globalHideCompatIcons",
+          "globalHideDiscountBadge",
+          "globalHideGameNames",
+          "globalHideInstallIndicator",
+          "globalHideNewBadge",
+          "globalHideNonSteamBadge",
+          "globalHideRefreshCard",
+          "globalHideSeeMore",
+          "globalHideShelfTitle",
+          "globalHideStatusLine",
+          "globalHighlightAll",
+          "globalHighlightFirst",
+          "globalLogoSize",
+          "globalMatchNativeSize",
+          "hideHomeTabs",
+          "hideRecents",
+          "integrationsEnabled",
+          "keyboardBindings",
+          "keyboardBindingsDisabled",
+          "lightModeEnabled",
+          "offlineModeEnabled",
+          "onlineFeaturesEnabled",
+          "onlineHideOwnedGames",
+          "onlineHideOwnedNonSteam",
+          "onlineHideOwnedNonSteamCloud",
+          "onlineMetadataEnabled",
+          "onlinePriceSortEnabled",
+          "onlinePrivacyAccepted",
+          "onlineWishlistEnabled",
+          "preferencesUpdatedAt",
+          "qamHiddenSections",
+          "qamHiddenToggles",
+          "recentsReplaceSource",
+          "savedFilters",
+          "savedSmartFilters",
+          "schemaVersion",
+          "screensaverDescriptionAboveLogo",
+          "screensaverDescriptionEnabled",
+          "screensaverDescriptionLogoGap",
+          "screensaverDwellSeconds",
+          "screensaverLogoAtTop",
+          "screensaverLogoEnabled",
+          "screensaverLogoOffset",
+          "screensaverLogoOnScreenshots",
+          "screensaverLogoPosition",
+          "screensaverLogoSize",
+          "screensaverOnlineScreenshotsEnabled",
+          "screensaverShelfBatchSize",
+          "screensaverShelvesEnabled",
+          "screensaverShelvesIncludeScreenshots",
+          "screensaverStartAfterSeconds",
+          "shelfHeroBackground",
+          "shelves",
+          "showcaseCardDwellSeconds",
+          "showcaseCardsPerShelf",
+          "showcaseDwellSeconds",
+          "showcaseModeEnabled",
+          "showcasePanCards",
+          "showcaseRandomize",
+          "showcaseShelfIds",
+          "showcaseStartAfterSeconds",
+          "showcaseStopOnInteraction",
+          "smartShelves",
+          "smartShelvesAtBottom",
+          "smartShelvesEnabled",
+          "smartSurpriseMe",
+          "smartSurpriseMeCount",
+          "syncTombstones",
+          "templateSuggestionsEnabled",
+          "unifiedListEnabled",
+          "updateNotifyEnabled"
+        ],
+        "snapshot": {
+          "globalLogoSize": 100,
+          "hideRecents": false,
+          "shelves": [
+            "s-home"
+          ]
+        }
+      },
+      "saves": 1,
+      "safetySnapshot": null,
+      "backendSnapshots": [],
+      "notices": [
+        {
+          "kind": "success",
+          "body": "Profile created",
+          "area": "profiles"
+        }
+      ],
+      "state": {
+        "profiles": [
+          {
+            "id": "prof_hjtusaih",
+            "name": "Docked",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          }
+        ],
+        "activeProfileName": "Docked",
+        "factoryProfileTrigger": null,
+        "enabled": true,
+        "globalLogoSize": 100,
+        "hideRecents": false,
+        "showcaseSeen": false,
+        "devModeEnabled": true,
+        "ownQamTabEnabled": true,
+        "screensaverIdleBackupAcSec": 300,
+        "shelves": [
+          "s-home"
+        ],
+        "allShelvesOrder": [
+          "s-home"
+        ]
+      }
+    },
+    {
+      "step": 1,
+      "action": "createProfile",
+      "args": [
+        "Handheld"
+      ],
+      "result": {
+        "id": "prof_7nujklzl",
+        "name": "Handheld",
+        "createdAt": "2026-10-15T15:00:00.000Z",
+        "snapshotFields": [
+          "advancedModeEnabled",
+          "allShelvesOrder",
+          "buttonBindings",
+          "buttonBindingsDisabled",
+          "cardActionShortcutsEnabled",
+          "cloudSyncEnabled",
+          "cloudSyncLastSyncedAt",
+          "enabled",
+          "featureToggles",
+          "forceThemeCss",
+          "gameContextMenuEnabled",
+          "globalDedupeByName",
+          "globalFriendsPlayingOverlay",
+          "globalFriendsPlayingOverlayRecent",
+          "globalGameInfoAbove",
+          "globalHeroEnabled",
+          "globalHideCompatIcons",
+          "globalHideDiscountBadge",
+          "globalHideGameNames",
+          "globalHideInstallIndicator",
+          "globalHideNewBadge",
+          "globalHideNonSteamBadge",
+          "globalHideRefreshCard",
+          "globalHideSeeMore",
+          "globalHideShelfTitle",
+          "globalHideStatusLine",
+          "globalHighlightAll",
+          "globalHighlightFirst",
+          "globalLogoSize",
+          "globalMatchNativeSize",
+          "hideHomeTabs",
+          "hideRecents",
+          "integrationsEnabled",
+          "keyboardBindings",
+          "keyboardBindingsDisabled",
+          "lightModeEnabled",
+          "offlineModeEnabled",
+          "onlineFeaturesEnabled",
+          "onlineHideOwnedGames",
+          "onlineHideOwnedNonSteam",
+          "onlineHideOwnedNonSteamCloud",
+          "onlineMetadataEnabled",
+          "onlinePriceSortEnabled",
+          "onlinePrivacyAccepted",
+          "onlineWishlistEnabled",
+          "preferencesUpdatedAt",
+          "qamHiddenSections",
+          "qamHiddenToggles",
+          "recentsReplaceSource",
+          "savedFilters",
+          "savedSmartFilters",
+          "schemaVersion",
+          "screensaverDescriptionAboveLogo",
+          "screensaverDescriptionEnabled",
+          "screensaverDescriptionLogoGap",
+          "screensaverDwellSeconds",
+          "screensaverLogoAtTop",
+          "screensaverLogoEnabled",
+          "screensaverLogoOffset",
+          "screensaverLogoOnScreenshots",
+          "screensaverLogoPosition",
+          "screensaverLogoSize",
+          "screensaverOnlineScreenshotsEnabled",
+          "screensaverShelfBatchSize",
+          "screensaverShelvesEnabled",
+          "screensaverShelvesIncludeScreenshots",
+          "screensaverStartAfterSeconds",
+          "shelfHeroBackground",
+          "shelves",
+          "showcaseCardDwellSeconds",
+          "showcaseCardsPerShelf",
+          "showcaseDwellSeconds",
+          "showcaseModeEnabled",
+          "showcasePanCards",
+          "showcaseRandomize",
+          "showcaseShelfIds",
+          "showcaseStartAfterSeconds",
+          "showcaseStopOnInteraction",
+          "smartShelves",
+          "smartShelvesAtBottom",
+          "smartShelvesEnabled",
+          "smartSurpriseMe",
+          "smartSurpriseMeCount",
+          "syncTombstones",
+          "templateSuggestionsEnabled",
+          "unifiedListEnabled",
+          "updateNotifyEnabled"
+        ],
+        "snapshot": {
+          "globalLogoSize": 100,
+          "hideRecents": false,
+          "shelves": [
+            "s-home"
+          ]
+        }
+      },
+      "saves": 1,
+      "safetySnapshot": null,
+      "backendSnapshots": [],
+      "notices": [
+        {
+          "kind": "success",
+          "body": "Profile created",
+          "area": "profiles"
+        }
+      ],
+      "state": {
+        "profiles": [
+          {
+            "id": "prof_hjtusaih",
+            "name": "Docked",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_7nujklzl",
+            "name": "Handheld",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          }
+        ],
+        "activeProfileName": "Handheld",
+        "factoryProfileTrigger": null,
+        "enabled": true,
+        "globalLogoSize": 100,
+        "hideRecents": false,
+        "showcaseSeen": false,
+        "devModeEnabled": true,
+        "ownQamTabEnabled": true,
+        "screensaverIdleBackupAcSec": 300,
+        "shelves": [
+          "s-home"
+        ],
+        "allShelvesOrder": [
+          "s-home"
+        ]
+      }
+    },
+    {
+      "step": 2,
+      "action": "createProfile",
+      "args": [
+        "docked"
+      ],
+      "result": null,
+      "saves": 0,
+      "safetySnapshot": null,
+      "backendSnapshots": [],
+      "notices": [],
+      "state": {
+        "profiles": [
+          {
+            "id": "prof_hjtusaih",
+            "name": "Docked",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_7nujklzl",
+            "name": "Handheld",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          }
+        ],
+        "activeProfileName": "Handheld",
+        "factoryProfileTrigger": null,
+        "enabled": true,
+        "globalLogoSize": 100,
+        "hideRecents": false,
+        "showcaseSeen": false,
+        "devModeEnabled": true,
+        "ownQamTabEnabled": true,
+        "screensaverIdleBackupAcSec": 300,
+        "shelves": [
+          "s-home"
+        ],
+        "allShelvesOrder": [
+          "s-home"
+        ]
+      }
+    },
+    {
+      "step": 3,
+      "action": "createProfile",
+      "args": [
+        "Padrão"
+      ],
+      "result": null,
+      "saves": 0,
+      "safetySnapshot": null,
+      "backendSnapshots": [],
+      "notices": [],
+      "state": {
+        "profiles": [
+          {
+            "id": "prof_hjtusaih",
+            "name": "Docked",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_7nujklzl",
+            "name": "Handheld",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          }
+        ],
+        "activeProfileName": "Handheld",
+        "factoryProfileTrigger": null,
+        "enabled": true,
+        "globalLogoSize": 100,
+        "hideRecents": false,
+        "showcaseSeen": false,
+        "devModeEnabled": true,
+        "ownQamTabEnabled": true,
+        "screensaverIdleBackupAcSec": 300,
+        "shelves": [
+          "s-home"
+        ],
+        "allShelvesOrder": [
+          "s-home"
+        ]
+      }
+    },
+    {
+      "step": 4,
+      "action": "createProfile",
+      "args": [
+        "   "
+      ],
+      "result": null,
+      "saves": 0,
+      "safetySnapshot": null,
+      "backendSnapshots": [],
+      "notices": [],
+      "state": {
+        "profiles": [
+          {
+            "id": "prof_hjtusaih",
+            "name": "Docked",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_7nujklzl",
+            "name": "Handheld",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          }
+        ],
+        "activeProfileName": "Handheld",
+        "factoryProfileTrigger": null,
+        "enabled": true,
+        "globalLogoSize": 100,
+        "hideRecents": false,
+        "showcaseSeen": false,
+        "devModeEnabled": true,
+        "ownQamTabEnabled": true,
+        "screensaverIdleBackupAcSec": 300,
+        "shelves": [
+          "s-home"
+        ],
+        "allShelvesOrder": [
+          "s-home"
+        ]
+      }
+    },
+    {
+      "step": 5,
+      "action": "createProfile",
+      "args": [
+        "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL"
+      ],
+      "result": {
+        "id": "prof_ssg7vdnt",
+        "name": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+        "createdAt": "2026-10-15T15:00:00.000Z",
+        "snapshotFields": [
+          "advancedModeEnabled",
+          "allShelvesOrder",
+          "buttonBindings",
+          "buttonBindingsDisabled",
+          "cardActionShortcutsEnabled",
+          "cloudSyncEnabled",
+          "cloudSyncLastSyncedAt",
+          "enabled",
+          "featureToggles",
+          "forceThemeCss",
+          "gameContextMenuEnabled",
+          "globalDedupeByName",
+          "globalFriendsPlayingOverlay",
+          "globalFriendsPlayingOverlayRecent",
+          "globalGameInfoAbove",
+          "globalHeroEnabled",
+          "globalHideCompatIcons",
+          "globalHideDiscountBadge",
+          "globalHideGameNames",
+          "globalHideInstallIndicator",
+          "globalHideNewBadge",
+          "globalHideNonSteamBadge",
+          "globalHideRefreshCard",
+          "globalHideSeeMore",
+          "globalHideShelfTitle",
+          "globalHideStatusLine",
+          "globalHighlightAll",
+          "globalHighlightFirst",
+          "globalLogoSize",
+          "globalMatchNativeSize",
+          "hideHomeTabs",
+          "hideRecents",
+          "integrationsEnabled",
+          "keyboardBindings",
+          "keyboardBindingsDisabled",
+          "lightModeEnabled",
+          "offlineModeEnabled",
+          "onlineFeaturesEnabled",
+          "onlineHideOwnedGames",
+          "onlineHideOwnedNonSteam",
+          "onlineHideOwnedNonSteamCloud",
+          "onlineMetadataEnabled",
+          "onlinePriceSortEnabled",
+          "onlinePrivacyAccepted",
+          "onlineWishlistEnabled",
+          "preferencesUpdatedAt",
+          "qamHiddenSections",
+          "qamHiddenToggles",
+          "recentsReplaceSource",
+          "savedFilters",
+          "savedSmartFilters",
+          "schemaVersion",
+          "screensaverDescriptionAboveLogo",
+          "screensaverDescriptionEnabled",
+          "screensaverDescriptionLogoGap",
+          "screensaverDwellSeconds",
+          "screensaverLogoAtTop",
+          "screensaverLogoEnabled",
+          "screensaverLogoOffset",
+          "screensaverLogoOnScreenshots",
+          "screensaverLogoPosition",
+          "screensaverLogoSize",
+          "screensaverOnlineScreenshotsEnabled",
+          "screensaverShelfBatchSize",
+          "screensaverShelvesEnabled",
+          "screensaverShelvesIncludeScreenshots",
+          "screensaverStartAfterSeconds",
+          "shelfHeroBackground",
+          "shelves",
+          "showcaseCardDwellSeconds",
+          "showcaseCardsPerShelf",
+          "showcaseDwellSeconds",
+          "showcaseModeEnabled",
+          "showcasePanCards",
+          "showcaseRandomize",
+          "showcaseShelfIds",
+          "showcaseStartAfterSeconds",
+          "showcaseStopOnInteraction",
+          "smartShelves",
+          "smartShelvesAtBottom",
+          "smartShelvesEnabled",
+          "smartSurpriseMe",
+          "smartSurpriseMeCount",
+          "syncTombstones",
+          "templateSuggestionsEnabled",
+          "unifiedListEnabled",
+          "updateNotifyEnabled"
+        ],
+        "snapshot": {
+          "globalLogoSize": 100,
+          "hideRecents": false,
+          "shelves": [
+            "s-home"
+          ]
+        }
+      },
+      "saves": 1,
+      "safetySnapshot": null,
+      "backendSnapshots": [],
+      "notices": [
+        {
+          "kind": "success",
+          "body": "Profile created",
+          "area": "profiles"
+        }
+      ],
+      "state": {
+        "profiles": [
+          {
+            "id": "prof_hjtusaih",
+            "name": "Docked",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_7nujklzl",
+            "name": "Handheld",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_ssg7vdnt",
+            "name": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          }
+        ],
+        "activeProfileName": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+        "factoryProfileTrigger": null,
+        "enabled": true,
+        "globalLogoSize": 100,
+        "hideRecents": false,
+        "showcaseSeen": false,
+        "devModeEnabled": true,
+        "ownQamTabEnabled": true,
+        "screensaverIdleBackupAcSec": 300,
+        "shelves": [
+          "s-home"
+        ],
+        "allShelvesOrder": [
+          "s-home"
+        ]
+      }
+    },
+    {
+      "step": 6,
+      "action": "edit",
+      "state": {
+        "profiles": [
+          {
+            "id": "prof_hjtusaih",
+            "name": "Docked",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_7nujklzl",
+            "name": "Handheld",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_ssg7vdnt",
+            "name": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          }
+        ],
+        "activeProfileName": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+        "factoryProfileTrigger": null,
+        "enabled": true,
+        "globalLogoSize": 150,
+        "hideRecents": false,
+        "showcaseSeen": true,
+        "devModeEnabled": false,
+        "ownQamTabEnabled": true,
+        "screensaverIdleBackupAcSec": 300,
+        "shelves": [
+          "s-couch"
+        ],
+        "allShelvesOrder": [
+          "s-couch"
+        ]
+      }
+    },
+    {
+      "step": 7,
+      "action": "applyProfile",
+      "args": [
+        "prof_hjtusaih"
+      ],
+      "result": true,
+      "saves": 1,
+      "safetySnapshot": "profile",
+      "backendSnapshots": [],
+      "notices": [],
+      "state": {
+        "profiles": [
+          {
+            "id": "prof_hjtusaih",
+            "name": "Docked",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_7nujklzl",
+            "name": "Handheld",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_ssg7vdnt",
+            "name": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          }
+        ],
+        "activeProfileName": "Docked",
+        "factoryProfileTrigger": null,
+        "enabled": true,
+        "globalLogoSize": 100,
+        "hideRecents": false,
+        "showcaseSeen": true,
+        "devModeEnabled": false,
+        "ownQamTabEnabled": true,
+        "screensaverIdleBackupAcSec": 300,
+        "shelves": [
+          "s-home"
+        ],
+        "allShelvesOrder": [
+          "s-home"
+        ]
+      }
+    },
+    {
+      "step": 8,
+      "action": "applyProfile",
+      "args": [
+        "prof_7nujklzl"
+      ],
+      "result": true,
+      "saves": 1,
+      "safetySnapshot": "profile",
+      "backendSnapshots": [],
+      "notices": [],
+      "state": {
+        "profiles": [
+          {
+            "id": "prof_hjtusaih",
+            "name": "Docked",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_7nujklzl",
+            "name": "Handheld",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_ssg7vdnt",
+            "name": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          }
+        ],
+        "activeProfileName": "Handheld",
+        "factoryProfileTrigger": null,
+        "enabled": true,
+        "globalLogoSize": 100,
+        "hideRecents": false,
+        "showcaseSeen": true,
+        "devModeEnabled": false,
+        "ownQamTabEnabled": true,
+        "screensaverIdleBackupAcSec": 300,
+        "shelves": [
+          "s-home"
+        ],
+        "allShelvesOrder": [
+          "s-home"
+        ]
+      }
+    },
+    {
+      "step": 9,
+      "action": "applyProfile",
+      "args": [
+        "prof_7nujklzl"
+      ],
+      "result": true,
+      "saves": 1,
+      "safetySnapshot": null,
+      "backendSnapshots": [],
+      "notices": [],
+      "state": {
+        "profiles": [
+          {
+            "id": "prof_hjtusaih",
+            "name": "Docked",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_7nujklzl",
+            "name": "Handheld",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_ssg7vdnt",
+            "name": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          }
+        ],
+        "activeProfileName": "Handheld",
+        "factoryProfileTrigger": null,
+        "enabled": true,
+        "globalLogoSize": 100,
+        "hideRecents": false,
+        "showcaseSeen": true,
+        "devModeEnabled": false,
+        "ownQamTabEnabled": true,
+        "screensaverIdleBackupAcSec": 300,
+        "shelves": [
+          "s-home"
+        ],
+        "allShelvesOrder": [
+          "s-home"
+        ]
+      }
+    },
+    {
+      "step": 10,
+      "action": "applyProfile",
+      "args": [
+        "prof_unknown"
+      ],
+      "result": false,
+      "saves": 0,
+      "safetySnapshot": null,
+      "backendSnapshots": [],
+      "notices": [],
+      "state": {
+        "profiles": [
+          {
+            "id": "prof_hjtusaih",
+            "name": "Docked",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_7nujklzl",
+            "name": "Handheld",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_ssg7vdnt",
+            "name": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          }
+        ],
+        "activeProfileName": "Handheld",
+        "factoryProfileTrigger": null,
+        "enabled": true,
+        "globalLogoSize": 100,
+        "hideRecents": false,
+        "showcaseSeen": true,
+        "devModeEnabled": false,
+        "ownQamTabEnabled": true,
+        "screensaverIdleBackupAcSec": 300,
+        "shelves": [
+          "s-home"
+        ],
+        "allShelvesOrder": [
+          "s-home"
+        ]
+      }
+    },
+    {
+      "step": 11,
+      "action": "setProfileLinkShelves",
+      "args": [
+        "prof_7nujklzl",
+        true
+      ],
+      "result": true,
+      "saves": 1,
+      "safetySnapshot": null,
+      "backendSnapshots": [],
+      "notices": [],
+      "state": {
+        "profiles": [
+          {
+            "id": "prof_hjtusaih",
+            "name": "Docked",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_7nujklzl",
+            "name": "Handheld",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_ssg7vdnt",
+            "name": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          }
+        ],
+        "activeProfileName": "Handheld",
+        "factoryProfileTrigger": null,
+        "enabled": true,
+        "globalLogoSize": 100,
+        "hideRecents": false,
+        "showcaseSeen": true,
+        "devModeEnabled": false,
+        "ownQamTabEnabled": true,
+        "screensaverIdleBackupAcSec": 300,
+        "shelves": [
+          "s-home"
+        ],
+        "allShelvesOrder": [
+          "s-home"
+        ]
+      }
+    },
+    {
+      "step": 12,
+      "action": "setProfileLinkShelves",
+      "args": [
+        "prof_7nujklzl",
+        true
+      ],
+      "result": false,
+      "saves": 0,
+      "safetySnapshot": null,
+      "backendSnapshots": [],
+      "notices": [],
+      "state": {
+        "profiles": [
+          {
+            "id": "prof_hjtusaih",
+            "name": "Docked",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_7nujklzl",
+            "name": "Handheld",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_ssg7vdnt",
+            "name": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          }
+        ],
+        "activeProfileName": "Handheld",
+        "factoryProfileTrigger": null,
+        "enabled": true,
+        "globalLogoSize": 100,
+        "hideRecents": false,
+        "showcaseSeen": true,
+        "devModeEnabled": false,
+        "ownQamTabEnabled": true,
+        "screensaverIdleBackupAcSec": 300,
+        "shelves": [
+          "s-home"
+        ],
+        "allShelvesOrder": [
+          "s-home"
+        ]
+      }
+    },
+    {
+      "step": 13,
+      "action": "setProfileLinkShelves",
+      "args": [
+        "prof_7nujklzl",
+        false
+      ],
+      "result": true,
+      "saves": 1,
+      "safetySnapshot": null,
+      "backendSnapshots": [],
+      "notices": [],
+      "state": {
+        "profiles": [
+          {
+            "id": "prof_hjtusaih",
+            "name": "Docked",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_7nujklzl",
+            "name": "Handheld",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_ssg7vdnt",
+            "name": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          }
+        ],
+        "activeProfileName": "Handheld",
+        "factoryProfileTrigger": null,
+        "enabled": true,
+        "globalLogoSize": 100,
+        "hideRecents": false,
+        "showcaseSeen": true,
+        "devModeEnabled": false,
+        "ownQamTabEnabled": true,
+        "screensaverIdleBackupAcSec": 300,
+        "shelves": [
+          "s-home"
+        ],
+        "allShelvesOrder": [
+          "s-home"
+        ]
+      }
+    },
+    {
+      "step": 14,
+      "action": "duplicateProfile",
+      "args": [
+        "prof_hjtusaih"
+      ],
+      "result": {
+        "id": "prof_nnee6df6",
+        "name": "Docked (copy)",
+        "createdAt": "2026-10-15T15:00:00.000Z",
+        "linkShelves": true,
+        "snapshotFields": [
+          "advancedModeEnabled",
+          "allShelvesOrder",
+          "buttonBindings",
+          "buttonBindingsDisabled",
+          "cardActionShortcutsEnabled",
+          "cloudSyncEnabled",
+          "cloudSyncLastSyncedAt",
+          "enabled",
+          "featureToggles",
+          "forceThemeCss",
+          "gameContextMenuEnabled",
+          "globalDedupeByName",
+          "globalFriendsPlayingOverlay",
+          "globalFriendsPlayingOverlayRecent",
+          "globalGameInfoAbove",
+          "globalHeroEnabled",
+          "globalHideCompatIcons",
+          "globalHideDiscountBadge",
+          "globalHideGameNames",
+          "globalHideInstallIndicator",
+          "globalHideNewBadge",
+          "globalHideNonSteamBadge",
+          "globalHideRefreshCard",
+          "globalHideSeeMore",
+          "globalHideShelfTitle",
+          "globalHideStatusLine",
+          "globalHighlightAll",
+          "globalHighlightFirst",
+          "globalLogoSize",
+          "globalMatchNativeSize",
+          "hideHomeTabs",
+          "hideRecents",
+          "integrationsEnabled",
+          "keyboardBindings",
+          "keyboardBindingsDisabled",
+          "lightModeEnabled",
+          "offlineModeEnabled",
+          "onlineFeaturesEnabled",
+          "onlineHideOwnedGames",
+          "onlineHideOwnedNonSteam",
+          "onlineHideOwnedNonSteamCloud",
+          "onlineMetadataEnabled",
+          "onlinePriceSortEnabled",
+          "onlinePrivacyAccepted",
+          "onlineWishlistEnabled",
+          "preferencesUpdatedAt",
+          "qamHiddenSections",
+          "qamHiddenToggles",
+          "recentsReplaceSource",
+          "savedFilters",
+          "savedSmartFilters",
+          "schemaVersion",
+          "screensaverDescriptionAboveLogo",
+          "screensaverDescriptionEnabled",
+          "screensaverDescriptionLogoGap",
+          "screensaverDwellSeconds",
+          "screensaverLogoAtTop",
+          "screensaverLogoEnabled",
+          "screensaverLogoOffset",
+          "screensaverLogoOnScreenshots",
+          "screensaverLogoPosition",
+          "screensaverLogoSize",
+          "screensaverOnlineScreenshotsEnabled",
+          "screensaverShelfBatchSize",
+          "screensaverShelvesEnabled",
+          "screensaverShelvesIncludeScreenshots",
+          "screensaverStartAfterSeconds",
+          "shelfHeroBackground",
+          "shelves",
+          "showcaseCardDwellSeconds",
+          "showcaseCardsPerShelf",
+          "showcaseDwellSeconds",
+          "showcaseModeEnabled",
+          "showcasePanCards",
+          "showcaseRandomize",
+          "showcaseShelfIds",
+          "showcaseStartAfterSeconds",
+          "showcaseStopOnInteraction",
+          "smartShelves",
+          "smartShelvesAtBottom",
+          "smartShelvesEnabled",
+          "smartSurpriseMe",
+          "smartSurpriseMeCount",
+          "syncTombstones",
+          "templateSuggestionsEnabled",
+          "unifiedListEnabled",
+          "updateNotifyEnabled"
+        ],
+        "snapshot": {
+          "globalLogoSize": 100,
+          "hideRecents": false,
+          "shelves": [
+            "s-home"
+          ]
+        }
+      },
+      "saves": 1,
+      "safetySnapshot": null,
+      "backendSnapshots": [],
+      "notices": [
+        {
+          "kind": "success",
+          "body": "Profile duplicated",
+          "area": "profiles"
+        }
+      ],
+      "state": {
+        "profiles": [
+          {
+            "id": "prof_hjtusaih",
+            "name": "Docked",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_7nujklzl",
+            "name": "Handheld",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_ssg7vdnt",
+            "name": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_nnee6df6",
+            "name": "Docked (copy)",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          }
+        ],
+        "activeProfileName": "Handheld",
+        "factoryProfileTrigger": null,
+        "enabled": true,
+        "globalLogoSize": 100,
+        "hideRecents": false,
+        "showcaseSeen": true,
+        "devModeEnabled": false,
+        "ownQamTabEnabled": true,
+        "screensaverIdleBackupAcSec": 300,
+        "shelves": [
+          "s-home"
+        ],
+        "allShelvesOrder": [
+          "s-home"
+        ]
+      }
+    },
+    {
+      "step": 15,
+      "action": "duplicateProfile",
+      "args": [
+        "prof_hjtusaih"
+      ],
+      "result": {
+        "id": "prof_gid70xj7",
+        "name": "Docked (copy 2)",
+        "createdAt": "2026-10-15T15:00:00.000Z",
+        "linkShelves": true,
+        "snapshotFields": [
+          "advancedModeEnabled",
+          "allShelvesOrder",
+          "buttonBindings",
+          "buttonBindingsDisabled",
+          "cardActionShortcutsEnabled",
+          "cloudSyncEnabled",
+          "cloudSyncLastSyncedAt",
+          "enabled",
+          "featureToggles",
+          "forceThemeCss",
+          "gameContextMenuEnabled",
+          "globalDedupeByName",
+          "globalFriendsPlayingOverlay",
+          "globalFriendsPlayingOverlayRecent",
+          "globalGameInfoAbove",
+          "globalHeroEnabled",
+          "globalHideCompatIcons",
+          "globalHideDiscountBadge",
+          "globalHideGameNames",
+          "globalHideInstallIndicator",
+          "globalHideNewBadge",
+          "globalHideNonSteamBadge",
+          "globalHideRefreshCard",
+          "globalHideSeeMore",
+          "globalHideShelfTitle",
+          "globalHideStatusLine",
+          "globalHighlightAll",
+          "globalHighlightFirst",
+          "globalLogoSize",
+          "globalMatchNativeSize",
+          "hideHomeTabs",
+          "hideRecents",
+          "integrationsEnabled",
+          "keyboardBindings",
+          "keyboardBindingsDisabled",
+          "lightModeEnabled",
+          "offlineModeEnabled",
+          "onlineFeaturesEnabled",
+          "onlineHideOwnedGames",
+          "onlineHideOwnedNonSteam",
+          "onlineHideOwnedNonSteamCloud",
+          "onlineMetadataEnabled",
+          "onlinePriceSortEnabled",
+          "onlinePrivacyAccepted",
+          "onlineWishlistEnabled",
+          "preferencesUpdatedAt",
+          "qamHiddenSections",
+          "qamHiddenToggles",
+          "recentsReplaceSource",
+          "savedFilters",
+          "savedSmartFilters",
+          "schemaVersion",
+          "screensaverDescriptionAboveLogo",
+          "screensaverDescriptionEnabled",
+          "screensaverDescriptionLogoGap",
+          "screensaverDwellSeconds",
+          "screensaverLogoAtTop",
+          "screensaverLogoEnabled",
+          "screensaverLogoOffset",
+          "screensaverLogoOnScreenshots",
+          "screensaverLogoPosition",
+          "screensaverLogoSize",
+          "screensaverOnlineScreenshotsEnabled",
+          "screensaverShelfBatchSize",
+          "screensaverShelvesEnabled",
+          "screensaverShelvesIncludeScreenshots",
+          "screensaverStartAfterSeconds",
+          "shelfHeroBackground",
+          "shelves",
+          "showcaseCardDwellSeconds",
+          "showcaseCardsPerShelf",
+          "showcaseDwellSeconds",
+          "showcaseModeEnabled",
+          "showcasePanCards",
+          "showcaseRandomize",
+          "showcaseShelfIds",
+          "showcaseStartAfterSeconds",
+          "showcaseStopOnInteraction",
+          "smartShelves",
+          "smartShelvesAtBottom",
+          "smartShelvesEnabled",
+          "smartSurpriseMe",
+          "smartSurpriseMeCount",
+          "syncTombstones",
+          "templateSuggestionsEnabled",
+          "unifiedListEnabled",
+          "updateNotifyEnabled"
+        ],
+        "snapshot": {
+          "globalLogoSize": 100,
+          "hideRecents": false,
+          "shelves": [
+            "s-home"
+          ]
+        }
+      },
+      "saves": 1,
+      "safetySnapshot": null,
+      "backendSnapshots": [],
+      "notices": [
+        {
+          "kind": "success",
+          "body": "Profile duplicated",
+          "area": "profiles"
+        }
+      ],
+      "state": {
+        "profiles": [
+          {
+            "id": "prof_hjtusaih",
+            "name": "Docked",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_7nujklzl",
+            "name": "Handheld",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_ssg7vdnt",
+            "name": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_nnee6df6",
+            "name": "Docked (copy)",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_gid70xj7",
+            "name": "Docked (copy 2)",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          }
+        ],
+        "activeProfileName": "Handheld",
+        "factoryProfileTrigger": null,
+        "enabled": true,
+        "globalLogoSize": 100,
+        "hideRecents": false,
+        "showcaseSeen": true,
+        "devModeEnabled": false,
+        "ownQamTabEnabled": true,
+        "screensaverIdleBackupAcSec": 300,
+        "shelves": [
+          "s-home"
+        ],
+        "allShelvesOrder": [
+          "s-home"
+        ]
+      }
+    },
+    {
+      "step": 16,
+      "action": "renameProfile",
+      "args": [
+        "prof_7nujklzl",
+        "Portable"
+      ],
+      "result": true,
+      "saves": 1,
+      "safetySnapshot": null,
+      "backendSnapshots": [],
+      "notices": [
+        {
+          "kind": "success",
+          "body": "Profile renamed",
+          "area": "profiles"
+        }
+      ],
+      "state": {
+        "profiles": [
+          {
+            "id": "prof_hjtusaih",
+            "name": "Docked",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_7nujklzl",
+            "name": "Portable",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_ssg7vdnt",
+            "name": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_nnee6df6",
+            "name": "Docked (copy)",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_gid70xj7",
+            "name": "Docked (copy 2)",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          }
+        ],
+        "activeProfileName": "Portable",
+        "factoryProfileTrigger": null,
+        "enabled": true,
+        "globalLogoSize": 100,
+        "hideRecents": false,
+        "showcaseSeen": true,
+        "devModeEnabled": false,
+        "ownQamTabEnabled": true,
+        "screensaverIdleBackupAcSec": 300,
+        "shelves": [
+          "s-home"
+        ],
+        "allShelvesOrder": [
+          "s-home"
+        ]
+      }
+    },
+    {
+      "step": 17,
+      "action": "renameProfile",
+      "args": [
+        "prof_7nujklzl",
+        "DOCKED"
+      ],
+      "result": false,
+      "saves": 0,
+      "safetySnapshot": null,
+      "backendSnapshots": [],
+      "notices": [],
+      "state": {
+        "profiles": [
+          {
+            "id": "prof_hjtusaih",
+            "name": "Docked",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_7nujklzl",
+            "name": "Portable",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_ssg7vdnt",
+            "name": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_nnee6df6",
+            "name": "Docked (copy)",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_gid70xj7",
+            "name": "Docked (copy 2)",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          }
+        ],
+        "activeProfileName": "Portable",
+        "factoryProfileTrigger": null,
+        "enabled": true,
+        "globalLogoSize": 100,
+        "hideRecents": false,
+        "showcaseSeen": true,
+        "devModeEnabled": false,
+        "ownQamTabEnabled": true,
+        "screensaverIdleBackupAcSec": 300,
+        "shelves": [
+          "s-home"
+        ],
+        "allShelvesOrder": [
+          "s-home"
+        ]
+      }
+    },
+    {
+      "step": 18,
+      "action": "updateProfileSnapshot",
+      "args": [
+        "prof_hjtusaih"
+      ],
+      "result": true,
+      "saves": 1,
+      "safetySnapshot": null,
+      "backendSnapshots": [],
+      "notices": [
+        {
+          "kind": "success",
+          "body": "Profile saved",
+          "area": "profiles"
+        }
+      ],
+      "state": {
+        "profiles": [
+          {
+            "id": "prof_hjtusaih",
+            "name": "Docked",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_7nujklzl",
+            "name": "Portable",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_ssg7vdnt",
+            "name": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_nnee6df6",
+            "name": "Docked (copy)",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_gid70xj7",
+            "name": "Docked (copy 2)",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          }
+        ],
+        "activeProfileName": "Portable",
+        "factoryProfileTrigger": null,
+        "enabled": true,
+        "globalLogoSize": 100,
+        "hideRecents": false,
+        "showcaseSeen": true,
+        "devModeEnabled": false,
+        "ownQamTabEnabled": true,
+        "screensaverIdleBackupAcSec": 300,
+        "shelves": [
+          "s-home"
+        ],
+        "allShelvesOrder": [
+          "s-home"
+        ]
+      }
+    },
+    {
+      "step": 19,
+      "action": "toggleProfileHidden",
+      "args": [
+        "prof_nnee6df6"
+      ],
+      "result": null,
+      "saves": 1,
+      "safetySnapshot": null,
+      "backendSnapshots": [],
+      "notices": [],
+      "state": {
+        "profiles": [
+          {
+            "id": "prof_hjtusaih",
+            "name": "Docked",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_7nujklzl",
+            "name": "Portable",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_ssg7vdnt",
+            "name": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_nnee6df6",
+            "name": "Docked (copy)",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "hidden": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_gid70xj7",
+            "name": "Docked (copy 2)",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          }
+        ],
+        "activeProfileName": "Portable",
+        "factoryProfileTrigger": null,
+        "enabled": true,
+        "globalLogoSize": 100,
+        "hideRecents": false,
+        "showcaseSeen": true,
+        "devModeEnabled": false,
+        "ownQamTabEnabled": true,
+        "screensaverIdleBackupAcSec": 300,
+        "shelves": [
+          "s-home"
+        ],
+        "allShelvesOrder": [
+          "s-home"
+        ]
+      }
+    },
+    {
+      "step": 20,
+      "action": "setProfilesOrder",
+      "args": [
+        [
+          "prof_7nujklzl",
+          "prof_hjtusaih"
+        ]
+      ],
+      "result": null,
+      "saves": 1,
+      "safetySnapshot": null,
+      "backendSnapshots": [],
+      "notices": [],
+      "state": {
+        "profiles": [
+          {
+            "id": "prof_7nujklzl",
+            "name": "Portable",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_hjtusaih",
+            "name": "Docked",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_ssg7vdnt",
+            "name": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_nnee6df6",
+            "name": "Docked (copy)",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "hidden": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_gid70xj7",
+            "name": "Docked (copy 2)",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          }
+        ],
+        "activeProfileName": "Portable",
+        "factoryProfileTrigger": null,
+        "enabled": true,
+        "globalLogoSize": 100,
+        "hideRecents": false,
+        "showcaseSeen": true,
+        "devModeEnabled": false,
+        "ownQamTabEnabled": true,
+        "screensaverIdleBackupAcSec": 300,
+        "shelves": [
+          "s-home"
+        ],
+        "allShelvesOrder": [
+          "s-home"
+        ]
+      }
+    },
+    {
+      "step": 21,
+      "action": "setProfilesOrder",
+      "args": [
+        [
+          "prof_hjtusaih",
+          "prof_unknown"
+        ]
+      ],
+      "result": null,
+      "saves": 1,
+      "safetySnapshot": null,
+      "backendSnapshots": [],
+      "notices": [],
+      "state": {
+        "profiles": [
+          {
+            "id": "prof_hjtusaih",
+            "name": "Docked",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_7nujklzl",
+            "name": "Portable",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_ssg7vdnt",
+            "name": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_nnee6df6",
+            "name": "Docked (copy)",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "hidden": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_gid70xj7",
+            "name": "Docked (copy 2)",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          }
+        ],
+        "activeProfileName": "Portable",
+        "factoryProfileTrigger": null,
+        "enabled": true,
+        "globalLogoSize": 100,
+        "hideRecents": false,
+        "showcaseSeen": true,
+        "devModeEnabled": false,
+        "ownQamTabEnabled": true,
+        "screensaverIdleBackupAcSec": 300,
+        "shelves": [
+          "s-home"
+        ],
+        "allShelvesOrder": [
+          "s-home"
+        ]
+      }
+    },
+    {
+      "step": 22,
+      "action": "setProfileTrigger",
+      "args": [
+        "prof_hjtusaih",
+        {
+          "mode": "both",
+          "rules": [
+            {
+              "kind": "externalDisplay"
+            }
+          ]
+        }
+      ],
+      "result": true,
+      "saves": 1,
+      "safetySnapshot": null,
+      "backendSnapshots": [],
+      "notices": [],
+      "state": {
+        "profiles": [
+          {
+            "id": "prof_hjtusaih",
+            "name": "Docked",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "trigger": {
+              "mode": "any",
+              "rules": [
+                {
+                  "kind": "externalDisplay"
+                }
+              ]
+            },
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_7nujklzl",
+            "name": "Portable",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_ssg7vdnt",
+            "name": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_nnee6df6",
+            "name": "Docked (copy)",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "hidden": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_gid70xj7",
+            "name": "Docked (copy 2)",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          }
+        ],
+        "activeProfileName": "Portable",
+        "factoryProfileTrigger": null,
+        "enabled": true,
+        "globalLogoSize": 100,
+        "hideRecents": false,
+        "showcaseSeen": true,
+        "devModeEnabled": false,
+        "ownQamTabEnabled": true,
+        "screensaverIdleBackupAcSec": 300,
+        "shelves": [
+          "s-home"
+        ],
+        "allShelvesOrder": [
+          "s-home"
+        ]
+      }
+    },
+    {
+      "step": 23,
+      "action": "setProfileTrigger",
+      "args": [
+        "prof_7nujklzl",
+        {
+          "mode": "all",
+          "rules": []
+        }
+      ],
+      "result": true,
+      "saves": 1,
+      "safetySnapshot": null,
+      "backendSnapshots": [],
+      "notices": [],
+      "state": {
+        "profiles": [
+          {
+            "id": "prof_hjtusaih",
+            "name": "Docked",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "trigger": {
+              "mode": "any",
+              "rules": [
+                {
+                  "kind": "externalDisplay"
+                }
+              ]
+            },
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_7nujklzl",
+            "name": "Portable",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_ssg7vdnt",
+            "name": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_nnee6df6",
+            "name": "Docked (copy)",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "hidden": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_gid70xj7",
+            "name": "Docked (copy 2)",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          }
+        ],
+        "activeProfileName": "Portable",
+        "factoryProfileTrigger": null,
+        "enabled": true,
+        "globalLogoSize": 100,
+        "hideRecents": false,
+        "showcaseSeen": true,
+        "devModeEnabled": false,
+        "ownQamTabEnabled": true,
+        "screensaverIdleBackupAcSec": 300,
+        "shelves": [
+          "s-home"
+        ],
+        "allShelvesOrder": [
+          "s-home"
+        ]
+      }
+    },
+    {
+      "step": 24,
+      "action": "setProfileTrigger",
+      "args": [
+        "__factory__",
+        {
+          "mode": "all",
+          "rules": [
+            {
+              "kind": "charging"
+            }
+          ]
+        }
+      ],
+      "result": true,
+      "saves": 1,
+      "safetySnapshot": null,
+      "backendSnapshots": [],
+      "notices": [],
+      "state": {
+        "profiles": [
+          {
+            "id": "prof_hjtusaih",
+            "name": "Docked",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "trigger": {
+              "mode": "any",
+              "rules": [
+                {
+                  "kind": "externalDisplay"
+                }
+              ]
+            },
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_7nujklzl",
+            "name": "Portable",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_ssg7vdnt",
+            "name": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_nnee6df6",
+            "name": "Docked (copy)",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "hidden": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_gid70xj7",
+            "name": "Docked (copy 2)",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          }
+        ],
+        "activeProfileName": "Portable",
+        "factoryProfileTrigger": {
+          "mode": "all",
+          "rules": [
+            {
+              "kind": "charging"
+            }
+          ]
+        },
+        "enabled": true,
+        "globalLogoSize": 100,
+        "hideRecents": false,
+        "showcaseSeen": true,
+        "devModeEnabled": false,
+        "ownQamTabEnabled": true,
+        "screensaverIdleBackupAcSec": 300,
+        "shelves": [
+          "s-home"
+        ],
+        "allShelvesOrder": [
+          "s-home"
+        ]
+      }
+    },
+    {
+      "step": 25,
+      "action": "clearActiveProfile",
+      "args": [],
+      "result": null,
+      "saves": 1,
+      "safetySnapshot": null,
+      "backendSnapshots": [],
+      "notices": [],
+      "state": {
+        "profiles": [
+          {
+            "id": "prof_hjtusaih",
+            "name": "Docked",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "trigger": {
+              "mode": "any",
+              "rules": [
+                {
+                  "kind": "externalDisplay"
+                }
+              ]
+            },
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_7nujklzl",
+            "name": "Portable",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_ssg7vdnt",
+            "name": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_nnee6df6",
+            "name": "Docked (copy)",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "hidden": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_gid70xj7",
+            "name": "Docked (copy 2)",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          }
+        ],
+        "activeProfileName": null,
+        "factoryProfileTrigger": {
+          "mode": "all",
+          "rules": [
+            {
+              "kind": "charging"
+            }
+          ]
+        },
+        "enabled": true,
+        "globalLogoSize": 100,
+        "hideRecents": false,
+        "showcaseSeen": true,
+        "devModeEnabled": false,
+        "ownQamTabEnabled": true,
+        "screensaverIdleBackupAcSec": 300,
+        "shelves": [
+          "s-home"
+        ],
+        "allShelvesOrder": [
+          "s-home"
+        ]
+      }
+    },
+    {
+      "step": 26,
+      "action": "exportProfiles",
+      "args": [
+        "/export/all.json"
+      ],
+      "result": true,
+      "saves": 0,
+      "safetySnapshot": null,
+      "backendSnapshots": [],
+      "notices": [],
+      "state": {
+        "profiles": [
+          {
+            "id": "prof_hjtusaih",
+            "name": "Docked",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "trigger": {
+              "mode": "any",
+              "rules": [
+                {
+                  "kind": "externalDisplay"
+                }
+              ]
+            },
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_7nujklzl",
+            "name": "Portable",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_ssg7vdnt",
+            "name": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_nnee6df6",
+            "name": "Docked (copy)",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "hidden": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_gid70xj7",
+            "name": "Docked (copy 2)",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          }
+        ],
+        "activeProfileName": null,
+        "factoryProfileTrigger": {
+          "mode": "all",
+          "rules": [
+            {
+              "kind": "charging"
+            }
+          ]
+        },
+        "enabled": true,
+        "globalLogoSize": 100,
+        "hideRecents": false,
+        "showcaseSeen": true,
+        "devModeEnabled": false,
+        "ownQamTabEnabled": true,
+        "screensaverIdleBackupAcSec": 300,
+        "shelves": [
+          "s-home"
+        ],
+        "allShelvesOrder": [
+          "s-home"
+        ]
+      }
+    },
+    {
+      "step": 27,
+      "action": "exportProfiles",
+      "args": [
+        "/export/one.json",
+        "prof_hjtusaih"
+      ],
+      "result": true,
+      "saves": 0,
+      "safetySnapshot": null,
+      "backendSnapshots": [],
+      "notices": [],
+      "state": {
+        "profiles": [
+          {
+            "id": "prof_hjtusaih",
+            "name": "Docked",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "trigger": {
+              "mode": "any",
+              "rules": [
+                {
+                  "kind": "externalDisplay"
+                }
+              ]
+            },
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_7nujklzl",
+            "name": "Portable",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_ssg7vdnt",
+            "name": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_nnee6df6",
+            "name": "Docked (copy)",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "hidden": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_gid70xj7",
+            "name": "Docked (copy 2)",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          }
+        ],
+        "activeProfileName": null,
+        "factoryProfileTrigger": {
+          "mode": "all",
+          "rules": [
+            {
+              "kind": "charging"
+            }
+          ]
+        },
+        "enabled": true,
+        "globalLogoSize": 100,
+        "hideRecents": false,
+        "showcaseSeen": true,
+        "devModeEnabled": false,
+        "ownQamTabEnabled": true,
+        "screensaverIdleBackupAcSec": 300,
+        "shelves": [
+          "s-home"
+        ],
+        "allShelvesOrder": [
+          "s-home"
+        ]
+      }
+    },
+    {
+      "step": 28,
+      "action": "writeFile",
+      "path": "/import/merge.json"
+    },
+    {
+      "step": 29,
+      "action": "importProfiles",
+      "args": [
+        "/import/merge.json",
+        "merge"
+      ],
+      "result": 4,
+      "saves": 1,
+      "safetySnapshot": null,
+      "backendSnapshots": [
+        "import"
+      ],
+      "notices": [],
+      "state": {
+        "profiles": [
+          {
+            "id": "prof_hjtusaih",
+            "name": "Docked",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "trigger": {
+              "mode": "any",
+              "rules": [
+                {
+                  "kind": "externalDisplay"
+                }
+              ]
+            },
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_7nujklzl",
+            "name": "Portable",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_ssg7vdnt",
+            "name": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_nnee6df6",
+            "name": "Docked (copy)",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "hidden": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_gid70xj7",
+            "name": "Docked (copy 2)",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_6s79me5w",
+            "name": "Docked (copy 3)",
+            "createdAt": "2026-01-01T00:00:00.000Z",
+            "linkShelves": true,
+            "snapshot": {
+              "globalLogoSize": 170,
+              "shelves": []
+            }
+          },
+          {
+            "id": "prof_2w01ro4v",
+            "name": "Docked (copy 4)",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 171,
+              "shelves": []
+            }
+          },
+          {
+            "id": "prof_kf8u5thg",
+            "name": "List snapshot",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "shelves": []
+            }
+          },
+          {
+            "id": "prof_give713m",
+            "name": "Travel",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "trigger": {
+              "mode": "any",
+              "rules": [
+                {
+                  "kind": "charging",
+                  "not": true
+                }
+              ]
+            },
+            "snapshot": {
+              "globalLogoSize": 80,
+              "shelves": []
+            }
+          }
+        ],
+        "activeProfileName": null,
+        "factoryProfileTrigger": {
+          "mode": "all",
+          "rules": [
+            {
+              "kind": "charging"
+            }
+          ]
+        },
+        "enabled": true,
+        "globalLogoSize": 100,
+        "hideRecents": false,
+        "showcaseSeen": true,
+        "devModeEnabled": false,
+        "ownQamTabEnabled": true,
+        "screensaverIdleBackupAcSec": 300,
+        "shelves": [
+          "s-home"
+        ],
+        "allShelvesOrder": [
+          "s-home"
+        ]
+      }
+    },
+    {
+      "step": 30,
+      "action": "writeFile",
+      "path": "/import/nothing.json"
+    },
+    {
+      "step": 31,
+      "action": "importProfiles",
+      "args": [
+        "/import/nothing.json",
+        "merge"
+      ],
+      "result": 0,
+      "saves": 0,
+      "safetySnapshot": null,
+      "backendSnapshots": [],
+      "notices": [],
+      "state": {
+        "profiles": [
+          {
+            "id": "prof_hjtusaih",
+            "name": "Docked",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "trigger": {
+              "mode": "any",
+              "rules": [
+                {
+                  "kind": "externalDisplay"
+                }
+              ]
+            },
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_7nujklzl",
+            "name": "Portable",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_ssg7vdnt",
+            "name": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_nnee6df6",
+            "name": "Docked (copy)",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "hidden": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_gid70xj7",
+            "name": "Docked (copy 2)",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "snapshot": {
+              "globalLogoSize": 100,
+              "hideRecents": false,
+              "shelves": [
+                "s-home"
+              ]
+            }
+          },
+          {
+            "id": "prof_6s79me5w",
+            "name": "Docked (copy 3)",
+            "createdAt": "2026-01-01T00:00:00.000Z",
+            "linkShelves": true,
+            "snapshot": {
+              "globalLogoSize": 170,
+              "shelves": []
+            }
+          },
+          {
+            "id": "prof_2w01ro4v",
+            "name": "Docked (copy 4)",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "globalLogoSize": 171,
+              "shelves": []
+            }
+          },
+          {
+            "id": "prof_kf8u5thg",
+            "name": "List snapshot",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "shelves": []
+            }
+          },
+          {
+            "id": "prof_give713m",
+            "name": "Travel",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "trigger": {
+              "mode": "any",
+              "rules": [
+                {
+                  "kind": "charging",
+                  "not": true
+                }
+              ]
+            },
+            "snapshot": {
+              "globalLogoSize": 80,
+              "shelves": []
+            }
+          }
+        ],
+        "activeProfileName": null,
+        "factoryProfileTrigger": {
+          "mode": "all",
+          "rules": [
+            {
+              "kind": "charging"
+            }
+          ]
+        },
+        "enabled": true,
+        "globalLogoSize": 100,
+        "hideRecents": false,
+        "showcaseSeen": true,
+        "devModeEnabled": false,
+        "ownQamTabEnabled": true,
+        "screensaverIdleBackupAcSec": 300,
+        "shelves": [
+          "s-home"
+        ],
+        "allShelvesOrder": [
+          "s-home"
+        ]
+      }
+    },
+    {
+      "step": 32,
+      "action": "writeFile",
+      "path": "/import/bare-list.json"
+    },
+    {
+      "step": 33,
+      "action": "importProfiles",
+      "args": [
+        "/import/bare-list.json",
+        "replace"
+      ],
+      "result": 1,
+      "saves": 1,
+      "safetySnapshot": null,
+      "backendSnapshots": [
+        "import"
+      ],
+      "notices": [],
+      "state": {
+        "profiles": [
+          {
+            "id": "prof_w552vvh8",
+            "name": "Bare",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "hideRecents": true,
+              "shelves": []
+            }
+          }
+        ],
+        "activeProfileName": null,
+        "factoryProfileTrigger": {
+          "mode": "all",
+          "rules": [
+            {
+              "kind": "charging"
+            }
+          ]
+        },
+        "enabled": true,
+        "globalLogoSize": 100,
+        "hideRecents": false,
+        "showcaseSeen": true,
+        "devModeEnabled": false,
+        "ownQamTabEnabled": true,
+        "screensaverIdleBackupAcSec": 300,
+        "shelves": [
+          "s-home"
+        ],
+        "allShelvesOrder": [
+          "s-home"
+        ]
+      }
+    },
+    {
+      "step": 34,
+      "action": "applyProfile",
+      "args": [
+        "prof_w552vvh8"
+      ],
+      "result": true,
+      "saves": 1,
+      "safetySnapshot": "profile",
+      "backendSnapshots": [],
+      "notices": [],
+      "state": {
+        "profiles": [
+          {
+            "id": "prof_w552vvh8",
+            "name": "Bare",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "hideRecents": true,
+              "shelves": []
+            }
+          }
+        ],
+        "activeProfileName": "Bare",
+        "factoryProfileTrigger": null,
+        "hideRecents": true,
+        "showcaseSeen": true,
+        "devModeEnabled": false,
+        "ownQamTabEnabled": true,
+        "screensaverIdleBackupAcSec": 300,
+        "shelves": [
+          "s-home"
+        ],
+        "allShelvesOrder": [
+          "s-home"
+        ]
+      }
+    },
+    {
+      "step": 35,
+      "action": "applyFactoryProfile",
+      "args": [
+        false
+      ],
+      "result": null,
+      "saves": 1,
+      "safetySnapshot": "profile",
+      "backendSnapshots": [],
+      "notices": [],
+      "state": {
+        "profiles": [
+          {
+            "id": "prof_w552vvh8",
+            "name": "Bare",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "hideRecents": true,
+              "shelves": []
+            }
+          }
+        ],
+        "activeProfileName": null,
+        "factoryProfileTrigger": null,
+        "enabled": true,
+        "hideRecents": false,
+        "showcaseSeen": true,
+        "devModeEnabled": false,
+        "ownQamTabEnabled": true,
+        "screensaverIdleBackupAcSec": 300,
+        "shelves": [
+          "s-home"
+        ],
+        "allShelvesOrder": [
+          "s-home"
+        ]
+      }
+    },
+    {
+      "step": 36,
+      "action": "edit",
+      "state": {
+        "profiles": [
+          {
+            "id": "prof_w552vvh8",
+            "name": "Bare",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "hideRecents": true,
+              "shelves": []
+            }
+          }
+        ],
+        "activeProfileName": null,
+        "factoryProfileTrigger": null,
+        "enabled": true,
+        "globalLogoSize": 140,
+        "hideRecents": false,
+        "showcaseSeen": true,
+        "devModeEnabled": false,
+        "ownQamTabEnabled": true,
+        "screensaverIdleBackupAcSec": 300,
+        "shelves": [
+          "s-home"
+        ],
+        "allShelvesOrder": [
+          "s-home"
+        ]
+      }
+    },
+    {
+      "step": 37,
+      "action": "applyFactoryProfile",
+      "args": [
+        true
+      ],
+      "result": null,
+      "saves": 1,
+      "safetySnapshot": "profile",
+      "backendSnapshots": [],
+      "notices": [],
+      "state": {
+        "profiles": [
+          {
+            "id": "prof_w552vvh8",
+            "name": "Bare",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "hideRecents": true,
+              "shelves": []
+            }
+          }
+        ],
+        "activeProfileName": null,
+        "factoryProfileTrigger": null,
+        "enabled": true,
+        "hideRecents": false,
+        "showcaseSeen": true,
+        "devModeEnabled": false,
+        "ownQamTabEnabled": true,
+        "screensaverIdleBackupAcSec": 300,
+        "shelves": [],
+        "allShelvesOrder": []
+      }
+    },
+    {
+      "step": 38,
+      "action": "createProfile",
+      "args": [
+        "Last",
+        true
+      ],
+      "result": {
+        "id": "prof_ukq16cdu",
+        "name": "Last",
+        "createdAt": "2026-10-15T15:00:00.000Z",
+        "linkShelves": true,
+        "snapshotFields": [
+          "advancedModeEnabled",
+          "allShelvesOrder",
+          "buttonBindings",
+          "buttonBindingsDisabled",
+          "cardActionShortcutsEnabled",
+          "cloudSyncEnabled",
+          "cloudSyncLastSyncedAt",
+          "enabled",
+          "featureToggles",
+          "forceThemeCss",
+          "gameContextMenuEnabled",
+          "globalDedupeByName",
+          "globalFriendsPlayingOverlay",
+          "globalFriendsPlayingOverlayRecent",
+          "globalGameInfoAbove",
+          "globalHeroEnabled",
+          "globalHideCompatIcons",
+          "globalHideDiscountBadge",
+          "globalHideGameNames",
+          "globalHideInstallIndicator",
+          "globalHideNewBadge",
+          "globalHideNonSteamBadge",
+          "globalHideRefreshCard",
+          "globalHideSeeMore",
+          "globalHideShelfTitle",
+          "globalHideStatusLine",
+          "globalHighlightAll",
+          "globalHighlightFirst",
+          "globalMatchNativeSize",
+          "hideHomeTabs",
+          "hideRecents",
+          "integrationsEnabled",
+          "keyboardBindings",
+          "keyboardBindingsDisabled",
+          "lightModeEnabled",
+          "offlineModeEnabled",
+          "onlineFeaturesEnabled",
+          "onlineHideOwnedGames",
+          "onlineHideOwnedNonSteam",
+          "onlineHideOwnedNonSteamCloud",
+          "onlineMetadataEnabled",
+          "onlinePriceSortEnabled",
+          "onlinePrivacyAccepted",
+          "onlineWishlistEnabled",
+          "preferencesUpdatedAt",
+          "qamHiddenSections",
+          "qamHiddenToggles",
+          "recentsReplaceSource",
+          "savedFilters",
+          "savedSmartFilters",
+          "screensaverDescriptionAboveLogo",
+          "screensaverDescriptionEnabled",
+          "screensaverDescriptionLogoGap",
+          "screensaverDwellSeconds",
+          "screensaverLogoAtTop",
+          "screensaverLogoEnabled",
+          "screensaverLogoOffset",
+          "screensaverLogoOnScreenshots",
+          "screensaverLogoPosition",
+          "screensaverLogoSize",
+          "screensaverOnlineScreenshotsEnabled",
+          "screensaverShelfBatchSize",
+          "screensaverShelvesEnabled",
+          "screensaverShelvesIncludeScreenshots",
+          "screensaverStartAfterSeconds",
+          "shelfHeroBackground",
+          "shelves",
+          "showcaseCardDwellSeconds",
+          "showcaseCardsPerShelf",
+          "showcaseDwellSeconds",
+          "showcaseModeEnabled",
+          "showcasePanCards",
+          "showcaseRandomize",
+          "showcaseShelfIds",
+          "showcaseStartAfterSeconds",
+          "showcaseStopOnInteraction",
+          "smartShelves",
+          "smartShelvesAtBottom",
+          "smartShelvesEnabled",
+          "smartSurpriseMe",
+          "smartSurpriseMeCount",
+          "syncTombstones",
+          "templateSuggestionsEnabled",
+          "unifiedListEnabled",
+          "updateNotifyEnabled"
+        ],
+        "snapshot": {
+          "hideRecents": false,
+          "shelves": []
+        }
+      },
+      "saves": 1,
+      "safetySnapshot": null,
+      "backendSnapshots": [],
+      "notices": [
+        {
+          "kind": "success",
+          "body": "Profile created",
+          "area": "profiles"
+        }
+      ],
+      "state": {
+        "profiles": [
+          {
+            "id": "prof_w552vvh8",
+            "name": "Bare",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "hideRecents": true,
+              "shelves": []
+            }
+          },
+          {
+            "id": "prof_ukq16cdu",
+            "name": "Last",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "linkShelves": true,
+            "snapshot": {
+              "hideRecents": false,
+              "shelves": []
+            }
+          }
+        ],
+        "activeProfileName": "Last",
+        "factoryProfileTrigger": null,
+        "enabled": true,
+        "hideRecents": false,
+        "showcaseSeen": true,
+        "devModeEnabled": false,
+        "ownQamTabEnabled": true,
+        "screensaverIdleBackupAcSec": 300,
+        "shelves": [],
+        "allShelvesOrder": []
+      }
+    },
+    {
+      "step": 39,
+      "action": "deleteProfile",
+      "args": [
+        "prof_ukq16cdu"
+      ],
+      "result": true,
+      "saves": 1,
+      "safetySnapshot": null,
+      "backendSnapshots": [],
+      "notices": [
+        {
+          "kind": "delete",
+          "body": "Profile deleted",
+          "area": "profiles"
+        }
+      ],
+      "state": {
+        "profiles": [
+          {
+            "id": "prof_w552vvh8",
+            "name": "Bare",
+            "createdAt": "2026-10-15T15:00:00.000Z",
+            "snapshot": {
+              "hideRecents": true,
+              "shelves": []
+            }
+          }
+        ],
+        "activeProfileName": null,
+        "factoryProfileTrigger": null,
+        "enabled": true,
+        "hideRecents": false,
+        "showcaseSeen": true,
+        "devModeEnabled": false,
+        "ownQamTabEnabled": true,
+        "screensaverIdleBackupAcSec": 300,
+        "shelves": [],
+        "allShelvesOrder": []
+      }
+    }
+  ],
+  "exports": {
+    "/export/all.json": {
+      "profileVersion": 1,
+      "exportedAt": "2026-10-15T15:00:00.000Z",
+      "profiles": [
+        {
+          "id": "prof_hjtusaih",
+          "name": "Docked",
+          "createdAt": "2026-10-15T15:00:00.000Z",
+          "linkShelves": true,
+          "trigger": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "externalDisplay"
+              }
+            ]
+          },
+          "snapshotFields": [
+            "advancedModeEnabled",
+            "allShelvesOrder",
+            "buttonBindings",
+            "buttonBindingsDisabled",
+            "cardActionShortcutsEnabled",
+            "cloudSyncEnabled",
+            "cloudSyncLastSyncedAt",
+            "enabled",
+            "featureToggles",
+            "forceThemeCss",
+            "gameContextMenuEnabled",
+            "globalDedupeByName",
+            "globalFriendsPlayingOverlay",
+            "globalFriendsPlayingOverlayRecent",
+            "globalGameInfoAbove",
+            "globalHeroEnabled",
+            "globalHideCompatIcons",
+            "globalHideDiscountBadge",
+            "globalHideGameNames",
+            "globalHideInstallIndicator",
+            "globalHideNewBadge",
+            "globalHideNonSteamBadge",
+            "globalHideRefreshCard",
+            "globalHideSeeMore",
+            "globalHideShelfTitle",
+            "globalHideStatusLine",
+            "globalHighlightAll",
+            "globalHighlightFirst",
+            "globalLogoSize",
+            "globalMatchNativeSize",
+            "hideHomeTabs",
+            "hideRecents",
+            "integrationsEnabled",
+            "keyboardBindings",
+            "keyboardBindingsDisabled",
+            "lightModeEnabled",
+            "offlineModeEnabled",
+            "onlineFeaturesEnabled",
+            "onlineHideOwnedGames",
+            "onlineHideOwnedNonSteam",
+            "onlineHideOwnedNonSteamCloud",
+            "onlineMetadataEnabled",
+            "onlinePriceSortEnabled",
+            "onlinePrivacyAccepted",
+            "onlineWishlistEnabled",
+            "preferencesUpdatedAt",
+            "qamHiddenSections",
+            "qamHiddenToggles",
+            "recentsReplaceSource",
+            "savedFilters",
+            "savedSmartFilters",
+            "schemaVersion",
+            "screensaverDescriptionAboveLogo",
+            "screensaverDescriptionEnabled",
+            "screensaverDescriptionLogoGap",
+            "screensaverDwellSeconds",
+            "screensaverLogoAtTop",
+            "screensaverLogoEnabled",
+            "screensaverLogoOffset",
+            "screensaverLogoOnScreenshots",
+            "screensaverLogoPosition",
+            "screensaverLogoSize",
+            "screensaverOnlineScreenshotsEnabled",
+            "screensaverShelfBatchSize",
+            "screensaverShelvesEnabled",
+            "screensaverShelvesIncludeScreenshots",
+            "screensaverStartAfterSeconds",
+            "shelfHeroBackground",
+            "shelves",
+            "showcaseCardDwellSeconds",
+            "showcaseCardsPerShelf",
+            "showcaseDwellSeconds",
+            "showcaseModeEnabled",
+            "showcasePanCards",
+            "showcaseRandomize",
+            "showcaseShelfIds",
+            "showcaseStartAfterSeconds",
+            "showcaseStopOnInteraction",
+            "smartShelves",
+            "smartShelvesAtBottom",
+            "smartShelvesEnabled",
+            "smartSurpriseMe",
+            "smartSurpriseMeCount",
+            "syncTombstones",
+            "templateSuggestionsEnabled",
+            "unifiedListEnabled",
+            "updateNotifyEnabled"
+          ],
+          "snapshot": {
+            "globalLogoSize": 100,
+            "hideRecents": false,
+            "shelves": [
+              "s-home"
+            ]
+          }
+        },
+        {
+          "id": "prof_7nujklzl",
+          "name": "Portable",
+          "createdAt": "2026-10-15T15:00:00.000Z",
+          "snapshotFields": [
+            "advancedModeEnabled",
+            "allShelvesOrder",
+            "buttonBindings",
+            "buttonBindingsDisabled",
+            "cardActionShortcutsEnabled",
+            "cloudSyncEnabled",
+            "cloudSyncLastSyncedAt",
+            "enabled",
+            "featureToggles",
+            "forceThemeCss",
+            "gameContextMenuEnabled",
+            "globalDedupeByName",
+            "globalFriendsPlayingOverlay",
+            "globalFriendsPlayingOverlayRecent",
+            "globalGameInfoAbove",
+            "globalHeroEnabled",
+            "globalHideCompatIcons",
+            "globalHideDiscountBadge",
+            "globalHideGameNames",
+            "globalHideInstallIndicator",
+            "globalHideNewBadge",
+            "globalHideNonSteamBadge",
+            "globalHideRefreshCard",
+            "globalHideSeeMore",
+            "globalHideShelfTitle",
+            "globalHideStatusLine",
+            "globalHighlightAll",
+            "globalHighlightFirst",
+            "globalLogoSize",
+            "globalMatchNativeSize",
+            "hideHomeTabs",
+            "hideRecents",
+            "integrationsEnabled",
+            "keyboardBindings",
+            "keyboardBindingsDisabled",
+            "lightModeEnabled",
+            "offlineModeEnabled",
+            "onlineFeaturesEnabled",
+            "onlineHideOwnedGames",
+            "onlineHideOwnedNonSteam",
+            "onlineHideOwnedNonSteamCloud",
+            "onlineMetadataEnabled",
+            "onlinePriceSortEnabled",
+            "onlinePrivacyAccepted",
+            "onlineWishlistEnabled",
+            "preferencesUpdatedAt",
+            "qamHiddenSections",
+            "qamHiddenToggles",
+            "recentsReplaceSource",
+            "savedFilters",
+            "savedSmartFilters",
+            "schemaVersion",
+            "screensaverDescriptionAboveLogo",
+            "screensaverDescriptionEnabled",
+            "screensaverDescriptionLogoGap",
+            "screensaverDwellSeconds",
+            "screensaverLogoAtTop",
+            "screensaverLogoEnabled",
+            "screensaverLogoOffset",
+            "screensaverLogoOnScreenshots",
+            "screensaverLogoPosition",
+            "screensaverLogoSize",
+            "screensaverOnlineScreenshotsEnabled",
+            "screensaverShelfBatchSize",
+            "screensaverShelvesEnabled",
+            "screensaverShelvesIncludeScreenshots",
+            "screensaverStartAfterSeconds",
+            "shelfHeroBackground",
+            "shelves",
+            "showcaseCardDwellSeconds",
+            "showcaseCardsPerShelf",
+            "showcaseDwellSeconds",
+            "showcaseModeEnabled",
+            "showcasePanCards",
+            "showcaseRandomize",
+            "showcaseShelfIds",
+            "showcaseStartAfterSeconds",
+            "showcaseStopOnInteraction",
+            "smartShelves",
+            "smartShelvesAtBottom",
+            "smartShelvesEnabled",
+            "smartSurpriseMe",
+            "smartSurpriseMeCount",
+            "syncTombstones",
+            "templateSuggestionsEnabled",
+            "unifiedListEnabled",
+            "updateNotifyEnabled"
+          ],
+          "snapshot": {
+            "globalLogoSize": 100,
+            "hideRecents": false,
+            "shelves": [
+              "s-home"
+            ]
+          }
+        },
+        {
+          "id": "prof_ssg7vdnt",
+          "name": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+          "createdAt": "2026-10-15T15:00:00.000Z",
+          "snapshotFields": [
+            "advancedModeEnabled",
+            "allShelvesOrder",
+            "buttonBindings",
+            "buttonBindingsDisabled",
+            "cardActionShortcutsEnabled",
+            "cloudSyncEnabled",
+            "cloudSyncLastSyncedAt",
+            "enabled",
+            "featureToggles",
+            "forceThemeCss",
+            "gameContextMenuEnabled",
+            "globalDedupeByName",
+            "globalFriendsPlayingOverlay",
+            "globalFriendsPlayingOverlayRecent",
+            "globalGameInfoAbove",
+            "globalHeroEnabled",
+            "globalHideCompatIcons",
+            "globalHideDiscountBadge",
+            "globalHideGameNames",
+            "globalHideInstallIndicator",
+            "globalHideNewBadge",
+            "globalHideNonSteamBadge",
+            "globalHideRefreshCard",
+            "globalHideSeeMore",
+            "globalHideShelfTitle",
+            "globalHideStatusLine",
+            "globalHighlightAll",
+            "globalHighlightFirst",
+            "globalLogoSize",
+            "globalMatchNativeSize",
+            "hideHomeTabs",
+            "hideRecents",
+            "integrationsEnabled",
+            "keyboardBindings",
+            "keyboardBindingsDisabled",
+            "lightModeEnabled",
+            "offlineModeEnabled",
+            "onlineFeaturesEnabled",
+            "onlineHideOwnedGames",
+            "onlineHideOwnedNonSteam",
+            "onlineHideOwnedNonSteamCloud",
+            "onlineMetadataEnabled",
+            "onlinePriceSortEnabled",
+            "onlinePrivacyAccepted",
+            "onlineWishlistEnabled",
+            "preferencesUpdatedAt",
+            "qamHiddenSections",
+            "qamHiddenToggles",
+            "recentsReplaceSource",
+            "savedFilters",
+            "savedSmartFilters",
+            "schemaVersion",
+            "screensaverDescriptionAboveLogo",
+            "screensaverDescriptionEnabled",
+            "screensaverDescriptionLogoGap",
+            "screensaverDwellSeconds",
+            "screensaverLogoAtTop",
+            "screensaverLogoEnabled",
+            "screensaverLogoOffset",
+            "screensaverLogoOnScreenshots",
+            "screensaverLogoPosition",
+            "screensaverLogoSize",
+            "screensaverOnlineScreenshotsEnabled",
+            "screensaverShelfBatchSize",
+            "screensaverShelvesEnabled",
+            "screensaverShelvesIncludeScreenshots",
+            "screensaverStartAfterSeconds",
+            "shelfHeroBackground",
+            "shelves",
+            "showcaseCardDwellSeconds",
+            "showcaseCardsPerShelf",
+            "showcaseDwellSeconds",
+            "showcaseModeEnabled",
+            "showcasePanCards",
+            "showcaseRandomize",
+            "showcaseShelfIds",
+            "showcaseStartAfterSeconds",
+            "showcaseStopOnInteraction",
+            "smartShelves",
+            "smartShelvesAtBottom",
+            "smartShelvesEnabled",
+            "smartSurpriseMe",
+            "smartSurpriseMeCount",
+            "syncTombstones",
+            "templateSuggestionsEnabled",
+            "unifiedListEnabled",
+            "updateNotifyEnabled"
+          ],
+          "snapshot": {
+            "globalLogoSize": 100,
+            "hideRecents": false,
+            "shelves": [
+              "s-home"
+            ]
+          }
+        },
+        {
+          "id": "prof_nnee6df6",
+          "name": "Docked (copy)",
+          "createdAt": "2026-10-15T15:00:00.000Z",
+          "linkShelves": true,
+          "hidden": true,
+          "snapshotFields": [
+            "advancedModeEnabled",
+            "allShelvesOrder",
+            "buttonBindings",
+            "buttonBindingsDisabled",
+            "cardActionShortcutsEnabled",
+            "cloudSyncEnabled",
+            "cloudSyncLastSyncedAt",
+            "enabled",
+            "featureToggles",
+            "forceThemeCss",
+            "gameContextMenuEnabled",
+            "globalDedupeByName",
+            "globalFriendsPlayingOverlay",
+            "globalFriendsPlayingOverlayRecent",
+            "globalGameInfoAbove",
+            "globalHeroEnabled",
+            "globalHideCompatIcons",
+            "globalHideDiscountBadge",
+            "globalHideGameNames",
+            "globalHideInstallIndicator",
+            "globalHideNewBadge",
+            "globalHideNonSteamBadge",
+            "globalHideRefreshCard",
+            "globalHideSeeMore",
+            "globalHideShelfTitle",
+            "globalHideStatusLine",
+            "globalHighlightAll",
+            "globalHighlightFirst",
+            "globalLogoSize",
+            "globalMatchNativeSize",
+            "hideHomeTabs",
+            "hideRecents",
+            "integrationsEnabled",
+            "keyboardBindings",
+            "keyboardBindingsDisabled",
+            "lightModeEnabled",
+            "offlineModeEnabled",
+            "onlineFeaturesEnabled",
+            "onlineHideOwnedGames",
+            "onlineHideOwnedNonSteam",
+            "onlineHideOwnedNonSteamCloud",
+            "onlineMetadataEnabled",
+            "onlinePriceSortEnabled",
+            "onlinePrivacyAccepted",
+            "onlineWishlistEnabled",
+            "preferencesUpdatedAt",
+            "qamHiddenSections",
+            "qamHiddenToggles",
+            "recentsReplaceSource",
+            "savedFilters",
+            "savedSmartFilters",
+            "schemaVersion",
+            "screensaverDescriptionAboveLogo",
+            "screensaverDescriptionEnabled",
+            "screensaverDescriptionLogoGap",
+            "screensaverDwellSeconds",
+            "screensaverLogoAtTop",
+            "screensaverLogoEnabled",
+            "screensaverLogoOffset",
+            "screensaverLogoOnScreenshots",
+            "screensaverLogoPosition",
+            "screensaverLogoSize",
+            "screensaverOnlineScreenshotsEnabled",
+            "screensaverShelfBatchSize",
+            "screensaverShelvesEnabled",
+            "screensaverShelvesIncludeScreenshots",
+            "screensaverStartAfterSeconds",
+            "shelfHeroBackground",
+            "shelves",
+            "showcaseCardDwellSeconds",
+            "showcaseCardsPerShelf",
+            "showcaseDwellSeconds",
+            "showcaseModeEnabled",
+            "showcasePanCards",
+            "showcaseRandomize",
+            "showcaseShelfIds",
+            "showcaseStartAfterSeconds",
+            "showcaseStopOnInteraction",
+            "smartShelves",
+            "smartShelvesAtBottom",
+            "smartShelvesEnabled",
+            "smartSurpriseMe",
+            "smartSurpriseMeCount",
+            "syncTombstones",
+            "templateSuggestionsEnabled",
+            "unifiedListEnabled",
+            "updateNotifyEnabled"
+          ],
+          "snapshot": {
+            "globalLogoSize": 100,
+            "hideRecents": false,
+            "shelves": [
+              "s-home"
+            ]
+          }
+        },
+        {
+          "id": "prof_gid70xj7",
+          "name": "Docked (copy 2)",
+          "createdAt": "2026-10-15T15:00:00.000Z",
+          "linkShelves": true,
+          "snapshotFields": [
+            "advancedModeEnabled",
+            "allShelvesOrder",
+            "buttonBindings",
+            "buttonBindingsDisabled",
+            "cardActionShortcutsEnabled",
+            "cloudSyncEnabled",
+            "cloudSyncLastSyncedAt",
+            "enabled",
+            "featureToggles",
+            "forceThemeCss",
+            "gameContextMenuEnabled",
+            "globalDedupeByName",
+            "globalFriendsPlayingOverlay",
+            "globalFriendsPlayingOverlayRecent",
+            "globalGameInfoAbove",
+            "globalHeroEnabled",
+            "globalHideCompatIcons",
+            "globalHideDiscountBadge",
+            "globalHideGameNames",
+            "globalHideInstallIndicator",
+            "globalHideNewBadge",
+            "globalHideNonSteamBadge",
+            "globalHideRefreshCard",
+            "globalHideSeeMore",
+            "globalHideShelfTitle",
+            "globalHideStatusLine",
+            "globalHighlightAll",
+            "globalHighlightFirst",
+            "globalLogoSize",
+            "globalMatchNativeSize",
+            "hideHomeTabs",
+            "hideRecents",
+            "integrationsEnabled",
+            "keyboardBindings",
+            "keyboardBindingsDisabled",
+            "lightModeEnabled",
+            "offlineModeEnabled",
+            "onlineFeaturesEnabled",
+            "onlineHideOwnedGames",
+            "onlineHideOwnedNonSteam",
+            "onlineHideOwnedNonSteamCloud",
+            "onlineMetadataEnabled",
+            "onlinePriceSortEnabled",
+            "onlinePrivacyAccepted",
+            "onlineWishlistEnabled",
+            "preferencesUpdatedAt",
+            "qamHiddenSections",
+            "qamHiddenToggles",
+            "recentsReplaceSource",
+            "savedFilters",
+            "savedSmartFilters",
+            "schemaVersion",
+            "screensaverDescriptionAboveLogo",
+            "screensaverDescriptionEnabled",
+            "screensaverDescriptionLogoGap",
+            "screensaverDwellSeconds",
+            "screensaverLogoAtTop",
+            "screensaverLogoEnabled",
+            "screensaverLogoOffset",
+            "screensaverLogoOnScreenshots",
+            "screensaverLogoPosition",
+            "screensaverLogoSize",
+            "screensaverOnlineScreenshotsEnabled",
+            "screensaverShelfBatchSize",
+            "screensaverShelvesEnabled",
+            "screensaverShelvesIncludeScreenshots",
+            "screensaverStartAfterSeconds",
+            "shelfHeroBackground",
+            "shelves",
+            "showcaseCardDwellSeconds",
+            "showcaseCardsPerShelf",
+            "showcaseDwellSeconds",
+            "showcaseModeEnabled",
+            "showcasePanCards",
+            "showcaseRandomize",
+            "showcaseShelfIds",
+            "showcaseStartAfterSeconds",
+            "showcaseStopOnInteraction",
+            "smartShelves",
+            "smartShelvesAtBottom",
+            "smartShelvesEnabled",
+            "smartSurpriseMe",
+            "smartSurpriseMeCount",
+            "syncTombstones",
+            "templateSuggestionsEnabled",
+            "unifiedListEnabled",
+            "updateNotifyEnabled"
+          ],
+          "snapshot": {
+            "globalLogoSize": 100,
+            "hideRecents": false,
+            "shelves": [
+              "s-home"
+            ]
+          }
+        }
+      ]
+    },
+    "/export/one.json": {
+      "profileVersion": 1,
+      "exportedAt": "2026-10-15T15:00:00.000Z",
+      "profiles": [
+        {
+          "id": "prof_hjtusaih",
+          "name": "Docked",
+          "createdAt": "2026-10-15T15:00:00.000Z",
+          "linkShelves": true,
+          "trigger": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "externalDisplay"
+              }
+            ]
+          },
+          "snapshotFields": [
+            "advancedModeEnabled",
+            "allShelvesOrder",
+            "buttonBindings",
+            "buttonBindingsDisabled",
+            "cardActionShortcutsEnabled",
+            "cloudSyncEnabled",
+            "cloudSyncLastSyncedAt",
+            "enabled",
+            "featureToggles",
+            "forceThemeCss",
+            "gameContextMenuEnabled",
+            "globalDedupeByName",
+            "globalFriendsPlayingOverlay",
+            "globalFriendsPlayingOverlayRecent",
+            "globalGameInfoAbove",
+            "globalHeroEnabled",
+            "globalHideCompatIcons",
+            "globalHideDiscountBadge",
+            "globalHideGameNames",
+            "globalHideInstallIndicator",
+            "globalHideNewBadge",
+            "globalHideNonSteamBadge",
+            "globalHideRefreshCard",
+            "globalHideSeeMore",
+            "globalHideShelfTitle",
+            "globalHideStatusLine",
+            "globalHighlightAll",
+            "globalHighlightFirst",
+            "globalLogoSize",
+            "globalMatchNativeSize",
+            "hideHomeTabs",
+            "hideRecents",
+            "integrationsEnabled",
+            "keyboardBindings",
+            "keyboardBindingsDisabled",
+            "lightModeEnabled",
+            "offlineModeEnabled",
+            "onlineFeaturesEnabled",
+            "onlineHideOwnedGames",
+            "onlineHideOwnedNonSteam",
+            "onlineHideOwnedNonSteamCloud",
+            "onlineMetadataEnabled",
+            "onlinePriceSortEnabled",
+            "onlinePrivacyAccepted",
+            "onlineWishlistEnabled",
+            "preferencesUpdatedAt",
+            "qamHiddenSections",
+            "qamHiddenToggles",
+            "recentsReplaceSource",
+            "savedFilters",
+            "savedSmartFilters",
+            "schemaVersion",
+            "screensaverDescriptionAboveLogo",
+            "screensaverDescriptionEnabled",
+            "screensaverDescriptionLogoGap",
+            "screensaverDwellSeconds",
+            "screensaverLogoAtTop",
+            "screensaverLogoEnabled",
+            "screensaverLogoOffset",
+            "screensaverLogoOnScreenshots",
+            "screensaverLogoPosition",
+            "screensaverLogoSize",
+            "screensaverOnlineScreenshotsEnabled",
+            "screensaverShelfBatchSize",
+            "screensaverShelvesEnabled",
+            "screensaverShelvesIncludeScreenshots",
+            "screensaverStartAfterSeconds",
+            "shelfHeroBackground",
+            "shelves",
+            "showcaseCardDwellSeconds",
+            "showcaseCardsPerShelf",
+            "showcaseDwellSeconds",
+            "showcaseModeEnabled",
+            "showcasePanCards",
+            "showcaseRandomize",
+            "showcaseShelfIds",
+            "showcaseStartAfterSeconds",
+            "showcaseStopOnInteraction",
+            "smartShelves",
+            "smartShelvesAtBottom",
+            "smartShelvesEnabled",
+            "smartSurpriseMe",
+            "smartSurpriseMeCount",
+            "syncTombstones",
+            "templateSuggestionsEnabled",
+            "unifiedListEnabled",
+            "updateNotifyEnabled"
+          ],
+          "snapshot": {
+            "globalLogoSize": 100,
+            "hideRecents": false,
+            "shelves": [
+              "s-home"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

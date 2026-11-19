@@ -1,0 +1,32 @@
+{
+  "about": "A version 2 document as the backend returns it, with null in optional fields of the top level, a shelf and a smart shelf.",
+  "document": {
+    "schemaVersion": 2,
+    "enabled": true,
+    "activeProfileName": null,
+    "cloudSyncLastSyncedAt": null,
+    "globalLogoSize": null,
+    "shelves": [
+      {
+        "id": "s-1",
+        "title": "One",
+        "source": {
+          "type": "tab",
+          "tab": "all"
+        },
+        "logoSize": null,
+        "enableLogo": null,
+        "sort": null
+      }
+    ],
+    "smartShelves": [
+      {
+        "id": "m-1",
+        "title": "M",
+        "mode": "quick_play",
+        "limit": null,
+        "logoPosition": null
+      }
+    ]
+  }
+}
