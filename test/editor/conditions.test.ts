@@ -1,0 +1,404 @@
+// The condition editor's rules against the 3.4.2 editor's: each type's starting options and
+// completeness, the types a list offers, a row moved to another type, and the generated rows of
+// a plugin's fields.
+import { describe, expect, it } from "vitest";
+import type { Condition, FieldCondition } from "../../src/conditions";
+import {
+  asList,
+  boundsOf,
+  type ConditionField,
+  conditionOf,
+  dayOf,
+  FILTER_TYPES,
+  fieldComplete,
+  fieldCondition,
+  holdsOnly,
+  innerConditions,
+  isComplete,
+  officialOffered,
+  rowType,
+  secondsOf,
+  shownValue,
+  splitList,
+  TYPE_TEXTS,
+  withBounds,
+  withInner,
+  withType,
+} from "../../src/editor/conditions";
+import { OFFICIAL_FILTER_TYPES } from "../../src/providers/definitions";
+import { registrations } from "./support";
+
+const knows = () => true;
+const filter = (type: string, options: Record<string, unknown> = {}): Condition => ({
+  filter: type,
+  options,
+});
+
+// The 3.4.2 editor's starting options, each as the migration to conditions stores it.
+const STARTS: Record<string, Record<string, unknown>> = {
+  hidden: { mode: "exclude" },
+  deckCompatibility: { levels: ["verified", "playable"] },
+  deviceCompatibility: { levels: ["verified", "playable"] },
+  steamosCompatibility: { levels: ["verified", "playable"] },
+  machineCompatibility: { levels: ["verified", "playable"] },
+  frameCompatibility: { levels: ["verified", "playable"] },
+  vrSupport: { levels: ["only", "supported"] },
+  reviewScore: { op: ">=", value: 75, source: "metacritic" },
+  releaseDate: { op: "after", ts: 0 },
+  purchaseDate: { op: "after", ts: 0 },
+  storeCategory: { ids: [], mode: "any" },
+  playedWithinDays: { days: 30 },
+  recentlyActive: { minMinutes: 1 },
+  neglected: { days: 30 },
+  nameIncludes: { text: "" },
+  nameRegex: { pattern: "" },
+  friendsPlayedRecently: { days: 14 },
+  collection: { collectionId: "" },
+  developer: { developers: [] },
+  publisher: { publishers: [] },
+  appIdList: { appIds: [] },
+  controllerSupport: { min: 1 },
+  remotePlayLocation: { mode: "remote-only" },
+  libraryLocation: { libraryIds: [] },
+  shortcutType: { kinds: ["game"] },
+  appStatus: { groups: ["downloading", "queued"] },
+  discount: { minDiscount: 10, maxDiscount: 100 },
+  genres: { genres: [] },
+  categories: { categories: [] },
+  franchise: { franchise: "" },
+  multiplayerType: { kind: "any" },
+  playedOnce: { maxMinutes: 60 },
+  installedSizeRange: { minMB: 0 },
+  customTags: { tags: [] },
+  parserCategories: { tags: [] },
+  storeTag: { tags: [], mode: "any" },
+  friends: { min: 1 },
+  achievements: { min: 1 },
+  achievementPercentRange: { min: 0, max: 100 },
+  weightedFilter: { conditions: [], weights: [], threshold: 1 },
+  priorityFilter: { conditions: [] },
+  exclusionGroup: { conditions: [] },
+};
+
+const INCOMPLETE_AT_START = [
+  "nameIncludes",
+  "nameRegex",
+  "developer",
+  "publisher",
+  "appIdList",
+  "collection",
+  "group",
+  "weightedFilter",
+  "priorityFilter",
+  "exclusionGroup",
+  "releaseDate",
+  "purchaseDate",
+  "genres",
+  "categories",
+  "franchise",
+  "customTags",
+  "parserCategories",
+  "storeTag",
+  "storeCategory",
+];
+
+describe("the official types", () => {
+  it("are the reference's 55, in its order, each named and defined by the core", () => {
+    expect(FILTER_TYPES).toHaveLength(55);
+    for (const type of FILTER_TYPES) {
+      expect(TYPE_TEXTS[type]).toBeDefined();
+      if (type !== "group") expect(OFFICIAL_FILTER_TYPES).toContain(type);
+    }
+  });
+
+  it("start with the reference's options, a group as an empty one joined by all", () => {
+    for (const type of FILTER_TYPES) {
+      const made = conditionOf(type);
+      if (type === "group") expect(made).toEqual({ match: "all", conditions: [] });
+      else expect(made).toEqual({ filter: type, options: STARTS[type] ?? {} });
+    }
+  });
+
+  it("are complete at the start except where the reference waits for a value", () => {
+    const incomplete = FILTER_TYPES.filter((type) => !isComplete(conditionOf(type), knows));
+    expect([...incomplete].sort()).toEqual([...INCOMPLETE_AT_START].sort());
+  });
+
+  it("count as complete once the value is there", () => {
+    const done: [string, Record<string, unknown>][] = [
+      ["nameIncludes", { text: "z" }],
+      ["nameRegex", { pattern: "^a" }],
+      ["collection", { collectionId: "c1" }],
+      ["releaseDate", { op: "unknown" }],
+      ["purchaseDate", { op: "after", ts: 1 }],
+      ["franchise", { franchise: " Zelda " }],
+      ["storeCategory", { ids: [2] }],
+      ["weightedFilter", { conditions: [filter("installed")] }],
+    ];
+    for (const [type, options] of done) expect(isComplete(filter(type, options), knows)).toBe(true);
+    expect(isComplete(filter("nameRegex", { pattern: "(" }), knows)).toBe(false);
+    expect(isComplete(filter("franchise", { franchise: "  " }), knows)).toBe(false);
+    expect(isComplete(filter("reviewScore", { value: 101 }), knows)).toBe(false);
+    expect(isComplete({ match: "any", conditions: [filter("installed")] }, knows)).toBe(true);
+  });
+
+  it("are never complete when no alias holds the type, and a plugin's always when one does", () => {
+    expect(isComplete(filter("installed"), () => false)).toBe(false);
+    expect(isComplete(filter("acme.short"), (t) => t === "acme.short")).toBe(true);
+  });
+});
+
+describe("the types a list offers", () => {
+  const offline = { allowOnlineFilters: false, onlineFeaturesOn: false };
+
+  it("follow both online gates and keep the row's own type", () => {
+    const local = officialOffered("installed", offline);
+    expect(local).not.toContain("discount");
+    expect(local).not.toContain("genres");
+    expect(officialOffered("genres", offline)).toContain("genres");
+    const online = officialOffered("installed", {
+      allowOnlineFilters: true,
+      onlineFeaturesOn: true,
+    });
+    expect(online).toEqual(
+      expect.arrayContaining(["discount", "priceRange", "genres", "reviewScore"]),
+    );
+    expect(officialOffered(undefined, { ...offline, onlineFeaturesOn: true })).not.toContain(
+      "discount",
+    );
+  });
+
+  it("are only the listed ones in a limited list", () => {
+    const only = ["multiplayerType", "categories", "genres", "vrSupport", "discount", "priceRange"];
+    expect(
+      officialOffered(undefined, { allowOnlineFilters: true, onlineFeaturesOn: true, only }).sort(),
+    ).toEqual([...only].sort());
+  });
+});
+
+describe("a row moved to another type", () => {
+  it("starts from the new type's options and keeps the negation", () => {
+    const named: Condition = { filter: "nameIncludes", options: { text: "zelda" }, negate: true };
+    expect(withType(named, "favorites")).toEqual({
+      filter: "favorites",
+      options: {},
+      negate: true,
+    });
+  });
+
+  it("keeps the conditions inside between grouping types, each weighing 1", () => {
+    const inner = [filter("installed"), filter("favorites")];
+    const grouped: Condition = { match: "any", conditions: inner };
+    const weighted = withType(grouped, "weightedFilter");
+    expect(weighted).toEqual({
+      filter: "weightedFilter",
+      options: { conditions: inner, weights: [1, 1], threshold: 1 },
+    });
+    expect(withType(weighted, "priorityFilter")).toEqual({
+      filter: "priorityFilter",
+      options: { conditions: inner },
+    });
+    expect(withType(weighted, "group")).toEqual({ match: "all", conditions: inner });
+    expect(withType(grouped, "installed")).toEqual({ filter: "installed", options: {} });
+  });
+
+  it("answers the same condition for its own type", () => {
+    const named = filter("nameIncludes", { text: "zelda" });
+    expect(withType(named, "nameIncludes")).toBe(named);
+  });
+});
+
+describe("a composite's conditions", () => {
+  const two = [filter("installed"), filter("favorites")];
+  const weighted: Condition = {
+    filter: "weightedFilter",
+    options: { conditions: two, weights: [2, 3], threshold: 4 },
+  };
+
+  it("keep each weight beside its condition as the list changes", () => {
+    const weightsOf = (c: Condition) =>
+      (c as unknown as { options: { weights: number[] } }).options.weights;
+    const added = withInner(weighted, [...two, filter("nonSteam")], { kind: "add" });
+    expect(weightsOf(added)).toEqual([2, 3, 1]);
+    const removed = withInner(weighted, [two[1] as Condition], { kind: "remove", index: 0 });
+    expect(weightsOf(removed)).toEqual([3]);
+    const replaced = withInner(weighted, [two[0] as Condition, filter("hidden")], {
+      kind: "replace",
+      index: 1,
+    });
+    expect((replaced as unknown as { options: Record<string, unknown> }).options).toEqual({
+      conditions: [two[0], filter("hidden")],
+      weights: [2, 3],
+      threshold: 4,
+    });
+    expect(innerConditions(replaced)).toHaveLength(2);
+  });
+
+  it("are a group's own list, with its way", () => {
+    expect(withInner({ match: "any", conditions: [] }, two)).toEqual({
+      match: "any",
+      conditions: two,
+    });
+  });
+});
+
+describe("a tree as a list", () => {
+  it("is a plain group itself, and anything else the only condition under all", () => {
+    expect(asList(undefined)).toEqual({ match: "all", conditions: [] });
+    const group = { match: "any", conditions: [filter("installed")] } as const;
+    expect(asList(group)).toBe(group);
+    const field: Condition = { field: "acme.score", operator: "equals", value: true };
+    expect(asList(field)).toEqual({ match: "all", conditions: [field] });
+    const negated: Condition = { match: "all", conditions: [], negate: true };
+    expect(asList(negated)).toEqual({ match: "all", conditions: [negated] });
+  });
+
+  it("holds only the listed types at any depth, grouping ones by what they hold", () => {
+    const only = ["genres"];
+    expect(holdsOnly({ match: "all", conditions: [filter("genres")] }, only)).toBe(true);
+    expect(
+      holdsOnly(
+        {
+          match: "all",
+          conditions: [
+            { filter: "weightedFilter", options: { conditions: [filter("installed")] } },
+          ],
+        },
+        only,
+      ),
+    ).toBe(false);
+    expect(holdsOnly({ field: "acme.x", operator: "isKnown" }, only)).toBe(false);
+    expect(holdsOnly(undefined, only)).toBe(true);
+  });
+});
+
+describe("a closed row's value", () => {
+  it("names text, lists and collections, and nothing else", () => {
+    const none = () => undefined;
+    expect(shownValue(filter("developer", { developers: ["Valve", "Nintendo"] }), none)).toBe(
+      "Valve, Nintendo",
+    );
+    expect(
+      shownValue(filter("collection", { collectionId: "c1" }), (id) =>
+        id === "c1" ? "RPGs" : undefined,
+      ),
+    ).toBe("RPGs");
+    expect(shownValue(filter("playedWithinDays", { days: 30 }), none)).toBe("");
+    expect(rowType({ match: "any", conditions: [] })).toEqual({ kind: "type", id: "group" });
+  });
+
+  it("reads days and lists as the reference did", () => {
+    expect(dayOf(0)).toBe("");
+    expect(dayOf(secondsOf("2024-03-05"))).toBe("2024-03-05");
+    expect(secondsOf("not a day")).toBe(0);
+    expect(splitList(" a, ,b ,")).toEqual(["a", "b"]);
+  });
+});
+
+describe("a plugin's field condition", () => {
+  const field = (type: string, more: Partial<ConditionField> = {}): ConditionField => ({
+    id: `acme.${type}`,
+    name: type,
+    type,
+    ...more,
+  });
+
+  it("starts as its type's generated row", () => {
+    expect(fieldCondition(field("boolean"))).toEqual({
+      field: "acme.boolean",
+      operator: "equals",
+      value: true,
+    });
+    expect(fieldCondition(field("duration"), true)).toEqual({
+      field: "acme.duration",
+      operator: "greaterThanOrEqual",
+      negate: true,
+    });
+    expect(fieldCondition(field("enum", { values: ["a"] })).operator).toBe("isAnyOf");
+    expect(fieldCondition(field("string"))).toMatchObject({ operator: "contains", value: "" });
+    expect(fieldCondition(field("date")).operator).toBe("after");
+    expect(fieldCondition(field("set")).operator).toBe("hasAnyOf");
+  });
+
+  it("writes the operator its bounds call for", () => {
+    const start = fieldCondition(field("number"));
+    const both = withBounds(start, 2, 9);
+    expect(both).toEqual({ field: "acme.number", operator: "between", value: [2, 9] });
+    expect(boundsOf(both)).toEqual({ min: 2, max: 9 });
+    expect(withBounds(both, undefined, 9)).toMatchObject({ operator: "lessThanOrEqual", value: 9 });
+    expect(withBounds(both, 2, undefined)).toMatchObject({
+      operator: "greaterThanOrEqual",
+      value: 2,
+    });
+    expect(withBounds(both, undefined, undefined)).toEqual({
+      field: "acme.number",
+      operator: "greaterThanOrEqual",
+    });
+  });
+
+  it("is complete by its type, and never on a field no provider holds", () => {
+    const of = (c: Partial<FieldCondition>, f: ConditionField) =>
+      fieldComplete({ field: f.id, operator: "equals", ...c } as FieldCondition, f);
+    expect(of({ value: false }, field("boolean"))).toBe(true);
+    expect(of({ operator: "greaterThanOrEqual" }, field("number"))).toBe(false);
+    expect(of({ operator: "greaterThanOrEqual", value: 1 }, field("number"))).toBe(true);
+    expect(of({ value: "" }, field("string"))).toBe(false);
+    expect(of({ operator: "isUnknown" }, field("date"))).toBe(true);
+    expect(of({ operator: "after", value: "2024-01" }, field("date"))).toBe(false);
+    expect(of({ value: ["x"] }, field("set"))).toBe(true);
+    expect(of({}, field("string", { editor: () => null }))).toBe(true);
+    expect(fieldComplete({ field: "gone.x", operator: "isKnown" }, undefined)).toBe(false);
+  });
+});
+
+describe("the plugins' types and fields", () => {
+  const provider = {
+    id: "acme",
+    displayName: "Acme",
+    fields: [
+      { id: "acme.score", displayName: "Score", scope: "game", type: "number", uses: ["filter"] },
+      {
+        id: "acme.time",
+        displayName: "Time",
+        scope: "game",
+        type: "duration",
+        unit: "minutes",
+        uses: ["filter"],
+      },
+      { id: "acme.sorted", displayName: "Sorted", scope: "game", type: "number", uses: ["sort"] },
+      { id: "acme.dock", displayName: "Dock", scope: "device", type: "boolean", uses: ["filter"] },
+    ],
+    aliases: [
+      {
+        filterType: "acme.short",
+        condition: { field: "acme.time", operator: "lessThan", value: 60 },
+      },
+      {
+        filterType: "acme.joined",
+        condition: { field: "acme.score", operator: "isKnown" },
+        joined: true,
+      },
+    ],
+  };
+
+  it("offers a plugin's filter types by id and only its game fields for filters", () => {
+    const { choices } = registrations([{ kind: "dataProvider", d: provider }]);
+    expect(choices.pluginFilters()).toEqual(["acme.short", "acme.joined"]);
+    expect(choices.conditionFields()).toEqual([
+      { id: "acme.score", name: "Score", type: "number" },
+      { id: "acme.time", name: "Time", type: "duration", unit: "min" },
+    ]);
+    expect(choices.knowsFilter("acme.short")).toBe(true);
+    expect(choices.knowsFilter("acme.gone")).toBe(false);
+  });
+
+  it("reads a joined result through a composite's conditions", () => {
+    const { choices } = registrations([{ kind: "dataProvider", d: provider }]);
+    const inComposite = {
+      match: "all",
+      conditions: [{ filter: "priorityFilter", options: { conditions: [filter("acme.joined")] } }],
+    };
+    expect(choices.readsJoined(inComposite)).toBe(true);
+    expect(choices.readsJoined({ match: "all", conditions: [filter("acme.short")] })).toBe(false);
+  });
+});

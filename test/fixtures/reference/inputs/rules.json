@@ -1,0 +1,4378 @@
+{
+  "about": "Visibility, pin, collapse and trigger rules at the reference clock (Thursday 15:00 UTC) or the case's times. `readings` is what the client and the plugin's backend answer: the battery event, the display, screen, controllers, library folders, device identity, input mode, settings, the session's started apps and running count, the performance counters, the frame interval, Bluetooth and audio; \"fails\" is a backend call that fails, and a reading left out was never given. Each tree is judged as a shelf's rules (`holds`) and as a profile trigger (`triggers`), with the next hour at which the shelf's answer flips; each smart shelf as the Home judges it (with its mode's hours when it has none) and as the side menu does.",
+  "now": "2026-10-15T15:00:00Z",
+  "cases": [
+    {
+      "id": "time-window",
+      "at": [
+        "2026-10-15T15:00:00Z",
+        "2026-10-15T23:30:00Z",
+        "2026-10-16T01:00:00Z",
+        "2026-10-17T05:00:00Z"
+      ],
+      "trees": [
+        {
+          "name": "office",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "timeWindow",
+                "start": 9,
+                "end": 17
+              }
+            ]
+          }
+        },
+        {
+          "name": "night",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "timeWindow",
+                "start": 22,
+                "end": 2
+              }
+            ]
+          }
+        },
+        {
+          "name": "all day",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "timeWindow",
+                "start": 5,
+                "end": 5
+              }
+            ]
+          }
+        },
+        {
+          "name": "thursday afternoon",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "timeWindow",
+                "start": 14,
+                "end": 18,
+                "days": [
+                  4
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "weekend evening",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "timeWindow",
+                "start": 18,
+                "end": 23,
+                "days": [
+                  0,
+                  6
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "no start",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "timeWindow",
+                "end": 10
+              }
+            ]
+          }
+        },
+        {
+          "name": "no days left",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "timeWindow",
+                "start": 0,
+                "end": 0,
+                "days": []
+              }
+            ]
+          }
+        },
+        {
+          "name": "text hours",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "timeWindow",
+                "start": "14",
+                "end": "18"
+              }
+            ]
+          }
+        },
+        {
+          "name": "not at night",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "timeWindow",
+                "start": 22,
+                "end": 6,
+                "not": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "day-of-week",
+      "at": [
+        "2026-10-15T15:00:00Z",
+        "2026-10-17T15:00:00Z"
+      ],
+      "trees": [
+        {
+          "name": "thursday",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "dayOfWeek",
+                "days": [
+                  4
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "weekend days",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "dayOfWeek",
+                "days": [
+                  0,
+                  6
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "no days",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "dayOfWeek",
+                "days": []
+              }
+            ]
+          }
+        },
+        {
+          "name": "days unset",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "dayOfWeek"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "weekend",
+      "at": [
+        "2026-10-15T15:00:00Z",
+        "2026-10-18T15:00:00Z"
+      ],
+      "trees": [
+        {
+          "name": "weekend",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "weekend",
+                "value": "weekend"
+              }
+            ]
+          }
+        },
+        {
+          "name": "weekday",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "weekend",
+                "value": "weekday"
+              }
+            ]
+          }
+        },
+        {
+          "name": "value unset",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "weekend"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "time-of-day-period",
+      "at": [
+        "2026-10-15T15:00:00Z",
+        "2026-10-15T22:00:00Z",
+        "2026-10-16T04:00:00Z",
+        "2026-10-16T06:00:00Z",
+        "2026-10-16T19:00:00Z"
+      ],
+      "trees": [
+        {
+          "name": "morning",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "timeOfDayPeriod",
+                "period": "morning"
+              }
+            ]
+          }
+        },
+        {
+          "name": "afternoon",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "timeOfDayPeriod",
+                "period": "afternoon"
+              }
+            ]
+          }
+        },
+        {
+          "name": "evening",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "timeOfDayPeriod",
+                "period": "evening"
+              }
+            ]
+          }
+        },
+        {
+          "name": "night",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "timeOfDayPeriod",
+                "period": "night"
+              }
+            ]
+          }
+        },
+        {
+          "name": "brunch",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "timeOfDayPeriod",
+                "period": "brunch"
+              }
+            ]
+          }
+        },
+        {
+          "name": "period unset",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "timeOfDayPeriod"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "season",
+      "at": [
+        "2026-10-15T15:00:00Z",
+        "2026-01-15T15:00:00Z",
+        "2026-07-15T15:00:00Z",
+        "2026-11-30T20:00:00Z"
+      ],
+      "trees": [
+        {
+          "name": "autumn",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "season",
+                "season": "autumn"
+              }
+            ]
+          }
+        },
+        {
+          "name": "summer",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "season",
+                "season": "summer"
+              }
+            ]
+          }
+        },
+        {
+          "name": "summer south",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "season",
+                "season": "summer",
+                "hemisphere": "south"
+              }
+            ]
+          }
+        },
+        {
+          "name": "winter",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "season",
+                "season": "winter"
+              }
+            ]
+          }
+        },
+        {
+          "name": "spring south",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "season",
+                "season": "spring",
+                "hemisphere": "south"
+              }
+            ]
+          }
+        },
+        {
+          "name": "monsoon",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "season",
+                "season": "monsoon"
+              }
+            ]
+          }
+        },
+        {
+          "name": "season blank",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "season",
+                "season": ""
+              }
+            ]
+          }
+        },
+        {
+          "name": "season unset",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "season"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "holiday",
+      "at": [
+        "2026-10-15T15:00:00Z",
+        "2026-12-25T15:00:00Z",
+        "2027-01-03T15:00:00Z",
+        "2027-01-10T15:00:00Z"
+      ],
+      "trees": [
+        {
+          "name": "october",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "holiday",
+                "ranges": [
+                  {
+                    "start": "10-01",
+                    "end": "10-31"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "year end",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "holiday",
+                "ranges": [
+                  {
+                    "start": "12-20",
+                    "end": "01-05"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "two ranges",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "holiday",
+                "ranges": [
+                  {
+                    "start": "10-10",
+                    "end": "10-12"
+                  },
+                  {
+                    "start": "12-24",
+                    "end": "12-26"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "one range without an end",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "holiday",
+                "ranges": [
+                  {
+                    "start": "10-01"
+                  },
+                  {
+                    "start": "12-20",
+                    "end": "01-05"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "no ranges",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "holiday",
+                "ranges": []
+              }
+            ]
+          }
+        },
+        {
+          "name": "ranges unset",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "holiday"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "modes-inversion-and-unknown-kinds",
+      "trees": [
+        {
+          "name": "all with a miss",
+          "tree": {
+            "mode": "all",
+            "rules": [
+              {
+                "kind": "dayOfWeek",
+                "days": [
+                  4
+                ]
+              },
+              {
+                "kind": "timeWindow",
+                "start": 0,
+                "end": 6
+              }
+            ]
+          }
+        },
+        {
+          "name": "any with a hit",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "dayOfWeek",
+                "days": [
+                  0
+                ]
+              },
+              {
+                "kind": "timeWindow",
+                "start": 12,
+                "end": 18
+              }
+            ]
+          }
+        },
+        {
+          "name": "other mode reads as any",
+          "tree": {
+            "mode": "most",
+            "rules": [
+              {
+                "kind": "dayOfWeek",
+                "days": [
+                  0
+                ]
+              },
+              {
+                "kind": "timeWindow",
+                "start": 12,
+                "end": 18
+              }
+            ]
+          }
+        },
+        {
+          "name": "no rules",
+          "tree": {
+            "mode": "any",
+            "rules": []
+          }
+        },
+        {
+          "name": "unknown kind",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "moonPhase",
+                "phase": "full"
+              }
+            ]
+          }
+        },
+        {
+          "name": "unknown kind inverted",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "moonPhase",
+                "not": true
+              }
+            ]
+          }
+        },
+        {
+          "name": "unknown kind with a miss",
+          "tree": {
+            "mode": "all",
+            "rules": [
+              {
+                "kind": "moonPhase"
+              },
+              {
+                "kind": "dayOfWeek",
+                "days": [
+                  0
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "inverted hit",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "dayOfWeek",
+                "days": [
+                  4
+                ],
+                "not": true
+              }
+            ]
+          }
+        },
+        {
+          "name": "inverted flag as 1",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "dayOfWeek",
+                "days": [
+                  4
+                ],
+                "not": 1
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "next-flip",
+      "at": [
+        "2026-10-15T15:20:00Z",
+        "2026-10-18T23:30:00Z"
+      ],
+      "trees": [
+        {
+          "name": "until six",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "timeWindow",
+                "start": 9,
+                "end": 18
+              }
+            ]
+          }
+        },
+        {
+          "name": "weekend",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "weekend",
+                "value": "weekend"
+              }
+            ]
+          }
+        },
+        {
+          "name": "november",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "holiday",
+                "ranges": [
+                  {
+                    "start": "11-01",
+                    "end": "11-30"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "charging only",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "charging"
+              }
+            ]
+          }
+        },
+        {
+          "name": "charging and evening",
+          "tree": {
+            "mode": "all",
+            "rules": [
+              {
+                "kind": "charging"
+              },
+              {
+                "kind": "timeOfDayPeriod",
+                "period": "evening"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "battery-discharging",
+      "readings": {
+        "battery": {
+          "hasBattery": true,
+          "state": 1,
+          "level": 0.15
+        }
+      },
+      "trees": [
+        {
+          "name": "low",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "battery"
+              }
+            ]
+          }
+        },
+        {
+          "name": "below ten",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "battery",
+                "below": 10
+              }
+            ]
+          }
+        },
+        {
+          "name": "below text thirty",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "battery",
+                "below": "30"
+              }
+            ]
+          }
+        },
+        {
+          "name": "charging",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "charging"
+              }
+            ]
+          }
+        },
+        {
+          "name": "on battery",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "charging",
+                "not": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "battery-at-the-threshold",
+      "readings": {
+        "battery": {
+          "hasBattery": true,
+          "state": 1,
+          "level": 0.20000000298023224
+        }
+      },
+      "trees": [
+        {
+          "name": "low",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "battery"
+              }
+            ]
+          }
+        },
+        {
+          "name": "below ten",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "battery",
+                "below": 10
+              }
+            ]
+          }
+        },
+        {
+          "name": "below text thirty",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "battery",
+                "below": "30"
+              }
+            ]
+          }
+        },
+        {
+          "name": "charging",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "charging"
+              }
+            ]
+          }
+        },
+        {
+          "name": "on battery",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "charging",
+                "not": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "battery-charging",
+      "readings": {
+        "battery": {
+          "hasBattery": true,
+          "state": 2,
+          "level": 0.15
+        }
+      },
+      "trees": [
+        {
+          "name": "low",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "battery"
+              }
+            ]
+          }
+        },
+        {
+          "name": "below ten",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "battery",
+                "below": 10
+              }
+            ]
+          }
+        },
+        {
+          "name": "below text thirty",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "battery",
+                "below": "30"
+              }
+            ]
+          }
+        },
+        {
+          "name": "charging",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "charging"
+              }
+            ]
+          }
+        },
+        {
+          "name": "on battery",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "charging",
+                "not": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "battery-full",
+      "readings": {
+        "battery": {
+          "hasBattery": true,
+          "state": 3,
+          "level": 1
+        }
+      },
+      "trees": [
+        {
+          "name": "low",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "battery"
+              }
+            ]
+          }
+        },
+        {
+          "name": "below ten",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "battery",
+                "below": 10
+              }
+            ]
+          }
+        },
+        {
+          "name": "below text thirty",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "battery",
+                "below": "30"
+              }
+            ]
+          }
+        },
+        {
+          "name": "charging",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "charging"
+              }
+            ]
+          }
+        },
+        {
+          "name": "on battery",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "charging",
+                "not": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "battery-empty-reading",
+      "readings": {
+        "battery": {
+          "hasBattery": true,
+          "state": 1,
+          "level": 0
+        }
+      },
+      "trees": [
+        {
+          "name": "low",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "battery"
+              }
+            ]
+          }
+        },
+        {
+          "name": "below ten",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "battery",
+                "below": 10
+              }
+            ]
+          }
+        },
+        {
+          "name": "below text thirty",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "battery",
+                "below": "30"
+              }
+            ]
+          }
+        },
+        {
+          "name": "charging",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "charging"
+              }
+            ]
+          }
+        },
+        {
+          "name": "on battery",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "charging",
+                "not": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "no-battery",
+      "readings": {
+        "battery": {
+          "hasBattery": false,
+          "state": 0,
+          "level": 0
+        }
+      },
+      "trees": [
+        {
+          "name": "low",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "battery"
+              }
+            ]
+          }
+        },
+        {
+          "name": "below ten",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "battery",
+                "below": 10
+              }
+            ]
+          }
+        },
+        {
+          "name": "below text thirty",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "battery",
+                "below": "30"
+              }
+            ]
+          }
+        },
+        {
+          "name": "charging",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "charging"
+              }
+            ]
+          }
+        },
+        {
+          "name": "on battery",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "charging",
+                "not": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "no-battery-event",
+      "readings": {},
+      "trees": [
+        {
+          "name": "low",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "battery"
+              }
+            ]
+          }
+        },
+        {
+          "name": "below ten",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "battery",
+                "below": 10
+              }
+            ]
+          }
+        },
+        {
+          "name": "below text thirty",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "battery",
+                "below": "30"
+              }
+            ]
+          }
+        },
+        {
+          "name": "charging",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "charging"
+              }
+            ]
+          }
+        },
+        {
+          "name": "on battery",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "charging",
+                "not": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "display-docked",
+      "readings": {
+        "display": {
+          "external": true,
+          "supported": true
+        },
+        "screen": {
+          "width": 3440,
+          "height": 1440
+        },
+        "battery": {
+          "hasBattery": true,
+          "state": 2,
+          "level": 0.5
+        }
+      },
+      "trees": [
+        {
+          "name": "docked",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "externalDisplay"
+              }
+            ]
+          }
+        },
+        {
+          "name": "undocked",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "externalDisplay",
+                "not": true
+              }
+            ]
+          }
+        },
+        {
+          "name": "wide enough",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "resolution",
+                "minWidth": 1920
+              }
+            ]
+          }
+        },
+        {
+          "name": "width unset",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "resolution"
+              }
+            ]
+          }
+        },
+        {
+          "name": "width text",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "resolution",
+                "minWidth": "1280"
+              }
+            ]
+          }
+        },
+        {
+          "name": "ultrawide",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "ultrawide"
+              }
+            ]
+          }
+        },
+        {
+          "name": "docked and charging",
+          "tree": {
+            "mode": "all",
+            "rules": [
+              {
+                "kind": "externalDisplay"
+              },
+              {
+                "kind": "charging"
+              }
+            ]
+          }
+        },
+        {
+          "name": "docked or charging",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "externalDisplay"
+              },
+              {
+                "kind": "charging"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "display-handheld",
+      "readings": {
+        "display": {
+          "external": false,
+          "supported": true
+        },
+        "screen": {
+          "width": 1280,
+          "height": 800
+        },
+        "battery": {
+          "hasBattery": true,
+          "state": 1,
+          "level": 0.5
+        }
+      },
+      "trees": [
+        {
+          "name": "docked",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "externalDisplay"
+              }
+            ]
+          }
+        },
+        {
+          "name": "undocked",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "externalDisplay",
+                "not": true
+              }
+            ]
+          }
+        },
+        {
+          "name": "wide enough",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "resolution",
+                "minWidth": 1920
+              }
+            ]
+          }
+        },
+        {
+          "name": "width unset",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "resolution"
+              }
+            ]
+          }
+        },
+        {
+          "name": "width text",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "resolution",
+                "minWidth": "1280"
+              }
+            ]
+          }
+        },
+        {
+          "name": "ultrawide",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "ultrawide"
+              }
+            ]
+          }
+        },
+        {
+          "name": "docked and charging",
+          "tree": {
+            "mode": "all",
+            "rules": [
+              {
+                "kind": "externalDisplay"
+              },
+              {
+                "kind": "charging"
+              }
+            ]
+          }
+        },
+        {
+          "name": "docked or charging",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "externalDisplay"
+              },
+              {
+                "kind": "charging"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "display-unsupported",
+      "readings": {
+        "display": {
+          "external": false,
+          "supported": false
+        },
+        "battery": {
+          "hasBattery": true,
+          "state": 2,
+          "level": 0.5
+        }
+      },
+      "trees": [
+        {
+          "name": "docked",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "externalDisplay"
+              }
+            ]
+          }
+        },
+        {
+          "name": "undocked",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "externalDisplay",
+                "not": true
+              }
+            ]
+          }
+        },
+        {
+          "name": "wide enough",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "resolution",
+                "minWidth": 1920
+              }
+            ]
+          }
+        },
+        {
+          "name": "width unset",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "resolution"
+              }
+            ]
+          }
+        },
+        {
+          "name": "width text",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "resolution",
+                "minWidth": "1280"
+              }
+            ]
+          }
+        },
+        {
+          "name": "ultrawide",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "ultrawide"
+              }
+            ]
+          }
+        },
+        {
+          "name": "docked and charging",
+          "tree": {
+            "mode": "all",
+            "rules": [
+              {
+                "kind": "externalDisplay"
+              },
+              {
+                "kind": "charging"
+              }
+            ]
+          }
+        },
+        {
+          "name": "docked or charging",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "externalDisplay"
+              },
+              {
+                "kind": "charging"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "display-not-read",
+      "readings": {
+        "display": "fails"
+      },
+      "trees": [
+        {
+          "name": "docked",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "externalDisplay"
+              }
+            ]
+          }
+        },
+        {
+          "name": "undocked",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "externalDisplay",
+                "not": true
+              }
+            ]
+          }
+        },
+        {
+          "name": "wide enough",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "resolution",
+                "minWidth": 1920
+              }
+            ]
+          }
+        },
+        {
+          "name": "width unset",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "resolution"
+              }
+            ]
+          }
+        },
+        {
+          "name": "width text",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "resolution",
+                "minWidth": "1280"
+              }
+            ]
+          }
+        },
+        {
+          "name": "ultrawide",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "ultrawide"
+              }
+            ]
+          }
+        },
+        {
+          "name": "docked and charging",
+          "tree": {
+            "mode": "all",
+            "rules": [
+              {
+                "kind": "externalDisplay"
+              },
+              {
+                "kind": "charging"
+              }
+            ]
+          }
+        },
+        {
+          "name": "docked or charging",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "externalDisplay"
+              },
+              {
+                "kind": "charging"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "controller-built-in-only",
+      "readings": {
+        "controllers": {
+          "bound": 1,
+          "unbound": 0
+        }
+      },
+      "trees": [
+        {
+          "name": "controller",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "controllerConnected"
+              }
+            ]
+          }
+        },
+        {
+          "name": "no controller",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "controllerConnected",
+                "not": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "controller-paired",
+      "readings": {
+        "controllers": {
+          "bound": 2,
+          "unbound": 0
+        }
+      },
+      "trees": [
+        {
+          "name": "controller",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "controllerConnected"
+              }
+            ]
+          }
+        },
+        {
+          "name": "no controller",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "controllerConnected",
+                "not": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "controller-unbound",
+      "readings": {
+        "controllers": {
+          "bound": 1,
+          "unbound": 1
+        }
+      },
+      "trees": [
+        {
+          "name": "controller",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "controllerConnected"
+              }
+            ]
+          }
+        },
+        {
+          "name": "no controller",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "controllerConnected",
+                "not": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "controller-not-read",
+      "readings": {},
+      "trees": [
+        {
+          "name": "controller",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "controllerConnected"
+              }
+            ]
+          }
+        },
+        {
+          "name": "no controller",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "controllerConnected",
+                "not": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "libraries",
+      "readings": {
+        "libraries": {
+          "supported": true,
+          "libraries": [
+            {
+              "id": "a",
+              "label": "Card",
+              "path": "/run/media/card",
+              "category": "external",
+              "mounted": true,
+              "sdCard": true
+            },
+            {
+              "id": "b",
+              "label": "Internal",
+              "path": "/home/deck/.steam",
+              "category": "internal",
+              "mounted": true
+            },
+            {
+              "id": "c",
+              "label": "Share",
+              "path": "/mnt/share",
+              "category": "network",
+              "mounted": false
+            },
+            {
+              "id": "d",
+              "label": "Odd",
+              "path": "/mnt/odd",
+              "category": "usb",
+              "mounted": false
+            }
+          ],
+          "appLibrary": {}
+        }
+      },
+      "trees": [
+        {
+          "name": "external",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "libraryAvailable"
+              }
+            ]
+          }
+        },
+        {
+          "name": "network",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "libraryAvailable",
+                "category": "network"
+              }
+            ]
+          }
+        },
+        {
+          "name": "internal",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "libraryAvailable",
+                "category": "internal"
+              }
+            ]
+          }
+        },
+        {
+          "name": "sd",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "libraryAvailable",
+                "category": "sd"
+              }
+            ]
+          }
+        },
+        {
+          "name": "folder a",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "libraryAvailable",
+                "libraryId": "a"
+              }
+            ]
+          }
+        },
+        {
+          "name": "folder c",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "libraryAvailable",
+                "libraryId": "c"
+              }
+            ]
+          }
+        },
+        {
+          "name": "folder missing",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "libraryAvailable",
+                "libraryId": "zz"
+              }
+            ]
+          }
+        },
+        {
+          "name": "folder blank",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "libraryAvailable",
+                "libraryId": "",
+                "category": "internal"
+              }
+            ]
+          }
+        },
+        {
+          "name": "not external",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "libraryAvailable",
+                "not": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "libraries-none",
+      "readings": {
+        "libraries": {
+          "supported": true,
+          "libraries": [],
+          "appLibrary": {}
+        }
+      },
+      "trees": [
+        {
+          "name": "external",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "libraryAvailable"
+              }
+            ]
+          }
+        },
+        {
+          "name": "network",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "libraryAvailable",
+                "category": "network"
+              }
+            ]
+          }
+        },
+        {
+          "name": "internal",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "libraryAvailable",
+                "category": "internal"
+              }
+            ]
+          }
+        },
+        {
+          "name": "sd",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "libraryAvailable",
+                "category": "sd"
+              }
+            ]
+          }
+        },
+        {
+          "name": "folder a",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "libraryAvailable",
+                "libraryId": "a"
+              }
+            ]
+          }
+        },
+        {
+          "name": "folder c",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "libraryAvailable",
+                "libraryId": "c"
+              }
+            ]
+          }
+        },
+        {
+          "name": "folder missing",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "libraryAvailable",
+                "libraryId": "zz"
+              }
+            ]
+          }
+        },
+        {
+          "name": "folder blank",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "libraryAvailable",
+                "libraryId": "",
+                "category": "internal"
+              }
+            ]
+          }
+        },
+        {
+          "name": "not external",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "libraryAvailable",
+                "not": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "libraries-unsupported",
+      "readings": {
+        "libraries": {
+          "supported": false
+        }
+      },
+      "trees": [
+        {
+          "name": "external",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "libraryAvailable"
+              }
+            ]
+          }
+        },
+        {
+          "name": "network",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "libraryAvailable",
+                "category": "network"
+              }
+            ]
+          }
+        },
+        {
+          "name": "internal",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "libraryAvailable",
+                "category": "internal"
+              }
+            ]
+          }
+        },
+        {
+          "name": "sd",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "libraryAvailable",
+                "category": "sd"
+              }
+            ]
+          }
+        },
+        {
+          "name": "folder a",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "libraryAvailable",
+                "libraryId": "a"
+              }
+            ]
+          }
+        },
+        {
+          "name": "folder c",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "libraryAvailable",
+                "libraryId": "c"
+              }
+            ]
+          }
+        },
+        {
+          "name": "folder missing",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "libraryAvailable",
+                "libraryId": "zz"
+              }
+            ]
+          }
+        },
+        {
+          "name": "folder blank",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "libraryAvailable",
+                "libraryId": "",
+                "category": "internal"
+              }
+            ]
+          }
+        },
+        {
+          "name": "not external",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "libraryAvailable",
+                "not": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "libraries-not-read",
+      "readings": {
+        "libraries": "fails"
+      },
+      "trees": [
+        {
+          "name": "external",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "libraryAvailable"
+              }
+            ]
+          }
+        },
+        {
+          "name": "network",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "libraryAvailable",
+                "category": "network"
+              }
+            ]
+          }
+        },
+        {
+          "name": "internal",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "libraryAvailable",
+                "category": "internal"
+              }
+            ]
+          }
+        },
+        {
+          "name": "sd",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "libraryAvailable",
+                "category": "sd"
+              }
+            ]
+          }
+        },
+        {
+          "name": "folder a",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "libraryAvailable",
+                "libraryId": "a"
+              }
+            ]
+          }
+        },
+        {
+          "name": "folder c",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "libraryAvailable",
+                "libraryId": "c"
+              }
+            ]
+          }
+        },
+        {
+          "name": "folder missing",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "libraryAvailable",
+                "libraryId": "zz"
+              }
+            ]
+          }
+        },
+        {
+          "name": "folder blank",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "libraryAvailable",
+                "libraryId": "",
+                "category": "internal"
+              }
+            ]
+          }
+        },
+        {
+          "name": "not external",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "libraryAvailable",
+                "not": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "device-deck-pointer-offline",
+      "readings": {
+        "identity": {
+          "variant": "steamdeck"
+        },
+        "pointer": true,
+        "settings": {
+          "offlineModeEnabled": true
+        }
+      },
+      "trees": [
+        {
+          "name": "deck",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "device"
+              }
+            ]
+          }
+        },
+        {
+          "name": "desktop",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "device",
+                "value": "desktop"
+              }
+            ]
+          }
+        },
+        {
+          "name": "unknown",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "device",
+                "value": "unknown"
+              }
+            ]
+          }
+        },
+        {
+          "name": "pointer",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "inputMode"
+              }
+            ]
+          }
+        },
+        {
+          "name": "gamepad",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "inputMode",
+                "value": "gamepad"
+              }
+            ]
+          }
+        },
+        {
+          "name": "offline",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "offline"
+              }
+            ]
+          }
+        },
+        {
+          "name": "online",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "offline",
+                "not": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "device-deck-by-hardware",
+      "readings": {
+        "identity": {
+          "hardware": {
+            "vendor": "Valve",
+            "product": "Galileo",
+            "arch": "x86_64"
+          }
+        }
+      },
+      "trees": [
+        {
+          "name": "deck",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "device"
+              }
+            ]
+          }
+        },
+        {
+          "name": "desktop",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "device",
+                "value": "desktop"
+              }
+            ]
+          }
+        },
+        {
+          "name": "unknown",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "device",
+                "value": "unknown"
+              }
+            ]
+          }
+        },
+        {
+          "name": "pointer",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "inputMode"
+              }
+            ]
+          }
+        },
+        {
+          "name": "gamepad",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "inputMode",
+                "value": "gamepad"
+              }
+            ]
+          }
+        },
+        {
+          "name": "offline",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "offline"
+              }
+            ]
+          }
+        },
+        {
+          "name": "online",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "offline",
+                "not": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "device-unknown",
+      "readings": {
+        "identity": {
+          "variant": "other",
+          "hardware": {
+            "vendor": "Acme",
+            "product": "Box"
+          }
+        },
+        "settings": {
+          "offlineModeEnabled": false
+        }
+      },
+      "trees": [
+        {
+          "name": "deck",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "device"
+              }
+            ]
+          }
+        },
+        {
+          "name": "desktop",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "device",
+                "value": "desktop"
+              }
+            ]
+          }
+        },
+        {
+          "name": "unknown",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "device",
+                "value": "unknown"
+              }
+            ]
+          }
+        },
+        {
+          "name": "pointer",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "inputMode"
+              }
+            ]
+          }
+        },
+        {
+          "name": "gamepad",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "inputMode",
+                "value": "gamepad"
+              }
+            ]
+          }
+        },
+        {
+          "name": "offline",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "offline"
+              }
+            ]
+          }
+        },
+        {
+          "name": "online",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "offline",
+                "not": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "device-not-read",
+      "readings": {},
+      "trees": [
+        {
+          "name": "deck",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "device"
+              }
+            ]
+          }
+        },
+        {
+          "name": "desktop",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "device",
+                "value": "desktop"
+              }
+            ]
+          }
+        },
+        {
+          "name": "unknown",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "device",
+                "value": "unknown"
+              }
+            ]
+          }
+        },
+        {
+          "name": "pointer",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "inputMode"
+              }
+            ]
+          }
+        },
+        {
+          "name": "gamepad",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "inputMode",
+                "value": "gamepad"
+              }
+            ]
+          }
+        },
+        {
+          "name": "offline",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "offline"
+              }
+            ]
+          }
+        },
+        {
+          "name": "online",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "offline",
+                "not": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "session-shortcut",
+      "readings": {
+        "session": {
+          "started": [
+            10,
+            3000000123
+          ],
+          "shortcuts": [
+            3000000123
+          ],
+          "running": 1
+        }
+      },
+      "trees": [
+        {
+          "name": "last outside steam",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "lastGameSource",
+                "value": "nonSteam"
+              }
+            ]
+          }
+        },
+        {
+          "name": "last from steam",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "lastGameSource",
+                "value": "steam"
+              }
+            ]
+          }
+        },
+        {
+          "name": "last value unset",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "lastGameSource"
+              }
+            ]
+          }
+        },
+        {
+          "name": "playing",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "gameRunning"
+              }
+            ]
+          }
+        },
+        {
+          "name": "not playing",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "gameRunning",
+                "not": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "session-steam-game",
+      "readings": {
+        "session": {
+          "started": [
+            3000000123,
+            10
+          ],
+          "shortcuts": [
+            3000000123
+          ],
+          "running": 0
+        }
+      },
+      "trees": [
+        {
+          "name": "last outside steam",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "lastGameSource",
+                "value": "nonSteam"
+              }
+            ]
+          }
+        },
+        {
+          "name": "last from steam",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "lastGameSource",
+                "value": "steam"
+              }
+            ]
+          }
+        },
+        {
+          "name": "last value unset",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "lastGameSource"
+              }
+            ]
+          }
+        },
+        {
+          "name": "playing",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "gameRunning"
+              }
+            ]
+          }
+        },
+        {
+          "name": "not playing",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "gameRunning",
+                "not": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "session-shortcut-not-listed",
+      "readings": {
+        "session": {
+          "started": [
+            4000000000
+          ]
+        }
+      },
+      "trees": [
+        {
+          "name": "last outside steam",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "lastGameSource",
+                "value": "nonSteam"
+              }
+            ]
+          }
+        },
+        {
+          "name": "last from steam",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "lastGameSource",
+                "value": "steam"
+              }
+            ]
+          }
+        },
+        {
+          "name": "last value unset",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "lastGameSource"
+              }
+            ]
+          }
+        },
+        {
+          "name": "playing",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "gameRunning"
+              }
+            ]
+          }
+        },
+        {
+          "name": "not playing",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "gameRunning",
+                "not": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "session-none",
+      "readings": {},
+      "trees": [
+        {
+          "name": "last outside steam",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "lastGameSource",
+                "value": "nonSteam"
+              }
+            ]
+          }
+        },
+        {
+          "name": "last from steam",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "lastGameSource",
+                "value": "steam"
+              }
+            ]
+          }
+        },
+        {
+          "name": "last value unset",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "lastGameSource"
+              }
+            ]
+          }
+        },
+        {
+          "name": "playing",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "gameRunning"
+              }
+            ]
+          }
+        },
+        {
+          "name": "not playing",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "gameRunning",
+                "not": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "performance-busy",
+      "readings": {
+        "perf": {
+          "cpuPercent": 85,
+          "memAvailablePercent": 10,
+          "supported": true
+        },
+        "frameMs": 32
+      },
+      "trees": [
+        {
+          "name": "busy",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "highCpu"
+              }
+            ]
+          }
+        },
+        {
+          "name": "very busy",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "highCpu",
+                "above": 90
+              }
+            ]
+          }
+        },
+        {
+          "name": "busy text",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "highCpu",
+                "above": "50"
+              }
+            ]
+          }
+        },
+        {
+          "name": "low memory",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "lowMemory"
+              }
+            ]
+          }
+        },
+        {
+          "name": "very low memory",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "lowMemory",
+                "below": 5
+              }
+            ]
+          }
+        },
+        {
+          "name": "not busy",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "highCpu",
+                "not": true
+              }
+            ]
+          }
+        },
+        {
+          "name": "slow frames",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "lowFrameBudget"
+              }
+            ]
+          }
+        },
+        {
+          "name": "below twenty five",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "lowFrameBudget",
+                "belowFps": 25
+              }
+            ]
+          }
+        },
+        {
+          "name": "smooth",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "lowFrameBudget",
+                "not": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "performance-idle",
+      "readings": {
+        "perf": {
+          "cpuPercent": 12,
+          "memAvailablePercent": 60,
+          "supported": true
+        },
+        "frameMs": 16
+      },
+      "trees": [
+        {
+          "name": "busy",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "highCpu"
+              }
+            ]
+          }
+        },
+        {
+          "name": "very busy",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "highCpu",
+                "above": 90
+              }
+            ]
+          }
+        },
+        {
+          "name": "busy text",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "highCpu",
+                "above": "50"
+              }
+            ]
+          }
+        },
+        {
+          "name": "low memory",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "lowMemory"
+              }
+            ]
+          }
+        },
+        {
+          "name": "very low memory",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "lowMemory",
+                "below": 5
+              }
+            ]
+          }
+        },
+        {
+          "name": "not busy",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "highCpu",
+                "not": true
+              }
+            ]
+          }
+        },
+        {
+          "name": "slow frames",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "lowFrameBudget"
+              }
+            ]
+          }
+        },
+        {
+          "name": "below twenty five",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "lowFrameBudget",
+                "belowFps": 25
+              }
+            ]
+          }
+        },
+        {
+          "name": "smooth",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "lowFrameBudget",
+                "not": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "performance-unsupported",
+      "readings": {
+        "perf": {
+          "cpuPercent": null,
+          "memAvailablePercent": null,
+          "supported": false
+        }
+      },
+      "trees": [
+        {
+          "name": "busy",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "highCpu"
+              }
+            ]
+          }
+        },
+        {
+          "name": "very busy",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "highCpu",
+                "above": 90
+              }
+            ]
+          }
+        },
+        {
+          "name": "busy text",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "highCpu",
+                "above": "50"
+              }
+            ]
+          }
+        },
+        {
+          "name": "low memory",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "lowMemory"
+              }
+            ]
+          }
+        },
+        {
+          "name": "very low memory",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "lowMemory",
+                "below": 5
+              }
+            ]
+          }
+        },
+        {
+          "name": "not busy",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "highCpu",
+                "not": true
+              }
+            ]
+          }
+        },
+        {
+          "name": "slow frames",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "lowFrameBudget"
+              }
+            ]
+          }
+        },
+        {
+          "name": "below twenty five",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "lowFrameBudget",
+                "belowFps": 25
+              }
+            ]
+          }
+        },
+        {
+          "name": "smooth",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "lowFrameBudget",
+                "not": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "performance-not-read",
+      "readings": {
+        "perf": "fails"
+      },
+      "trees": [
+        {
+          "name": "busy",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "highCpu"
+              }
+            ]
+          }
+        },
+        {
+          "name": "very busy",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "highCpu",
+                "above": 90
+              }
+            ]
+          }
+        },
+        {
+          "name": "busy text",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "highCpu",
+                "above": "50"
+              }
+            ]
+          }
+        },
+        {
+          "name": "low memory",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "lowMemory"
+              }
+            ]
+          }
+        },
+        {
+          "name": "very low memory",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "lowMemory",
+                "below": 5
+              }
+            ]
+          }
+        },
+        {
+          "name": "not busy",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "highCpu",
+                "not": true
+              }
+            ]
+          }
+        },
+        {
+          "name": "slow frames",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "lowFrameBudget"
+              }
+            ]
+          }
+        },
+        {
+          "name": "below twenty five",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "lowFrameBudget",
+                "belowFps": 25
+              }
+            ]
+          }
+        },
+        {
+          "name": "smooth",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "lowFrameBudget",
+                "not": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "peripherals-connected",
+      "readings": {
+        "bluetooth": {
+          "paired": [
+            {
+              "mac": "AA:BB:CC:DD:EE:01",
+              "name": "Pad"
+            },
+            {
+              "mac": "AA:BB:CC:DD:EE:02",
+              "name": "Speaker"
+            }
+          ],
+          "connected": [
+            "AA:BB:CC:DD:EE:01"
+          ],
+          "supported": true
+        },
+        "audio": {
+          "headphones": true,
+          "supported": true
+        }
+      },
+      "trees": [
+        {
+          "name": "pad by address",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "bluetoothConnected",
+                "mac": "aa:bb:cc:dd:ee:01"
+              }
+            ]
+          }
+        },
+        {
+          "name": "other address",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "bluetoothConnected",
+                "mac": "AA:BB:CC:DD:EE:02"
+              }
+            ]
+          }
+        },
+        {
+          "name": "address blank",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "bluetoothConnected",
+                "mac": ""
+              }
+            ]
+          }
+        },
+        {
+          "name": "address unset",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "bluetoothConnected"
+              }
+            ]
+          }
+        },
+        {
+          "name": "pad gone",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "bluetoothConnected",
+                "mac": "AA:BB:CC:DD:EE:01",
+                "not": true
+              }
+            ]
+          }
+        },
+        {
+          "name": "headphones",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "headphonesConnected"
+              }
+            ]
+          }
+        },
+        {
+          "name": "speakers",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "headphonesConnected",
+                "not": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "peripherals-none",
+      "readings": {
+        "bluetooth": {
+          "paired": [
+            {
+              "mac": "AA:BB:CC:DD:EE:01",
+              "name": "Pad"
+            },
+            {
+              "mac": "AA:BB:CC:DD:EE:02",
+              "name": "Speaker"
+            }
+          ],
+          "connected": [],
+          "supported": true
+        },
+        "audio": {
+          "headphones": false,
+          "supported": true
+        }
+      },
+      "trees": [
+        {
+          "name": "pad by address",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "bluetoothConnected",
+                "mac": "aa:bb:cc:dd:ee:01"
+              }
+            ]
+          }
+        },
+        {
+          "name": "other address",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "bluetoothConnected",
+                "mac": "AA:BB:CC:DD:EE:02"
+              }
+            ]
+          }
+        },
+        {
+          "name": "address blank",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "bluetoothConnected",
+                "mac": ""
+              }
+            ]
+          }
+        },
+        {
+          "name": "address unset",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "bluetoothConnected"
+              }
+            ]
+          }
+        },
+        {
+          "name": "pad gone",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "bluetoothConnected",
+                "mac": "AA:BB:CC:DD:EE:01",
+                "not": true
+              }
+            ]
+          }
+        },
+        {
+          "name": "headphones",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "headphonesConnected"
+              }
+            ]
+          }
+        },
+        {
+          "name": "speakers",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "headphonesConnected",
+                "not": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "peripherals-unsupported",
+      "readings": {
+        "bluetooth": {
+          "paired": [],
+          "connected": [],
+          "supported": false
+        },
+        "audio": {
+          "headphones": false,
+          "supported": false
+        }
+      },
+      "trees": [
+        {
+          "name": "pad by address",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "bluetoothConnected",
+                "mac": "aa:bb:cc:dd:ee:01"
+              }
+            ]
+          }
+        },
+        {
+          "name": "other address",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "bluetoothConnected",
+                "mac": "AA:BB:CC:DD:EE:02"
+              }
+            ]
+          }
+        },
+        {
+          "name": "address blank",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "bluetoothConnected",
+                "mac": ""
+              }
+            ]
+          }
+        },
+        {
+          "name": "address unset",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "bluetoothConnected"
+              }
+            ]
+          }
+        },
+        {
+          "name": "pad gone",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "bluetoothConnected",
+                "mac": "AA:BB:CC:DD:EE:01",
+                "not": true
+              }
+            ]
+          }
+        },
+        {
+          "name": "headphones",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "headphonesConnected"
+              }
+            ]
+          }
+        },
+        {
+          "name": "speakers",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "headphonesConnected",
+                "not": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "peripherals-not-read",
+      "readings": {
+        "bluetooth": "fails",
+        "audio": "fails"
+      },
+      "trees": [
+        {
+          "name": "pad by address",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "bluetoothConnected",
+                "mac": "aa:bb:cc:dd:ee:01"
+              }
+            ]
+          }
+        },
+        {
+          "name": "other address",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "bluetoothConnected",
+                "mac": "AA:BB:CC:DD:EE:02"
+              }
+            ]
+          }
+        },
+        {
+          "name": "address blank",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "bluetoothConnected",
+                "mac": ""
+              }
+            ]
+          }
+        },
+        {
+          "name": "address unset",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "bluetoothConnected"
+              }
+            ]
+          }
+        },
+        {
+          "name": "pad gone",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "bluetoothConnected",
+                "mac": "AA:BB:CC:DD:EE:01",
+                "not": true
+              }
+            ]
+          }
+        },
+        {
+          "name": "headphones",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "headphonesConnected"
+              }
+            ]
+          }
+        },
+        {
+          "name": "speakers",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "headphonesConnected",
+                "not": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "values-no-editor-writes-clock",
+      "at": [
+        "2026-10-15T15:00:00Z",
+        "2026-10-17T20:00:00Z",
+        "2026-12-25T10:00:00Z"
+      ],
+      "trees": [
+        {
+          "name": "days alone in a window",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "timeWindow",
+                "start": 9,
+                "end": 17,
+                "days": 4
+              }
+            ]
+          }
+        },
+        {
+          "name": "days as text",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "dayOfWeek",
+                "days": "4"
+              }
+            ]
+          }
+        },
+        {
+          "name": "one day alone",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "dayOfWeek",
+                "days": 6
+              }
+            ]
+          }
+        },
+        {
+          "name": "start not a number",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "timeWindow",
+                "start": "soon",
+                "end": 17
+              }
+            ]
+          }
+        },
+        {
+          "name": "end not a number",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "timeWindow",
+                "start": 9,
+                "end": "late"
+              }
+            ]
+          }
+        },
+        {
+          "name": "hours blank",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "timeWindow",
+                "start": "",
+                "end": ""
+              }
+            ]
+          }
+        },
+        {
+          "name": "season in a list",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "season",
+                "season": [
+                  "autumn"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "two seasons in a list",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "season",
+                "season": [
+                  "autumn",
+                  "winter"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "season in an empty list",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "season",
+                "season": []
+              }
+            ]
+          }
+        },
+        {
+          "name": "period in a list",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "timeOfDayPeriod",
+                "period": [
+                  "afternoon"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "range alone",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "holiday",
+                "ranges": "12-25"
+              }
+            ]
+          }
+        },
+        {
+          "name": "range not in a list",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "holiday",
+                "ranges": {
+                  "start": "12-20",
+                  "end": "12-31"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "values-no-editor-writes-device",
+      "readings": {
+        "battery": {
+          "hasBattery": true,
+          "state": 1,
+          "level": 0.15
+        },
+        "screen": {
+          "width": 1280,
+          "height": 800
+        },
+        "libraries": {
+          "supported": true,
+          "libraries": [
+            {
+              "id": "5",
+              "label": "Card",
+              "path": "/run/media/card",
+              "category": "external",
+              "mounted": true,
+              "sdCard": true
+            },
+            {
+              "id": "7",
+              "label": "Drive",
+              "path": "/run/media/drive",
+              "category": "external",
+              "mounted": false
+            }
+          ],
+          "appLibrary": {}
+        },
+        "perf": {
+          "cpuPercent": 85,
+          "memAvailablePercent": 10,
+          "supported": true
+        },
+        "frameMs": 32,
+        "bluetooth": {
+          "paired": [
+            {
+              "mac": "112233445566",
+              "name": "Pad"
+            }
+          ],
+          "connected": [
+            "112233445566"
+          ],
+          "supported": true
+        }
+      },
+      "trees": [
+        {
+          "name": "cpu above a word",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "highCpu",
+                "above": "high"
+              }
+            ]
+          }
+        },
+        {
+          "name": "cpu above blank",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "highCpu",
+                "above": ""
+              }
+            ]
+          }
+        },
+        {
+          "name": "memory below a word",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "lowMemory",
+                "below": "low"
+              }
+            ]
+          }
+        },
+        {
+          "name": "battery below a word",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "battery",
+                "below": "low"
+              }
+            ]
+          }
+        },
+        {
+          "name": "width above a word",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "resolution",
+                "minWidth": "wide"
+              }
+            ]
+          }
+        },
+        {
+          "name": "frames below a word",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "lowFrameBudget",
+                "belowFps": "slow"
+              }
+            ]
+          }
+        },
+        {
+          "name": "folder as a number",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "libraryAvailable",
+                "libraryId": 5
+              }
+            ]
+          }
+        },
+        {
+          "name": "unmounted folder as a number",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "libraryAvailable",
+                "libraryId": 7
+              }
+            ]
+          }
+        },
+        {
+          "name": "folder zero",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "libraryAvailable",
+                "libraryId": 0
+              }
+            ]
+          }
+        },
+        {
+          "name": "address as a number",
+          "tree": {
+            "mode": "any",
+            "rules": [
+              {
+                "kind": "bluetoothConnected",
+                "mac": 112233445566
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "smart-shelf-windows",
+      "at": [
+        "2026-10-15T15:00:00Z",
+        "2026-10-15T20:00:00Z",
+        "2026-10-17T23:30:00Z",
+        "2026-10-18T07:00:00Z"
+      ],
+      "entries": [
+        {
+          "name": "office hours",
+          "entry": {
+            "visibleHours": [
+              {
+                "start": 9,
+                "end": 17
+              }
+            ]
+          }
+        },
+        {
+          "name": "weekend nights",
+          "entry": {
+            "visibleHours": [
+              {
+                "start": 22,
+                "end": 2,
+                "days": [
+                  5,
+                  6
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "thursdays",
+          "entry": {
+            "visibleDaysOfWeek": [
+              4
+            ]
+          }
+        },
+        {
+          "name": "hours on the shelf's days",
+          "entry": {
+            "visibleHours": [
+              {
+                "start": 14,
+                "end": 21
+              }
+            ],
+            "visibleDaysOfWeek": [
+              4,
+              5
+            ]
+          }
+        },
+        {
+          "name": "a range's days first",
+          "entry": {
+            "visibleHours": [
+              {
+                "start": 19,
+                "end": 23,
+                "days": [
+                  6
+                ]
+              },
+              {
+                "start": 6,
+                "end": 10
+              }
+            ],
+            "visibleDaysOfWeek": [
+              0
+            ]
+          }
+        },
+        {
+          "name": "the shelf's days stop the ranges after",
+          "entry": {
+            "visibleHours": [
+              {
+                "start": 6,
+                "end": 10
+              },
+              {
+                "start": 19,
+                "end": 23,
+                "days": [
+                  6
+                ]
+              }
+            ],
+            "visibleDaysOfWeek": [
+              0
+            ]
+          }
+        },
+        {
+          "name": "no window",
+          "entry": {
+            "mode": "quick_play"
+          }
+        },
+        {
+          "name": "spare time",
+          "entry": {
+            "mode": "spare_time"
+          }
+        },
+        {
+          "name": "spare time with its own hours",
+          "entry": {
+            "mode": "spare_time",
+            "visibleHours": [
+              {
+                "start": 14,
+                "end": 16
+              }
+            ]
+          }
+        },
+        {
+          "name": "spare time with no hours",
+          "entry": {
+            "mode": "spare_time",
+            "visibleHours": []
+          }
+        },
+        {
+          "name": "rules over hours",
+          "entry": {
+            "mode": "spare_time",
+            "visibleHours": [
+              {
+                "start": 0,
+                "end": 1
+              }
+            ],
+            "visibility": {
+              "mode": "any",
+              "rules": [
+                {
+                  "kind": "dayOfWeek",
+                  "days": [
+                    4
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "a single range",
+          "entry": {
+            "visibleHours": {
+              "start": 12,
+              "end": 18
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

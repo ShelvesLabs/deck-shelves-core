@@ -5,6 +5,12 @@ import { cut, type Doc, dropped, type Issues, isFiniteNumber, isRecord } from ".
 const isScalar = (value: unknown): boolean =>
   typeof value === "boolean" || typeof value === "string" || isFiniteNumber(value);
 
+// The holiday rule's date ranges are the only records a rule keeps in a list.
+const rangeOf = (value: unknown): Doc | undefined =>
+  isRecord(value) && isScalar(value.start) && isScalar(value.end)
+    ? { start: value.start, end: value.end }
+    : undefined;
+
 function readRule(value: unknown): Doc[] {
   if (!isRecord(value) || typeof value.kind !== "string" || value.kind === "") return [];
   const { kindLength, maxListItems } = TABLE.limits.visibility;
@@ -13,7 +19,10 @@ function readRule(value: unknown): Doc[] {
     if (key === "kind" || key === "__proto__") continue;
     if (isScalar(param)) rule[cut(key, kindLength)] = param;
     else if (Array.isArray(param)) {
-      rule[cut(key, kindLength)] = param.filter(isScalar).slice(0, maxListItems);
+      const ranges = rule.kind === "holiday" && key === "ranges";
+      rule[cut(key, kindLength)] = param
+        .flatMap((item) => (isScalar(item) ? [item] : ranges ? (rangeOf(item) ?? []) : []))
+        .slice(0, maxListItems);
     }
   }
   return [rule];

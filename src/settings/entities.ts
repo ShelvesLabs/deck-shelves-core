@@ -100,8 +100,8 @@ function readBuckets(buckets: Doc): Doc {
   return kept;
 }
 
-// The setup wizard's last apply, kept so that the wizard can undo exactly that.
-export function readSetupApply(
+// The last starter pack applied, kept so that undoing it removes exactly what it added.
+export function readStarterApply(
   value: unknown,
   rule: FieldRule | undefined,
   at: string,

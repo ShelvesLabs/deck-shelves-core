@@ -1,0 +1,317 @@
+import { describe, expect, it } from "vitest";
+import type { RoamingStoragePort } from "../../src/ports";
+import { parseSettings, type SettingsDocument } from "../../src/settings/model";
+import type { SaveOptions } from "../../src/settings/store";
+import { cloudSync, payloadOf, SYNC_KEY, type SyncNotice } from "../../src/sync/sync";
+import { manualEnvironment, recordingLog } from "../support/fakes";
+
+type Doc = Record<string, any>;
+
+const shelf = (id: string, updatedAt = 10, title = id) => ({
+  id,
+  title,
+  updatedAt,
+  source: { type: "tab", tab: "all" },
+});
+const doc = (fields: Doc): SettingsDocument =>
+  parseSettings({ cloudSyncEnabled: true, ...fields }).document;
+
+interface Given {
+  local?: Doc;
+  cloud?: string;
+  ceiling?: number;
+  held?: boolean;
+  noReadBack?: boolean;
+  earlier?: string;
+  fixtureBuild?: boolean;
+}
+
+function harness(given: Given = {}) {
+  const environment = manualEnvironment(Date.parse("2026-10-15T15:00:00Z"));
+  const values = new Map<string, string>(given.cloud ? [[SYNC_KEY, given.cloud]] : []);
+  const calls: string[] = [];
+  const roaming: RoamingStoragePort = {
+    ceiling: given.ceiling,
+    async read(key) {
+      calls.push(`read ${key}`);
+      return values.get(key);
+    },
+    async write(key, value) {
+      calls.push(`write ${key}`);
+      if (!given.noReadBack) values.set(key, value);
+    },
+  };
+  let shown: SettingsDocument = doc(given.local ?? { shelves: [shelf("a")] });
+  const listeners = new Set<(d: SettingsDocument) => void>();
+  const saves: { doc: Doc; options?: SaveOptions }[] = [];
+  const store = {
+    current: () => shown,
+    async save(next: SettingsDocument, options?: SaveOptions) {
+      saves.push({ doc: next, options });
+      shown = next;
+      for (const l of Array.from(listeners)) l(next);
+      return true;
+    },
+    subscribe(listener: (d: SettingsDocument) => void) {
+      listeners.add(listener);
+      listener(shown);
+      return () => listeners.delete(listener);
+    },
+  };
+  let held = given.held ?? false;
+  let synced = 0;
+  const resumes = new Set<() => void>();
+  let settle = () => {};
+  const settled = new Promise<void>((resolve) => {
+    settle = resolve;
+  });
+  const account = {
+    settled: () => settled,
+    syncHeld: () => held,
+    markSynced: () => {
+      synced += 1;
+    },
+    onSyncResumed(listener: () => void) {
+      resumes.add(listener);
+      return () => resumes.delete(listener);
+    },
+  };
+  const notices: SyncNotice[] = [];
+  const log = recordingLog();
+  const sync = cloudSync({
+    roaming,
+    store,
+    account,
+    environment,
+    isActingCopy: () => true,
+    earlierCopy: given.earlier === undefined ? undefined : async () => given.earlier,
+    notify: (n) => notices.push(n),
+    log,
+    fixtureBuild: given.fixtureBuild,
+  });
+  return {
+    sync,
+    environment,
+    values,
+    calls,
+    saves,
+    notices,
+    log,
+    settle,
+    synced: () => synced,
+    lift() {
+      held = false;
+      for (const l of resumes) l();
+    },
+    edit(fields: Doc) {
+      return store.save({ ...shown, ...fields });
+    },
+    shown: () => shown as Doc,
+    cloud: () => JSON.parse(values.get(SYNC_KEY) ?? "null"),
+  };
+}
+
+const copy = (settings: Doc, updatedAt = 1) => JSON.stringify({ updatedAt, settings });
+
+describe("when a pass runs", () => {
+  it("runs once the account is settled, 4 s after a change and every 3 minutes", async () => {
+    const h = harness();
+    h.sync.start();
+    await h.environment.advance(10_000);
+    expect(h.calls).toEqual([]);
+    h.settle();
+    await h.environment.advance(1);
+    expect(h.calls.filter((c) => c.startsWith("write"))).toHaveLength(1);
+    h.calls.length = 0;
+    await h.edit({ shelves: [shelf("a", 20, "A")] });
+    await h.environment.advance(1_000);
+    await h.edit({ shelves: [shelf("a", 30, "AA")] });
+    await h.environment.advance(3_999);
+    expect(h.calls).toEqual([]);
+    await h.environment.advance(1);
+    expect(h.cloud().settings.shelves[0].title).toBe("AA");
+    h.calls.length = 0;
+    await h.environment.advance(3 * 60_000);
+    expect(h.calls[0]).toBe(`read ${SYNC_KEY}`);
+  });
+
+  it("touches nothing while off, while held or in a fixture build", async () => {
+    for (const given of [
+      { local: { cloudSyncEnabled: false, shelves: [shelf("a")] } },
+      { held: true },
+      { fixtureBuild: true },
+    ]) {
+      const h = harness(given);
+      h.sync.start();
+      h.settle();
+      await h.environment.advance(4 * 60_000);
+      expect(h.calls).toEqual([]);
+    }
+  });
+
+  it("runs at once when the hold is lifted and marks the account synced", async () => {
+    const h = harness({ held: true });
+    h.sync.start();
+    h.settle();
+    await h.environment.advance(1);
+    h.lift();
+    await h.environment.advance(1);
+    expect(h.calls).toContain(`write ${SYNC_KEY}`);
+    expect(h.synced()).toBe(1);
+  });
+
+  it("leaves nothing to run after the stop", async () => {
+    const h = harness();
+    const stop = h.sync.start();
+    h.settle();
+    await h.environment.advance(1);
+    await h.edit({ shelves: [shelf("a", 20, "A")] });
+    stop();
+    h.calls.length = 0;
+    await h.environment.advance(10 * 60_000);
+    expect(h.calls).toEqual([]);
+    expect(h.environment.pending).toBe(0);
+  });
+});
+
+describe("the payload", () => {
+  it("leaves out the fields local to a device, nulls and the account record", () => {
+    const payload = payloadOf(
+      {
+        shelves: [],
+        cloudSyncEnabled: true,
+        devModeEnabled: true,
+        accountSettings: { owner: "x" },
+        setupWizardSeen: true,
+        betaChannelEnabled: true,
+        hideRecents: null,
+        fixtureData: true,
+      } as never,
+      "Docked",
+    );
+    expect(payload).toEqual({ shelves: [], syncActiveProfile: "Docked" });
+  });
+
+  it("counts a copy that is not one, or a fixture build's, as no copy", async () => {
+    for (const cloud of [
+      "7",
+      "{nope",
+      JSON.stringify({ settings: {} }),
+      copy({ shelves: [shelf("z")], fixtureData: true }),
+    ]) {
+      const h = harness({ cloud });
+      h.sync.start();
+      h.settle();
+      await h.environment.advance(1);
+      expect(h.shown().shelves.map((s: Doc) => s.id)).toEqual(["a"]);
+      expect(h.cloud().settings.shelves.map((s: Doc) => s.id)).toEqual(["a"]);
+    }
+  });
+
+  it("writes nothing above the ceiling, and leaves the game lists out when that fits", async () => {
+    const pins = Array.from({ length: 150 }, (_, i) => ({
+      id: `pin:${i + 1}`,
+      appId: i + 1,
+      rank: i + 1,
+      updatedAt: 5,
+      deviceId: "00000000000000aa",
+    }));
+    const bare = JSON.stringify({
+      updatedAt: 0,
+      settings: payloadOf(doc({ shelves: [shelf("a")] }), null),
+    }).length;
+    const ceiling = bare + 500;
+    const lists = harness({ local: { shelves: [shelf("a")], pinnedGames: pins }, ceiling });
+    lists.sync.start();
+    lists.settle();
+    await lists.environment.advance(1);
+    expect(lists.notices).toContain("gameListsTooLarge");
+    expect(lists.cloud().settings.pinnedGames).toBeUndefined();
+    const big = harness({
+      local: { shelves: Array.from({ length: 40 }, (_, i) => shelf(`s${i}`)) },
+      ceiling,
+    });
+    big.sync.start();
+    big.settle();
+    await big.environment.advance(1);
+    expect(big.notices).toContain("tooLarge");
+    expect(big.calls.filter((c) => c.startsWith("write"))).toEqual([]);
+  });
+});
+
+describe("a pass", () => {
+  it("adopts another device's change as from another device, tells of it, and keeps the active profile", async () => {
+    const remote = {
+      schemaVersion: 3,
+      preferencesUpdatedAt: 99,
+      globalLogoSize: 170,
+      shelves: [shelf("a"), shelf("b", 50)],
+    };
+    const h = harness({
+      cloud: copy(remote),
+      local: { shelves: [shelf("a")], preferencesUpdatedAt: 1, activeProfileName: null },
+    });
+    h.sync.start();
+    h.settle();
+    await h.environment.advance(1_000);
+    const adopted = h.saves[0];
+    expect(adopted?.options).toEqual({ fromAnotherDevice: true });
+    expect(adopted?.doc.shelves.map((s: Doc) => s.id)).toEqual(["a", "b"]);
+    expect(adopted?.doc.globalLogoSize).toBe(170);
+    expect(h.notices).toContain("applied");
+    expect(h.shown().cloudSyncLastSyncedAt).toBeTypeOf("number");
+  });
+
+  it("migrates a copy of an older schema before merging it", async () => {
+    const remote = {
+      schemaVersion: 1,
+      preferencesUpdatedAt: 99,
+      shelves: [shelf("a"), shelf("b", 50)],
+      smartShelves: [],
+    };
+    const h = harness({ cloud: copy(remote) });
+    h.sync.start();
+    h.settle();
+    await h.environment.advance(1_000);
+    expect(h.shown().schemaVersion).toBe(3);
+    expect(h.shown().shelves.map((s: Doc) => s.id)).toEqual(["a", "b"]);
+  });
+
+  it("neither adopts nor publishes a merge without shelves", async () => {
+    const h = harness({ local: { shelves: [] } });
+    h.sync.start();
+    h.settle();
+    await h.environment.advance(1);
+    expect(h.calls).toEqual([`read ${SYNC_KEY}`]);
+  });
+
+  it("does not count a write that does not read back", async () => {
+    const h = harness({ noReadBack: true });
+    h.sync.start();
+    h.settle();
+    await h.environment.advance(1);
+    expect(h.synced()).toBe(0);
+    expect(h.shown().cloudSyncLastSyncedAt).toBeUndefined();
+  });
+
+  it("reads the earlier line's copy once while this line's key holds nothing", async () => {
+    const earlier = copy({ preferencesUpdatedAt: 99, shelves: [shelf("a"), shelf("old", 50)] });
+    const h = harness({ earlier });
+    h.sync.start();
+    h.settle();
+    await h.environment.advance(1_000);
+    expect(h.shown().shelves.map((s: Doc) => s.id)).toEqual(["a", "old"]);
+    expect([...h.values.keys()]).toEqual([SYNC_KEY]);
+  });
+
+  it("logs sizes and counts, never the payload", async () => {
+    const h = harness({
+      local: { shelves: [shelf("a", 10, "76561190000000101 ".repeat(200))] },
+      ceiling: 500,
+    });
+    h.sync.start();
+    h.settle();
+    await h.environment.advance(1);
+    expect(JSON.stringify(h.log.entries)).not.toContain("7656119");
+  });
+});

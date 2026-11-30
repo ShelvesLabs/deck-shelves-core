@@ -1,0 +1,451 @@
+// @vitest-environment jsdom
+import { act } from "react";
+import { describe, expect, it } from "vitest";
+import english from "../../texts/en-US.json";
+import { BASE, drawPanel } from "../support/screens";
+
+type Doc = Record<string, any>;
+const t = (key: string) => (english as Record<string, string>)[key] ?? key;
+
+const shelf = (id: string, fields: Doc = {}) => ({
+  id,
+  title: id.toUpperCase(),
+  enabled: true,
+  source: { type: "filter", filter: { condition: { filter: "installed" } } },
+  ...fields,
+});
+
+// Every parent on, so every switch of the row table is drawn.
+const EVERYTHING: Doc = {
+  ...BASE,
+  hideRecents: true,
+  notificationsDisabled: true,
+  notificationsDisabledAreas: ["update"],
+  onlineFeaturesEnabled: true,
+  onlinePrivacyAccepted: true,
+  onlineHideOwnedGames: true,
+  onlineHideOwnedNonSteam: true,
+  advancedModeEnabled: true,
+  contextSearchEnabled: true,
+  showcaseModeEnabled: true,
+  screensaverShelvesEnabled: true,
+  screensaverShelvesIncludeScreenshots: true,
+  screensaverDescriptionEnabled: true,
+  smartShelvesEnabled: true,
+  globalEnableLogo: true,
+  globalEnableDescription: true,
+  globalFriendsPlayingOverlay: true,
+  globalGameInfoAbove: true,
+  globalHideShelfTitle: true,
+};
+
+// The row text, the field it saves and the value one press saves, in the panel's order.
+const ROWS: readonly [string, string, unknown][] = [
+  ["enabled", "enabled", false],
+  ["game_context_menu_enabled", "gameContextMenuEnabled", false],
+  ["hide_recents", "hideRecents", false],
+  ["shelf_hero_background", "shelfHeroBackground", true],
+  ["recents_replace_source", "recentsReplaceSource", true],
+  ["hide_home_tabs", "hideHomeTabs", true],
+  ["auto_collapse_enabled", "autoCollapseEnabled", true],
+  ["notifications_disabled_label", "notificationsDisabled", false],
+  ["notifications_area_shelves", "notificationsDisabledAreas", ["update", "shelves"]],
+  ["check_for_updates", "updateNotifyEnabled", false],
+  ["beta_channel_label", "betaChannelEnabled", true],
+  ["offline_mode_enabled", "offlineModeEnabled", true],
+  ["context_search_toggle", "contextSearchEnabled", false],
+  ["context_search_keyboard", "contextSearchKeyboardEnabled", false],
+  ["context_search_on_enter", "contextSearchOnEnter", true],
+  ["side_nav_toggle", "sideNavEnabled", true],
+  ["online_features", "onlineFeaturesEnabled", false],
+  ["cloud_sync_enabled", "cloudSyncEnabled", true],
+  ["online_wishlist", "onlineWishlistEnabled", false],
+  ["online_metadata", "onlineMetadataEnabled", true],
+  ["online_price_sort", "onlinePriceSortEnabled", false],
+  ["hide_owned_non_steam", "onlineHideOwnedNonSteam", false],
+  ["hide_owned_non_steam_cloud", "onlineHideOwnedNonSteamCloud", true],
+  ["showcase_mode_enabled", "showcaseModeEnabled", false],
+  ["showcase_randomize_label", "showcaseRandomize", true],
+  ["showcase_stop_on_interaction_label", "showcaseStopOnInteraction", false],
+  ["screensaver_shelves_enabled", "screensaverShelvesEnabled", false],
+  ["screensaver_shelves_include_screenshots", "screensaverShelvesIncludeScreenshots", false],
+  ["screensaver_online_screenshots", "screensaverOnlineScreenshotsEnabled", true],
+  ["screensaver_logo_enabled", "screensaverLogoEnabled", false],
+  ["screensaver_logo_at_top_label", "screensaverLogoAtTop", true],
+  ["screensaver_logo_on_screenshots_label", "screensaverLogoOnScreenshots", false],
+  ["screensaver_description_enabled", "screensaverDescriptionEnabled", false],
+  ["screensaver_description_above_logo", "screensaverDescriptionAboveLogo", true],
+  ["smart_shelves_enabled", "smartShelvesEnabled", false],
+  ["smart_shelves_at_bottom", "smartShelvesAtBottom", true],
+  ["match_native_size", "globalMatchNativeSize", true],
+  ["highlight_first", "globalHighlightFirst", true],
+  ["highlight_all", "globalHighlightAll", true],
+  ["highlight_random", "globalHighlightRandom", true],
+  ["enable_icon", "globalEnableIcon", true],
+  ["description_below_logo", "globalDescriptionBelowLogo", true],
+  ["logo_below_shelf_label", "globalLogoBelowShelf", true],
+  ["hide_game_names", "globalHideGameNames", true],
+  ["hide_status_line", "globalHideStatusLine", true],
+  ["hide_install_indicators", "globalHideInstallIndicator", true],
+  ["hide_new_badge", "globalHideNewBadge", true],
+  ["hide_discount_badge", "globalHideDiscountBadge", true],
+  ["hide_compat_icons", "globalHideCompatIcons", true],
+  ["hide_see_more_card", "globalHideSeeMore", true],
+  ["hide_refresh_card", "globalHideRefreshCard", true],
+  ["global_dedupe_by_name", "globalDedupeByName", true],
+  ["global_hero_enabled", "globalHeroEnabled", true],
+  ["friends_overlay_recent_label", "globalFriendsPlayingOverlayRecent", true],
+  ["full_page_shelves_label", "globalFullPageShelf", true],
+];
+
+const withSync = { roamingStorage: { read: async () => undefined, write: async () => {} } };
+const withScreensaver = {
+  clientSettings: { readIdle: async () => ({}), writeIdle: async () => {} },
+};
+
+describe("the panel", () => {
+  it("registers once with its title, icon, title row and body, and goes at the teardown", async () => {
+    const p = await drawPanel();
+    expect(p.panels).toHaveLength(1);
+    expect(p.panel?.title).toBe("Deck Shelves");
+    expect(p.panel?.iconMarkup).toMatch(/^<svg /);
+    expect(p.container.querySelector(".ds-title-row")?.textContent).toBe("Deck Shelves");
+    await p.close();
+    expect(p.removed).toEqual(p.panels);
+  });
+
+  it("shows only the loading text until the document arrives", async () => {
+    const p = await drawPanel(BASE, { noDocument: true });
+    expect(p.text()).toBe(`Deck Shelves${t("loading")}`);
+    await p.close();
+  });
+
+  it("draws its parts in 3.4.2's order", async () => {
+    const p = await drawPanel(
+      {
+        ...BASE,
+        savedFilters: [{ id: "f", name: "Kept", group: {} }],
+        savedSmartFilters: [{ id: "s", name: "Smart kept", mode: "quick_play" }],
+      },
+      { ports: { lifecycle: { activationId: "a1", safeMode: true } } },
+    );
+    p.start.features?.mounts.report("home", true, "boom");
+    p.start.features?.mounts.report("recents", true, "bust");
+    await p.flush();
+    const order = [
+      t("enabled"),
+      t("mount_crash_title"),
+      t("safe_mode_title"),
+      t("profile_section_title"),
+      t("section_behavior"),
+      t("section_additional_features"),
+      t("section_navigation"),
+      t("section_online"),
+      t("section_experimental"),
+      t("recents_replace_error_title"),
+      t("shelves_section"),
+      t("smart_section_header"),
+      t("section_visual_global"),
+      t("saved_filters_section"),
+      t("saved_smart_filters_section"),
+      "Deck Shelves · Version 3.5.0",
+    ];
+    // Each part after the one before it; the title row comes first.
+    const text = p.text();
+    let from = "Deck Shelves".length;
+    for (const part of order) {
+      const at = text.indexOf(part, from);
+      expect([part, at >= 0]).toEqual([part, true]);
+      from = at + part.length;
+    }
+    await p.close();
+  });
+
+  it("saves the field of each row, once, with the value pressed", async () => {
+    const p = await drawPanel(EVERYTHING, { ports: { ...withSync, ...withScreensaver } });
+    await p.openAll();
+    for (const [key, field, value] of ROWS) {
+      await p.click(p.row(t(key)));
+      expect([key, p.saved()[field]]).toEqual([key, value]);
+      expect([key, p.written.length]).toEqual([key, 1]);
+      // Pressed again, so the rows under it stay for the next ones.
+      await p.click(p.row(t(key)));
+      p.written.length = 0;
+    }
+    await p.close();
+  });
+
+  it("keeps a row's field in the settings table", async () => {
+    const table = await import("../../backend/deck_shelves_backend/sanitizer/settings-fields.json");
+    for (const [, field] of ROWS) expect(Object.keys(table.fields)).toContain(field);
+  });
+
+  it("disables the rows that act on the Home while it failed, and shows Enabled off", async () => {
+    const p = await drawPanel(EVERYTHING);
+    p.start.features?.mounts.report("home", true, "x".repeat(200));
+    await p.flush();
+    const enabled = p.row(t("enabled"));
+    expect(enabled.getAttribute("aria-checked")).toBe("false");
+    expect(enabled.getAttribute("aria-disabled")).toBe("true");
+    expect(p.row(t("hide_home_tabs")).getAttribute("aria-disabled")).not.toBe("true");
+    expect(p.row(t("highlight_first")).getAttribute("aria-disabled")).toBe("true");
+    expect(p.text()).toContain("x".repeat(140));
+    expect(p.text()).not.toContain("x".repeat(141));
+    await p.click(p.button(t("mount_crash_reset")));
+    expect(p.start.features?.mounts.failed()).toBe(false);
+    await p.close();
+  });
+
+  it("keeps Hide recents off while no shown shelf has an app", async () => {
+    const empty = {
+      ...BASE,
+      shelves: [
+        shelf("none", {
+          source: { type: "filter", filter: { condition: { filter: "favorite" } } },
+        }),
+      ],
+    };
+    const p = await drawPanel(empty);
+    await p.openAll();
+    expect(p.row(t("hide_recents")).getAttribute("aria-disabled")).toBe("true");
+    await p.close();
+    const q = await drawPanel(BASE);
+    await q.openAll();
+    expect(q.row(t("hide_recents")).getAttribute("aria-disabled")).not.toBe("true");
+    await q.close();
+  });
+
+  it("asks before light mode takes advanced mode's place", async () => {
+    const p = await drawPanel({ ...BASE, advancedModeEnabled: true });
+    await p.click(p.row(t("light_mode_enabled")));
+    expect(p.written).toHaveLength(0);
+    expect(p.text()).toContain(t("mode_switch_light_body"));
+    await p.click(p.button(t("confirm_continue"), p.dialog()));
+    expect([p.saved().lightModeEnabled, p.saved().advancedModeEnabled]).toEqual([true, false]);
+    await p.close();
+  });
+
+  it("asks for the privacy notice before the online features turn on", async () => {
+    const p = await drawPanel();
+    await p.openAll();
+    await p.click(p.row(t("online_features")));
+    expect(p.written).toHaveLength(0);
+    await p.click(p.button(t("close"), p.dialog()));
+    expect(p.written).toHaveLength(0);
+    await p.click(p.row(t("online_features")));
+    await p.click(p.button(t("online_privacy_accept"), p.dialog()));
+    expect([p.saved().onlinePrivacyAccepted, p.saved().onlineFeaturesEnabled]).toEqual([
+      true,
+      true,
+    ]);
+    await p.close();
+  });
+
+  it("couples the game info above the shelf with the hidden titles", async () => {
+    const p = await drawPanel();
+    await p.openAll();
+    await p.click(p.row(t("global_game_info_above")));
+    expect(p.written).toHaveLength(0);
+    await p.click(p.button(t("confirm_continue"), p.dialog()));
+    expect([p.saved().globalGameInfoAbove, p.saved().globalHideShelfTitle]).toEqual([true, true]);
+    await p.close();
+  });
+
+  it("silences the notification areas and lists all six when they go off with none", async () => {
+    const p = await drawPanel();
+    await p.openAll();
+    await p.click(p.row(t("notifications_disabled_label")));
+    expect(p.saved().notificationsDisabledAreas).toHaveLength(6);
+    await p.close();
+  });
+
+  it("hides a row by its key with the rows under it, and a section by its id", async () => {
+    const p = await drawPanel({
+      ...EVERYTHING,
+      qamHiddenToggles: ["onlineFeaturesEnabled", "hideHomeTabs"],
+      qamHiddenSections: ["navigation"],
+    });
+    const labels = p.rows().map(p.labelOf);
+    for (const key of [
+      "online_features",
+      "online_wishlist",
+      "hide_owned_non_steam",
+      "hide_home_tabs",
+    ])
+      expect(labels).not.toContain(t(key));
+    expect(p.text()).not.toContain(t("section_navigation"));
+    expect(labels).toContain(t("hide_recents"));
+    await p.close();
+  });
+
+  it("hides a row under the showcase or the search by its own eye", async () => {
+    const p = await drawPanel({
+      ...EVERYTHING,
+      qamHiddenToggles: ["showcaseRandomize", "contextSearchOnEnter"],
+    });
+    await p.openAll();
+    const labels = p.rows().map(p.labelOf);
+    for (const key of ["showcase_randomize_label", "context_search_on_enter"])
+      expect(labels).not.toContain(t(key));
+    for (const key of ["showcase_stop_on_interaction_label", "context_search_keyboard"])
+      expect(labels).toContain(t(key));
+    await p.close();
+  });
+
+  it("opens a section with options on, counts them only while closed, and keeps it closed", async () => {
+    const p = await drawPanel({ ...BASE, hideHomeTabs: true, gameContextMenuEnabled: false });
+    const header = () =>
+      Array.from(p.container.querySelectorAll<HTMLElement>(".sh-collapsible__header")).find((h) =>
+        h.textContent?.startsWith(t("section_behavior")),
+      ) as HTMLElement;
+    expect(header().getAttribute("aria-expanded")).toBe("true");
+    expect(header().textContent).not.toContain("2");
+    await p.click(header());
+    expect(header().getAttribute("aria-expanded")).toBe("false");
+    expect(header().textContent).toContain("2");
+    expect((await p.start.features?.store) && (p as any)).toBeTruthy();
+    await p.close();
+  });
+});
+
+describe("the panel's notices", () => {
+  it("offers the update the last check found until that version is dismissed", async () => {
+    const p = await drawPanel(BASE, { ports: { hostPage: { open: () => {} } } });
+    p.start.features?.updates.remember({
+      hasUpdate: true,
+      currentVersion: "3.5.0",
+      latestVersion: "3.5.1",
+      releaseUrl: null,
+      checkedAt: 0,
+    });
+    await p.flush();
+    expect(p.text()).toContain("Update available — v3.5.1");
+    p.button(t("download_update_short"));
+    await p.click(p.button(t("dismiss")));
+    expect(p.saved().updateNotifyDismissedVersion).toBe("3.5.1");
+    expect(p.text()).not.toContain("Update available");
+    await p.close();
+  });
+
+  it("greets a first run without shelves", async () => {
+    const p = await drawPanel({ enabled: false, shelves: [] });
+    expect(p.text()).toContain(t("first_run_title"));
+    expect(p.text()).toContain(t("first_run_desc"));
+    await p.close();
+  });
+
+  it("turns the recents replacement off from its failure", async () => {
+    const p = await drawPanel({ ...BASE, hideRecents: true, recentsReplaceSource: true });
+    await p.openAll();
+    p.start.features?.mounts.report("recents", true, "bust");
+    await p.flush();
+    expect(p.row(t("recents_replace_source")).getAttribute("aria-checked")).toBe("false");
+    await p.click(p.button(t("recents_replace_error_disable")));
+    expect(p.saved().recentsReplaceSource).toBe(false);
+    expect(p.start.features?.mounts.failure("recents")).toBeUndefined();
+    await p.close();
+  });
+
+  it("marks the icon through the port, in the notice's state, and takes the mark off", async () => {
+    const p = await drawPanel(BASE, { markMember: true });
+    p.start.features?.mounts.report("home", true);
+    await p.flush();
+    expect(p.marks.at(-1)).toEqual({ state: "danger", label: t("mount_crash_title") });
+    p.start.features?.mounts.report("home", false);
+    await p.flush();
+    expect(p.marks.at(-1)).toBeUndefined();
+    await p.close();
+  });
+});
+
+describe("the panel's lists and dialogs", () => {
+  it("deletes a shelf after asking, with the toast", async () => {
+    const p = await drawPanel({ ...BASE, shelves: [shelf("a"), shelf("b")] });
+    await p.click(p.button(t("actions")));
+    await p.click(p.button(t("delete_shelf")));
+    expect(p.written).toHaveLength(0);
+    expect(p.text()).toContain("A");
+    await p.click(p.button(t("delete_shelf"), p.dialog()));
+    expect(p.saved().shelves.map((s: Doc) => s.id)).toEqual(["b"]);
+    expect(p.toasts.at(-1)).toMatchObject({
+      title: "Deck Shelves",
+      body: t("toast_shelf_deleted"),
+      kind: "delete",
+    });
+    await p.close();
+  });
+
+  it("resets every category from the bottom toolbar and clears the Home's failure", async () => {
+    const p = await drawPanel({ ...BASE, hideHomeTabs: true });
+    p.start.features?.mounts.report("home", true);
+    await p.flush();
+    await p.click(p.button(t("reset_all_button")));
+    await p.click(p.button(t("reset_all_confirm_ok"), p.dialog()));
+    expect(p.saved().shelves).toEqual([]);
+    expect(p.saved().hideHomeTabs).toBe(false);
+    expect(p.start.features?.mounts.failed()).toBe(false);
+    expect(p.toasts.at(-1)?.body).toBe(t("toast_settings_reset"));
+    await p.close();
+  });
+
+  it("does not toast a silenced area", async () => {
+    const p = await drawPanel({
+      ...BASE,
+      shelves: [shelf("a")],
+      notificationsDisabled: true,
+      notificationsDisabledAreas: ["shelves"],
+    });
+    await p.click(p.button(t("actions")));
+    await p.click(p.button(t("duplicate_shelf")));
+    expect(p.saved().shelves).toHaveLength(2);
+    expect(p.toasts).toEqual([]);
+    await p.close();
+  });
+
+  it("renames a saved filter only to a new name", async () => {
+    const p = await drawPanel({ ...BASE, savedFilters: [{ id: "f", name: "Kept", group: {} }] });
+    await p.openAll();
+    const menus = Array.from(
+      p.container.querySelectorAll<HTMLElement>(`[aria-label="${t("actions")}"]`),
+    );
+    await p.click(menus.at(-1) as HTMLElement);
+    await p.click(p.button(t("saved_filter_rename")));
+    const input = p.container.querySelector(".ds-dialog-layer input") as HTMLInputElement;
+    expect(input.value).toBe("Kept");
+    await p.click(p.button(t("save"), p.dialog()));
+    expect(p.written).toHaveLength(0);
+    await p.close();
+  });
+
+  it("refuses a profile name that is empty or already taken, and saves a new one", async () => {
+    const p = await drawPanel({
+      ...BASE,
+      profiles: [{ id: "p1", name: "Travel", createdAt: "2026-01-01T00:00:00.000Z", snapshot: {} }],
+    });
+    await p.openAll();
+    const choice = Array.from(
+      p.container.querySelectorAll<HTMLElement>('[aria-haspopup="listbox"]'),
+    ).find((row) => row.textContent?.startsWith(t("profile_active_label"))) as HTMLElement;
+    await p.click(choice);
+    await p.click(p.button(`+ ${t("profile_add_action")}`));
+    const type = async (text: string) => {
+      const input = p.dialog().querySelector("input") as HTMLInputElement;
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+      await act(async () => {
+        setter?.call(input, text);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    };
+    await p.click(p.button(t("profile_save_action"), p.dialog()));
+    expect(p.dialog().textContent).toContain(t("profile_save_name_required"));
+    await type(" travel ");
+    await p.click(p.button(t("profile_save_action"), p.dialog()));
+    expect(p.dialog().textContent).toContain(t("profile_save_name_taken"));
+    await type("Home");
+    await p.click(p.button(t("profile_save_action"), p.dialog()));
+    expect(p.text()).not.toContain(t("profile_save_description"));
+    expect(p.saved().profiles.map((x: Doc) => x.name)).toEqual(["Travel", "Home"]);
+    expect(p.toasts.at(-1)?.body).toBe(t("toast_profile_created"));
+    await p.close();
+  });
+});

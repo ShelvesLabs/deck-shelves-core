@@ -17,12 +17,35 @@
         "default": "./dist/index.cjs"
       }
     },
+    "./integrations": {
+      "import": {
+        "types": "./dist/integrations.d.ts",
+        "default": "./dist/integrations.js"
+      },
+      "require": {
+        "types": "./dist/integrations.d.cts",
+        "default": "./dist/integrations.cjs"
+      }
+    },
+    "./presentation": {
+      "import": {
+        "types": "./dist/presentation.d.ts",
+        "default": "./dist/presentation.js"
+      },
+      "require": {
+        "types": "./dist/presentation.d.cts",
+        "default": "./dist/presentation.cjs"
+      }
+    },
+    "./texts/*": "./texts/*",
     "./package.json": "./package.json"
   },
   "files": [
     "dist",
+    "texts",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "THIRD_PARTY_NOTICES"
   ],
   "sideEffects": false,
   "engines": {
@@ -34,8 +57,8 @@
     "test": "vitest run",
     "test:backend": "node scripts/test-backend.mjs",
     "format": "biome check --write",
-    "check": "biome check && tsc --noEmit && node scripts/check-client-globals.mjs src && node scripts/check-places.mjs src backend/deck_shelves_backend && vitest run && node scripts/test-backend.mjs",
-    "check:pack": "publint && attw --pack ."
+    "check": "biome check && tsc --noEmit && node scripts/check-client-globals.mjs src && node scripts/check-places.mjs src texts backend/deck_shelves_backend && vitest run && node scripts/test-backend.mjs",
+    "check:pack": "publint && attw --pack . --profile node16"
   },
   "keywords": [
     "deck-shelves",
@@ -52,6 +75,9 @@
     "url": "https://github.com/shelveslabs/deck-shelves-core/issues"
   },
   "homepage": "https://github.com/shelveslabs/deck-shelves-core#readme",
+  "dependencies": {
+    "@shelveslabs/resolver": "link:../resolver"
+  },
   "peerDependencies": {
     "@deck-shelves/api": "*",
     "@shelveshub/ui": "*",
@@ -63,9 +89,13 @@
     "@deck-shelves/api": "link:../deck-shelves-api",
     "@shelveshub/ui": "link:../ui",
     "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
     "@typescript/native": "npm:typescript@^7.0.2",
+    "jsdom": "^31.0.1",
     "publint": "^0.3.25",
     "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "tsdown": "^0.23.7",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "vitest": "^5.1.0"

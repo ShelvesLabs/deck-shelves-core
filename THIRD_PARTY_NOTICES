@@ -1,0 +1,60 @@
+Third-party notices for @deck-shelves/core
+==========================================
+
+@deck-shelves/core itself is MIT licensed (see LICENSE). The material below is
+included in this package.
+
+-------------------------------------------------------------------------------
+Feather icons (MIT License)
+https://feathericons.com  ·  https://github.com/feathericons/feather
+-------------------------------------------------------------------------------
+
+Twenty-one of the built-in icons (src/presentation/icons.tsx, shipped in dist/)
+follow these Feather icons, on the same 24x24 grid. Change says how a drawing
+differs from the Feather one.
+
+  Icon              Feather icon   Change
+  ----------------  -------------  --------------------------------------------
+  FunnelIcon        filter         none
+  EyeIcon           eye            none
+  BookmarkIcon      bookmark       none
+  InfoCircleIcon    info           none
+  PlusCircleIcon    plus-circle    none
+  OnlineIcon        globe          none
+  PersonIcon        user           none
+  SaveIcon          save           none
+  ToolsIcon         tool           none
+  CloudIcon         cloud          none
+  CheckIcon         check          none
+  XIcon             x              none
+  ChevronIcon       chevron-down   none
+  ChevronRightIcon  chevron-right  none
+  ChevronLeftIcon   chevron-left   none
+  StackIcon         menu           none
+  RefreshIcon       refresh-cw     none
+  DocsIcon          book           the same outline, traced from another corner
+  GearIcon          settings       each tooth's arcs joined into one
+  EyeOffIcon        eye-off        radii adjusted
+  RestoreIcon       rotate-ccw     the arc ends at another point
+
+The MIT License (MIT)
+
+Copyright (c) 2013-2023 Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

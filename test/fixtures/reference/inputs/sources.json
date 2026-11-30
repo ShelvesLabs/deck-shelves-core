@@ -1267,6 +1267,500 @@
         "type": "no_such_type"
       },
       "limit": 20
+    },
+    {
+      "id": "composite-source-order",
+      "source": {
+        "type": "composite",
+        "combine": "union",
+        "sources": [
+          {
+            "type": "builtin",
+            "sourceId": "pinned_games"
+          },
+          {
+            "type": "builtin",
+            "sourceId": "history_source"
+          }
+        ]
+      },
+      "limit": 20,
+      "sort": "source_order"
+    },
+    {
+      "id": "composite-child-limit",
+      "source": {
+        "type": "composite",
+        "combine": "union",
+        "sources": [
+          {
+            "type": "builtin",
+            "sourceId": "pinned_games",
+            "limit": 1
+          },
+          {
+            "type": "builtin",
+            "sourceId": "history_source"
+          }
+        ]
+      },
+      "limit": 20,
+      "sort": "source_order"
+    },
+    {
+      "id": "composite-child-sort",
+      "source": {
+        "type": "composite",
+        "combine": "union",
+        "sources": [
+          {
+            "type": "builtin",
+            "sourceId": "history_source",
+            "sort": "alphabetical"
+          },
+          {
+            "type": "collection",
+            "collectionId": "uc-backlog"
+          }
+        ]
+      },
+      "limit": 20,
+      "sort": "recent"
+    },
+    {
+      "id": "composite-child-manual",
+      "source": {
+        "type": "composite",
+        "combine": "union",
+        "sources": [
+          {
+            "type": "builtin",
+            "sourceId": "history_source",
+            "sort": "manual",
+            "manualOrder": [
+              1021,
+              1999
+            ]
+          },
+          {
+            "type": "builtin",
+            "sourceId": "pinned_games"
+          }
+        ]
+      },
+      "limit": 20,
+      "sort": "source_order"
+    },
+    {
+      "id": "composite-child-own-order",
+      "source": {
+        "type": "composite",
+        "combine": "union",
+        "sources": [
+          {
+            "type": "builtin",
+            "sourceId": "history_source",
+            "sort": "source_order"
+          },
+          {
+            "type": "builtin",
+            "sourceId": "pinned_games"
+          }
+        ]
+      },
+      "limit": 20,
+      "sort": "playtime"
+    },
+    {
+      "id": "composite-post-filter",
+      "source": {
+        "type": "composite",
+        "combine": "union",
+        "sources": [
+          {
+            "type": "collection",
+            "collectionId": "uc-backlog"
+          },
+          {
+            "type": "builtin",
+            "sourceId": "history_source"
+          }
+        ],
+        "postFilter": {
+          "mode": "and",
+          "items": [
+            {
+              "type": "genres",
+              "params": {
+                "genres": [
+                  "RPG"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "limit": 20
+    },
+    {
+      "id": "composite-post-filter-unreadable",
+      "source": {
+        "type": "composite",
+        "combine": "union",
+        "sources": [
+          {
+            "type": "builtin",
+            "sourceId": "history_source"
+          }
+        ],
+        "postFilter": {
+          "mode": "and",
+          "items": [
+            {
+              "type": "installed"
+            }
+          ]
+        }
+      },
+      "limit": 20
+    },
+    {
+      "id": "external-naming-built-in-list",
+      "source": {
+        "type": "external",
+        "sourceId": "pinned_games"
+      },
+      "limit": 20
+    },
+    {
+      "id": "filter-retired-sort",
+      "source": {
+        "type": "filter",
+        "filter": {
+          "installed": true,
+          "sort": "largest_install"
+        }
+      },
+      "limit": 20
+    },
+    {
+      "id": "filter-unknown-sort",
+      "source": {
+        "type": "filter",
+        "filter": {
+          "installed": true
+        }
+      },
+      "limit": 20,
+      "sort": "no_such_sort"
+    },
+    {
+      "id": "collection-unknown-condition",
+      "source": {
+        "type": "collection",
+        "collectionId": "uc-couch",
+        "childFilter": {
+          "mode": "and",
+          "items": [
+            {
+              "type": "ext.unregistered"
+            }
+          ]
+        }
+      },
+      "limit": 20
+    },
+    {
+      "id": "composite-manual-placed",
+      "source": {
+        "type": "composite",
+        "combine": "union",
+        "sources": [
+          {
+            "type": "builtin",
+            "sourceId": "pinned_games"
+          },
+          {
+            "type": "builtin",
+            "sourceId": "history_source"
+          }
+        ]
+      },
+      "limit": 20,
+      "sort": "manual",
+      "shelf": {
+        "manualOrder": [
+          1021,
+          1004,
+          1999
+        ]
+      }
+    },
+    {
+      "id": "composite-manual-base",
+      "source": {
+        "type": "composite",
+        "combine": "union",
+        "sources": [
+          {
+            "type": "builtin",
+            "sourceId": "pinned_games"
+          },
+          {
+            "type": "collection",
+            "collectionId": "uc-backlog"
+          }
+        ]
+      },
+      "limit": 20,
+      "sort": "manual",
+      "shelf": {
+        "manualOrder": [
+          1018
+        ],
+        "manualBaseSort": "playtime",
+        "manualBaseSortReverse": true
+      }
+    },
+    {
+      "id": "composite-child-filter-same",
+      "source": {
+        "type": "composite",
+        "combine": "union",
+        "sources": [
+          {
+            "type": "collection",
+            "collectionId": "uc-couch",
+            "childFilter": {
+              "mode": "and",
+              "items": [
+                {
+                  "type": "nonSteam",
+                  "inverted": true
+                }
+              ]
+            }
+          },
+          {
+            "type": "collection",
+            "collectionId": "uc-backlog",
+            "childFilter": {
+              "mode": "and",
+              "items": [
+                {
+                  "type": "installed"
+                }
+              ]
+            }
+          }
+        ],
+        "childFilter": {
+          "mode": "and",
+          "items": [
+            {
+              "type": "nonSteam",
+              "inverted": true
+            }
+          ]
+        }
+      },
+      "limit": 20
+    },
+    {
+      "id": "composite-filter-child-sort",
+      "source": {
+        "type": "composite",
+        "combine": "union",
+        "sources": [
+          {
+            "type": "filter",
+            "filter": {
+              "filterGroup": {
+                "mode": "and",
+                "items": [
+                  {
+                    "type": "installed"
+                  }
+                ]
+              }
+            },
+            "sort": "playtime"
+          },
+          {
+            "type": "collection",
+            "collectionId": "uc-backlog"
+          }
+        ]
+      },
+      "limit": 20,
+      "sort": "recent"
+    },
+    {
+      "id": "filter-own-sort-shelf-reverse",
+      "source": {
+        "type": "filter",
+        "filter": {
+          "filterGroup": {
+            "mode": "and",
+            "items": [
+              {
+                "type": "installed"
+              }
+            ]
+          },
+          "sort": "playtime"
+        }
+      },
+      "limit": 20,
+      "sort": "recent",
+      "reverse": true
+    },
+    {
+      "id": "filter-own-chain-shelf-reverse",
+      "source": {
+        "type": "filter",
+        "filter": {
+          "filterGroup": {
+            "mode": "and",
+            "items": [
+              {
+                "type": "installed"
+              }
+            ]
+          },
+          "sort": [
+            "deck_compat",
+            "alphabetical"
+          ]
+        }
+      },
+      "limit": 20,
+      "reverse": [
+        true,
+        false
+      ]
+    },
+    {
+      "id": "filter-manual-shelf",
+      "source": {
+        "type": "filter",
+        "filter": {
+          "filterGroup": {
+            "mode": "and",
+            "items": [
+              {
+                "type": "favorites"
+              }
+            ]
+          }
+        }
+      },
+      "limit": 20,
+      "sort": "manual",
+      "shelf": {
+        "manualOrder": [
+          1019,
+          1999
+        ]
+      }
+    },
+    {
+      "id": "filter-own-sort-manual-shelf",
+      "source": {
+        "type": "filter",
+        "filter": {
+          "filterGroup": {
+            "mode": "and",
+            "items": [
+              {
+                "type": "favorites"
+              }
+            ]
+          },
+          "sort": "recent"
+        }
+      },
+      "limit": 20,
+      "sort": "manual",
+      "shelf": {
+        "manualOrder": [
+          1019
+        ]
+      }
+    },
+    {
+      "id": "collection-reverse-no-sort",
+      "source": {
+        "type": "collection",
+        "collectionId": "uc-backlog"
+      },
+      "limit": 20,
+      "reverse": true
+    },
+    {
+      "id": "collection-hidden-in-priority",
+      "source": {
+        "type": "collection",
+        "collectionId": "uc-with-hidden",
+        "childFilter": {
+          "mode": "and",
+          "items": [
+            {
+              "type": "priorityFilter",
+              "params": {
+                "children": [
+                  {
+                    "type": "hidden",
+                    "params": {
+                      "mode": "only"
+                    }
+                  },
+                  {
+                    "type": "favorites"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "limit": 20
+    },
+    {
+      "id": "collection-hidden-in-exclusion",
+      "source": {
+        "type": "collection",
+        "collectionId": "uc-with-hidden",
+        "childFilter": {
+          "mode": "and",
+          "items": [
+            {
+              "type": "exclusionGroup",
+              "params": {
+                "children": [
+                  {
+                    "type": "hidden",
+                    "params": {
+                      "mode": "only"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "limit": 20
+    },
+    {
+      "id": "tab-all-sorted-duplicates",
+      "source": {
+        "type": "tab",
+        "tab": "all"
+      },
+      "limit": 40,
+      "sort": "playtime",
+      "reverse": true
     }
   ]
 }

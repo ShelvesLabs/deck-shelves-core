@@ -9,13 +9,14 @@ import {
   dropped,
   hasOwn,
   type Issues,
+  isFiniteNumber,
   isRecord,
+  readAppIds,
   readFlag,
   readOneOf,
 } from "./values";
 
 const COMBINES = ["union", "intersection"];
-const ORDER_POLICIES = ["sources", "global", "interleave"];
 const STORE_FLAGS = ["excludeOwned", "excludeOwnedNonSteam", "hideOwnedNonSteamCloud"];
 // Deeper composites are kept as they are; the resolver bounds the depth it follows.
 const MAX_DEPTH = 32;
@@ -47,28 +48,27 @@ function readStoreKind(raw: Doc, context: Context): Doc {
   return source;
 }
 
-function readEntryOrder(value: unknown, at: string, issues: Issues): Doc | undefined {
-  if (!isRecord(value)) return dropped(value, at, issues);
-  if (value.mode === "inherit") return { mode: "inherit" };
-  const reverse = readReverse(value.reverse, `${at}.reverse`, issues);
-  if (value.mode === "native" && !Array.isArray(reverse)) {
-    return reverse === undefined ? { mode: "native" } : { mode: "native", reverse };
-  }
-  if (value.mode !== "sort") return dropped(value, at, issues);
-  const keys = readSortKeys(value.keys, `${at}.keys`, issues, ["manual", "random"]);
-  if (keys === undefined) return dropped(value, at, issues);
-  return reverse === undefined ? { mode: "sort", keys } : { mode: "sort", keys, reverse };
-}
-
+// A child's own pick inside a composite: its sort, the games it gives at most and, under a
+// manual sort, the games placed first.
 function readChild(value: unknown, context: Context): Doc[] {
   const source = readSource(value, context.at, context.issues, context.trees, context.depth);
   if (!source || source === value || !isRecord(value)) return source ? [source] : [];
   const { at, issues } = context;
-  const entryOrder = readEntryOrder(value.entryOrder, `${at}.entryOrder`, issues);
-  if (entryOrder) source.entryOrder = entryOrder;
-  const limit = value.entryLimit;
-  if (Number.isInteger(limit) && (limit as number) >= 1) source.entryLimit = limit;
-  else dropped(limit, `${at}.entryLimit`, issues);
+  if (hasOwn(value, "sort")) {
+    const sort = readSortKeys(value.sort, `${at}.sort`, issues);
+    if (sort !== undefined) source.sort = sort;
+  }
+  if (hasOwn(value, "sortReverse")) {
+    const reverse = readReverse(value.sortReverse, `${at}.sortReverse`, issues);
+    if (reverse !== undefined) source.sortReverse = reverse;
+  }
+  if (isFiniteNumber(value.limit) && value.limit >= 1) source.limit = value.limit;
+  else if (value.limit !== undefined && value.limit !== null)
+    dropped(value.limit, `${at}.limit`, issues);
+  if (hasOwn(value, "manualOrder")) {
+    const placed = readAppIds(value.manualOrder, `${at}.manualOrder`, issues);
+    if (placed !== undefined) source.manualOrder = placed;
+  }
   return [source];
 }
 
@@ -81,8 +81,8 @@ function readComposite(raw: Doc, context: Context): Doc | undefined {
     readChild(child, { ...context, at: `${at}.sources.${i}`, depth: depth + 1 }),
   );
   const source = withChildFilter({ type: "composite", combine, sources }, raw, context);
-  const orderPolicy = readOneOf(raw.orderPolicy, ORDER_POLICIES, `${at}.orderPolicy`, issues);
-  if (orderPolicy) source.orderPolicy = orderPolicy;
+  const postFilter = context.trees.tree(raw.postFilter, `${at}.postFilter`, issues);
+  if (postFilter !== undefined) source.postFilter = postFilter;
   return source;
 }
 
@@ -123,4 +123,16 @@ export function readSource(
   if (source) return source;
   issues.push(at);
   return value;
+}
+
+/** A source of store or wishlist games, alone or inside a composite. */
+export function isOnlineSource(source: unknown): boolean {
+  const s = source as Record<string, unknown> | undefined;
+  if (!s) return false;
+  if (s.type === "wishlist" || s.type === "store") return true;
+  return (
+    s.type === "composite" &&
+    Array.isArray(s.sources) &&
+    (s.sources as unknown[]).some(isOnlineSource)
+  );
 }

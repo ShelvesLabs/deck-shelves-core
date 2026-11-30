@@ -52,6 +52,8 @@ export interface SettingsStore {
   refresh(): Promise<void>;
   /** Shows the document at once and writes it; true when the write succeeded. */
   save(doc: SettingsDocument, options?: SaveOptions): Promise<boolean>;
+  /** Shows a document the backend already holds, as a restore gives it, without writing it. */
+  show(doc: SettingsDocument): void;
   /** Asks for a safety snapshot of the given kind with the next write. */
   requestSnapshot(kind: string): void;
   fileRead(): boolean;
@@ -319,6 +321,9 @@ export function createSettingsStore(options: SettingsStoreOptions): SettingsStor
       if (!isRead) return earlySave(next);
       show(next);
       return write(next);
+    },
+    show(doc) {
+      if (!stopped) show(doc);
     },
     requestSnapshot(kind) {
       snapshot = kind;

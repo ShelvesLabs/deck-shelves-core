@@ -1,0 +1,59 @@
+// What the area tells the rest of the Home while it is drawn: whether it shows, whether a row has
+// games, which rows draw cards, the first visible row and the card that last took the focus.
+export interface HomeTracker {
+  drew(shows: boolean, games: boolean, drawn: readonly string[], first: string | undefined): void;
+  /** The area drew once. */
+  completed(): void;
+  /** Asks for the first focus: the first visible row's under plain hiding, else the recents row's. */
+  askFirstFocus(plain: boolean, first: string | undefined): void;
+  focused(shelfId: string, appId: number): void;
+  /** The focus went out of the area. */
+  left(): void;
+  /** The area's root element, as it draws. */
+  rooted(root: HTMLElement | null): void;
+}
+
+export interface HomeView {
+  readonly shows: boolean;
+  readonly games: boolean;
+  readonly drawn: ReadonlySet<string>;
+  readonly first?: string;
+  readonly lastFocus?: { readonly shelfId: string; readonly appId: number };
+  /** One of the area's cards holds the focus. */
+  readonly holding: boolean;
+}
+
+export function homeTracker(hooks: {
+  readonly changed: () => void;
+  readonly completed: () => void;
+  readonly askFirstFocus: (plain: boolean, first: string | undefined) => void;
+  readonly rooted?: () => void;
+}): HomeTracker & { view(): HomeView; root(): HTMLElement | undefined } {
+  let view: HomeView = { shows: false, games: false, drawn: new Set(), holding: false };
+  let said = "";
+  let root: HTMLElement | undefined;
+  return {
+    view: () => view,
+    root: () => root,
+    rooted(next) {
+      if ((next ?? undefined) === root) return;
+      root = next ?? undefined;
+      hooks.rooted?.();
+    },
+    drew(shows, games, drawn, first) {
+      const now = JSON.stringify([shows, games, drawn, first ?? null]);
+      if (now === said) return;
+      said = now;
+      view = { ...view, shows, games, drawn: new Set(drawn), first };
+      hooks.changed();
+    },
+    completed: () => hooks.completed(),
+    askFirstFocus: (plain, first) => hooks.askFirstFocus(plain, first),
+    focused(shelfId, appId) {
+      view = { ...view, lastFocus: { shelfId, appId }, holding: true };
+    },
+    left() {
+      view = { ...view, holding: false };
+    },
+  };
+}

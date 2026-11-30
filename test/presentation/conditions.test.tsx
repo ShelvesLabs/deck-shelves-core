@@ -1,0 +1,655 @@
+// @vitest-environment jsdom
+// The condition editor in a shelf editor's filter tabs, drawn from the panel over the kit's fakes,
+// against the states of the 3.4.2 condition editor.
+import { act } from "react";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import english from "../../texts/en-US.json";
+import { FILTER_TYPES, TYPE_TEXTS } from "../../src/editor/conditions";
+import type { LibraryApp } from "../../src/ports";
+import { fakeLibrary } from "../support/library";
+import { games } from "../support/rows";
+import { BASE, drawPanel, type PanelOptions } from "../support/screens";
+
+type Doc = Record<string, any>;
+
+const t = (key: string, values: Doc = {}) =>
+  ((english as Record<string, string>)[key] ?? key).replace(/\{\{(\w+)\}\}/g, (_, k) =>
+    String(values[k] ?? ""),
+  );
+
+let frames: FrameRequestCallback[] = [];
+let savedFrame: typeof window.requestAnimationFrame;
+beforeEach(() => {
+  frames = [];
+  savedFrame = window.requestAnimationFrame;
+  window.requestAnimationFrame = (cb) => frames.push(cb);
+});
+let drawn: (() => Promise<void>) | undefined;
+afterEach(async () => {
+  window.requestAnimationFrame = savedFrame;
+  await drawn?.();
+  drawn = undefined;
+});
+
+const apps = (): LibraryApp[] =>
+  games(4, (i) => ({
+    installed: i < 2,
+    developers: [["Valve"], ["Nintendo", "Valve"], ["Atlus"], []][i] as string[],
+    publishers: [["Sega"], [], ["Sega"], ["Bandai"]][i] as string[],
+  }));
+
+const filterShelf = (condition?: Doc, more: Doc = {}) => ({
+  id: "a",
+  title: "A",
+  enabled: true,
+  limit: 20,
+  source: { type: "filter", filter: condition ? { condition } : {} },
+  ...more,
+});
+
+const COLLECTIONS = [{ id: "c1", name: "RPGs", appIds: [101] }];
+const TABS: never[] = [];
+
+async function withFilters(
+  condition?: Doc,
+  doc: Doc = {},
+  more: { apps?: LibraryApp[]; library?: Doc; options?: PanelOptions } = {},
+) {
+  const library = Object.assign(
+    fakeLibrary(more.apps ?? apps(), { collections: more.apps ? [] : COLLECTIONS, tabs: TABS }),
+    more.library ?? {},
+  );
+  const options = more.options ?? {};
+  const p = await drawPanel(
+    { ...BASE, shelves: [filterShelf(condition)], ...doc },
+    { ...options, ports: { ...options.ports, library } },
+  );
+  const flushFrames = async () => {
+    await act(async () => {
+      for (const frame of frames.splice(0)) frame(0);
+    });
+  };
+  const click = async (element: HTMLElement) => {
+    await p.click(element);
+    await flushFrames();
+  };
+  await p.click(p.button(t("actions")));
+  await p.click(p.button(t("edit_shelf")));
+  await act(async () => {
+    await p.env.advance(500);
+  });
+  const tabs = () => Array.from(p.dialog().querySelectorAll<HTMLElement>('[role="tab"]'));
+  const filtersTab = tabs().find((el) => el.textContent?.trim() === t("edit_tab_filters"));
+  if (filtersTab) await click(filtersTab);
+  const headers = (within: ParentNode = p.dialog()) =>
+    Array.from(within.querySelectorAll<HTMLElement>(".ds-condition > .sh-collapsible__header"));
+  const title = (header: HTMLElement) =>
+    header.querySelector(".sh-collapsible__title > span")?.textContent;
+  const mark = (header: HTMLElement) =>
+    header.querySelector(".ds-condition-mark")?.getAttribute("aria-label");
+  const isOpen = (header: HTMLElement) => header.getAttribute("aria-expanded") === "true";
+  const boxOf = (header: HTMLElement) => header.closest(".ds-condition") as HTMLElement;
+  /** The headers of the conditions a row holds. */
+  const innerHeaders = (box: HTMLElement) => headers(box).filter((h) => boxOf(h) !== box);
+  const labelled = (label: string, within: ParentNode = p.dialog()) =>
+    within.querySelector<HTMLElement>(`[aria-label="${label}"]`);
+  const adds = () =>
+    Array.from(
+      p.dialog().querySelectorAll<HTMLElement>(`[aria-label="${t("filter_condition_add")}"]`),
+    );
+  /** Picks an option of the row labelled `row`, inside `within`. */
+  const choose = async (row: string, option: string, within: ParentNode = p.dialog()) => {
+    const label = Array.from(within.querySelectorAll<HTMLElement>(".sh-row__label")).find(
+      (el) => el.textContent === row,
+    );
+    const target = label?.closest<HTMLElement>("[aria-haspopup]");
+    if (!target) throw new Error(`no list ${row}`);
+    await click(target);
+    await click(p.button(option, p.dialog()));
+  };
+  const save = async () => {
+    await click(p.button(t("save"), p.dialog()));
+    return p.saved().shelves[0].source.filter.condition;
+  };
+  let closed = false;
+  const close = async () => {
+    if (closed) return;
+    closed = true;
+    await p.close();
+  };
+  drawn = close;
+  return {
+    ...p,
+    close,
+    click,
+    headers,
+    title,
+    mark,
+    isOpen,
+    boxOf,
+    innerHeaders,
+    labelled,
+    adds,
+    choose,
+    save,
+    flushFrames,
+  };
+}
+
+describe("the condition editor", () => {
+  it("adds an installed condition, open, with the focus on its header", async () => {
+    const p = await withFilters();
+    await p.click(p.adds()[0] as HTMLElement);
+    const [header] = p.headers();
+    expect(p.title(header as HTMLElement)).toBe(t("filter_type_installed"));
+    expect(p.isOpen(header as HTMLElement)).toBe(true);
+    expect(document.activeElement).toBe(header);
+    await p.click(p.button(t("filter_group_mode_or"), p.dialog()));
+    expect(await p.save()).toEqual({
+      match: "any",
+      conditions: [{ filter: "installed", options: {} }],
+    });
+    await p.close();
+  });
+
+  it("after a removal focuses the condition above, below, then add", async () => {
+    const p = await withFilters({
+      match: "all",
+      conditions: [{ filter: "installed" }, { filter: "favorites" }, { filter: "nonSteam" }],
+    });
+    const removeAt = async (i: number) => {
+      const header = p.headers()[i] as HTMLElement;
+      if (!p.isOpen(header)) await p.click(header);
+      await p.click(p.labelled(t("remove"), p.boxOf(header)) as HTMLElement);
+    };
+    await removeAt(1);
+    expect(document.activeElement).toBe(p.headers()[0]);
+    await removeAt(0);
+    expect(p.title(p.headers()[0] as HTMLElement)).toBe(t("filter_type_non_steam"));
+    expect(document.activeElement).toBe(p.headers()[0]);
+    await removeAt(0);
+    expect(document.activeElement).toBe(p.adds()[0]);
+    await p.close();
+  });
+
+  it("keeps each condition open or closed when another one goes", async () => {
+    const p = await withFilters({
+      match: "all",
+      conditions: [{ filter: "installed" }, { filter: "favorites" }, { filter: "nonSteam" }],
+    });
+    await p.click(p.headers()[2] as HTMLElement);
+    await p.click(p.headers()[0] as HTMLElement);
+    await p.click(p.labelled(t("remove"), p.boxOf(p.headers()[0] as HTMLElement)) as HTMLElement);
+    expect(p.headers().map(p.isOpen)).toEqual([false, true]);
+    await p.close();
+  });
+
+  it("shows a single condition as a list joined by all", async () => {
+    const p = await withFilters({ filter: "favorites" });
+    expect(p.headers().map(p.title)).toEqual([t("filter_type_favorites")]);
+    expect(p.button(t("filter_group_mode_and"), p.dialog()).querySelector("svg")).not.toBeNull();
+    await p.close();
+  });
+
+  it("negates a condition, names it while closed and switches type keeping the negation", async () => {
+    const p = await withFilters({
+      match: "all",
+      conditions: [{ filter: "nameIncludes", options: { text: "zelda" } }],
+    });
+    const header = () => p.headers()[0] as HTMLElement;
+    expect(p.title(header())).toBe(`${t("filter_type_name_includes")} · zelda`);
+    await p.click(header());
+    await p.click(p.labelled(t("filter_condition_negate")) as HTMLElement);
+    expect(p.labelled(t("filter_condition_unnegate"))).not.toBeNull();
+    expect(p.title(header())).toBe(
+      `${t("filter_condition_negated", { type: t("filter_type_name_includes") })} · zelda`,
+    );
+    await p.choose(t("filter_condition_type"), t("filter_type_favorites"));
+    expect(await p.save()).toEqual({
+      match: "all",
+      conditions: [{ filter: "favorites", options: {}, negate: true }],
+    });
+    await p.close();
+  });
+
+  it("marks each condition complete or incomplete beside its arrow", async () => {
+    const p = await withFilters({
+      match: "all",
+      conditions: [{ filter: "nameIncludes", options: { text: "" } }, { filter: "installed" }],
+    });
+    expect(p.headers().map(p.mark)).toEqual([
+      t("filter_condition_incomplete"),
+      t("filter_condition_complete"),
+    ]);
+    await p.close();
+  });
+
+  it("offers the online types only through their gates, marked online", async () => {
+    const closed = await withFilters({ match: "all", conditions: [{ filter: "installed" }] });
+    await closed.click(closed.headers()[0] as HTMLElement);
+    const listOf = async (q: typeof closed) => {
+      const label = Array.from(q.dialog().querySelectorAll<HTMLElement>(".sh-row__label")).find(
+        (el) => el.textContent === t("filter_condition_type"),
+      );
+      await q.click(label?.closest<HTMLElement>("[aria-haspopup]") as HTMLElement);
+      return Array.from(q.dialog().querySelectorAll<HTMLElement>("[role='option']"));
+    };
+    const names = (options: HTMLElement[]) =>
+      options.map((o) => o.textContent?.replace(/^✓/, "").trim() ?? "");
+    const off = await listOf(closed);
+    expect(names(off)).not.toContain(t("filter_type_genres"));
+    expect(names(off)).not.toContain(t("filter_type_discount"));
+    const sorted = [...names(off)].sort(new Intl.Collator("en-US").compare);
+    expect(names(off)).toEqual(sorted);
+    await closed.close();
+    const open = await withFilters(
+      { match: "all", conditions: [{ filter: "installed" }] },
+      { onlineFeaturesEnabled: true },
+    );
+    await open.click(open.headers()[0] as HTMLElement);
+    const on = await listOf(open);
+    const genres = on.find((o) => o.textContent?.trim() === t("filter_type_genres"));
+    expect(genres?.querySelector("svg")).not.toBeNull();
+    expect(names(on)).not.toContain(t("filter_type_discount"));
+    await open.close();
+  });
+
+  it("starts each official type with its options and draws its fields", async () => {
+    const p = await withFilters({ match: "all", conditions: [{ filter: "installed" }] });
+    await p.click(p.headers()[0] as HTMLElement);
+    await p.choose(t("filter_condition_type"), t("filter_type_hidden"));
+    expect(p.dialog().textContent).toContain(t("filter_hidden_exclude"));
+    await p.choose(t("filter_type_hidden"), t("filter_hidden_only"));
+    await p.choose(t("filter_condition_type"), t("filter_type_deck_compatibility"));
+    const unsupported = p.row(t("compat_unsupported"));
+    expect(unsupported.getAttribute("aria-checked")).toBe("false");
+    await p.click(unsupported);
+    expect(await p.save()).toEqual({
+      match: "all",
+      conditions: [
+        {
+          filter: "deckCompatibility",
+          options: { levels: ["verified", "playable", "unsupported"] },
+        },
+      ],
+    });
+    await p.close();
+  });
+
+  it("reads typed values as the reference did", async () => {
+    const p = await withFilters({ match: "all", conditions: [{ filter: "appIdList" }] });
+    await p.click(p.headers()[0] as HTMLElement);
+    await p.type("10, x, -3, 20", 1);
+    await p.choose(t("filter_condition_type"), t("filter_type_purchase_date"));
+    await p.type("2024-03-05", 1);
+    const saved = await p.save();
+    expect(saved.conditions[0]).toEqual({
+      filter: "purchaseDate",
+      options: { op: "after", ts: Date.parse("2024-03-05") / 1000 },
+    });
+    await p.close();
+  });
+
+  it("lists the library's developers sorted, two to a line, and its publishers", async () => {
+    const p = await withFilters({ match: "all", conditions: [{ filter: "developer" }] });
+    await p.click(p.headers()[0] as HTMLElement);
+    const grid = p.dialog().querySelector(".ds-pick-grid") as HTMLElement;
+    expect(Array.from(grid.querySelectorAll(".ds-pick-label"), (e) => e.textContent)).toEqual([
+      "Atlus",
+      "Nintendo",
+      "Valve",
+    ]);
+    await p.click(p.button("·Valve", grid));
+    expect(p.title(p.headers()[0] as HTMLElement)).toBe(`${t("filter_type_developer")} · Valve`);
+    await p.choose(t("filter_condition_type"), t("filter_type_publisher"));
+    expect(p.row("Bandai")).toBeDefined();
+    expect(p.row("Sega")).toBeDefined();
+    await p.close();
+  });
+
+  it("names the collection, with Select first while none of them is picked", async () => {
+    const p = await withFilters({ match: "all", conditions: [{ filter: "collection" }] });
+    await p.click(p.headers()[0] as HTMLElement);
+    await p.choose(t("filter_collection_label"), "RPGs");
+    expect(p.title(p.headers()[0] as HTMLElement)).toBe(`${t("filter_type_collection")} · RPGs`);
+    expect(p.mark(p.headers()[0] as HTMLElement)).toBe(t("filter_condition_complete"));
+    await p.close();
+  });
+
+  it("lists the library folders with their kinds and the Steam features by name", async () => {
+    const p = await withFilters(
+      { match: "all", conditions: [{ filter: "libraryLocation" }, { filter: "storeCategory" }] },
+      {},
+      {
+        library: {
+          folders: async () => [
+            { id: "0", name: "Internal", kind: "internal", mounted: true },
+            { id: "1", name: "Card", kind: "external", mounted: false },
+          ],
+          featureNames: () => ({ "2": "Single-player" }),
+        },
+      },
+    );
+    await p.click(p.headers()[0] as HTMLElement);
+    await p.flush();
+    const list = p.dialog().querySelector(".ds-pick-list") as HTMLElement;
+    expect(list.textContent).toContain("Internal");
+    expect(list.textContent).toContain(`Card${t("filter_library_location_unmounted")}`);
+    expect(list.querySelectorAll("svg")).toHaveLength(2);
+    await p.click(p.headers()[1] as HTMLElement);
+    await p.click(p.row("Single-player"));
+    expect(p.row("61")).toBeDefined();
+    const saved = await p.save();
+    expect(saved.conditions[1]).toEqual({ filter: "storeCategory", options: { ids: [2] } });
+    await p.close();
+  });
+
+  it("says when there are no folders or no developers to pick", async () => {
+    const p = await withFilters(
+      { match: "all", conditions: [{ filter: "libraryLocation" }] },
+      {},
+      { apps: [] },
+    );
+    await p.click(p.headers()[0] as HTMLElement);
+    expect(p.dialog().textContent).toContain(t("filter_library_location_empty"));
+    await p.choose(t("filter_condition_type"), t("filter_type_developer"));
+    expect(p.dialog().textContent).toContain(t("filter_developer_empty"));
+    await p.close();
+  });
+});
+
+describe("every official type", () => {
+  it("draws from the type list with its own name and fields", async () => {
+    const p = await withFilters(
+      { match: "all", conditions: [{ filter: "installed" }] },
+      { onlineFeaturesEnabled: true },
+    );
+    await p.click(p.headers()[0] as HTMLElement);
+    const offline = new Set(["discount", "priceRange"]);
+    for (const type of FILTER_TYPES.filter((x) => !offline.has(x) && x !== "installed")) {
+      await p.choose(t("filter_condition_type"), t(TYPE_TEXTS[type] as string));
+      const header = p.headers()[0] as HTMLElement;
+      expect(p.title(header)?.startsWith(t(TYPE_TEXTS[type] as string))).toBe(true);
+      // A row that holds others offers only the grouping types: go back through installed.
+      if (type === "group") await p.choose(t("filter_condition_type"), t("filter_type_installed"));
+    }
+    await p.close();
+  });
+
+  it("applies a saved filter closed, keeping the focus", async () => {
+    const p = await withFilters(
+      { match: "all", conditions: [{ filter: "installed" }] },
+      {
+        schemaVersion: 3,
+        savedFilters: [
+          {
+            id: "f1",
+            name: "Couch",
+            condition: {
+              match: "any",
+              conditions: [{ filter: "favorites" }, { filter: "nonSteam" }],
+            },
+          },
+        ],
+      },
+    );
+    await p.click(p.headers()[0] as HTMLElement);
+    const focused = document.activeElement;
+    await p.choose(t("saved_filter_apply"), "Couch");
+    expect(p.headers().map(p.title)).toEqual([
+      t("filter_type_favorites"),
+      t("filter_type_non_steam"),
+    ]);
+    expect(p.headers().map(p.isOpen)).toEqual([false, false]);
+    expect(document.activeElement).toBe(focused);
+    await p.close();
+  });
+});
+
+describe("conditions holding others", () => {
+  it("adds inside a nested group and keeps the grouping types on offer", async () => {
+    const p = await withFilters({
+      match: "all",
+      conditions: [{ match: "all", conditions: [] }, { filter: "installed" }],
+    });
+    await p.click(p.headers()[0] as HTMLElement);
+    const inner = p.boxOf(p.headers()[0] as HTMLElement);
+    await p.click(p.labelled(t("filter_condition_add"), inner) as HTMLElement);
+    expect(document.activeElement).toBe(p.innerHeaders(inner)[0]);
+    expect(p.dialog().textContent).toContain(t("filter_condition_type_locked"));
+    await p.choose(t("filter_condition_type"), t("filter_type_weighted"));
+    const saved = await p.save();
+    expect(saved.conditions[0]).toEqual({
+      filter: "weightedFilter",
+      options: { conditions: [{ filter: "installed", options: {} }], weights: [1], threshold: 1 },
+    });
+    await p.close();
+  });
+
+  it("keeps the weights beside the conditions and the threshold within their count", async () => {
+    const two = [{ filter: "installed" }, { filter: "favorites" }];
+    const p = await withFilters({
+      match: "all",
+      conditions: [
+        { filter: "weightedFilter", options: { conditions: two, weights: [2, 3], threshold: 1 } },
+      ],
+    });
+    await p.click(p.headers()[0] as HTMLElement);
+    const box = p.boxOf(p.headers()[0] as HTMLElement);
+    expect(box.textContent).toContain(t("filter_weighted_hint"));
+    expect(box.textContent).not.toContain(t("filter_group_mode_and"));
+    const slider = box.querySelector<HTMLElement>("[role='slider']");
+    expect(slider?.getAttribute("aria-valuemax")).toBe("2");
+    const inner = p.innerHeaders(box);
+    await p.click(inner[0] as HTMLElement);
+    await p.click(p.labelled(t("remove"), p.boxOf(inner[0] as HTMLElement)) as HTMLElement);
+    const saved = await p.save();
+    expect(saved.conditions[0].options).toEqual({
+      conditions: [{ filter: "favorites" }],
+      weights: [3],
+      threshold: 1,
+    });
+    await p.close();
+  });
+});
+
+describe("plugins' conditions", () => {
+  const provider = (fields: Doc[]) => ({
+    id: "acme",
+    displayName: "Acme",
+    fields,
+    aliases: [
+      {
+        filterType: "acme.short",
+        condition: { field: "acme.minutes", operator: "lessThan", value: 60 },
+      },
+    ],
+    async resolve() {
+      return { cells: {}, complete: true };
+    },
+  });
+  const FIELDS = [
+    {
+      id: "acme.minutes",
+      displayName: "Minutes",
+      scope: "game",
+      type: "duration",
+      unit: "minutes",
+      uses: ["filter"],
+      dependsOnAccount: false,
+    },
+    {
+      id: "acme.done",
+      displayName: "Done",
+      scope: "game",
+      type: "boolean",
+      uses: ["filter"],
+      dependsOnAccount: false,
+    },
+    {
+      id: "acme.tier",
+      displayName: "Tier",
+      scope: "game",
+      type: "enum",
+      values: ["gold", "silver"],
+      uses: ["filter"],
+      dependsOnAccount: false,
+    },
+    {
+      id: "acme.note",
+      displayName: "Note",
+      scope: "game",
+      type: "string",
+      uses: ["filter"],
+      dependsOnAccount: false,
+    },
+    {
+      id: "acme.day",
+      displayName: "Day",
+      scope: "game",
+      type: "date",
+      uses: ["filter"],
+      dependsOnAccount: false,
+    },
+    {
+      id: "acme.labels",
+      displayName: "Labels",
+      scope: "game",
+      type: "set",
+      uses: ["filter"],
+      dependsOnAccount: false,
+    },
+  ];
+
+  async function withPlugin(condition: Doc, fields: Doc[] = FIELDS) {
+    const p = await withFilters(condition);
+    p.start.activation?.runtime.global.api.registerDataProvider(provider(fields) as never);
+    await p.flush();
+    return p;
+  }
+
+  it("offers a plugin's filter type by id, with no options, complete", async () => {
+    const p = await withPlugin({ match: "all", conditions: [{ filter: "installed" }] });
+    await p.click(p.headers()[0] as HTMLElement);
+    await p.choose(t("filter_condition_type"), "acme.short");
+    expect(p.mark(p.headers()[0] as HTMLElement)).toBe(t("filter_condition_complete"));
+    expect(await p.save()).toEqual({
+      match: "all",
+      conditions: [{ filter: "acme.short", options: {} }],
+    });
+    await p.close();
+  });
+
+  it("names a stored type nothing holds as unavailable and keeps its options", async () => {
+    const p = await withFilters({
+      match: "all",
+      conditions: [{ filter: "gone.type", options: { a: 1 } }],
+    });
+    const header = p.headers()[0] as HTMLElement;
+    expect(p.title(header)).toBe(t("filter_type_unavailable", { type: "gone.type" }));
+    expect(p.mark(header)).toBe(t("filter_condition_incomplete"));
+    await p.click(p.button(t("filter_group_mode_or"), p.dialog()));
+    expect((await p.save()).conditions).toEqual([{ filter: "gone.type", options: { a: 1 } }]);
+    await p.close();
+  });
+
+  it("generates a row for each type of field and writes its condition", async () => {
+    const p = await withPlugin({ match: "all", conditions: [{ filter: "installed" }] });
+    await p.click(p.headers()[0] as HTMLElement);
+    const pick = (name: string) => p.choose(t("filter_condition_type"), name);
+    await pick("Minutes");
+    expect(p.dialog().textContent).toContain(`${t("filter_min")} (min)`);
+    await p.type("5", 1);
+    await p.type("30", 2);
+    expect((await p.save()).conditions[0]).toEqual({
+      field: "acme.minutes",
+      operator: "between",
+      value: [5, 30],
+    });
+    await p.click(p.button(t("actions")));
+    await p.click(p.button(t("edit_shelf")));
+    await p.click(
+      Array.from(p.dialog().querySelectorAll<HTMLElement>('[role="tab"]')).find(
+        (e) => e.textContent?.trim() === t("edit_tab_filters"),
+      ) as HTMLElement,
+    );
+    await p.click(p.headers()[0] as HTMLElement);
+    expect(p.title(p.headers()[0] as HTMLElement)).toBe("Minutes");
+    await pick("Done");
+    await p.click(p.row("Done"));
+    await pick("Tier");
+    await p.click(p.row("gold"));
+    await pick("Day");
+    await p.choose(t("filter_compare"), t("filter_date_unknown"));
+    expect((await p.save()).conditions[0]).toEqual({ field: "acme.day", operator: "isUnknown" });
+    await p.close();
+  });
+
+  it("draws a field's own editor in a boundary, and a failure leaves remove working", async () => {
+    const thrown: unknown[] = [];
+    const quiet = console.error;
+    console.error = (e: unknown) => thrown.push(e);
+    const p = await withPlugin(
+      {
+        match: "all",
+        conditions: [
+          { field: "acme.note", operator: "contains", value: "x" },
+          { filter: "installed" },
+        ],
+      },
+      [
+        FIELDS[0] as Doc,
+        {
+          ...FIELDS[3],
+          renderEditor: () => {
+            throw new Error("broken fields");
+          },
+        },
+      ],
+    );
+    await p.click(p.headers()[0] as HTMLElement);
+    await p.click(p.labelled(t("remove"), p.boxOf(p.headers()[0] as HTMLElement)) as HTMLElement);
+    expect((await p.save()).conditions).toEqual([{ filter: "installed" }]);
+    expect(p.log.entries.some((e) => e.message.includes("condition editor failed"))).toBe(true);
+    console.error = quiet;
+    await p.close();
+  });
+
+  it("keeps a condition on a field no provider holds, as unavailable", async () => {
+    const p = await withFilters({
+      match: "all",
+      conditions: [{ field: "gone.score", operator: "equals", value: 1 }],
+    });
+    const header = p.headers()[0] as HTMLElement;
+    expect(p.title(header)).toBe(t("filter_type_unavailable", { type: "gone.score" }));
+    expect(p.mark(header)).toBe(t("filter_condition_incomplete"));
+    await p.click(p.button(t("filter_group_mode_or"), p.dialog()));
+    expect((await p.save()).conditions).toEqual([
+      { field: "gone.score", operator: "equals", value: 1 },
+    ]);
+    await p.close();
+  });
+});
+
+describe("the combined result's area", () => {
+  it("offers only the types a joined result reads, and adds the first", async () => {
+    const source = {
+      type: "composite",
+      combine: "union",
+      sources: [
+        {
+          type: "filter",
+          filter: { condition: { match: "all", conditions: [{ filter: "installed" }] } },
+        },
+        { type: "filter", filter: {} },
+      ],
+    };
+    const p = await withFilters(undefined, {
+      shelves: [{ id: "a", title: "A", enabled: true, limit: 20, source }],
+    });
+    const area = p.dialog().querySelector(".ds-editor-area--divided") as HTMLElement;
+    await p.click(p.labelled(t("filter_condition_add"), area) as HTMLElement);
+    expect(p.title(p.headers(area)[0] as HTMLElement)).toBe(t("filter_type_multiplayer_type"));
+    await p.close();
+  });
+});

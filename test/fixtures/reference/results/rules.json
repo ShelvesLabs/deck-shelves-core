@@ -1,0 +1,4457 @@
+[
+  {
+    "id": "time-window",
+    "trees": [
+      {
+        "name": "office",
+        "holds": [
+          true,
+          false,
+          false,
+          false
+        ],
+        "triggers": [
+          true,
+          false,
+          false,
+          false
+        ],
+        "nextFlip": [
+          "2026-10-15T17:00:00.000Z",
+          "2026-10-16T09:00:00.000Z",
+          "2026-10-16T09:00:00.000Z",
+          "2026-10-17T09:00:00.000Z"
+        ]
+      },
+      {
+        "name": "night",
+        "holds": [
+          false,
+          true,
+          true,
+          false
+        ],
+        "triggers": [
+          false,
+          true,
+          true,
+          false
+        ],
+        "nextFlip": [
+          "2026-10-15T22:00:00.000Z",
+          "2026-10-16T02:00:00.000Z",
+          "2026-10-16T02:00:00.000Z",
+          "2026-10-17T22:00:00.000Z"
+        ]
+      },
+      {
+        "name": "all day",
+        "holds": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "triggers": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "nextFlip": [
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      {
+        "name": "thursday afternoon",
+        "holds": [
+          true,
+          false,
+          false,
+          false
+        ],
+        "triggers": [
+          true,
+          false,
+          false,
+          false
+        ],
+        "nextFlip": [
+          "2026-10-15T18:00:00.000Z",
+          "2026-10-22T14:00:00.000Z",
+          "2026-10-22T14:00:00.000Z",
+          "2026-10-22T14:00:00.000Z"
+        ]
+      },
+      {
+        "name": "weekend evening",
+        "holds": [
+          false,
+          false,
+          false,
+          false
+        ],
+        "triggers": [
+          false,
+          false,
+          false,
+          false
+        ],
+        "nextFlip": [
+          "2026-10-17T18:00:00.000Z",
+          "2026-10-17T18:00:00.000Z",
+          "2026-10-17T18:00:00.000Z",
+          "2026-10-17T18:00:00.000Z"
+        ]
+      },
+      {
+        "name": "no start",
+        "holds": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "triggers": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "nextFlip": [
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      {
+        "name": "no days left",
+        "holds": [
+          false,
+          false,
+          false,
+          false
+        ],
+        "triggers": [
+          false,
+          false,
+          false,
+          false
+        ],
+        "nextFlip": [
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      {
+        "name": "text hours",
+        "holds": [
+          true,
+          false,
+          false,
+          false
+        ],
+        "triggers": [
+          true,
+          false,
+          false,
+          false
+        ],
+        "nextFlip": [
+          "2026-10-15T18:00:00.000Z",
+          "2026-10-16T14:00:00.000Z",
+          "2026-10-16T14:00:00.000Z",
+          "2026-10-17T14:00:00.000Z"
+        ]
+      },
+      {
+        "name": "not at night",
+        "holds": [
+          true,
+          false,
+          false,
+          false
+        ],
+        "triggers": [
+          true,
+          false,
+          false,
+          false
+        ],
+        "nextFlip": [
+          "2026-10-15T22:00:00.000Z",
+          "2026-10-16T06:00:00.000Z",
+          "2026-10-16T06:00:00.000Z",
+          "2026-10-17T06:00:00.000Z"
+        ]
+      }
+    ],
+    "entries": []
+  },
+  {
+    "id": "day-of-week",
+    "trees": [
+      {
+        "name": "thursday",
+        "holds": [
+          true,
+          false
+        ],
+        "triggers": [
+          true,
+          false
+        ],
+        "nextFlip": [
+          "2026-10-16T00:00:00.000Z",
+          "2026-10-22T00:00:00.000Z"
+        ]
+      },
+      {
+        "name": "weekend days",
+        "holds": [
+          false,
+          true
+        ],
+        "triggers": [
+          false,
+          true
+        ],
+        "nextFlip": [
+          "2026-10-17T00:00:00.000Z",
+          "2026-10-19T00:00:00.000Z"
+        ]
+      },
+      {
+        "name": "no days",
+        "holds": [
+          false,
+          false
+        ],
+        "triggers": [
+          false,
+          false
+        ],
+        "nextFlip": [
+          null,
+          null
+        ]
+      },
+      {
+        "name": "days unset",
+        "holds": [
+          true,
+          true
+        ],
+        "triggers": [
+          true,
+          true
+        ],
+        "nextFlip": [
+          null,
+          null
+        ]
+      }
+    ],
+    "entries": []
+  },
+  {
+    "id": "weekend",
+    "trees": [
+      {
+        "name": "weekend",
+        "holds": [
+          false,
+          true
+        ],
+        "triggers": [
+          false,
+          true
+        ],
+        "nextFlip": [
+          "2026-10-17T00:00:00.000Z",
+          "2026-10-19T00:00:00.000Z"
+        ]
+      },
+      {
+        "name": "weekday",
+        "holds": [
+          true,
+          false
+        ],
+        "triggers": [
+          true,
+          false
+        ],
+        "nextFlip": [
+          "2026-10-17T00:00:00.000Z",
+          "2026-10-19T00:00:00.000Z"
+        ]
+      },
+      {
+        "name": "value unset",
+        "holds": [
+          false,
+          true
+        ],
+        "triggers": [
+          false,
+          true
+        ],
+        "nextFlip": [
+          "2026-10-17T00:00:00.000Z",
+          "2026-10-19T00:00:00.000Z"
+        ]
+      }
+    ],
+    "entries": []
+  },
+  {
+    "id": "time-of-day-period",
+    "trees": [
+      {
+        "name": "morning",
+        "holds": [
+          false,
+          false,
+          false,
+          true,
+          false
+        ],
+        "triggers": [
+          false,
+          false,
+          false,
+          true,
+          false
+        ],
+        "nextFlip": [
+          "2026-10-16T05:00:00.000Z",
+          "2026-10-16T05:00:00.000Z",
+          "2026-10-16T05:00:00.000Z",
+          "2026-10-16T12:00:00.000Z",
+          "2026-10-17T05:00:00.000Z"
+        ]
+      },
+      {
+        "name": "afternoon",
+        "holds": [
+          true,
+          false,
+          false,
+          false,
+          false
+        ],
+        "triggers": [
+          true,
+          false,
+          false,
+          false,
+          false
+        ],
+        "nextFlip": [
+          "2026-10-15T17:00:00.000Z",
+          "2026-10-16T12:00:00.000Z",
+          "2026-10-16T12:00:00.000Z",
+          "2026-10-16T12:00:00.000Z",
+          "2026-10-17T12:00:00.000Z"
+        ]
+      },
+      {
+        "name": "evening",
+        "holds": [
+          false,
+          false,
+          false,
+          false,
+          true
+        ],
+        "triggers": [
+          false,
+          false,
+          false,
+          false,
+          true
+        ],
+        "nextFlip": [
+          "2026-10-15T17:00:00.000Z",
+          "2026-10-16T17:00:00.000Z",
+          "2026-10-16T17:00:00.000Z",
+          "2026-10-16T17:00:00.000Z",
+          "2026-10-16T21:00:00.000Z"
+        ]
+      },
+      {
+        "name": "night",
+        "holds": [
+          false,
+          true,
+          true,
+          false,
+          false
+        ],
+        "triggers": [
+          false,
+          true,
+          true,
+          false,
+          false
+        ],
+        "nextFlip": [
+          "2026-10-15T21:00:00.000Z",
+          "2026-10-16T05:00:00.000Z",
+          "2026-10-16T05:00:00.000Z",
+          "2026-10-16T21:00:00.000Z",
+          "2026-10-16T21:00:00.000Z"
+        ]
+      },
+      {
+        "name": "brunch",
+        "holds": [
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "triggers": [
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "nextFlip": [
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      {
+        "name": "period unset",
+        "holds": [
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "triggers": [
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "nextFlip": [
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      }
+    ],
+    "entries": []
+  },
+  {
+    "id": "season",
+    "trees": [
+      {
+        "name": "autumn",
+        "holds": [
+          true,
+          false,
+          false,
+          true
+        ],
+        "triggers": [
+          true,
+          false,
+          false,
+          true
+        ],
+        "nextFlip": [
+          null,
+          null,
+          null,
+          "2026-12-01T00:00:00.000Z"
+        ]
+      },
+      {
+        "name": "summer",
+        "holds": [
+          false,
+          false,
+          true,
+          false
+        ],
+        "triggers": [
+          false,
+          false,
+          true,
+          false
+        ],
+        "nextFlip": [
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      {
+        "name": "summer south",
+        "holds": [
+          false,
+          true,
+          false,
+          false
+        ],
+        "triggers": [
+          false,
+          true,
+          false,
+          false
+        ],
+        "nextFlip": [
+          null,
+          null,
+          null,
+          "2026-12-01T00:00:00.000Z"
+        ]
+      },
+      {
+        "name": "winter",
+        "holds": [
+          false,
+          true,
+          false,
+          false
+        ],
+        "triggers": [
+          false,
+          true,
+          false,
+          false
+        ],
+        "nextFlip": [
+          null,
+          null,
+          null,
+          "2026-12-01T00:00:00.000Z"
+        ]
+      },
+      {
+        "name": "spring south",
+        "holds": [
+          true,
+          false,
+          false,
+          true
+        ],
+        "triggers": [
+          true,
+          false,
+          false,
+          true
+        ],
+        "nextFlip": [
+          null,
+          null,
+          null,
+          "2026-12-01T00:00:00.000Z"
+        ]
+      },
+      {
+        "name": "monsoon",
+        "holds": [
+          false,
+          false,
+          false,
+          false
+        ],
+        "triggers": [
+          false,
+          false,
+          false,
+          false
+        ],
+        "nextFlip": [
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      {
+        "name": "season blank",
+        "holds": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "triggers": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "nextFlip": [
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      {
+        "name": "season unset",
+        "holds": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "triggers": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "nextFlip": [
+          null,
+          null,
+          null,
+          null
+        ]
+      }
+    ],
+    "entries": []
+  },
+  {
+    "id": "holiday",
+    "trees": [
+      {
+        "name": "october",
+        "holds": [
+          true,
+          false,
+          false,
+          false
+        ],
+        "triggers": [
+          true,
+          false,
+          false,
+          false
+        ],
+        "nextFlip": [
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      {
+        "name": "year end",
+        "holds": [
+          false,
+          true,
+          true,
+          false
+        ],
+        "triggers": [
+          false,
+          true,
+          true,
+          false
+        ],
+        "nextFlip": [
+          null,
+          null,
+          "2027-01-06T00:00:00.000Z",
+          null
+        ]
+      },
+      {
+        "name": "two ranges",
+        "holds": [
+          false,
+          true,
+          false,
+          false
+        ],
+        "triggers": [
+          false,
+          true,
+          false,
+          false
+        ],
+        "nextFlip": [
+          null,
+          "2026-12-27T00:00:00.000Z",
+          null,
+          null
+        ]
+      },
+      {
+        "name": "one range without an end",
+        "holds": [
+          false,
+          true,
+          true,
+          false
+        ],
+        "triggers": [
+          false,
+          true,
+          true,
+          false
+        ],
+        "nextFlip": [
+          null,
+          null,
+          "2027-01-06T00:00:00.000Z",
+          null
+        ]
+      },
+      {
+        "name": "no ranges",
+        "holds": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "triggers": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "nextFlip": [
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      {
+        "name": "ranges unset",
+        "holds": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "triggers": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "nextFlip": [
+          null,
+          null,
+          null,
+          null
+        ]
+      }
+    ],
+    "entries": []
+  },
+  {
+    "id": "modes-inversion-and-unknown-kinds",
+    "trees": [
+      {
+        "name": "all with a miss",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          "2026-10-22T00:00:00.000Z"
+        ]
+      },
+      {
+        "name": "any with a hit",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          "2026-10-15T18:00:00.000Z"
+        ]
+      },
+      {
+        "name": "other mode reads as any",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          "2026-10-15T18:00:00.000Z"
+        ]
+      },
+      {
+        "name": "no rules",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "unknown kind",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "unknown kind inverted",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "unknown kind with a miss",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          "2026-10-18T00:00:00.000Z"
+        ]
+      },
+      {
+        "name": "inverted hit",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          "2026-10-16T00:00:00.000Z"
+        ]
+      },
+      {
+        "name": "inverted flag as 1",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          "2026-10-16T00:00:00.000Z"
+        ]
+      }
+    ],
+    "entries": []
+  },
+  {
+    "id": "next-flip",
+    "trees": [
+      {
+        "name": "until six",
+        "holds": [
+          true,
+          false
+        ],
+        "triggers": [
+          true,
+          false
+        ],
+        "nextFlip": [
+          "2026-10-15T18:00:00.000Z",
+          "2026-10-19T09:00:00.000Z"
+        ]
+      },
+      {
+        "name": "weekend",
+        "holds": [
+          false,
+          true
+        ],
+        "triggers": [
+          false,
+          true
+        ],
+        "nextFlip": [
+          "2026-10-17T00:00:00.000Z",
+          "2026-10-19T00:00:00.000Z"
+        ]
+      },
+      {
+        "name": "november",
+        "holds": [
+          false,
+          false
+        ],
+        "triggers": [
+          false,
+          false
+        ],
+        "nextFlip": [
+          null,
+          null
+        ]
+      },
+      {
+        "name": "charging only",
+        "holds": [
+          false,
+          false
+        ],
+        "triggers": [
+          false,
+          false
+        ],
+        "nextFlip": [
+          null,
+          null
+        ]
+      },
+      {
+        "name": "charging and evening",
+        "holds": [
+          false,
+          false
+        ],
+        "triggers": [
+          false,
+          false
+        ],
+        "nextFlip": [
+          null,
+          null
+        ]
+      }
+    ],
+    "entries": []
+  },
+  {
+    "id": "battery-discharging",
+    "trees": [
+      {
+        "name": "low",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "below ten",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "below text thirty",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "charging",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "on battery",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      }
+    ],
+    "entries": []
+  },
+  {
+    "id": "battery-at-the-threshold",
+    "trees": [
+      {
+        "name": "low",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "below ten",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "below text thirty",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "charging",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "on battery",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      }
+    ],
+    "entries": []
+  },
+  {
+    "id": "battery-charging",
+    "trees": [
+      {
+        "name": "low",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "below ten",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "below text thirty",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "charging",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "on battery",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      }
+    ],
+    "entries": []
+  },
+  {
+    "id": "battery-full",
+    "trees": [
+      {
+        "name": "low",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "below ten",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "below text thirty",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "charging",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "on battery",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      }
+    ],
+    "entries": []
+  },
+  {
+    "id": "battery-empty-reading",
+    "trees": [
+      {
+        "name": "low",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "below ten",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "below text thirty",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "charging",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "on battery",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      }
+    ],
+    "entries": []
+  },
+  {
+    "id": "no-battery",
+    "trees": [
+      {
+        "name": "low",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "below ten",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "below text thirty",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "charging",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "on battery",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      }
+    ],
+    "entries": []
+  },
+  {
+    "id": "no-battery-event",
+    "trees": [
+      {
+        "name": "low",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "below ten",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "below text thirty",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "charging",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "on battery",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      }
+    ],
+    "entries": []
+  },
+  {
+    "id": "display-docked",
+    "trees": [
+      {
+        "name": "docked",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "undocked",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "wide enough",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "width unset",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "width text",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "ultrawide",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "docked and charging",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "docked or charging",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      }
+    ],
+    "entries": []
+  },
+  {
+    "id": "display-handheld",
+    "trees": [
+      {
+        "name": "docked",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "undocked",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "wide enough",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "width unset",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "width text",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "ultrawide",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "docked and charging",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "docked or charging",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      }
+    ],
+    "entries": []
+  },
+  {
+    "id": "display-unsupported",
+    "trees": [
+      {
+        "name": "docked",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "undocked",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "wide enough",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "width unset",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "width text",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "ultrawide",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "docked and charging",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "docked or charging",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      }
+    ],
+    "entries": []
+  },
+  {
+    "id": "display-not-read",
+    "trees": [
+      {
+        "name": "docked",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "undocked",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "wide enough",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "width unset",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "width text",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "ultrawide",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "docked and charging",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "docked or charging",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      }
+    ],
+    "entries": []
+  },
+  {
+    "id": "controller-built-in-only",
+    "trees": [
+      {
+        "name": "controller",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "no controller",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      }
+    ],
+    "entries": []
+  },
+  {
+    "id": "controller-paired",
+    "trees": [
+      {
+        "name": "controller",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "no controller",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      }
+    ],
+    "entries": []
+  },
+  {
+    "id": "controller-unbound",
+    "trees": [
+      {
+        "name": "controller",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "no controller",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      }
+    ],
+    "entries": []
+  },
+  {
+    "id": "controller-not-read",
+    "trees": [
+      {
+        "name": "controller",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "no controller",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      }
+    ],
+    "entries": []
+  },
+  {
+    "id": "libraries",
+    "trees": [
+      {
+        "name": "external",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "network",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "internal",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "sd",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "folder a",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "folder c",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "folder missing",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "folder blank",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "not external",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      }
+    ],
+    "entries": []
+  },
+  {
+    "id": "libraries-none",
+    "trees": [
+      {
+        "name": "external",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "network",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "internal",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "sd",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "folder a",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "folder c",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "folder missing",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "folder blank",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "not external",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      }
+    ],
+    "entries": []
+  },
+  {
+    "id": "libraries-unsupported",
+    "trees": [
+      {
+        "name": "external",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "network",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "internal",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "sd",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "folder a",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "folder c",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "folder missing",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "folder blank",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "not external",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      }
+    ],
+    "entries": []
+  },
+  {
+    "id": "libraries-not-read",
+    "trees": [
+      {
+        "name": "external",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "network",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "internal",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "sd",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "folder a",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "folder c",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "folder missing",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "folder blank",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "not external",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      }
+    ],
+    "entries": []
+  },
+  {
+    "id": "device-deck-pointer-offline",
+    "trees": [
+      {
+        "name": "deck",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "desktop",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "unknown",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "pointer",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "gamepad",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "offline",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "online",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      }
+    ],
+    "entries": []
+  },
+  {
+    "id": "device-deck-by-hardware",
+    "trees": [
+      {
+        "name": "deck",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "desktop",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "unknown",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "pointer",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "gamepad",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "offline",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "online",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      }
+    ],
+    "entries": []
+  },
+  {
+    "id": "device-unknown",
+    "trees": [
+      {
+        "name": "deck",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "desktop",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "unknown",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "pointer",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "gamepad",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "offline",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "online",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      }
+    ],
+    "entries": []
+  },
+  {
+    "id": "device-not-read",
+    "trees": [
+      {
+        "name": "deck",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "desktop",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "unknown",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "pointer",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "gamepad",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "offline",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "online",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      }
+    ],
+    "entries": []
+  },
+  {
+    "id": "session-shortcut",
+    "trees": [
+      {
+        "name": "last outside steam",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "last from steam",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "last value unset",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "playing",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "not playing",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      }
+    ],
+    "entries": []
+  },
+  {
+    "id": "session-steam-game",
+    "trees": [
+      {
+        "name": "last outside steam",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "last from steam",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "last value unset",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "playing",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "not playing",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      }
+    ],
+    "entries": []
+  },
+  {
+    "id": "session-shortcut-not-listed",
+    "trees": [
+      {
+        "name": "last outside steam",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "last from steam",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "last value unset",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "playing",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "not playing",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      }
+    ],
+    "entries": []
+  },
+  {
+    "id": "session-none",
+    "trees": [
+      {
+        "name": "last outside steam",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "last from steam",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "last value unset",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "playing",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "not playing",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      }
+    ],
+    "entries": []
+  },
+  {
+    "id": "performance-busy",
+    "trees": [
+      {
+        "name": "busy",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "very busy",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "busy text",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "low memory",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "very low memory",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "not busy",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "slow frames",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "below twenty five",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "smooth",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      }
+    ],
+    "entries": []
+  },
+  {
+    "id": "performance-idle",
+    "trees": [
+      {
+        "name": "busy",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "very busy",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "busy text",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "low memory",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "very low memory",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "not busy",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "slow frames",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "below twenty five",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "smooth",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      }
+    ],
+    "entries": []
+  },
+  {
+    "id": "performance-unsupported",
+    "trees": [
+      {
+        "name": "busy",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "very busy",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "busy text",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "low memory",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "very low memory",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "not busy",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "slow frames",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "below twenty five",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "smooth",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      }
+    ],
+    "entries": []
+  },
+  {
+    "id": "performance-not-read",
+    "trees": [
+      {
+        "name": "busy",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "very busy",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "busy text",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "low memory",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "very low memory",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "not busy",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "slow frames",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "below twenty five",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "smooth",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      }
+    ],
+    "entries": []
+  },
+  {
+    "id": "peripherals-connected",
+    "trees": [
+      {
+        "name": "pad by address",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "other address",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "address blank",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "address unset",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "pad gone",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "headphones",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "speakers",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      }
+    ],
+    "entries": []
+  },
+  {
+    "id": "peripherals-none",
+    "trees": [
+      {
+        "name": "pad by address",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "other address",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "address blank",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "address unset",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "pad gone",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "headphones",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "speakers",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      }
+    ],
+    "entries": []
+  },
+  {
+    "id": "peripherals-unsupported",
+    "trees": [
+      {
+        "name": "pad by address",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "other address",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "address blank",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "address unset",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "pad gone",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "headphones",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "speakers",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      }
+    ],
+    "entries": []
+  },
+  {
+    "id": "peripherals-not-read",
+    "trees": [
+      {
+        "name": "pad by address",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "other address",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "address blank",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "address unset",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "pad gone",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "headphones",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "speakers",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      }
+    ],
+    "entries": []
+  },
+  {
+    "id": "values-no-editor-writes-clock",
+    "trees": [
+      {
+        "name": "days alone in a window",
+        "holds": [
+          true,
+          false,
+          true
+        ],
+        "triggers": [
+          true,
+          false,
+          true
+        ],
+        "nextFlip": [
+          "2026-10-15T17:00:00.000Z",
+          "2026-10-18T09:00:00.000Z",
+          "2026-12-25T17:00:00.000Z"
+        ]
+      },
+      {
+        "name": "days as text",
+        "holds": [
+          true,
+          true,
+          true
+        ],
+        "triggers": [
+          true,
+          true,
+          true
+        ],
+        "nextFlip": [
+          null,
+          null,
+          null
+        ]
+      },
+      {
+        "name": "one day alone",
+        "holds": [
+          true,
+          true,
+          true
+        ],
+        "triggers": [
+          true,
+          true,
+          true
+        ],
+        "nextFlip": [
+          null,
+          null,
+          null
+        ]
+      },
+      {
+        "name": "start not a number",
+        "holds": [
+          true,
+          true,
+          true
+        ],
+        "triggers": [
+          true,
+          true,
+          true
+        ],
+        "nextFlip": [
+          null,
+          null,
+          null
+        ]
+      },
+      {
+        "name": "end not a number",
+        "holds": [
+          true,
+          true,
+          true
+        ],
+        "triggers": [
+          true,
+          true,
+          true
+        ],
+        "nextFlip": [
+          null,
+          null,
+          null
+        ]
+      },
+      {
+        "name": "hours blank",
+        "holds": [
+          true,
+          true,
+          true
+        ],
+        "triggers": [
+          true,
+          true,
+          true
+        ],
+        "nextFlip": [
+          null,
+          null,
+          null
+        ]
+      },
+      {
+        "name": "season in a list",
+        "holds": [
+          true,
+          true,
+          false
+        ],
+        "triggers": [
+          true,
+          true,
+          false
+        ],
+        "nextFlip": [
+          null,
+          null,
+          null
+        ]
+      },
+      {
+        "name": "two seasons in a list",
+        "holds": [
+          false,
+          false,
+          false
+        ],
+        "triggers": [
+          false,
+          false,
+          false
+        ],
+        "nextFlip": [
+          null,
+          null,
+          null
+        ]
+      },
+      {
+        "name": "season in an empty list",
+        "holds": [
+          false,
+          false,
+          false
+        ],
+        "triggers": [
+          false,
+          false,
+          false
+        ],
+        "nextFlip": [
+          null,
+          null,
+          null
+        ]
+      },
+      {
+        "name": "period in a list",
+        "holds": [
+          true,
+          false,
+          false
+        ],
+        "triggers": [
+          true,
+          false,
+          false
+        ],
+        "nextFlip": [
+          "2026-10-15T17:00:00.000Z",
+          "2026-10-18T12:00:00.000Z",
+          "2026-12-25T12:00:00.000Z"
+        ]
+      },
+      {
+        "name": "range alone",
+        "holds": [
+          true,
+          true,
+          true
+        ],
+        "triggers": [
+          true,
+          true,
+          true
+        ],
+        "nextFlip": [
+          null,
+          null,
+          null
+        ]
+      },
+      {
+        "name": "range not in a list",
+        "holds": [
+          true,
+          true,
+          true
+        ],
+        "triggers": [
+          true,
+          true,
+          true
+        ],
+        "nextFlip": [
+          null,
+          null,
+          null
+        ]
+      }
+    ],
+    "entries": []
+  },
+  {
+    "id": "values-no-editor-writes-device",
+    "trees": [
+      {
+        "name": "cpu above a word",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "cpu above blank",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "memory below a word",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "battery below a word",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "width above a word",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "frames below a word",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "folder as a number",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "unmounted folder as a number",
+        "holds": [
+          false
+        ],
+        "triggers": [
+          false
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "folder zero",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      },
+      {
+        "name": "address as a number",
+        "holds": [
+          true
+        ],
+        "triggers": [
+          true
+        ],
+        "nextFlip": [
+          null
+        ]
+      }
+    ],
+    "entries": []
+  },
+  {
+    "id": "smart-shelf-windows",
+    "trees": [],
+    "entries": [
+      {
+        "name": "office hours",
+        "home": [
+          true,
+          false,
+          false,
+          false
+        ],
+        "plain": [
+          true,
+          false,
+          false,
+          false
+        ],
+        "nextFlip": [
+          "2026-10-15T17:00:00.000Z",
+          "2026-10-16T09:00:00.000Z",
+          "2026-10-18T09:00:00.000Z",
+          "2026-10-18T09:00:00.000Z"
+        ]
+      },
+      {
+        "name": "weekend nights",
+        "home": [
+          false,
+          false,
+          true,
+          false
+        ],
+        "plain": [
+          false,
+          false,
+          true,
+          false
+        ],
+        "nextFlip": [
+          "2026-10-16T00:00:00.000Z",
+          "2026-10-16T00:00:00.000Z",
+          "2026-10-18T00:00:00.000Z",
+          "2026-10-23T00:00:00.000Z"
+        ]
+      },
+      {
+        "name": "thursdays",
+        "home": [
+          true,
+          true,
+          false,
+          false
+        ],
+        "plain": [
+          true,
+          true,
+          false,
+          false
+        ],
+        "nextFlip": [
+          "2026-10-16T00:00:00.000Z",
+          "2026-10-16T00:00:00.000Z",
+          "2026-10-22T00:00:00.000Z",
+          "2026-10-22T00:00:00.000Z"
+        ]
+      },
+      {
+        "name": "hours on the shelf's days",
+        "home": [
+          true,
+          true,
+          false,
+          false
+        ],
+        "plain": [
+          true,
+          true,
+          false,
+          false
+        ],
+        "nextFlip": [
+          "2026-10-15T21:00:00.000Z",
+          "2026-10-15T21:00:00.000Z",
+          "2026-10-22T14:00:00.000Z",
+          "2026-10-22T14:00:00.000Z"
+        ]
+      },
+      {
+        "name": "a range's days first",
+        "home": [
+          false,
+          false,
+          false,
+          true
+        ],
+        "plain": [
+          false,
+          false,
+          false,
+          true
+        ],
+        "nextFlip": [
+          "2026-10-17T19:00:00.000Z",
+          "2026-10-17T19:00:00.000Z",
+          "2026-10-18T06:00:00.000Z",
+          "2026-10-18T10:00:00.000Z"
+        ]
+      },
+      {
+        "name": "the shelf's days stop the ranges after",
+        "home": [
+          false,
+          false,
+          false,
+          true
+        ],
+        "plain": [
+          false,
+          false,
+          false,
+          true
+        ],
+        "nextFlip": [
+          "2026-10-18T06:00:00.000Z",
+          "2026-10-18T06:00:00.000Z",
+          "2026-10-18T06:00:00.000Z",
+          "2026-10-18T10:00:00.000Z"
+        ]
+      },
+      {
+        "name": "no window",
+        "home": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "plain": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "nextFlip": [
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      {
+        "name": "spare time",
+        "home": [
+          false,
+          true,
+          false,
+          true
+        ],
+        "plain": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "nextFlip": [
+          "2026-10-15T19:00:00.000Z",
+          "2026-10-15T22:00:00.000Z",
+          "2026-10-18T06:00:00.000Z",
+          "2026-10-18T09:00:00.000Z"
+        ]
+      },
+      {
+        "name": "spare time with its own hours",
+        "home": [
+          true,
+          false,
+          false,
+          false
+        ],
+        "plain": [
+          true,
+          false,
+          false,
+          false
+        ],
+        "nextFlip": [
+          "2026-10-15T16:00:00.000Z",
+          "2026-10-16T14:00:00.000Z",
+          "2026-10-18T14:00:00.000Z",
+          "2026-10-18T14:00:00.000Z"
+        ]
+      },
+      {
+        "name": "spare time with no hours",
+        "home": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "plain": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "nextFlip": [
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      {
+        "name": "rules over hours",
+        "home": [
+          true,
+          true,
+          false,
+          false
+        ],
+        "plain": [
+          true,
+          true,
+          false,
+          false
+        ],
+        "nextFlip": [
+          "2026-10-16T00:00:00.000Z",
+          "2026-10-16T00:00:00.000Z",
+          "2026-10-22T00:00:00.000Z",
+          "2026-10-22T00:00:00.000Z"
+        ]
+      },
+      {
+        "name": "a single range",
+        "home": [
+          true,
+          false,
+          false,
+          false
+        ],
+        "plain": [
+          true,
+          false,
+          false,
+          false
+        ],
+        "nextFlip": [
+          "2026-10-15T18:00:00.000Z",
+          "2026-10-16T12:00:00.000Z",
+          "2026-10-18T12:00:00.000Z",
+          "2026-10-18T12:00:00.000Z"
+        ]
+      }
+    ]
+  }
+]

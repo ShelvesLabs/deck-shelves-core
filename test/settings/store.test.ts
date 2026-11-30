@@ -25,19 +25,19 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
-interface Setup {
+interface Given {
   storage?: Record<string, unknown>;
   read?: () => unknown;
   acting?: boolean;
   fixtureBuild?: boolean;
 }
 
-function harness(setup: Setup = {}) {
+function harness(given: Given = {}) {
   const environment = manualEnvironment(10_000_000);
-  const storage = memoryStorage(setup.storage);
+  const storage = memoryStorage(given.storage);
   const written: Doc[] = [];
   const backend = scriptedBackend({
-    get_settings: setup.read ?? (() => FILE),
+    get_settings: given.read ?? (() => FILE),
     set_settings: ({ settings }) => {
       written.push(settings as Doc);
       return true;
@@ -50,9 +50,9 @@ function harness(setup: Setup = {}) {
     storage,
     environment,
     log,
-    isActingCopy: () => setup.acting ?? true,
+    isActingCopy: () => given.acting ?? true,
     deviceId: () => DEVICE,
-    fixtureBuild: setup.fixtureBuild,
+    fixtureBuild: given.fixtureBuild,
   });
   const shown: SettingsDocument[] = [];
   store.subscribe((next) => shown.push(next));

@@ -20,6 +20,23 @@ function groupCondition(group: unknown, depth = 0): Condition | undefined {
   return { match: read.mode === "or" ? "any" : "all", conditions };
 }
 
+const COMPOSITES = new Set(["weightedFilter", "priorityFilter", "exclusionGroup"]);
+
+// A composite's children as its own conditions, each weight beside its condition when weighted.
+// A child group without items passes every app, as the earlier line read it.
+function compositeOptions(type: string, params: Doc, depth: number): Doc {
+  const { children, ...rest } = params;
+  const conditions: Condition[] = [];
+  const weights: number[] = [];
+  for (const child of Array.isArray(children) ? children : []) {
+    if (!isRecord(child) || depth >= MAX_DEPTH) continue;
+    const condition = itemCondition(child, depth + 1) ?? { match: "all", conditions: [] };
+    conditions.push(condition);
+    weights.push(isFiniteNumber(child.weight) ? child.weight : 1);
+  }
+  return type === "weightedFilter" ? { ...rest, conditions, weights } : { ...rest, conditions };
+}
+
 // An item holding a nested group is that group; an inverted item is negated.
 function itemCondition(item: Doc, depth: number): Condition | undefined {
   const negate = item.inverted === true ? ({ negate: true } as const) : {};
@@ -27,8 +44,13 @@ function itemCondition(item: Doc, depth: number): Condition | undefined {
     const nested = groupCondition(item.params, depth + 1);
     return nested && { ...nested, ...negate };
   }
+  const type = String(item.type);
+  if (COMPOSITES.has(type)) {
+    const params = isRecord(item.params) ? item.params : {};
+    return { filter: type, options: compositeOptions(type, params, depth), ...negate };
+  }
   const options = isRecord(item.params) ? { options: item.params } : {};
-  return { filter: String(item.type), ...options, ...negate };
+  return { filter: type, ...options, ...negate };
 }
 
 function playtime(filter: Doc): Condition[] {
@@ -108,16 +130,21 @@ function filterWithCondition(value: unknown): Doc {
   const kept = Object.fromEntries(
     Object.entries(filter).filter(([key]) => !FLAT_FIELDS.includes(key)),
   );
+  // The earlier line ordered a flat filter on recent play by recency, whatever single key it held.
+  if (!hasItems && isFiniteNumber(filter.playedWithinDays) && !Array.isArray(kept.sort)) {
+    kept.sort = "recent";
+  }
   return condition ? { ...kept, condition } : kept;
 }
 
 function sourceWithConditions(source: unknown, depth = 0): unknown {
   if (!isRecord(source)) return source;
   const next: Doc = { ...source };
-  if ("childFilter" in next) {
-    const condition = groupCondition(next.childFilter);
-    if (condition) next.childFilter = condition;
-    else delete next.childFilter;
+  for (const key of ["childFilter", "postFilter"]) {
+    if (!(key in next)) continue;
+    const condition = groupCondition(next[key]);
+    if (condition) next[key] = condition;
+    else delete next[key];
   }
   if (next.type === "filter") next.filter = filterWithCondition(next.filter);
   if (next.type === "composite" && Array.isArray(next.sources) && depth < MAX_DEPTH) {

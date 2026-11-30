@@ -1,0 +1,307 @@
+// The Diagnostics section: the hardware, the software, the edition's blocks and the configuration,
+// copied as text; and the problem report built from the same lines.
+import { ShButton, ShFocusable, ShKeyValue, ShTag, ShValueRow } from "@shelveshub/ui";
+import { ShMeter } from "@shelveshub/ui/charts";
+import { useEffect, useState } from "react";
+import type { MeasuresSnapshot } from "../../diagnostics/measures";
+import {
+  type ReportKind,
+  logText,
+  reportAddress,
+  reportClipboard,
+  reportContext,
+} from "../../diagnostics/report";
+import {
+  configSummary,
+  cpuText,
+  DASH,
+  type HardwareInfo,
+  hardwareLines,
+  sizeOf,
+  type SystemInfo,
+  systemLine,
+} from "../../diagnostics/system";
+import { copyText } from "../clipboard";
+import { confirmAction } from "../dialogs";
+import {
+  CopyIcon,
+  FunnelIcon,
+  GearIcon,
+  MonitorIcon,
+  PersonIcon,
+  RefreshIcon,
+  SlidersIcon,
+  SparkleIcon,
+  StackIcon,
+  ToolsIcon,
+} from "../icons";
+import { type Screen, useScreen, useTexts } from "../screen";
+import type { Translate } from "../texts";
+import { toast } from "../toast";
+import { PageSection, useDoc } from "./page";
+
+type Doc = Record<string, unknown>;
+
+const len = (v: unknown) => (Array.isArray(v) ? v.length : 0);
+
+function hardwareLabels(t: Translate) {
+  return {
+    title: t("hw_title"),
+    model: t("hw_model"),
+    cpu: t("hw_cpu"),
+    ram: t("hw_ram"),
+    gpu: t("hw_gpu"),
+    storage: t("hw_storage"),
+  };
+}
+
+const ms = (v: number | undefined) => (v === undefined ? DASH : `${v.toFixed(0)}ms`);
+
+/** The performance lines of the copied text, with the section's labels. */
+export function performanceLines(m: MeasuresSnapshot, t: Translate): string[] {
+  return [
+    `${t("perf_title")}:`,
+    `  ${t("perf_boot_critical")} / ${t("perf_mount")}: ${ms(m.startMs)} / ${ms(m.mountMs)}`,
+    `  ${t("perf_active_subscriptions")}: ${m.subscriptions}`,
+  ];
+}
+
+async function diagnosticLines(screen: Screen, hw: HardwareInfo | undefined, sys?: SystemInfo) {
+  const { facade, edition } = screen;
+  const t = screen.texts.current();
+  const doc = (facade.document.current() ?? {}) as Doc;
+  const extra = (await edition.diagnosticLines?.()) ?? [];
+  return [
+    ...(hw ? hardwareLines(hw, hardwareLabels(t)) : []),
+    `${t("diag_version")}: ${facade.pluginVersion}`,
+    `${t("diag_os")}: ${systemLine(sys)}`,
+    ...extra,
+    ...performanceLines(facade.measures.snapshot(), t),
+    `${t("diag_config")}:`,
+    ...configSummary(doc, facade.accounts.switchSeen()).map((line) => `  ${line}`),
+  ];
+}
+
+/** The report's lines in English, as every report reads. */
+async function reportLines(screen: Screen, hardware: boolean) {
+  const { facade, edition } = screen;
+  const [sys, hw] = await Promise.all([
+    facade.system.info(),
+    hardware ? facade.system.hardware() : Promise.resolve(undefined),
+  ]);
+  const english = {
+    title: "Hardware",
+    model: "Model",
+    cpu: "CPU",
+    ram: "RAM",
+    gpu: "GPU",
+    storage: "Storage",
+  };
+  const m = facade.measures.snapshot();
+  const extra = (await edition.diagnosticLines?.()) ?? [];
+  const quarantined = await facade.backups.quarantined();
+  const doc = (facade.document.current() ?? {}) as Doc;
+  const lines = [
+    `Version: ${facade.pluginVersion}`,
+    `OS: ${systemLine(sys)}`,
+    ...(hw ? hardwareLines(hw, english) : []),
+    "Performance:",
+    `  Start / Home mount: ${ms(m.startMs)} / ${ms(m.mountMs)}`,
+    `  Subscriptions: ${m.subscriptions}`,
+    `  Resolutions/renders per min: ${m.resolutionsPerMinute}/${m.rendersPerMinute}`,
+    ...extra,
+    // A count above 0 means the settings file was unreadable at some point (copies kept aside).
+    `Unreadable settings copies kept: ${quarantined}`,
+    "Config:",
+    ...configSummary(doc, facade.accounts.switchSeen()).map((line) => `  ${line}`),
+  ];
+  return { lines, sys };
+}
+
+/** Whether the edition gives a report form and a way to open it. */
+export const canReport = (screen: Screen) =>
+  !!screen.edition.report && !!screen.facade.ports.hostPage?.openAddress;
+
+export async function openReport(
+  screen: Screen,
+  kind: ReportKind,
+  options: { hardware?: boolean; error?: string } = {},
+): Promise<void> {
+  const { facade, edition } = screen;
+  const report = edition.report;
+  const open = facade.ports.hostPage?.openAddress;
+  if (!report || !open) return;
+  const { lines, sys } = await reportLines(screen, options.hardware === true);
+  const context = reportContext(lines, options.error);
+  const log = logText(facade.log.current());
+  void copyText(reportClipboard(context, log)).then((copied) => {
+    if (copied) toast(screen, "copy", screen.texts.current()("about_report_copied"));
+  });
+  const fields = kind === "bug" ? (report.fields?.(sys) ?? {}) : {};
+  open.call(facade.ports.hostPage, reportAddress(report.address, kind, context, fields));
+}
+
+/** Asks whether to add the hardware, then reports the Home's failure as a bug. */
+export function askReport(screen: Screen, error: string): void {
+  const t = screen.texts.current();
+  confirmAction(screen, {
+    title: t("report_issue_title"),
+    body: t("report_issue_desc"),
+    okText: t("confirm_continue"),
+    cancelText: t("cancel"),
+    toggleLabel: t("report_issue_hardware"),
+    toggleDesc: t("report_issue_hardware_desc"),
+    onConfirm: (hardware) => void openReport(screen, "bug", { hardware, error }),
+  });
+}
+
+function Hardware({ hw }: { hw: HardwareInfo }) {
+  const t = useTexts();
+  const disks = [
+    ...(hw.diskTotalBytes
+      ? [{ label: t("hw_storage"), total: hw.diskTotalBytes, free: hw.diskFreeBytes }]
+      : []),
+    ...hw.externalDisks.flatMap((d) =>
+      d.totalBytes ? [{ label: d.label, total: d.totalBytes, free: d.freeBytes }] : [],
+    ),
+  ];
+  return (
+    <div className="ds-diag-card">
+      <div className="ds-diag-card__title">
+        <MonitorIcon size={13} />
+        {t("hw_title")}
+      </div>
+      <ShKeyValue
+        items={[
+          { key: "model", label: t("hw_model"), value: hw.model ?? DASH, mono: false },
+          { key: "cpu", label: t("hw_cpu"), value: cpuText(hw), mono: false },
+          { key: "ram", label: t("hw_ram"), value: sizeOf(hw.memTotalBytes), mono: false },
+          ...(hw.gpu ? [{ key: "gpu", label: t("hw_gpu"), value: hw.gpu, mono: false }] : []),
+        ]}
+      />
+      {disks.map((d) => {
+        const free = d.free ?? 0;
+        const used = Math.max(0, d.total - free);
+        return (
+          <ShMeter
+            key={d.label}
+            title={d.label}
+            totalText={sizeOf(d.total)}
+            label={d.label}
+            segments={[
+              {
+                id: "used",
+                label: t("hw_storage_used"),
+                value: used,
+                valueText: sizeOf(used),
+                tone: "info",
+              },
+              {
+                id: "free",
+                label: t("hw_storage_free"),
+                value: free,
+                valueText: sizeOf(free),
+                tone: "neutral",
+              },
+            ]}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+export function DiagnosticsSection() {
+  const screen = useScreen();
+  const { facade, places } = screen;
+  const t = useTexts();
+  const doc = useDoc() ?? {};
+  const [tick, setTick] = useState(0);
+  const [sys, setSys] = useState<SystemInfo>();
+  const [hw, setHw] = useState<HardwareInfo>();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refresh reads everything again
+  useEffect(() => {
+    let alive = true;
+    void facade.system.info().then((found) => alive && setSys(found));
+    void facade.system.hardware().then((found) => alive && setHw(found));
+    return () => {
+      alive = false;
+    };
+  }, [facade, tick]);
+  const copy = () =>
+    void diagnosticLines(screen, hw, sys)
+      .then((lines) => copyText(lines.join("\n")))
+      .then((copied) => {
+        if (copied) toast(screen, "copy", t("diag_copied"));
+      });
+  const counts = [
+    { key: "shelves", icon: <StackIcon size={14} />, value: len(doc.shelves) },
+    { key: "smart", icon: <SparkleIcon size={14} />, value: len(doc.smartShelves) },
+    { key: "profiles", icon: <PersonIcon size={14} />, value: len(doc.profiles) },
+    {
+      key: "filters",
+      icon: <FunnelIcon size={14} />,
+      value: len(doc.savedFilters) + len(doc.savedSmartFilters),
+    },
+  ];
+  return (
+    <PageSection
+      id="adv-diagnostics"
+      title={t("diagnostics_title")}
+      icon={<ToolsIcon size={14} />}
+      after={
+        <ShFocusable className="ds-row-buttons" flow="horizontal">
+          <ShButton
+            shape="square"
+            ariaLabel={t("diag_copy")}
+            icon={<CopyIcon size={12} />}
+            onActivate={copy}
+          />
+          <ShButton
+            shape="square"
+            ariaLabel={t("diag_refresh")}
+            icon={<RefreshIcon size={12} />}
+            onActivate={() => setTick((n) => n + 1)}
+          />
+        </ShFocusable>
+      }
+    >
+      <div className="ds-page-hint">{t("diagnostics_desc")}</div>
+      {hw ? <Hardware hw={hw} /> : null}
+      <div className="ds-diag-card">
+        <div className="ds-diag-card__title">
+          <GearIcon size={13} />
+          {t("diag_software")}
+        </div>
+        <ShValueRow label={t("diag_os")} value={systemLine(sys)} focusable />
+      </div>
+      {places.diagnostics?.(facade)}
+      <div className="ds-diag-card">
+        <div className="ds-diag-card__title">
+          <SlidersIcon size={13} />
+          {t("diag_config")}
+        </div>
+        <div className="ds-diag-counts">
+          {counts.map((c) => (
+            <ShTag
+              key={c.key}
+              tone="ok"
+              label={
+                <span className="ds-diag-count">
+                  {c.icon}
+                  {c.value}
+                </span>
+              }
+            />
+          ))}
+        </div>
+        <ShValueRow label={t("diag_version")} value={facade.pluginVersion} focusable />
+        <div className="ds-diag-config">
+          {configSummary(doc, facade.accounts.switchSeen()).map((line) => (
+            <span key={line}>{line}</span>
+          ))}
+        </div>
+      </div>
+    </PageSection>
+  );
+}

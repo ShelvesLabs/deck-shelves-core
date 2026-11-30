@@ -318,6 +318,24 @@ describe("settings model", () => {
     expect(once.savedFilters[0]).toEqual(raw.savedFilters[0]);
   });
 
+  it("keeps a holiday rule's date ranges on both sides, and no other record in a rule", () => {
+    const tree = {
+      mode: "any",
+      rules: [
+        { kind: "holiday", ranges: [{ start: "12-20", end: "12-31", note: "x" }, { start: 1 }] },
+        { kind: "dayOfWeek", days: [1, { start: "12-20", end: "12-31" }] },
+      ],
+    };
+    const doc = parse({ shelves: [shelf("a", { visibility: tree })] });
+    expect(doc.shelves[0].visibility.rules).toEqual([
+      { kind: "holiday", ranges: [{ start: "12-20", end: "12-31" }] },
+      { kind: "dayOfWeek", days: [1] },
+    ]);
+    expect(parse(sanitizeInBackend([{ shelves: [shelf("a", { visibility: tree })] }])[0])).toEqual(
+      doc,
+    );
+  });
+
   it("clamps, unsets and caps the same way on both sides", () => {
     const raw = {
       globalLogoSize: 500,
@@ -380,6 +398,19 @@ describe("settings model", () => {
     expect(tree.rules).toHaveLength(20);
     expect(tree.rules[0]).toEqual({ kind: "k" });
     expect(tree.rules[1].days).toHaveLength(32);
+  });
+
+  it("keeps the rule values no editor writes as they are stored", () => {
+    const rules = [
+      { kind: "dayOfWeek", days: 4 },
+      { kind: "timeWindow", start: "soon", end: "17" },
+      { kind: "season", season: ["autumn"] },
+      { kind: "highCpu", above: "high" },
+      { kind: "libraryAvailable", libraryId: 5 },
+      { kind: "bluetoothConnected", mac: 112233 },
+    ];
+    const tree = parse({ shelves: [shelf("s", { visibility: { rules } })] }).shelves[0].visibility;
+    expect(tree.rules).toEqual(rules);
   });
 
   it("keeps the per-account record by shape", () => {
@@ -491,42 +522,36 @@ describe("settings model", () => {
     }
   });
 
-  it("keeps the composite fields only inside a composite", () => {
+  it("keeps each source's own pick and the joined-result filter only inside a composite", () => {
     const children = [
-      { type: "tab", tab: "a", entryOrder: { mode: "inherit" }, entryLimit: 3 },
-      { type: "tab", tab: "b", entryOrder: { mode: "native", reverse: true }, entryLimit: 0 },
-      { type: "tab", tab: "c", entryOrder: { mode: "sort", keys: ["recent"] }, entryLimit: -1 },
-      { type: "tab", tab: "d", entryOrder: { mode: "sort", keys: "random" }, entryLimit: 2.5 },
+      { type: "tab", tab: "a", sort: "recent", sortReverse: true, limit: 3 },
+      { type: "tab", tab: "b", sort: "manual", manualOrder: [7, 3, "x"], limit: 0 },
+      { type: "tab", tab: "c", sort: ["playtime", "alphabetical"], limit: -1 },
+      { type: "tab", tab: "d", sort: "", limit: 2.5 },
     ];
+    const postFilter = {
+      match: "all",
+      conditions: [{ filter: "genres", options: { genres: ["RPG"] } }],
+    };
     const raw = {
       schemaVersion: 3,
       shelves: [
         shelf("s", {
-          source: { type: "composite", combine: "union", sources: children, orderPolicy: "global" },
+          source: { type: "composite", combine: "union", sources: children, postFilter },
         }),
-        shelf("t", { source: { type: "tab", tab: "x", entryLimit: 3, orderPolicy: "global" } }),
-        shelf("u", {
-          source: { type: "composite", combine: "union", sources: [], orderPolicy: "other" },
-        }),
+        shelf("t", { source: { type: "tab", tab: "x", limit: 3, postFilter } }),
       ],
     };
     const doc = parse(raw);
     const read = doc.shelves[0].source;
-    expect(read.orderPolicy).toBe("global");
-    expect(read.sources.map((c: Doc) => c.entryLimit)).toEqual([
-      3,
-      undefined,
-      undefined,
-      undefined,
-    ]);
-    expect(read.sources.map((c: Doc) => c.entryOrder)).toEqual([
-      { mode: "inherit" },
-      { mode: "native", reverse: true },
-      { mode: "sort", keys: ["recent"] },
-      undefined,
+    expect(read.postFilter).toEqual(postFilter);
+    expect(read.sources.map((c: Doc) => [c.sort, c.sortReverse, c.limit, c.manualOrder])).toEqual([
+      ["recent", true, 3, undefined],
+      ["manual", undefined, undefined, [7, 3]],
+      [["playtime", "alphabetical"], undefined, undefined, undefined],
+      [undefined, undefined, 2.5, undefined],
     ]);
     expect(doc.shelves[1].source).toEqual({ type: "tab", tab: "x" });
-    expect(doc.shelves[2].source).not.toHaveProperty("orderPolicy");
     expect(parse(sanitizeInBackend([doc])[0])).toEqual(doc);
   });
 
@@ -762,5 +787,96 @@ describe("settings model", () => {
     expect(migrate(doc)).toEqual(doc);
     expect(parse(sanitizeInBackend([doc])[0])).toEqual(doc);
     expect(doc.shelves[0].source.filter.condition).toEqual(group);
+  });
+
+  it("turns the children of a composite filter into its own conditions, with no earlier key left", () => {
+    const doc = parse({
+      schemaVersion: 2,
+      savedFilters: [
+        {
+          id: "f",
+          name: "F",
+          group: {
+            mode: "and",
+            items: [
+              {
+                type: "weightedFilter",
+                params: {
+                  threshold: 2,
+                  children: [
+                    { type: "installed", weight: 2 },
+                    {
+                      type: "merge",
+                      inverted: true,
+                      params: { mode: "or", items: [{ type: "favorites" }] },
+                    },
+                    {
+                      type: "exclusionGroup",
+                      params: { children: [{ type: "hidden", params: { mode: "only" } }] },
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        },
+      ],
+    });
+    expect(doc.savedFilters[0].condition).toEqual({
+      match: "all",
+      conditions: [
+        {
+          filter: "weightedFilter",
+          options: {
+            threshold: 2,
+            weights: [2, 1, 1],
+            conditions: [
+              { filter: "installed" },
+              { match: "any", conditions: [{ filter: "favorites" }], negate: true },
+              {
+                filter: "exclusionGroup",
+                options: { conditions: [{ filter: "hidden", options: { mode: "only" } }] },
+              },
+            ],
+          },
+        },
+      ],
+    });
+    expect(JSON.stringify(doc.savedFilters[0])).not.toMatch(
+      /"(type|params|inverted|children|items)"/,
+    );
+  });
+
+  it("keeps field conditions and a composite's own conditions as stored, on both sides", () => {
+    const condition = {
+      match: "all",
+      conditions: [
+        { field: "acme.length", operator: "between", value: [1, 10], negate: true },
+        { field: "game.name", operator: "contains", value: "Quest", matchCase: true },
+        { field: "acme.big", operator: "equals", value: { no: 1 } },
+        {
+          filter: "weightedFilter",
+          options: {
+            threshold: 1,
+            conditions: [{ filter: "installed" }, { bad: 1 }],
+            weights: [3, 4],
+          },
+        },
+      ],
+    };
+    const doc = parse({
+      schemaVersion: 3,
+      shelves: [shelf("s", { updatedAt: 3, source: { type: "filter", filter: { condition } } })],
+    });
+    expect(doc.shelves[0].source.filter.condition.conditions).toEqual([
+      { field: "acme.length", operator: "between", value: [1, 10], negate: true },
+      { field: "game.name", operator: "contains", value: "Quest", matchCase: true },
+      { field: "acme.big", operator: "equals" },
+      {
+        filter: "weightedFilter",
+        options: { threshold: 1, conditions: [{ filter: "installed" }], weights: [3] },
+      },
+    ]);
+    expect(parse(sanitizeInBackend([doc])[0])).toEqual(doc);
   });
 });
