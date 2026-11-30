@@ -127,8 +127,8 @@ def read_account_record(value: Any, _rule: dict[str, Any] | None = None) -> dict
     return record
 
 
-def read_setup_apply(value: Any, rule: dict[str, Any] | None) -> dict[str, Any] | None:
-    """The setup wizard's last apply, kept so that the wizard can undo exactly that."""
+def read_starter_apply(value: Any, rule: dict[str, Any] | None) -> dict[str, Any] | None:
+    """The last starter pack applied, kept so that undoing it removes exactly what it added."""
     if not isinstance(value, dict) or not isinstance(value.get("packId"), str):
         return None
     rule = rule or {}

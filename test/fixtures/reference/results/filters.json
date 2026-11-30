@@ -145,6 +145,7 @@
     "id": "isNew",
     "matched": [
       1003,
+      1004,
       1025
     ]
   },
@@ -471,39 +472,7 @@
   },
   {
     "id": "friends",
-    "matched": [
-      1001,
-      1002,
-      1003,
-      1004,
-      1005,
-      1006,
-      1007,
-      1008,
-      1009,
-      1010,
-      1011,
-      1012,
-      1013,
-      1014,
-      1015,
-      1016,
-      1017,
-      1018,
-      1019,
-      1020,
-      1021,
-      1022,
-      1023,
-      1024,
-      1025,
-      3100000001,
-      3100000002,
-      3100000003,
-      3100000004,
-      3100000005,
-      3100000006
-    ]
+    "matched": []
   },
   {
     "id": "friendsPlayingNow",
@@ -525,75 +494,11 @@
   },
   {
     "id": "storeTag",
-    "matched": [
-      1001,
-      1002,
-      1003,
-      1004,
-      1005,
-      1006,
-      1007,
-      1008,
-      1009,
-      1010,
-      1011,
-      1012,
-      1013,
-      1014,
-      1015,
-      1016,
-      1017,
-      1018,
-      1019,
-      1020,
-      1021,
-      1022,
-      1023,
-      1024,
-      1025,
-      3100000001,
-      3100000002,
-      3100000003,
-      3100000004,
-      3100000005,
-      3100000006
-    ]
+    "matched": []
   },
   {
     "id": "achievements",
-    "matched": [
-      1001,
-      1002,
-      1003,
-      1004,
-      1005,
-      1006,
-      1007,
-      1008,
-      1009,
-      1010,
-      1011,
-      1012,
-      1013,
-      1014,
-      1015,
-      1016,
-      1017,
-      1018,
-      1019,
-      1020,
-      1021,
-      1022,
-      1023,
-      1024,
-      1025,
-      3100000001,
-      3100000002,
-      3100000003,
-      3100000004,
-      3100000005,
-      3100000006
-    ]
+    "matched": []
   },
   {
     "id": "collection-couch",
@@ -827,7 +732,12 @@
       1022,
       1023,
       1024,
-      1025
+      1025,
+      3100000001,
+      3100000002,
+      3100000003,
+      3100000004,
+      3100000005
     ]
   },
   {
@@ -1085,6 +995,19 @@
   },
   {
     "id": "demo",
+    "read": {
+      "mode": "and",
+      "items": [
+        {
+          "type": "shortcutType",
+          "params": {
+            "kinds": [
+              "demo"
+            ]
+          }
+        }
+      ]
+    },
     "matched": [
       1010
     ]
@@ -1097,7 +1020,7 @@
   },
   {
     "id": "soundtrackOwned",
-    "matched": []
+    "unavailable": "condition soundtrackOwned"
   },
   {
     "id": "neverCompleted",
@@ -1105,6 +1028,32 @@
   },
   {
     "id": "installedNeverPlayed",
+    "read": {
+      "mode": "and",
+      "items": [
+        {
+          "type": "merge",
+          "inverted": false,
+          "params": {
+            "mode": "and",
+            "items": [
+              {
+                "type": "installed",
+                "inverted": false,
+                "params": {}
+              },
+              {
+                "type": "playtimeRange",
+                "inverted": false,
+                "params": {
+                  "maxHours": 0
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
     "matched": [
       1009,
       1011,
@@ -1115,6 +1064,21 @@
   },
   {
     "id": "compatDataQuality",
+    "read": {
+      "mode": "and",
+      "items": [
+        {
+          "type": "deckCompatibility",
+          "params": {
+            "levels": [
+              "verified",
+              "playable",
+              "unsupported"
+            ]
+          }
+        }
+      ]
+    },
     "matched": [
       1001,
       1002,
@@ -1139,30 +1103,56 @@
   },
   {
     "id": "emuDeckSystem",
-    "matched": []
+    "unavailable": "condition emuDeckSystem"
   },
   {
     "id": "retroDeckSystem",
-    "matched": []
+    "unavailable": "condition retroDeckSystem"
   },
   {
     "id": "heroicLauncher",
-    "matched": []
+    "unavailable": "condition heroicLauncher"
   },
   {
     "id": "lutrisApp",
-    "matched": []
+    "unavailable": "condition lutrisApp"
   },
   {
     "id": "chiakiApp",
-    "matched": []
+    "unavailable": "condition chiakiApp"
   },
   {
     "id": "moonlightApp",
-    "matched": []
+    "unavailable": "condition moonlightApp"
   },
   {
     "id": "hiddenLauncherShortcuts",
+    "read": {
+      "mode": "and",
+      "items": [
+        {
+          "type": "merge",
+          "inverted": false,
+          "params": {
+            "mode": "and",
+            "items": [
+              {
+                "type": "nonSteam",
+                "inverted": false,
+                "params": {}
+              },
+              {
+                "type": "hidden",
+                "inverted": false,
+                "params": {
+                  "mode": "only"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
     "matched": []
   },
   {
@@ -1228,29 +1218,46 @@
   },
   {
     "id": "dlcOwned",
-    "matched": []
+    "unavailable": "condition dlcOwned"
   },
   {
     "id": "launch-count-at-least-10",
-    "matched": [
-      1001,
-      1002,
-      1006,
-      1007,
-      1015,
-      1019,
-      1020,
-      3100000003
-    ]
+    "unavailable": "condition launchCount"
   },
   {
     "id": "avg-session-at-least-60",
-    "matched": [
-      1016
-    ]
+    "unavailable": "condition avgSessionMinutes"
   },
   {
     "id": "recently-abandoned-default",
+    "read": {
+      "mode": "and",
+      "items": [
+        {
+          "type": "merge",
+          "inverted": false,
+          "params": {
+            "mode": "and",
+            "items": [
+              {
+                "type": "neglected",
+                "inverted": false,
+                "params": {
+                  "days": 7
+                }
+              },
+              {
+                "type": "playedWithinDays",
+                "inverted": false,
+                "params": {
+                  "days": 60
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
     "matched": [
       1002,
       1008,
@@ -1260,6 +1267,34 @@
   },
   {
     "id": "recently-abandoned-1-to-10",
+    "read": {
+      "mode": "and",
+      "items": [
+        {
+          "type": "merge",
+          "inverted": false,
+          "params": {
+            "mode": "and",
+            "items": [
+              {
+                "type": "neglected",
+                "inverted": false,
+                "params": {
+                  "days": 1
+                }
+              },
+              {
+                "type": "playedWithinDays",
+                "inverted": false,
+                "params": {
+                  "days": 10
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
     "matched": [
       1005,
       1016,
@@ -1301,19 +1336,25 @@
   },
   {
     "id": "storage-ssd",
-    "matched": []
+    "unavailable": "condition storageDevice"
   },
   {
     "id": "size-at-least-10000mb",
-    "matched": []
+    "matched": [
+      1001,
+      1002,
+      1006,
+      1009,
+      1015
+    ]
   },
   {
     "id": "executableType",
-    "matched": []
+    "unavailable": "condition executableType"
   },
   {
     "id": "launchOptionTags",
-    "matched": []
+    "unavailable": "condition launchOptionTags"
   },
   {
     "id": "custom-tags-comfort",
@@ -1397,39 +1438,7 @@
   },
   {
     "id": "unregistered-filter",
-    "matched": [
-      1001,
-      1002,
-      1003,
-      1004,
-      1005,
-      1006,
-      1007,
-      1008,
-      1009,
-      1010,
-      1011,
-      1012,
-      1013,
-      1014,
-      1015,
-      1016,
-      1017,
-      1018,
-      1019,
-      1020,
-      1021,
-      1022,
-      1023,
-      1024,
-      1025,
-      3100000001,
-      3100000002,
-      3100000003,
-      3100000004,
-      3100000005,
-      3100000006
-    ]
+    "unavailable": "condition ext.unregistered"
   },
   {
     "id": "group-and",
@@ -1506,5 +1515,433 @@
       1018,
       3100000006
     ]
+  },
+  {
+    "id": "store-category-any",
+    "matched": []
+  },
+  {
+    "id": "store-category-none",
+    "matched": [
+      1001,
+      1002,
+      1003,
+      1004,
+      1005,
+      1006,
+      1007,
+      1008,
+      1009,
+      1010,
+      1011,
+      1012,
+      1013,
+      1014,
+      1015,
+      1016,
+      1017,
+      1018,
+      1019,
+      1020,
+      1021,
+      1022,
+      1023,
+      1024,
+      1025,
+      3100000001,
+      3100000002,
+      3100000003,
+      3100000004,
+      3100000005,
+      3100000006
+    ]
+  },
+  {
+    "id": "purchased-after-2026",
+    "matched": [
+      1003,
+      1025
+    ]
+  },
+  {
+    "id": "purchased-before-2026",
+    "matched": [
+      1001,
+      1018
+    ]
+  },
+  {
+    "id": "purchase-unknown",
+    "matched": [
+      1002,
+      1004,
+      1005,
+      1006,
+      1007,
+      1008,
+      1009,
+      1010,
+      1011,
+      1012,
+      1013,
+      1014,
+      1015,
+      1016,
+      1017,
+      1019,
+      1020,
+      1021,
+      1022,
+      1023,
+      1024,
+      3100000001,
+      3100000002,
+      3100000003,
+      3100000004,
+      3100000005,
+      3100000006
+    ]
+  },
+  {
+    "id": "release-unknown",
+    "matched": [
+      1011,
+      1012,
+      1013,
+      1014,
+      3100000001,
+      3100000002,
+      3100000003,
+      3100000004,
+      3100000005,
+      3100000006
+    ]
+  },
+  {
+    "id": "release-no-ts",
+    "matched": [
+      1001,
+      1002,
+      1003,
+      1004,
+      1005,
+      1006,
+      1007,
+      1008,
+      1009,
+      1010,
+      1011,
+      1012,
+      1013,
+      1014,
+      1015,
+      1016,
+      1017,
+      1018,
+      1019,
+      1020,
+      1021,
+      1022,
+      1023,
+      1024,
+      1025,
+      3100000001,
+      3100000002,
+      3100000003,
+      3100000004,
+      3100000005,
+      3100000006
+    ]
+  },
+  {
+    "id": "achievements-2-to-5",
+    "matched": []
+  },
+  {
+    "id": "retired-inverted-rewritten",
+    "read": {
+      "mode": "and",
+      "items": [
+        {
+          "type": "merge",
+          "inverted": true,
+          "params": {
+            "mode": "and",
+            "items": [
+              {
+                "type": "installed",
+                "inverted": false,
+                "params": {}
+              },
+              {
+                "type": "playtimeRange",
+                "inverted": false,
+                "params": {
+                  "maxHours": 0
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "matched": [
+      1001,
+      1002,
+      1003,
+      1004,
+      1005,
+      1006,
+      1007,
+      1008,
+      1010,
+      1012,
+      1015,
+      1016,
+      1017,
+      1018,
+      1019,
+      1020,
+      1021,
+      1022,
+      1023,
+      1025,
+      3100000001,
+      3100000002,
+      3100000003,
+      3100000004,
+      3100000005,
+      3100000006
+    ]
+  },
+  {
+    "id": "retired-nested",
+    "unavailable": "condition launchCount"
+  },
+  {
+    "id": "discount-without-prices",
+    "matched": [
+      1001,
+      1002,
+      1003,
+      1004,
+      1005,
+      1006,
+      1007,
+      1008,
+      1009,
+      1010,
+      1011,
+      1012,
+      1013,
+      1014,
+      1015,
+      1016,
+      1017,
+      1018,
+      1019,
+      1020,
+      1021,
+      1022,
+      1023,
+      1024,
+      1025,
+      3100000001,
+      3100000002,
+      3100000003,
+      3100000004,
+      3100000005,
+      3100000006
+    ]
+  },
+  {
+    "id": "price-without-prices",
+    "matched": [
+      1001,
+      1002,
+      1003,
+      1004,
+      1005,
+      1006,
+      1007,
+      1008,
+      1009,
+      1010,
+      1011,
+      1012,
+      1013,
+      1014,
+      1015,
+      1016,
+      1017,
+      1018,
+      1019,
+      1020,
+      1021,
+      1022,
+      1023,
+      1024,
+      1025,
+      3100000001,
+      3100000002,
+      3100000003,
+      3100000004,
+      3100000005,
+      3100000006
+    ]
+  },
+  {
+    "id": "deck-level-outside-scale",
+    "matched": [
+      1001,
+      1002,
+      1003,
+      1004,
+      1005,
+      1006,
+      1007,
+      1008,
+      1009,
+      1010,
+      1011,
+      1012,
+      1013,
+      1014,
+      1015,
+      1016,
+      1017,
+      1018,
+      1019,
+      1020,
+      1021,
+      1022,
+      1023,
+      1024,
+      1025,
+      3100000001,
+      3100000002,
+      3100000003,
+      3100000004,
+      3100000005,
+      3100000006
+    ]
+  },
+  {
+    "id": "collection-id-with-spaces",
+    "matched": [
+      1004,
+      1015,
+      1021,
+      3100000001
+    ]
+  },
+  {
+    "id": "playtime-text-bound",
+    "matched": [
+      1001,
+      1002,
+      1003,
+      1004,
+      1005,
+      1006,
+      1007,
+      1008,
+      1009,
+      1010,
+      1011,
+      1012,
+      1013,
+      1014,
+      1015,
+      1016,
+      1017,
+      1018,
+      1019,
+      1020,
+      1021,
+      1022,
+      1023,
+      1024,
+      1025,
+      3100000001,
+      3100000002,
+      3100000003,
+      3100000004,
+      3100000005,
+      3100000006
+    ]
+  },
+  {
+    "id": "controller-min-outside",
+    "matched": []
+  },
+  {
+    "id": "achievements-negative-max",
+    "matched": []
+  },
+  {
+    "id": "release-ts-text",
+    "matched": [
+      1001,
+      1002,
+      1003,
+      1004,
+      1005,
+      1006,
+      1007,
+      1008,
+      1009,
+      1010,
+      1011,
+      1012,
+      1013,
+      1014,
+      1015,
+      1016,
+      1017,
+      1018,
+      1019,
+      1020,
+      1021,
+      1022,
+      1023,
+      1024,
+      1025,
+      3100000001,
+      3100000002,
+      3100000003,
+      3100000004,
+      3100000005,
+      3100000006
+    ]
+  },
+  {
+    "id": "shortcut-kind-single",
+    "matched": [
+      1001,
+      1002,
+      1003,
+      1004,
+      1005,
+      1006,
+      1007,
+      1008,
+      1009,
+      1015,
+      1016,
+      1017,
+      1018,
+      1019,
+      1020,
+      1021,
+      1022,
+      1023,
+      1024,
+      1025
+    ]
+  },
+  {
+    "id": "played-within-negative",
+    "matched": []
   }
 ]

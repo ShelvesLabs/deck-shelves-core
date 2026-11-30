@@ -28,20 +28,22 @@ class SettingsStore:
         disk: Disk,
         clock: Callable[[], float] = time.time,
         import_step: Callable[[], None] | None = None,
+        first_record: bool = True,
     ) -> None:
         self._host = host
         self._disk = disk
         self._clock = clock
         self._import_step = import_step
+        self._first_record = first_record
         self._lock = threading.RLock()
         self._recovered = False
         self.folders: Folders = store_folders(host, disk)
 
-    def _folders(self) -> list[str]:
+    def all_folders(self) -> list[str]:
         shared = self.folders.shared
         return [self.folders.primary] + ([shared] if shared else [])
 
-    def _area(self, folder: str) -> SnapshotArea:
+    def area(self, folder: str) -> SnapshotArea:
         return SnapshotArea(self._disk, folder, self._clock)
 
     def _find(self, path: str) -> Found:
@@ -78,7 +80,7 @@ class SettingsStore:
         return previous.record.rev + 1 if current.unreadable and previous.record else 1
 
     def _set_aside(self, current: Found, snapshot: str | None) -> None:
-        area = self._area(self.folders.primary)
+        area = self.area(self.folders.primary)
         if current.unreadable:
             if current.data is not None:
                 area.quarantine(current.data)
@@ -102,16 +104,16 @@ class SettingsStore:
             if found.record is not None and found.record.rev >= record.rev:
                 return
             if found.unreadable and found.data is not None:
-                self._area(shared).quarantine(found.data)
+                self.area(shared).quarantine(found.data)
             self._put(shared, data)
         except OSError as error:
             self._host.log("warning", f"settings: the shared copy was not written: {error}")
 
     def _sweep(self) -> None:
-        for folder in self._folders():
+        for folder in self.all_folders():
             try:
                 sweep(self._disk, folder, self._host.pid(), self._clock)
-                self._area(folder).prune_quarantined()
+                self.area(folder).prune_quarantined()
             except OSError as error:
                 self._host.log("warning", f"settings: the sweep failed: {error}")
 
@@ -139,7 +141,7 @@ class SettingsStore:
             return True
 
     def _reconcile(self) -> None:
-        folders = self._folders()
+        folders = self.all_folders()
         found = [self._record_in(folder) for folder in folders]
         readable = [copy for copy in found if copy.record is not None]
         if not readable:
@@ -151,12 +153,12 @@ class SettingsStore:
                 continue
             if copy.unreadable:
                 if copy.data is not None:
-                    self._area(folder).quarantine(copy.data)
+                    self.area(folder).quarantine(copy.data)
                 self._recovered = True
             self._put(folder, winner.data)
 
     def _recover(self, found: Found) -> dict[str, Any]:
-        area = self._area(self.folders.primary)
+        area = self.area(self.folders.primary)
         self._recovered = True
         self._host.log("warning", "settings: the record did not read; restored from a copy")
         try:
@@ -181,6 +183,58 @@ class SettingsStore:
                 return sanitize(found.record.state)
             return self._recover(found) if found.unreadable else sanitize({})
 
+    @property
+    def disk(self) -> Disk:
+        return self._disk
+
+    def clock(self) -> float:
+        return self._clock()
+
+    def pid(self) -> int:
+        return self._host.pid()
+
+    def log(self, level: str, message: str) -> None:
+        self._host.log(level, message)
+
+    def exists(self, path: str) -> bool:
+        try:
+            return self._disk.read(path) is not None
+        except OSError:
+            return False
+
+    def remove(self, path: str) -> bool:
+        if not self.exists(path):
+            return False
+        try:
+            self._disk.remove(path)
+            return True
+        except OSError:
+            return False
+
+    def _current_bytes(self) -> bytes | None:
+        found = self._record_in(self.folders.primary)
+        return found.data if found.record is not None else None
+
+    def snapshot_now(self, kind: str) -> None:
+        """A snapshot of the record as it is, of a user-made kind; nothing without a record."""
+        with self._lock:
+            data = self._current_bytes()
+            try:
+                if data is not None:
+                    self.area(self.folders.primary).take(data, kind)
+            except OSError as error:
+                self._host.log("warning", f"settings: the snapshot failed: {error}")
+
+    def safety_now(self, requested: str) -> None:
+        """The safety snapshot a risky action asks for, before it."""
+        with self._lock:
+            data = self._current_bytes()
+            try:
+                if data is not None:
+                    self.area(self.folders.primary).take_safety(requested, data)
+            except OSError as error:
+                self._host.log("warning", f"settings: the safety snapshot failed: {error}")
+
     def was_recovered(self) -> bool:
         """Whether a read recovered the settings since the last time this was asked."""
         with self._lock:
@@ -201,7 +255,7 @@ class SettingsStore:
         with self._lock:
             self._sweep()
             first = self._record_in(self.folders.primary)
-            if first.record is None and not first.unreadable:
+            if self._first_record and first.record is None and not first.unreadable:
                 if self._import_step is not None:
                     self._import_step()
                 self.write(self.read())

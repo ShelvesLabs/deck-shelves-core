@@ -1,6 +1,7 @@
 // The migrations that bring a document to the current version. Those of version 2 work on the
 // earlier line's filter trees, which the one of version 3 then converts.
 import { convertTrees } from "./convert";
+import { readRetired } from "./retired";
 import { fieldsOf } from "./table";
 import { type Doc, isFiniteNumber, isRecord } from "./values";
 
@@ -112,7 +113,7 @@ export function migrate(doc: Doc): Doc {
     next.smartShelves = excludeHiddenGames(next.smartShelves);
   }
   if ("shelves" in next) next.shelves = recentTabAsFilter(next.shelves);
-  if (version < 3) next = convertTrees(renamedSettings(next));
+  if (version < 3) next = convertTrees(readRetired(renamedSettings(next)));
   next.schemaVersion = SCHEMA_VERSION;
   return next;
 }

@@ -1,13 +1,188 @@
-export type { Condition, ConditionGroup, FilterCondition } from "./conditions";
+// The domain entry: the settings document and its store, the ports, the broker's and the
+// resolver's shapes. Nothing here draws, so a consumer without a UI loads no UI library.
 export {
+  ACCOUNT_KEY,
+  type AccountEvent,
+  type Accounts,
+  type AccountsOptions,
+  accounts,
+  redactAccountIds,
+} from "./accounts/accounts";
+export {
+  type BackupEntry,
+  type Backups,
+  type BackupsOptions,
+  backups,
+  type SafetyKind,
+  snapshotKind,
+} from "./backups/backups";
+export {
+  applyBundle,
+  BUNDLE_CONCEPTS,
+  type Bundle,
+  type BundleConcept,
+  buildBundle,
+  type FileHandler,
+  type SettingsFiles,
+  type SettingsFilesOptions,
+  settingsFiles,
+  unwrapPayload,
+} from "./backups/files";
+export {
+  EARLIER_SYNC_KEY,
+  earlierImportNotice,
+  importEarlierLists,
+  importEarlierRecords,
+  MARKER_KEY as EARLIER_MARKER_KEY,
+} from "./earlier-line/records";
+export type { AccountChoice, AccountQuestion, AccountRecord } from "./accounts/buckets";
+export type { Condition, ConditionGroup, FieldCondition, FilterCondition } from "./conditions";
+export type {
+  BrokerSnapshot,
+  CatalogField,
+  CellChange,
+  CellQuery,
+  CellRead,
+  Completeness,
+  ProviderDiagnostics,
+} from "./broker/broker";
+export {
+  type GameLists,
+  type GameListsOptions,
+  gameLists,
+  type ListId,
+  type Outcome,
+} from "./game-lists/lists";
+export { type GameListParts, mergeGameLists } from "./game-lists/merge";
+export {
+  type AccountPort,
+  type AppArt,
+  type AppDescriptions,
+  type AppEvent,
+  type AppEventsPort,
+  type AppMenuContext,
+  type AppMenuEntry,
+  type AppMenuPort,
   BackendError,
   type BackendFailure,
   type BackendPort,
+  type CardAppearance,
+  type CardClasses,
+  type CardMeasures,
+  type ClientSettingsPort,
+  type DeviceReadings,
+  type EarlierRecordsPort,
   type EnvironmentPort,
+  type FilePickerPort,
+  type FriendInApp,
+  type FriendsActivity,
+  type HomeAreaHandle,
+  type HomeBlock,
+  type HomeOverlay,
+  type HomeOverlayOptions,
+  type HomePort,
+  type HostPagePort,
+  type IdleTimeouts,
+  type ControllerButton,
+  type InputEvent,
+  type InputPort,
+  type KeyModifiers,
+  type LibraryApp,
+  type LibraryFolder,
+  type LibraryList,
+  type LibraryPort,
   type LogFields,
   type Logger,
+  type NavigationPort,
+  type NotificationsPort,
+  type OnScreenKeyboard,
+  type OverlayClosed,
+  type OverlayFocus,
+  type PagesPort,
+  type PanelMark,
+  type PanelMarkState,
+  type QuickAccessPanel,
+  type QuickAccessPort,
+  type QuickAction,
+  type QuickActionKind,
+  type RecentsContent,
+  type RecentsDenial,
+  type RecentsHolder,
+  type RecentsPort,
+  type RecentsProvider,
+  type RecentsStatus,
+  type RoamingStoragePort,
+  type Screenshot,
+  type SidecarPort,
+  type SidecarTab,
   type StoragePort,
+  type SystemName,
+  type Toast,
+  type ToastKind,
+  type UiPort,
 } from "./ports";
+export {
+  iconMarked,
+  isUpdatePending,
+  type NoticeState,
+  type PanelNotice,
+  panelNotice,
+  panelNoticeOf,
+  type UpdateCheck,
+  type UpdateChecks,
+  updateChecks,
+} from "./panel/notice";
+export {
+  FACTORY_PROFILE_ID,
+  FACTORY_PROFILE_NAME,
+  type ImportMode,
+  type ProfileFiles,
+  type ProfileNotice,
+  type Profiles,
+  type ProfilesOptions,
+  profiles,
+} from "./profiles/profiles";
+export {
+  BASELINE_KEY,
+  type ProfileTriggers,
+  profileTriggers,
+  type Trigger,
+  type TriggerNotice,
+  type TriggerRule,
+  type TriggerRules,
+  type TriggersOptions,
+} from "./profiles/triggers";
+export {
+  type CommandsStore,
+  moveAmongShown,
+  type ShelfChange,
+  type ShelfCommands,
+  type ShelfCommandsOptions,
+  type ShelfEvent,
+  shelfCommands,
+  unifiedShelfIds,
+} from "./shelves/commands";
+export { type SavedFilterList, type SavedFilters, savedFilters } from "./shelves/saved-filters";
+export {
+  isVisibleShelf,
+  NOTIFICATION_AREAS,
+  type Preferences,
+  preferences,
+} from "./settings/preferences";
+export type { LiveShelves } from "./shelves/live";
+export { type MergeOptions, mergeSettings, SYNC_LISTS } from "./sync/merge";
+export {
+  type CloudSync,
+  cloudSync,
+  DEFAULT_CEILING,
+  payloadOf,
+  SYNC_KEY,
+  type SyncAccount,
+  type SyncNotice,
+  type SyncOptions,
+  type SyncStore,
+} from "./sync/sync";
+export type { ResolveOptions, ShelfResolver } from "./shelves/resolve";
 export {
   type ParsedSettings,
   type Profile,

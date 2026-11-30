@@ -213,6 +213,8 @@
         "globalHideStatusLine",
         "globalHideNewBadge",
         "globalHideDiscountBadge",
+        "discountBadgeMode",
+        "discountBadgeFocusMode",
         "globalHideCompatIcons",
         "globalHideNonSteamBadge",
         "globalHideShelfTitle",

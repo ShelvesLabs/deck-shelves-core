@@ -13,10 +13,7 @@
       "cloudSyncEnabled": true,
       "activeProfileName": "Local",
       "devModeEnabled": true,
-      "syncTombstones": {
-        "s-deleted-here": 900,
-        "s-local-only": 1000
-      },
+      "syncTombstones": {},
       "shelves": [
         {
           "id": "s-both",
@@ -41,6 +38,30 @@
             "tab": "all"
           },
           "updatedAt": 400
+        },
+        {
+          "id": "s-deleted-here",
+          "title": "Deleted locally",
+          "enabled": true,
+          "hidden": false,
+          "limit": 10,
+          "source": {
+            "type": "tab",
+            "tab": "all"
+          },
+          "updatedAt": 800
+        },
+        {
+          "id": "s-local-only",
+          "title": "Mine",
+          "enabled": true,
+          "hidden": false,
+          "limit": 10,
+          "source": {
+            "type": "tab",
+            "tab": "all"
+          },
+          "updatedAt": 300
         }
       ]
     }
@@ -59,10 +80,7 @@
       "cloudSyncEnabled": true,
       "activeProfileName": "Local",
       "devModeEnabled": true,
-      "syncTombstones": {
-        "s-deleted-here": 900,
-        "s-local-only": 1000
-      },
+      "syncTombstones": {},
       "shelves": [
         {
           "id": "s-both",
@@ -75,6 +93,30 @@
             "tab": "all"
           },
           "updatedAt": 700
+        },
+        {
+          "id": "s-local-only",
+          "title": "Mine",
+          "enabled": true,
+          "hidden": false,
+          "limit": 10,
+          "source": {
+            "type": "tab",
+            "tab": "all"
+          },
+          "updatedAt": 300
+        },
+        {
+          "id": "s-deleted-here",
+          "title": "Deleted locally",
+          "enabled": true,
+          "hidden": false,
+          "limit": 10,
+          "source": {
+            "type": "tab",
+            "tab": "all"
+          },
+          "updatedAt": 800
         },
         {
           "id": "s-remote-only",
@@ -105,10 +147,7 @@
       "cloudSyncEnabled": true,
       "activeProfileName": "Local",
       "devModeEnabled": true,
-      "syncTombstones": {
-        "s-deleted-here": 900,
-        "s-local-only": 1000
-      },
+      "syncTombstones": {},
       "shelves": [
         {
           "id": "s-both",
@@ -121,6 +160,30 @@
             "tab": "all"
           },
           "updatedAt": 700
+        },
+        {
+          "id": "s-local-only",
+          "title": "Mine",
+          "enabled": true,
+          "hidden": false,
+          "limit": 10,
+          "source": {
+            "type": "tab",
+            "tab": "all"
+          },
+          "updatedAt": 300
+        },
+        {
+          "id": "s-deleted-here",
+          "title": "Deleted locally",
+          "enabled": true,
+          "hidden": false,
+          "limit": 10,
+          "source": {
+            "type": "tab",
+            "tab": "all"
+          },
+          "updatedAt": 800
         },
         {
           "id": "s-remote-only",
@@ -151,10 +214,7 @@
       "cloudSyncEnabled": true,
       "activeProfileName": "Local",
       "devModeEnabled": true,
-      "syncTombstones": {
-        "s-deleted-here": 900,
-        "s-local-only": 1000
-      },
+      "syncTombstones": {},
       "shelves": [
         {
           "id": "s-both",
@@ -167,6 +227,30 @@
             "tab": "all"
           },
           "updatedAt": 700
+        },
+        {
+          "id": "s-local-only",
+          "title": "Mine",
+          "enabled": true,
+          "hidden": false,
+          "limit": 10,
+          "source": {
+            "type": "tab",
+            "tab": "all"
+          },
+          "updatedAt": 300
+        },
+        {
+          "id": "s-deleted-here",
+          "title": "Deleted locally",
+          "enabled": true,
+          "hidden": false,
+          "limit": 10,
+          "source": {
+            "type": "tab",
+            "tab": "all"
+          },
+          "updatedAt": 800
         },
         {
           "id": "s-remote-only",

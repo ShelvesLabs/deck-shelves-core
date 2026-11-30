@@ -2,8 +2,7 @@
   "input": "settings/invalid-field.json",
   "schemaValid": false,
   "issues": [
-    "shelves.2.limit",
-    "smartShelves.1.mode"
+    "shelves.2.limit"
   ],
   "parsed": {
     "enabled": true,

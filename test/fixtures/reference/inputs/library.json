@@ -94,7 +94,8 @@
         "Local Co-op",
         "Shared/Split Screen"
       ],
-      "controllerSupport": "none"
+      "controllerSupport": "none",
+      "recentActivityAt": "2026-10-12T10:00:00Z"
     },
     {
       "appId": 1005,

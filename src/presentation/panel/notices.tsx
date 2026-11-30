@@ -1,0 +1,171 @@
+// The boxes on top of the panel: an update waiting, the first run, the Home's failure, Safe Mode,
+// the recents replacement's failure, the first smart shelf and the sync waiting for the account.
+import { ShBanner, ShButton, ShButtonSet } from "@shelveshub/ui";
+import { isUpdatePending } from "../../panel/notice";
+import { confirmAction } from "../dialogs";
+import { openExportAndReset } from "../files";
+import { askReport, canReport } from "../pages/diagnostics";
+import { useReading, useScreen } from "../screen";
+import { openRestore, openSnapshotPicker, useSnapshots } from "../snapshots";
+import { usePanelView } from "./rows";
+
+const ERROR_LENGTH = 140;
+
+export function UpdateNotice() {
+  const { facade, t, doc } = usePanelView();
+  const last = useReading({ current: facade.updates.last, subscribe: facade.updates.subscribe });
+  if (!last || !isUpdatePending(last, doc) || !last.latestVersion) return null;
+  const version = last.latestVersion;
+  const hostPage = facade.ports.hostPage;
+  return (
+    <ShBanner
+      state="update"
+      title={t("update_available", { version })}
+      action={
+        hostPage
+          ? { label: t("download_update_short"), onActivate: () => hostPage.open("updates") }
+          : {
+              label: t("dismiss"),
+              onActivate: () => void facade.preferences.dismissUpdate(version),
+            }
+      }
+      more={
+        hostPage
+          ? [
+              {
+                label: t("dismiss"),
+                onActivate: () => void facade.preferences.dismissUpdate(version),
+              },
+            ]
+          : undefined
+      }
+    />
+  );
+}
+
+export function FirstRunNotice() {
+  const screen = useScreen();
+  const { facade, t } = usePanelView();
+  // No shelves while snapshots exist means something cleared them.
+  const snapshots = useSnapshots(facade) ?? [];
+  return (
+    <ShBanner
+      state="info"
+      title={t("first_run_title")}
+      action={
+        snapshots.length > 0
+          ? {
+              label: `${t("snapshot_recovery_button")} (${snapshots.length})`,
+              onActivate: () => openRestore(screen, snapshots),
+            }
+          : undefined
+      }
+    >
+      {snapshots.length > 0 ? t("first_run_desc_maybe_wiped") : t("first_run_desc")}
+    </ShBanner>
+  );
+}
+
+export function MountFailureNotice({ error }: { error: string }) {
+  const screen = useScreen();
+  const { facade, t } = usePanelView();
+  return (
+    <ShBanner
+      state="danger"
+      title={t("mount_crash_title")}
+      action={{
+        label: t("mount_crash_reset"),
+        onActivate: () => facade.mounts.report("home", false),
+      }}
+      more={[
+        { label: t("snapshot_recovery_button"), onActivate: () => openSnapshotPicker(screen) },
+        { label: t("mount_crash_export_and_reset"), onActivate: () => openExportAndReset(screen) },
+        ...(canReport(screen)
+          ? [{ label: t("mount_crash_report"), onActivate: () => askReport(screen, error) }]
+          : []),
+      ]}
+    >
+      <div>{t("mount_crash_banner_desc")}</div>
+      {error ? <div className="ds-error-text">{error.substring(0, ERROR_LENGTH)}</div> : null}
+    </ShBanner>
+  );
+}
+
+export function SafeModeNotice() {
+  const { facade, t } = usePanelView();
+  const { safeMode } = facade;
+  const on = useReading({ current: safeMode.current, subscribe: safeMode.subscribe });
+  if (!on) return null;
+  return (
+    <ShBanner
+      state="warning"
+      title={t("safe_mode_title")}
+      action={
+        safeMode.fromBoots()
+          ? { label: t("safe_mode_leave"), onActivate: () => safeMode.leave() }
+          : undefined
+      }
+    >
+      {t("safe_mode_desc")}
+    </ShBanner>
+  );
+}
+
+export function RecentsFailureNotice({ error }: { error: string }) {
+  const { facade, t } = usePanelView();
+  const clear = () => facade.mounts.report("recents", false);
+  return (
+    <ShBanner
+      state="danger"
+      title={t("recents_replace_error_title")}
+      action={{
+        label: t("recents_replace_error_disable"),
+        onActivate: () => void facade.preferences.set("recentsReplaceSource", false).finally(clear),
+      }}
+      more={[{ label: t("recents_replace_error_retry"), onActivate: clear }]}
+    >
+      <div>{t("recents_replace_error_desc")}</div>
+      {error ? <div className="ds-error-text">{error.substring(0, ERROR_LENGTH)}</div> : null}
+    </ShBanner>
+  );
+}
+
+export function SmartFirstRunNotice({ onAdd }: { onAdd?: () => void }) {
+  const { t } = usePanelView();
+  return (
+    <ShBanner
+      state="info"
+      title={t("smart_first_run_title")}
+      action={onAdd ? { label: t("smart_add_shelf"), onActivate: onAdd } : undefined}
+    >
+      {t("smart_first_run_desc")}
+    </ShBanner>
+  );
+}
+
+/** The sync held back for a new account, with the way to let it run. */
+export function SyncHold() {
+  const screen = useScreen();
+  const { facade, t } = usePanelView();
+  const held = useReading({
+    current: facade.accounts.syncHeld,
+    subscribe: facade.accounts.onSyncResumed,
+  });
+  if (!held) return null;
+  const ask = () =>
+    confirmAction(screen, {
+      title: t("cloud_sync_account_title"),
+      body: t("cloud_sync_account_question"),
+      okText: t("cloud_sync_account_resume"),
+      cancelText: t("cancel"),
+      onConfirm: () => facade.accounts.resumeSync(),
+    });
+  return (
+    <div className="ds-note">
+      <span>{t("cloud_sync_account_paused")}</span>
+      <ShButtonSet align="start">
+        <ShButton onActivate={ask}>{t("cloud_sync_account_resume")}</ShButton>
+      </ShButtonSet>
+    </div>
+  );
+}

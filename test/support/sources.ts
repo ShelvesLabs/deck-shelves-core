@@ -1,0 +1,128 @@
+// A stored source, as the core's migration reads it, turned into the Engine's source with the
+// answers the reference world's providers give: collections, the tab store, the game lists and
+// another plugin's sources.
+import type { CompositeChild, Request, Sort, Source } from "@shelveslabs/resolver";
+import { shelfOrder } from "../../src/shelves/resolve";
+import { deviceRecords, library } from "./snapshot";
+
+type Doc = Record<string, any>;
+
+const sortOf = (keys: unknown, reverse: unknown): Sort | undefined =>
+  keys === undefined
+    ? undefined
+    : { keys: keys as Sort["keys"], reverse: reverse as Sort["reverse"] };
+
+function lists(): Record<string, number[] | undefined> {
+  const records = deviceRecords();
+  return {
+    pinned_games: [...(records.storage["ds-pinned-games-v1"] ?? [])].reverse(),
+    history_source: records.storage["ds-history-v1"] ?? [],
+    temporary_queue_source: records.storage["ds-temp-queue-v1"] ?? [],
+    session_queue_source: records.globals.__ds_session_queue ?? [],
+    dynamic_collections: [],
+  };
+}
+
+/** The Engine's source, or undefined for a kind whose provider the world leaves out. */
+export function engineSource(stored: Doc): Source | undefined {
+  const lib = library();
+  switch (stored.type) {
+    case "collection": {
+      const id = String(stored.collectionId ?? "").trim();
+      const found = lib.collections.find(
+        (c: Doc) => c.id === id || c.id === decodeURIComponent(id),
+      );
+      return {
+        kind: "provided",
+        id,
+        family: "collection",
+        apps: found?.appIds ?? [],
+        childFilter: stored.childFilter,
+      };
+    }
+    case "tab": {
+      const tab = lib.tabs.find((t: Doc) => t.id === stored.tab || t.name === stored.tab);
+      if (!tab && stored.tab !== "no-such-tab") return undefined;
+      return {
+        kind: "provided",
+        id: stored.tab,
+        family: "tab",
+        apps: tab?.appIds ?? [],
+        childFilter: stored.childFilter,
+      };
+    }
+    case "filter":
+      return {
+        kind: "filter",
+        condition: stored.filter?.condition,
+        sort: sortOf(stored.filter?.sort, stored.filter?.sortReverse),
+      };
+    case "builtin":
+      return {
+        kind: "provided",
+        id: stored.sourceId,
+        family: "list",
+        apps: lists()[stored.sourceId],
+      };
+    case "external":
+      return {
+        kind: "provided",
+        id: stored.sourceId,
+        family: "external",
+        apps: lib.external.sources[stored.sourceId],
+      };
+    case "wishlist":
+    case "store":
+      return {
+        kind: "provided",
+        id: stored.type,
+        family: "online",
+        apps: [],
+        childFilter: stored.childFilter,
+      };
+    case "composite": {
+      const children: CompositeChild[] = [];
+      for (const child of stored.sources ?? []) {
+        const source = engineSource(child);
+        if (!source) return undefined;
+        children.push({
+          source,
+          sort: sortOf(child.sort, child.sortReverse),
+          limit: child.limit,
+          placed: child.manualOrder,
+        });
+      }
+      return {
+        kind: "composite",
+        combine: stored.combine,
+        children,
+        childFilter: stored.childFilter,
+        joinedFilter: stored.postFilter,
+      };
+    }
+    case "smart":
+      return undefined;
+    default:
+      return { kind: "provided", id: String(stored.type), family: "external" };
+  }
+}
+
+export function engineRequest(
+  shelf: Doc,
+  base: Omit<Request, "source" | "limit" | "shelfId">,
+): Request | undefined {
+  const order = shelfOrder(shelf);
+  const source = engineSource(order.source);
+  if (!source) return undefined;
+  return {
+    ...base,
+    source,
+    limit: shelf.limit,
+    shelfId: shelf.id,
+    sort: order.sort,
+    manualBase: order.manualBase,
+    manualOrder: shelf.manualOrder,
+    hidden: shelf.hiddenAppIds,
+    dedupeByName: shelf.dedupeByExactName,
+  };
+}

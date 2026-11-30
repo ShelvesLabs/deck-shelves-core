@@ -91,6 +91,32 @@ class Sanitizer(unittest.TestCase):
         self.assertEqual(doc["savedFilters"], [saved])
         self.assertEqual(doc["savedSmartFilters"], [saved_smart])
 
+    def test_field_conditions_and_composite_conditions_are_kept(self):
+        condition = {
+            "match": "any",
+            "conditions": [
+                {"field": "acme.length", "operator": "lessThan", "value": 5, "negate": True},
+                {"field": "acme.tags", "operator": "has", "value": {"no": 1}},
+                {
+                    "filter": "priorityFilter",
+                    "options": {"conditions": [{"filter": "installed"}, "bad"]},
+                },
+            ],
+        }
+        doc = {
+            "schemaVersion": 3,
+            "shelves": [shelf("s", source={"type": "filter", "filter": {"condition": condition}})],
+        }
+        kept = sanitize(doc)["shelves"][0]["source"]["filter"]["condition"]["conditions"]
+        self.assertEqual(
+            kept,
+            [
+                {"field": "acme.length", "operator": "lessThan", "value": 5, "negate": True},
+                {"field": "acme.tags", "operator": "has"},
+                {"filter": "priorityFilter", "options": {"conditions": [{"filter": "installed"}]}},
+            ],
+        )
+
     def test_clamps_unsets_and_caps_as_the_reference_does(self):
         doc = sanitize(reference_documents()["sanitizer-ranges"])
         earlier = reference("results/settings/sanitize/sanitizer-ranges.json")["sanitized"]
@@ -229,73 +255,50 @@ class Sanitizer(unittest.TestCase):
                 out = sanitize(doc)
                 self.assertEqual((len(out["shelves"]), len(out["smartShelves"])), (5, 3))
 
-    def test_composite_fields_are_kept_only_inside_a_composite(self):
+    def test_a_source_s_own_pick_is_kept_only_inside_a_composite(self):
         children = [
-            {"type": "tab", "tab": "a", "entryOrder": {"mode": "inherit"}, "entryLimit": 3},
-            {
-                "type": "tab",
-                "tab": "b",
-                "entryOrder": {"mode": "native", "reverse": True},
-                "entryLimit": 0,
-            },
-            {
-                "type": "tab",
-                "tab": "c",
-                "entryOrder": {"mode": "sort", "keys": ["recent"], "reverse": [True]},
-                "entryLimit": -1,
-            },
-            {
-                "type": "tab",
-                "tab": "d",
-                "entryOrder": {"mode": "sort", "keys": "manual"},
-                "entryLimit": 2.5,
-            },
+            {"type": "tab", "tab": "a", "sort": "recent", "sortReverse": True, "limit": 3},
+            {"type": "tab", "tab": "b", "sort": "manual", "manualOrder": [7, 3, "x"], "limit": 0},
+            {"type": "tab", "tab": "c", "sort": ["playtime", "alphabetical"], "limit": -1},
+            {"type": "tab", "tab": "d", "sort": "", "limit": 2.5},
         ]
+        post_filter = {
+            "match": "all",
+            "conditions": [{"filter": "genres", "options": {"genres": ["RPG"]}}],
+        }
         source = {
             "type": "composite",
             "combine": "union",
             "sources": children,
-            "orderPolicy": "interleave",
+            "postFilter": post_filter,
         }
+        flat = {"type": "tab", "tab": "x", "limit": 3, "postFilter": post_filter}
         doc = sanitize(
-            {
-                "shelves": [
-                    shelf("s", source=source),
-                    shelf(
-                        "t",
-                        source={
-                            "type": "filter",
-                            "entryOrder": {"mode": "inherit"},
-                            "entryLimit": 3,
-                            "orderPolicy": "global",
-                        },
-                    ),
-                ]
-            }
+            {"schemaVersion": 3, "shelves": [shelf("s", source=source), shelf("t", source=flat)]}
         )
         read = doc["shelves"][0]["source"]
-        self.assertEqual(read["orderPolicy"], "interleave")
-        self.assertEqual([c.get("entryLimit") for c in read["sources"]], [3, None, None, None])
+        self.assertEqual(read["postFilter"], post_filter)
         self.assertEqual(
-            [c.get("entryOrder") for c in read["sources"]],
             [
-                {"mode": "inherit"},
-                {"mode": "native", "reverse": True},
-                {"mode": "sort", "keys": ["recent"], "reverse": [True]},
-                None,
+                [c.get(k) for k in ("sort", "sortReverse", "limit", "manualOrder")]
+                for c in read["sources"]
+            ],
+            [
+                ["recent", True, 3, None],
+                ["manual", None, None, [7, 3]],
+                [["playtime", "alphabetical"], None, None, None],
+                [None, None, 2.5, None],
             ],
         )
-        self.assertEqual(doc["shelves"][1]["source"], {"type": "filter", "filter": {}})
-        unknown = sanitize({"shelves": [shelf("s", source={**source, "orderPolicy": "random"})]})
-        self.assertNotIn("orderPolicy", unknown["shelves"][0]["source"])
+        self.assertEqual(doc["shelves"][1]["source"], {"type": "tab", "tab": "x"})
 
     def test_a_smart_shelf_on_an_unknown_recipe_is_kept(self):
         doc = sanitize(reference_documents()["invalid-field"])
         self.assertEqual(
             [m["mode"] for m in doc["smartShelves"]], ["quick_play", "no_such_mode", "rediscover"]
         )
-        earlier = reference("results/settings/sanitize/invalid-field.json")["sanitized"]
-        self.assertEqual([m["id"] for m in earlier["smartShelves"]], ["m-1", "m-3"])
+        reference_kept = reference("results/settings/sanitize/invalid-field.json")["sanitized"]
+        self.assertEqual([m["id"] for m in reference_kept["smartShelves"]], ["m-1", "m-2", "m-3"])
 
     def test_no_field_is_added_and_no_null_is_left(self):
         raw = reference_documents()["nulls-from-backend"]

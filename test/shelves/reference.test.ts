@@ -1,0 +1,285 @@
+// The 3.4.2 reference through the whole core: the world as the place lists it, the official
+// providers and a plugin's registered through the public calls, the broker's snapshot and the
+// Engine. The cases the Engine alone left out run here: smart shelves, the client's tabs and the
+// status groups.
+import { expandCondition, passing, type Snapshot, sortIds } from "@shelveslabs/resolver";
+import { describe, expect, it } from "vitest";
+import { activate } from "../../src/activation";
+import type { DeviceReadings } from "../../src/ports";
+import { definitionsOf } from "../../src/shelves/aliases";
+import { migrate } from "../../src/settings/model";
+import { manualEnvironment } from "../support/fakes";
+import { fakeHost } from "../support/host";
+import { worldLibrary, worldSources } from "../support/library";
+import { fixture } from "../support/reference";
+import { library } from "../support/snapshot";
+import { settled } from "../support/settle";
+
+type Doc = Record<string, any>;
+
+const CLOCK = Date.parse("2026-10-15T15:00:00Z");
+
+// Where 3.5 orders or picks otherwise than the release; each case's own result is proven below.
+const CORRECTED = [
+  "filter-empty",
+  "filter-group",
+  "filter-own-sort-manual-shelf",
+  "collection-reverse-no-sort",
+  "composite-child-filter",
+  "composite-child-filter-same",
+  "composite-union-pinned-history-manual",
+  "composite-manual-placed",
+  "tab-all-sorted-duplicates",
+];
+
+// The resolver's corrections, each in the parity notes; the retired modes are read as their
+// replacements, where the release refused them.
+const DIFFERENT = new Set([
+  // A random sample of a pool; the release drew it from Math.random.
+  "smart-random_pick",
+  "tab-recent",
+  "smart-long_session_night",
+  "smart-never_touched_classics",
+  "smart-monthly_spotlight",
+  "smart-seasonal_rotation",
+  ...CORRECTED,
+]);
+
+function start(readings: DeviceReadings = {}) {
+  const env = Object.assign(manualEnvironment(CLOCK), {
+    device: { read: () => readings, subscribe: () => () => {} },
+  });
+  const core = activate({
+    host: fakeHost(),
+    environment: env,
+    library: worldLibrary(),
+    journal: { records: [], next: 1 },
+    seed: () => 1,
+    ...worldSources(),
+  });
+  // The world's other plugin, as it registers in 3.5.
+  const ext = library().external;
+  const plugin = core.runtime.global.api;
+  for (const [id, apps] of Object.entries(ext.sources as Record<string, number[]>))
+    plugin.registerShelfSource({ id, resolve: (limit) => apps.slice(0, limit) });
+  for (const [id, apps] of Object.entries(ext.smart as Record<string, number[]>))
+    plugin.registerSmartShelfSource({ id, resolve: (limit) => apps.slice(0, limit) });
+  return { env, core };
+}
+
+const shelfOf = (c: Doc): Doc =>
+  (
+    migrate({
+      schemaVersion: 2,
+      shelves: [
+        {
+          id: c.shelfId ?? "case",
+          title: "Case",
+          limit: c.limit,
+          sort: c.sort,
+          sortReverse: c.reverse,
+          hiddenAppIds: c.options?.hiddenAppIds,
+          dedupeByExactName: c.options?.dedupeByName,
+          source: c.source,
+          ...c.shelf,
+        },
+      ],
+    }) as Doc
+  ).shelves[0];
+
+const smartOf = (c: Doc): Doc => {
+  const { type: _type, ...source } = c.source;
+  return (
+    migrate({
+      schemaVersion: 2,
+      smartShelves: [
+        {
+          id: c.shelfId ?? "case",
+          title: "Case",
+          limit: c.limit,
+          sort: c.sort,
+          sortReverse: c.reverse,
+          ...source,
+        },
+      ],
+    }) as Doc
+  ).smartShelves[0];
+};
+
+const byId = (a: number, b: number) => a - b;
+
+describe("the 3.4.2 reference through the core", () => {
+  it("gives each source case's first limit ids, smart shelves and the client's tabs included", async () => {
+    const inputs = fixture<{ cases: Doc[] }>("inputs/sources.json").cases;
+    const results = new Map(fixture<Doc[]>("results/sources.json").map((r) => [r.id, r] as const));
+    const wrong: string[] = [];
+    for (const c of inputs) {
+      if (DIFFERENT.has(c.id)) continue;
+      const battery = c.battery
+        ? { batteryLevel: c.battery.level * 100, charging: c.battery.state !== "discharging" }
+        : {};
+      const { env, core } = start(battery);
+      const smart = c.source.type === "smart";
+      const ours = await settled(
+        env,
+        smart ? core.shelves.resolveSmartShelf(smartOf(c)) : core.shelves.resolveShelf(shelfOf(c)),
+      );
+      const theirs = results.get(c.id) as Doc;
+      if (theirs.unavailable) {
+        if (ours.state !== "absent") wrong.push(`${c.id}: ${ours.state}, not absent`);
+      } else {
+        const random = JSON.stringify(c).includes("random");
+        const want = theirs.ids.slice(0, c.limit);
+        const [a, b] = random ? [[...ours.ids].sort(byId), [...want].sort(byId)] : [ours.ids, want];
+        if (JSON.stringify(a) !== JSON.stringify(b))
+          wrong.push(`${c.id}: ${JSON.stringify(ours.ids)} vs ${JSON.stringify(want)}`);
+      }
+      await core.teardown();
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it("gives each corrected case what the same shelf stated plainly gives", async () => {
+    const cases = new Map(
+      fixture<{ cases: Doc[] }>("inputs/sources.json").cases.map((c) => [c.id, c] as const),
+    );
+    const { env, core } = start();
+    const ids = async (c: Doc) => (await settled(env, core.shelves.resolveShelf(shelfOf(c)))).ids;
+    const of = (id: string) => cases.get(id) as Doc;
+    const filter = (c: Doc, more: Doc) => ({
+      ...c,
+      source: { ...c.source, filter: { ...c.source.filter, ...more } },
+    });
+
+    // An empty filter is the whole library by name, as one sorted by name.
+    const empty = await ids(of("filter-empty"));
+    const sortOnly = fixture<Doc[]>("results/sources.json").find(
+      (r) => r.id === "filter-sort-only",
+    );
+    expect([...empty].sort(byId)).toEqual([...(sortOnly?.ids ?? [])].sort(byId));
+    expect(empty).toEqual(await ids(filter(of("filter-empty"), { sort: "alphabetical" })));
+
+    // The shelf's sort orders a filter without one of its own.
+    const group = of("filter-group");
+    const { sort: _s, reverse: _r, ...plain } = group;
+    expect(await ids(group)).toEqual(
+      await ids(filter(plain, { sort: group.sort, sortReverse: group.reverse })),
+    );
+
+    // A manual shelf stays manual under a filter's own sort, on the base by name.
+    const manual = of("filter-own-sort-manual-shelf");
+    const favorites = await ids(
+      filter({ ...manual, sort: undefined, shelf: {} }, { sort: "alphabetical" }),
+    );
+    expect(await ids(manual)).toEqual([...favorites, 1019]);
+
+    // A reverse with no sort keeps the source's own order.
+    const reversed = of("collection-reverse-no-sort");
+    expect(await ids(reversed)).toEqual(await ids({ ...reversed, reverse: undefined }));
+
+    // A composite's child filter holds on every child, with the child's own.
+    for (const id of ["composite-child-filter", "composite-child-filter-same"]) {
+      const c = of(id);
+      const { childFilter, ...rest } = c.source;
+      const joined = rest.sources.map((child: Doc) => ({
+        ...child,
+        childFilter: {
+          mode: "and",
+          items: [...(child.childFilter?.items ?? []), ...childFilter.items],
+        },
+      }));
+      expect(await ids(c), id).toEqual(await ids({ ...c, source: { ...rest, sources: joined } }));
+    }
+
+    // A manual composite without a base keeps its combined order, the manual order on top.
+    const union = of("composite-union-pinned-history-manual");
+    const combined = await ids({ ...union, sort: undefined });
+    expect(await ids(union)).toEqual(combined);
+    const placed = of("composite-manual-placed");
+    const first = placed.shelf.manualOrder.filter((id: number) => combined.includes(id));
+    expect(await ids(placed)).toEqual([
+      ...first,
+      ...combined.filter((id) => !first.includes(id)),
+      ...placed.shelf.manualOrder.filter((id: number) => !combined.includes(id)),
+    ]);
+
+    // A built-in tab keeps the first of its same-name shortcuts in the shelf's sort.
+    const tab = of("tab-all-sorted-duplicates");
+    const least = await ids({ ...tab, limit: 1000 });
+    const most = await ids({ ...tab, limit: 1000, reverse: false });
+    expect([least.includes(3100000001), least.includes(3100000002)]).toEqual([false, true]);
+    expect([most.includes(3100000001), most.includes(3100000002)]).toEqual([true, false]);
+    await core.teardown();
+  });
+
+  it("draws a random pick from the release's pool, the same one for the same seed and shelf", async () => {
+    const { env, core } = start();
+    const c = fixture<{ cases: Doc[] }>("inputs/sources.json").cases.find(
+      (x) => x.id === "smart-random_pick",
+    ) as Doc;
+    const first = await settled(env, core.shelves.resolveSmartShelf(smartOf(c)));
+    const again = await settled(env, core.shelves.resolveSmartShelf(smartOf(c)));
+    const games = new Set(
+      library()
+        .apps.filter((a: Doc) => a.kind === "shortcut" || a.kind === "game")
+        .map((a: Doc) => a.appId),
+    );
+    expect(first.ids).toHaveLength(10);
+    expect(first.ids.every((id) => games.has(id))).toBe(true);
+    expect(again.ids).toEqual(first.ids);
+    await core.teardown();
+  });
+
+  it("passes the status groups and sorts by the display status as the release did", async () => {
+    const { env, core } = start();
+    const filters = fixture<{ cases: Doc[] }>("inputs/filters.json").cases.filter((c) =>
+      c.id.startsWith("status-"),
+    );
+    const results = new Map(fixture<Doc[]>("results/filters.json").map((r) => [r.id, r] as const));
+    const apps = library().apps.map((a: Doc) => a.appId);
+    const snapshot = await settled(env, gatherAll(core, apps));
+    const definitions = definitionsOf(core.registry);
+    const clock = { now: CLOCK, offsetMinutes: 0 };
+    for (const c of filters) {
+      const condition = shelfOf({ source: { type: "filter", filter: { filterGroup: c.group } } })
+        .source.filter.condition;
+      const ours = passing(expandCondition(condition, definitions, clock), apps, snapshot, clock);
+      expect([...ours].sort(byId), c.id).toEqual(
+        [...(results.get(c.id) as Doc).matched].sort(byId),
+      );
+    }
+    const sorts = fixture<{ cases: Doc[] }>("inputs/sorts.json").cases.filter(
+      (c) => c.sort === "app_status",
+    );
+    const orders = new Map(
+      fixture<{ sorts: Doc[] }>("results/sorts.json").sorts.map((r) => [r.id, r.order] as const),
+    );
+    for (const c of sorts) {
+      const ours = sortIds(
+        c.ids ?? apps,
+        { keys: c.sort, reverse: c.reverse },
+        { snapshot, definitions, clock, seed: 1, shelfId: "case" },
+      );
+      expect(ours, c.id).toEqual(orders.get(c.id));
+    }
+    await core.teardown();
+  });
+});
+
+// The broker's snapshot of the whole library, as the resolver gathers it.
+async function gatherAll(core: ReturnType<typeof activate>, apps: number[]): Promise<Snapshot> {
+  const fields = [...core.broker.fields().entries()];
+  const game = fields.filter(([, f]) => f.descriptor.scope === "game").map(([id]) => id);
+  const snap = await core.broker.snapshot({
+    scope: "game",
+    entities: apps.map(String),
+    fields: game,
+  });
+  return {
+    apps,
+    fields: Object.fromEntries(fields.map(([id, f]) => [id, f.type])),
+    cells: new Map(
+      [...snap.cells].map(([f, row]) => [f, new Map([...row].map(([e, c]) => [Number(e), c]))]),
+    ),
+  };
+}

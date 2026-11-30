@@ -1,0 +1,216 @@
+import { describe, expect, it } from "vitest";
+import { activate } from "../../src/activation";
+import { dataProviderReason } from "../../src/broker/catalog";
+import type { DataProviderDescriptor, FilterAlias, RuleAlias, SortAlias } from "@deck-shelves/api";
+import { OFFICIAL_FILTER_TYPES, OFFICIAL_SORT_KEYS, ORDERS } from "../../src/providers/definitions";
+import { OFFICIAL_RULE_KINDS } from "../../src/providers/rules";
+import { OFFICIAL_LISTS, OFFICIAL_RECIPES } from "../../src/registry/official";
+import { createRegistry } from "../../src/registry/registry";
+import { manualEnvironment } from "../support/fakes";
+import { fakeHost } from "../support/host";
+import { fakeLibrary } from "../support/library";
+
+const source = (id: string) => ({ id, resolve: () => [1] });
+const provider = (id: string, extra: Record<string, unknown> = {}) => ({
+  id,
+  displayName: id,
+  fields: [
+    {
+      id: `${id}.length`,
+      scope: "game",
+      type: "number",
+      displayName: "L",
+      uses: ["filter"],
+      dependsOnAccount: false,
+    },
+  ],
+  resolve: async () => ({ cells: {}, complete: true }),
+  ...extra,
+});
+
+describe("the public registry", () => {
+  it("refuses the core's ids and another owner's, and lets an owner replace its own", () => {
+    const registry = createRegistry();
+    registry.register("source", "core", source("pinned_games"));
+    registry.register("source", "plugin-a", source("pinned_games"));
+    registry.register("smartSource", "plugin-a", source("quick_play"));
+    registry.register("orderProvider", "plugin-a", source("recent"));
+    registry.register("contextSource", "plugin-b", source("pinned_games"));
+    const first = registry.register("source", "plugin-a", source("ext.picks"));
+    registry.register("contextSource", "plugin-b", source("ext.picks"));
+    const second = { id: "ext.picks", resolve: () => [2] };
+    registry.register("source", "plugin-a", second);
+    expect(registry.list("source").map((d) => d.id)).toEqual(["pinned_games", "ext.picks"]);
+    expect(registry.find("source", "ext.picks")?.descriptor).toBe(second);
+    first();
+    expect(registry.find("source", "ext.picks")?.descriptor).toBe(second);
+    expect(registry.refusals().map((r) => `${r.kind} ${r.id} ${r.reason}`)).toEqual([
+      "source pinned_games official",
+      "smartSource quick_play official",
+      "orderProvider recent official",
+      "contextSource pinned_games official",
+      "contextSource ext.picks taken",
+    ]);
+  });
+
+  it("refuses a data provider whole for its id, its fields or its aliases", () => {
+    const registry = createRegistry({ dataProvider: dataProviderReason });
+    registry.register(
+      "dataProvider",
+      "a",
+      provider("acme", {
+        aliases: [
+          {
+            filterType: "ext.long",
+            condition: { field: "acme.length", operator: "greaterThan", value: 10 },
+          },
+          { sortKey: "ext.length", parts: [{ field: "acme.length", descending: true }] },
+        ],
+      }),
+    );
+    const bad = [
+      provider("ac.me"),
+      provider("game"),
+      { ...provider("b"), fields: [{ ...provider("b").fields[0], id: "c.length" }] },
+      { ...provider("b"), fields: [provider("b").fields[0], provider("b").fields[0]] },
+      { ...provider("b"), fields: [{ ...provider("b").fields[0], scope: "session" }] },
+      { ...provider("b"), fields: [{ ...provider("b").fields[0], type: "enum" }] },
+      { ...provider("b"), fields: [{ ...provider("b").fields[0], type: "duration" }] },
+      { ...provider("b"), fields: [{ ...provider("b").fields[0], uses: [] }] },
+      provider("b", {
+        aliases: [
+          { filterType: "installed", condition: { field: "b.length", operator: "isKnown" } },
+        ],
+      }),
+      provider("b", { aliases: [{ sortKey: "recent", parts: [{ field: "b.length" }] }] }),
+      provider("b", {
+        aliases: [{ ruleKind: "charging", condition: { field: "b.length", operator: "isKnown" } }],
+      }),
+      provider("b", {
+        aliases: [
+          { filterType: "ext.x", condition: { field: "acme.length", operator: "isKnown" } },
+        ],
+      }),
+      provider("b", {
+        aliases: [
+          {
+            filterType: "ext.y",
+            condition: {
+              option: "mode",
+              otherwise: { field: "acme.length", operator: "isKnown" },
+            },
+          },
+        ],
+      }),
+      provider("b", {
+        aliases: [
+          { filterType: "ext.long", condition: { field: "b.length", operator: "isKnown" } },
+        ],
+      }),
+      provider("b", { aliases: [{ sortKey: "ext.length", parts: [{ field: "b.length" }] }] }),
+      provider("b", { aliases: [{ filterType: "ext.z", condition: { call: () => true } }] }),
+      provider("b", {
+        aliases: [{ ruleKind: "ext.r", condition: { clock: "year", operator: "isAnyOf" } }],
+      }),
+    ];
+    for (const d of bad) registry.register("dataProvider", "b", d);
+    expect(registry.list("dataProvider").map((d) => d.id)).toEqual(["acme"]);
+    expect(registry.refusals().map((r) => r.reason)).toEqual([
+      "provider-id",
+      "official",
+      "field-id",
+      "field-repeated",
+      "field-scope",
+      "field-enum-values",
+      "field-duration-unit",
+      "field-uses",
+      "alias-official",
+      "alias-official",
+      "alias-official",
+      "alias-field",
+      "alias-field",
+      "alias-taken",
+      "alias-taken",
+      "alias-invalid",
+      "alias-invalid",
+    ]);
+  });
+});
+
+describe("the official providers", () => {
+  it("register through the public calls at the start, the filter types and sort keys as aliases of game", async () => {
+    const env = manualEnvironment(Date.parse("2026-10-15T15:00:00Z"));
+    const core = activate({
+      host: fakeHost(),
+      environment: env,
+      library: fakeLibrary([]),
+      journal: { records: [], next: 1 },
+    });
+    const owners = new Set(core.registry.owned("core").map((e) => e.kind));
+    expect(owners).toEqual(
+      new Set(["dataProvider", "source", "smartSource", "statisticsProvider", "searchProvider"]),
+    );
+    expect(core.registry.list("searchProvider").map((d) => d.id)).toEqual(["deck-shelves.shelves"]);
+    expect(core.registry.list("source").map((d) => d.id)).toEqual(OFFICIAL_LISTS);
+    expect(core.registry.list("smartSource").map((d) => d.id)).toEqual(OFFICIAL_RECIPES);
+    expect(core.registry.list("dataProvider").map((d) => d.id)).toEqual(["game", "device"]);
+    expect(core.registry.list("statisticsProvider").map((d) => d.id)).toEqual([
+      "deck-shelves.library",
+      "deck-shelves.shelf-stats",
+    ]);
+    expect(OFFICIAL_RECIPES).toHaveLength(33);
+    expect(OFFICIAL_FILTER_TYPES).toHaveLength(55);
+    expect(OFFICIAL_SORT_KEYS).toHaveLength(24);
+    expect(OFFICIAL_FILTER_TYPES).not.toContain("merge");
+    const game = core.registry.find<DataProviderDescriptor>("dataProvider", "game")?.descriptor;
+    const idOf = (a: FilterAlias | SortAlias | RuleAlias) =>
+      "filterType" in a ? a.filterType : "sortKey" in a ? a.sortKey : a.ruleKind;
+    expect((game?.aliases ?? []).map(idOf)).toEqual([
+      ...OFFICIAL_FILTER_TYPES,
+      ...OFFICIAL_SORT_KEYS.filter((k) => !ORDERS.includes(k as never)),
+    ]);
+    const device = core.registry.find<DataProviderDescriptor>("dataProvider", "device")?.descriptor;
+    expect((device?.aliases ?? []).map(idOf)).toEqual(OFFICIAL_RULE_KINDS);
+    expect(OFFICIAL_RULE_KINDS).toHaveLength(23);
+    await core.teardown();
+    expect(core.registry.owned("core")).toEqual([]);
+  });
+
+  it("declare every official field with its type and uses, the account ones marked", () => {
+    const core = activate({
+      host: fakeHost(),
+      environment: manualEnvironment(),
+      library: fakeLibrary([]),
+      journal: { records: [], next: 1 },
+    });
+    const fields = core.broker.fields();
+    const of = (id: string) => fields.get(id)?.descriptor;
+    expect(fields.size).toBe(80);
+    expect(of("game.name")?.uses).toEqual(["filter"]);
+    expect(of("game.sortName")?.uses).toEqual(["sort"]);
+    expect(of("game.displayStatus")?.uses).toEqual(["sort"]);
+    expect(of("game.friendsTrend")?.uses).toEqual(["sort"]);
+    expect(of("game.appId")).toMatchObject({ type: "number", uses: ["filter", "sort"] });
+    expect(of("game.playtime")).toMatchObject({ type: "duration", unit: "minutes" });
+    expect(of("game.kind")).toMatchObject({ type: "enum" });
+    expect(of("device.batteryLevel")).toMatchObject({ type: "percentage", uses: ["filter"] });
+    const account = [...fields.values()]
+      .filter((f) => f.descriptor.dependsOnAccount)
+      .map((f) => f.descriptor.id);
+    expect(account.sort()).toEqual(
+      [
+        "game.customTags",
+        "game.discount",
+        "game.friendOwners",
+        "game.friendsOwning",
+        "game.friendsPlayedRecently",
+        "game.friendsPlayingNow",
+        "game.friendsTrend",
+        "game.originalPrice",
+        "game.price",
+        "game.pricesKnown",
+      ].sort(),
+    );
+    void core.teardown();
+  });
+});

@@ -43,8 +43,8 @@ class Disk(Protocol):
         """The file's bytes, None when it does not exist; raises OSError when it cannot be read."""
         ...
 
-    def write_new(self, path: str, data: bytes) -> None:
-        """Writes a file, flushes it and syncs it to disk."""
+    def write_new(self, path: str, data: bytes, private: bool = False) -> None:
+        """Writes a file, flushes it and syncs it to disk; a private one only its user reads."""
         ...
 
     def replace(self, source: str, target: str) -> None:
@@ -75,8 +75,10 @@ class LocalDisk:
         except FileNotFoundError:
             return None
 
-    def write_new(self, path: str, data: bytes) -> None:
-        with open(path, "wb") as file:
+    def write_new(self, path: str, data: bytes, private: bool = False) -> None:
+        mode = 0o600 if private else 0o666
+        descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode)
+        with os.fdopen(descriptor, "wb") as file:
             file.write(data)
             file.flush()
             os.fsync(file.fileno())

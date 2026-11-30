@@ -17,6 +17,8 @@ backend's settings sanitizer. The results fix what would otherwise vary:
 
 Where the Steam client would be read (the library, collections, tabs, friends' activity, the
 device's readings), an invented world answers instead, from `inputs/library.json` and the cases.
+For the rules in `rules.json`, the modules that hold the device's readings run as they are, over a
+client and a backend that answer as each case says.
 What only the client provides (launch counts,
 achievements, install folders, store categories, VR support, family sharing, launch options) is
 absent, so the filters and sorts built on it show their behavior without that data.
@@ -37,6 +39,7 @@ fails when any file changes.
 | `stamping.json`, `migrations.json`, `categories.json`, `sync-merge.json` | Cases for the settings operations |
 | `filters.json`, `sorts.json`, `sources.json` | Filter groups for every filter type, every sort key and manual orders, a resolver call for every source kind |
 | `profiles.json`, `triggers.json` | A script of profile actions on one document, and trigger cases with their context readings |
+| `rules.json` | Rule trees and smart shelves' hours, with what the client and the backend answer and the times to judge them at |
 | `accounts.json` | Documents and account keys for settings per account, and salts with account ids |
 | `earlier/` | Folders, renderer records and a roaming copy shaped as the 3.4.x line leaves them |
 
@@ -65,6 +68,7 @@ copy, `.tmp` a temporary file, and `account.json` holds the salt.
 | `sources.json` | The app ids each resolver call returns, and the total it reported when it did |
 | `profiles/actions.json` | After each step: the result, the saves, the safety snapshot asked for, notices and the document's profile fields; the export files |
 | `profiles/triggers.json` | Per case: whether each candidate matches, the resolved profile and the next clock flip |
+| `rules.json` | Per tree and time: whether it holds as a shelf's rules and as a trigger, and the next hour its answer flips; per smart shelf, whether the Home and the side menu show it, and the next flip |
 | `accounts.json` | The decision per case, the document after each move, and the keys |
 | `earlier/records.json`, `earlier/sanitized.json` | The reader's and the sanitizer's document for each file of the earlier folders |
 | `earlier/device-records.json` | The game lists and the usage summary read from the earlier records |

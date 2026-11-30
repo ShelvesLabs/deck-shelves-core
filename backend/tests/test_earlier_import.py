@@ -1,0 +1,149 @@
+import asyncio
+import hashlib
+import json
+import re
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+
+from deck_shelves_backend.methods import settings_methods
+
+FOLDERS = (
+    Path(__file__).resolve().parents[2]
+    / "test"
+    / "fixtures"
+    / "reference"
+    / "inputs"
+    / "earlier"
+    / "folders"
+)
+
+
+class Host:
+    def __init__(self, root: Path, earlier: list[str]):
+        self.root = root
+        self.earlier = earlier
+
+    def settings_folder(self):
+        return str(self.root / "own")
+
+    def earlier_folders(self):
+        return self.earlier
+
+    def shared_folder_allowed(self):
+        return False
+
+    def environment(self):
+        return {"DECK_SHELVES_SETTINGS_DIR": str(self.root / "earlier" / "canonical")}
+
+    def platform(self):
+        return "linux"
+
+    def home(self):
+        return str(self.root / "home")
+
+    def pid(self):
+        return 4242
+
+    def log(self, level, message):
+        pass
+
+
+def digest(folder: Path) -> dict[str, str]:
+    return {
+        str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in folder.rglob("*") if p.is_file()
+    }
+
+
+class EarlierImport(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name).resolve()
+        shutil.copytree(FOLDERS, self.root / "earlier")
+        self.before = digest(self.root / "earlier")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def start(self, earlier=("place", "flat", "unreadable"), fixture_build=False):
+        host = Host(self.root, [str(self.root / "earlier" / name) for name in earlier])
+        methods, store = settings_methods(host, fixture_build=fixture_build)
+        store.start()
+        return methods, store
+
+    def call(self, methods, name, *args):
+        return asyncio.run(getattr(methods, name)(*args))
+
+    def test_imports_the_highest_revision_with_its_snapshots_and_salt_once(self):
+        methods, store = self.start()
+        state = store.read()
+        self.assertEqual(
+            state["shelves"][0]["id"],
+            json.loads((self.root / "earlier" / "place" / "settings.json").read_text())["state"][
+                "shelves"
+            ][0]["id"],
+        )
+        self.assertNotIn("hubConfig", state)
+        snapshots = sorted(p.name for p in (self.root / "own" / "backups").iterdir())
+        imported = [n for n in snapshots if re.search(r"-import(-\d{3})?\.json$", n)]
+        self.assertEqual(len(imported), 4)
+        salt = json.loads((self.root / "own" / "account.json").read_text())["salt"]
+        self.assertEqual(salt, "0123456789abcdef0123456789abcdef")
+        marker = self.call(methods, "earlier_import_marker")
+        self.assertEqual(marker["rev"], 42)
+        self.assertEqual(marker["copied"], {"document": True, "snapshots": 4, "salt": True})
+        self.assertEqual(digest(self.root / "earlier"), self.before)
+        (self.root / "own" / "settings.json").unlink()
+        store.start()
+        self.assertEqual(
+            sorted(p.name for p in (self.root / "own" / "backups").iterdir()), snapshots
+        )
+
+    def test_falls_back_to_a_previous_copy_and_marks_even_when_nothing_is_found(self):
+        methods, _ = self.start(earlier=("unreadable",))
+        self.assertEqual(self.call(methods, "earlier_import_marker")["source"], "record")
+        shutil.rmtree(self.root / "earlier" / "canonical")
+        shutil.rmtree(self.root / "own")
+        methods, _ = self.start(earlier=("unreadable",))
+        self.assertEqual(self.call(methods, "earlier_import_marker")["source"], "previous")
+        shutil.rmtree(self.root / "own")
+        methods, _ = self.start(earlier=())
+        self.assertEqual(self.call(methods, "earlier_import_marker")["copied"]["document"], False)
+
+    def test_a_fixture_build_neither_imports_nor_marks_so_a_later_build_still_does(self):
+        methods, store = self.start(fixture_build=True)
+        self.assertEqual(store.read()["shelves"], [])
+        self.assertIsNone(self.call(methods, "earlier_import_marker"))
+        self.assertEqual(
+            self.call(methods, "import_earlier_settings"), {"ok": False, "error": "not_found"}
+        )
+        self.assertFalse((self.root / "own" / "settings.json").exists())
+        methods, _ = self.start()
+        self.assertEqual(self.call(methods, "earlier_import_marker")["rev"], 42)
+        self.assertEqual(digest(self.root / "earlier"), self.before)
+
+    def test_imports_again_keeping_this_device_s_fields_and_game_lists(self):
+        methods, store = self.start()
+        current = store.read()
+        pins = [
+            {"id": "pin:7", "appId": 7, "rank": 1, "updatedAt": 5, "deviceId": "00000000000000aa"}
+        ]
+        store.write({**current, "shelves": [], "devModeEnabled": True, "pinnedGames": pins})
+        summary = self.call(methods, "earlier_settings")
+        self.assertEqual((summary["rev"], summary["shelves"]), (42, 1))
+        again = self.call(methods, "import_earlier_settings")
+        self.assertTrue(again["ok"])
+        self.assertEqual(len(again["state"]["shelves"]), 1)
+        self.assertTrue(again["state"]["devModeEnabled"])
+        self.assertEqual(again["state"]["pinnedGames"], pins)
+        self.assertTrue(
+            any(
+                p.name.endswith("-pre-import.json")
+                for p in (self.root / "own" / "backups").iterdir()
+            )
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

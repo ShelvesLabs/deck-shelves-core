@@ -1,0 +1,186 @@
+import { describe, expect, it } from "vitest";
+import {
+  cardButtons,
+  formatPlaytime,
+  highlighted,
+  highlightPatch,
+  isNewToLibrary,
+  measuresOf,
+  rowLook,
+  showsMore,
+  showsRefresh,
+} from "../../src/presentation/shelf/look";
+import { cardWindow } from "../../src/shelves/card-window";
+
+const filter = { type: "filter", filter: { condition: { filter: "installed" } } };
+
+describe("a row's look", () => {
+  it("hides a part when the global field or the shelf's is on, and an online shelf's status always", () => {
+    const hidden = (global: boolean, own: boolean) =>
+      rowLook({ hideGameNames: own, source: filter }, { globalHideGameNames: global })
+        .hideGameNames;
+    expect([
+      hidden(false, false),
+      hidden(true, false),
+      hidden(false, true),
+      hidden(true, true),
+    ]).toEqual([false, true, true, true]);
+    const online = rowLook({ source: { type: "wishlist" } }, {});
+    expect([online.hideStatusLine, online.hideInstallIndicator, online.hideNewBadge]).toEqual([
+      true,
+      true,
+      false,
+    ]);
+  });
+
+  it("takes a valid global position, then the shelf's, then the default, and clamps sizes", () => {
+    expect(
+      rowLook({ gameNamePosition: "right" }, { globalGameNamePosition: "center" }).gameNamePosition,
+    ).toBe("center");
+    expect(
+      rowLook({ gameNamePosition: "right" }, { globalGameNamePosition: "middle" }).gameNamePosition,
+    ).toBe("right");
+    expect(rowLook({}, {}).iconVerticalAlign).toBe("top");
+    expect(rowLook({ descriptionScale: 400 }, {}).descriptionScale).toBe(2);
+    expect(
+      rowLook({ descriptionScale: 150 }, { globalDescriptionScale: 20 }).descriptionScale,
+    ).toBe(1);
+  });
+
+  it("turns the icon and the description off in light mode", () => {
+    const on = { enableIcon: true, enableDescription: true };
+    expect(rowLook(on, {}).enableIcon).toBe(true);
+    const light = rowLook(on, { lightModeEnabled: true });
+    expect([light.enableIcon, light.enableDescription]).toEqual([false, false]);
+  });
+
+  it("features the listed apps, and with random highlight the same quarter of the games", () => {
+    const pool = Array.from({ length: 20 }, (_, i) => 101 + i);
+    expect([...highlighted({ id: "a", highlightedAppIds: [105] }, pool, false)]).toEqual([105]);
+    const first = highlighted({ id: "a" }, pool, true);
+    expect(first.size).toBe(5);
+    expect([...highlighted({ id: "a" }, pool, true)]).toEqual([...first]);
+    expect(highlighted({ id: "b" }, pool, true)).not.toEqual(first);
+    expect(highlighted({ id: "a" }, [101, 102], true).size).toBe(1);
+  });
+});
+
+describe("the end cards", () => {
+  it("ends with Refresh on refreshable recipes, online shelves and random sorts, unless hidden", () => {
+    const smart = (mode: string) => ({ source: { type: "smart", mode } });
+    expect(
+      ["random_pick", "time_of_day", "spare_time", "recently_played", "on_deck"].map((m) =>
+        showsRefresh(smart(m), {}),
+      ),
+    ).toEqual([true, true, true, true, false]);
+    expect(showsRefresh({ source: { type: "store" } }, {})).toBe(true);
+    expect(showsRefresh({ source: filter, sort: "random" }, {})).toBe(true);
+    expect(showsRefresh({ source: { ...filter, filter: { sort: ["random"] } } }, {})).toBe(true);
+    expect(showsRefresh({ source: filter, sort: "alphabetical" }, {})).toBe(false);
+    expect(showsRefresh({ source: filter, sort: "random", hideRefreshCard: true }, {})).toBe(false);
+    expect(showsRefresh({ source: filter, sort: "random" }, { globalHideRefreshCard: true })).toBe(
+      false,
+    );
+  });
+
+  it("ends with View more on a shelf that is not smart, unless every match shows or it is hidden", () => {
+    expect(showsMore({ source: filter, limit: 20 }, {}, 30)).toBe(true);
+    expect(showsMore({ source: filter, limit: 20 }, {}, 20)).toBe(false);
+    expect(showsMore({ source: filter, limit: 20 }, {}, undefined)).toBe(true);
+    expect(showsMore({ source: { type: "store" }, limit: 20 }, {}, 3)).toBe(true);
+    expect(showsMore({ source: { type: "smart", mode: "on_deck" }, limit: 20 }, {}, 30)).toBe(
+      false,
+    );
+    expect(showsMore({ source: filter, limit: 20, hideSeeMore: true }, {}, 30)).toBe(false);
+    expect(showsMore({ source: filter, limit: 20 }, { globalHideSeeMore: true }, 30)).toBe(false);
+  });
+});
+
+describe("the cards' measures", () => {
+  it("keeps 134 by 201 and 430 unless the native size is matched with measures given", () => {
+    const given = { width: 150, height: 225, gap: 3, featuredWidth: 470 };
+    expect(measuresOf(undefined, true)).toMatchObject({
+      width: 134,
+      height: 201,
+      gap: 12,
+      featuredWidth: 430,
+    });
+    expect(measuresOf(given, false).width).toBe(134);
+    expect(measuresOf(given, true)).toMatchObject({
+      width: 150,
+      height: 225,
+      gap: 8,
+      featuredWidth: 470,
+      artHeight: 225,
+    });
+    expect(measuresOf({ ...given, gap: 400 }, true).gap).toBe(75);
+  });
+});
+
+describe("a card's facts", () => {
+  it("formats the playtime as 3.4.2 does, and tells a game added in the last 14 days", () => {
+    expect([formatPlaytime(undefined), formatPlaytime(45), formatPlaytime(210)]).toEqual([
+      undefined,
+      "45min",
+      "3,5 h",
+    ]);
+    const now = Date.parse("2026-11-28T12:00:00Z");
+    const day = 86_400_000;
+    expect(isNewToLibrary({ appId: 1, name: "a", added: now - 13 * day }, now)).toBe(true);
+    expect(isNewToLibrary({ appId: 1, name: "a", added: now - 15 * day }, now)).toBe(false);
+    expect(isNewToLibrary({ appId: 1, name: "a" }, now)).toBe(false);
+  });
+
+  it("binds X, Y and View by default, follows a single-button binding and leaves combos and the off ones out", () => {
+    expect(cardButtons({})).toEqual({ hide: "SECONDARY", highlight: "OPTIONS", quick: "SELECT" });
+    expect(cardButtons({ cardActionShortcutsEnabled: false })).toEqual({});
+    expect(cardButtons({ buttonBindingsDisabled: ["cardHighlightToggle"] })).toEqual({
+      hide: "SECONDARY",
+      quick: "SELECT",
+    });
+    expect(
+      cardButtons({
+        buttonBindings: {
+          cardHideRemove: "R1",
+          cardQuickLaunch: "L1+R1",
+          cardHighlightToggle: null,
+        },
+      }),
+    ).toEqual({
+      hide: "BUMPER_RIGHT",
+    });
+  });
+
+  it("toggles a highlight in the list, and turns highlight all off for a card it featured", () => {
+    expect(highlightPatch({}, 5)).toEqual({ highlightedAppIds: [5] });
+    expect(highlightPatch({ highlightedAppIds: [5, 6] }, 5)).toEqual({ highlightedAppIds: [6] });
+    expect(highlightPatch({ highlightAll: true }, 5)).toEqual({ highlightAll: false });
+  });
+});
+
+describe("the card window", () => {
+  it("mounts the cards in view and six on each side, nine with featured cards", () => {
+    const base = { viewportWidth: 1280, slotWidth: 146, count: 50, overscan: 6 };
+    expect(cardWindow({ ...base, scrollLeft: 0 })).toEqual({ start: 0, end: 16 });
+    expect(cardWindow({ ...base, scrollLeft: 146 * 40 })).toEqual({ start: 34, end: 50 });
+    expect(cardWindow({ ...base, scrollLeft: 0, anchor: 40 })).toEqual({ start: 0, end: 47 });
+    const wide = cardWindow({
+      ...base,
+      overscan: 9,
+      scrollLeft: 0,
+      wideSlotWidth: 442,
+      isWide: (i) => i === 0,
+    });
+    expect(wide).toEqual({ start: 0, end: 17 });
+    expect(cardWindow({ ...base, count: 0, scrollLeft: 0 })).toEqual({ start: 0, end: 0 });
+  });
+
+  it("keeps the reference load of 30 shelves and 17 smart shelves at 50 cards to a bounded count", () => {
+    const rows = 47;
+    const mounted = Array.from({ length: rows }, () =>
+      cardWindow({ viewportWidth: 1280, slotWidth: 146, count: 50, overscan: 6, scrollLeft: 0 }),
+    ).reduce((n, w) => n + (w.end - w.start), 0);
+    expect(mounted).toBe(rows * 16);
+    expect(mounted).toBeLessThan(rows * 50);
+  });
+});

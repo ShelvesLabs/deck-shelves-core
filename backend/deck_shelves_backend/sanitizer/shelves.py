@@ -92,6 +92,7 @@ def _common_fields(rules: dict[str, dict[str, Any]]) -> dict[str, Read]:
     return {
         "id": read_id,
         "updatedAt": read_clock,
+        # A title of only spaces takes the default, as one that is not text does.
         "title": lambda value: read_name(value, title_length),
         "enabled": read_flag,
         "hidden": read_flag,

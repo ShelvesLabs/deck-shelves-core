@@ -1,0 +1,198 @@
+// The plugin's area on the Home: the rows of the Home's order as the user meets them. Under plain
+// hiding the first row that draws sits on top, held open, with the smart rows under it.
+import type { Result } from "@shelveslabs/resolver";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { HomeRow } from "../../visibility/home";
+import { useReading, useScreen, useTexts } from "../screen";
+import type { HeroPlace } from "../shelf/hero";
+import { LiveShelfRow, ShelfRow } from "../shelf/row";
+import { DebugPanel } from "./debug";
+import type { HomeTracker } from "./tracker";
+
+// biome-ignore lint/suspicious/noExplicitAny: the document's shapes are validated by its reader
+type Doc = Record<string, any>;
+
+// The first rows draw their cards at once; the others when they come near.
+const EAGER_ROWS = 2;
+const FIRST_PICK_MS = 3_000;
+const IDLE_MS = 60_000;
+const IDLE_RESTART_MS = 1_000;
+const INPUT_EVENTS = ["keydown", "pointerdown", "pointermove", "wheel", "touchstart"] as const;
+
+/** Whether the client's recents row is hidden outright: "Hide recent games" without "Use shelf as
+ *  Recents", or with it when the row cannot show the shelf. */
+export function plainHiding(doc: Doc, recentsFailed: boolean): boolean {
+  return doc.hideRecents === true && (doc.recentsReplaceSource !== true || recentsFailed);
+}
+
+/** Whether any shelf is on and not hidden. */
+export const shelfShown = (doc: Doc): boolean =>
+  ((doc.shelves ?? []) as Doc[]).some((s) => s?.enabled !== false && s?.hidden !== true);
+
+/** The first visible row, then the other smart rows, then the other shelves. */
+export function underFirst(rows: readonly HomeRow[], first: string): readonly HomeRow[] {
+  const at = rows.findIndex((r) => r.id === first);
+  if (at < 0) return rows;
+  const rest = rows.filter((_, i) => i !== at);
+  return [rows[at] as HomeRow, ...rest.filter((r) => r.smart), ...rest.filter((r) => !r.smart)];
+}
+
+// Each row's live result, heard together.
+function useResults(rows: readonly HomeRow[]): ReadonlyMap<string, Result | undefined> {
+  const { facade } = useScreen();
+  const readings = useMemo(
+    () => rows.map((r) => [r.id, facade.shelf(r.id)] as const),
+    [rows, facade],
+  );
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const stops = readings.map(([, reading]) => reading.subscribe(() => setTick((n) => n + 1)));
+    return () => {
+      for (const stop of stops) stop();
+    };
+  }, [readings]);
+  return new Map(readings.map(([id, reading]) => [id, reading.current()]));
+}
+
+// A row draws while it has no result yet or has games.
+const draws = (result: Result | undefined) => result === undefined || result.ids.length > 0;
+
+function SurpriseRow({ row, eager, layer }: { row: HomeRow; eager: boolean; layer: number }) {
+  const { facade } = useScreen();
+  const t = useTexts();
+  const reading = useMemo(() => facade.shelf(row.id), [facade, row.id]);
+  const result = useReading(reading);
+  const shelf = useMemo(
+    () => ({ id: row.id, mode: row.mode, title: t(`smart_template_${row.mode}`), limit: 20 }),
+    [row.id, row.mode, t],
+  );
+  return <ShelfRow shelf={shelf} smart result={result} eager={eager} layer={layer} />;
+}
+
+export function HomeArea({ tracker }: { tracker: HomeTracker }) {
+  const { facade } = useScreen();
+  const doc = (useReading(facade.document) ?? undefined) as Doc | undefined;
+  const rows = useReading(facade.home);
+  const failed = useReading({
+    current: () => facade.mounts.failure("recents") !== undefined,
+    subscribe: facade.mounts.subscribe,
+  });
+  const blocked = useReading({
+    current: facade.recents.blocked,
+    subscribe: facade.recents.subscribe,
+  });
+  const results = useResults(rows);
+  const root = useRef<HTMLDivElement>(null);
+  const plain = !!doc && plainHiding(doc, failed || blocked);
+  const [settled, setSettled] = useState(false);
+  const allIn = rows.every((r) => results.get(r.id) !== undefined);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the wait starts again when the rows change
+  useEffect(() => {
+    setSettled(false);
+    const stop = facade.ports.environment?.timers.set(FIRST_PICK_MS, () => setSettled(true));
+    return () => stop?.();
+  }, [rows, facade]);
+
+  const first =
+    plain && (settled || allIn) ? rows.find((r) => draws(results.get(r.id)))?.id : undefined;
+  const interleaved =
+    first !== undefined && doc?.unifiedListEnabled !== true && doc?.smartShelvesAtBottom !== true;
+  const ordered = interleaved && first ? underFirst(rows, first) : rows;
+  const on = !!doc && doc.enabled !== false && (shelfShown(doc) || rows.some((r) => r.smart));
+  const firstAt = first === undefined ? -1 : ordered.findIndex((r) => r.id === first);
+  const placeOf = (index: number): HeroPlace =>
+    index === firstAt ? "first" : firstAt >= 0 && index === firstAt + 1 ? "after-first" : "plain";
+  const games = rows.some((r) => (results.get(r.id)?.ids.length ?? 0) > 0);
+  const drawn = rows.filter((r) => (results.get(r.id)?.ids.length ?? 0) > 0).map((r) => r.id);
+
+  useEffect(() => {
+    tracker.drew(on && rows.length > 0, games, drawn, first);
+  });
+  useEffect(() => {
+    tracker.completed();
+  }, [tracker]);
+  useEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const into = (e: Event) => {
+      const card = (e.target as HTMLElement).closest?.(".ds-card[data-appid]");
+      const shelfId = card?.closest(".ds-shelf[data-shelfid]")?.getAttribute("data-shelfid");
+      const appId = Number(card?.getAttribute("data-appid"));
+      if (shelfId && appId > 0) tracker.focused(shelfId, appId);
+    };
+    const out = (e: Event) => {
+      if (!el.contains((e as FocusEvent).relatedTarget as Node | null)) tracker.left();
+    };
+    el.addEventListener("focusin", into);
+    el.addEventListener("focusout", out);
+    return () => {
+      el.removeEventListener("focusin", into);
+      el.removeEventListener("focusout", out);
+    };
+  }, [tracker]);
+  // A minute without input stops the art's zoom; any input starts it and counts again.
+  useEffect(() => {
+    const el = root.current;
+    const { environment, input } = facade.ports;
+    if (!el || !environment) return;
+    let last = Number.NEGATIVE_INFINITY;
+    let stop: (() => void) | undefined;
+    const arm = () => {
+      stop?.();
+      stop = environment.timers.set(IDLE_MS, () => el.setAttribute("data-ds-idle", "true"));
+    };
+    const heard = () => {
+      const now = environment.clock.now();
+      if (now - last < IDLE_RESTART_MS) return;
+      last = now;
+      el.removeAttribute("data-ds-idle");
+      arm();
+    };
+    const page = el.ownerDocument;
+    for (const name of INPUT_EVENTS)
+      page.addEventListener(name, heard, { capture: true, passive: true });
+    const unhear = input?.subscribe(heard);
+    arm();
+    return () => {
+      for (const name of INPUT_EVENTS) page.removeEventListener(name, heard, { capture: true });
+      unhear?.();
+      stop?.();
+      el.removeAttribute("data-ds-idle");
+    };
+  }, [facade]);
+  useEffect(() => tracker.rooted(root.current));
+  const focusWanted = `${on && rows.length > 0}:${plain}:${ordered.length}:${first ?? ""}`;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: asked again only when these move
+  useEffect(() => {
+    if (on && rows.length > 0) tracker.askFirstFocus(plain, first);
+  }, [focusWanted]);
+  if (!doc || !on) return <div ref={root} hidden />;
+  return (
+    <div ref={root} className="deck-shelves-root" hidden={rows.length === 0}>
+      {ordered.map((row, index) =>
+        row.mode !== undefined ? (
+          <SurpriseRow
+            key={row.id}
+            row={row}
+            eager={index < EAGER_ROWS}
+            layer={ordered.length - index}
+          />
+        ) : (
+          <LiveShelfRow
+            key={row.id}
+            shelfId={row.id}
+            smart={row.smart}
+            eager={index < EAGER_ROWS}
+            locked={plain && row.id === first}
+            place={placeOf(index)}
+            layer={ordered.length - index}
+          />
+        ),
+      )}
+      {doc.advancedModeEnabled === true && doc.debugOverlayEnabled === true ? (
+        <DebugPanel rows={ordered} />
+      ) : null}
+    </div>
+  );
+}

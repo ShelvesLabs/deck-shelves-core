@@ -1,16 +1,16 @@
 """Shelf sources. A known kind is rebuilt from its declared fields; a kind this model does not know,
 or a known one without the fields it needs, is kept as it is."""
 
+import math
 from collections.abc import Callable
 from typing import Any
 
 from .sorting import read_reverse, read_sort_keys
 from .table import LIMITS
 from .trees import Trees
-from .values import read_flag, read_one_of
+from .values import is_app_id, read_flag, read_one_of, whole
 
 COMBINES = ["union", "intersection"]
-ORDER_POLICIES = ["sources", "global", "interleave"]
 STORE_FLAGS = ("excludeOwned", "excludeOwnedNonSteam", "hideOwnedNonSteamCloud")
 # Deeper composites are kept as they are; the resolver bounds the depth it follows.
 MAX_DEPTH = 32
@@ -38,44 +38,32 @@ def _read_store_kind(raw: dict[str, Any], trees: Trees, _depth: int) -> dict[str
     return source
 
 
-def _read_entry_order(value: Any) -> dict[str, Any] | None:
-    if not isinstance(value, dict):
-        return None
-    mode = value.get("mode")
-    if mode == "inherit":
-        return {"mode": "inherit"}
-    reverse = read_reverse(value.get("reverse"))
-    if mode == "native" and not isinstance(reverse, list):
-        return {"mode": "native"} if reverse is None else {"mode": "native", "reverse": reverse}
-    if mode != "sort":
-        return None
-    keys = read_sort_keys(value.get("keys"), ("manual", "random"))
-    if keys is None:
-        return None
-    order: dict[str, Any] = {"mode": "sort", "keys": keys}
-    if reverse is not None:
-        order["reverse"] = reverse
-    return order
-
-
-def _is_entry_limit(value: Any) -> bool:
+def _is_limit(value: Any) -> bool:
     return (
         isinstance(value, (int, float))
         and not isinstance(value, bool)
-        and float(value).is_integer()
+        and math.isfinite(value)
         and value >= 1
     )
 
 
 def _read_child(value: Any, trees: Trees, depth: int) -> dict[str, Any] | None:
+    """A child's own pick inside a composite: its sort, the games it gives at most and, under a
+    manual sort, the games placed first."""
     source = read_source(value, trees, depth)
     if source is None or source is value:
         return source
-    entry_order = _read_entry_order(value.get("entryOrder"))
-    if entry_order is not None:
-        source["entryOrder"] = entry_order
-    if _is_entry_limit(value.get("entryLimit")):
-        source["entryLimit"] = int(value["entryLimit"])
+    sort = read_sort_keys(value.get("sort"))
+    if sort is not None:
+        source["sort"] = sort
+    reverse = read_reverse(value.get("sortReverse"))
+    if reverse is not None:
+        source["sortReverse"] = reverse
+    if _is_limit(value.get("limit")):
+        source["limit"] = value["limit"]
+    placed = value.get("manualOrder")
+    if isinstance(placed, list):
+        source["manualOrder"] = [whole(item) for item in placed if is_app_id(item)]
     return source
 
 
@@ -88,9 +76,9 @@ def _read_composite(raw: dict[str, Any], trees: Trees, depth: int) -> dict[str, 
     sources = [source for source in read if source is not None]
     composite = {"type": "composite", "combine": combine, "sources": sources}
     source = _with_child_filter(composite, raw, trees)
-    order_policy = read_one_of(raw.get("orderPolicy"), ORDER_POLICIES)
-    if order_policy is not None:
-        source["orderPolicy"] = order_policy
+    post_filter = trees.tree(raw.get("postFilter"))
+    if post_filter is not None:
+        source["postFilter"] = post_filter
     return source
 
 

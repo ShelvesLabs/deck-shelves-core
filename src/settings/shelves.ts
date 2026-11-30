@@ -83,6 +83,7 @@ function commonFields(rules: Rules): Record<string, Read> {
   return {
     id: readId,
     updatedAt: readClock,
+    // A title of only spaces takes the default, as one that is not text does.
     title: (value, at, issues) => readName(value, rules.title?.maxLength, at, issues),
     enabled: readFlag,
     hidden: readFlag,

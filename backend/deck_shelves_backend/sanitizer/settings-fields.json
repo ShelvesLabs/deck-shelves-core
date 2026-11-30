@@ -134,6 +134,14 @@
     "globalHideStatusLine": { "category": "visual_global", "default": false },
     "globalHideNewBadge": { "category": "visual_global", "default": false },
     "globalHideDiscountBadge": { "category": "visual_global", "default": false },
+    "discountBadgeMode": {
+      "category": "visual_global",
+      "values": ["percent", "price", "both", "percent_price"]
+    },
+    "discountBadgeFocusMode": {
+      "category": "visual_global",
+      "values": ["percent", "price", "both", "percent_price"]
+    },
     "globalHideCompatIcons": { "category": "visual_global", "default": false },
     "globalHideNonSteamBadge": { "category": "visual_global", "default": false },
     "globalHideShelfTitle": { "category": "visual_global", "default": false },

@@ -11,13 +11,8 @@
   },
   {
     "id": "collection-by-name",
-    "ids": [
-      1004,
-      1015,
-      1021,
-      3100000001
-    ],
-    "reportedTotal": 4
+    "ids": [],
+    "reportedTotal": 0
   },
   {
     "id": "collection-sorted",
@@ -513,9 +508,9 @@
   {
     "id": "builtin-pinned_games",
     "ids": [
+      3100000003,
       1004,
-      1019,
-      3100000003
+      1019
     ]
   },
   {
@@ -543,57 +538,128 @@
   },
   {
     "id": "builtin-dlc_source",
+    "read": {
+      "source": {
+        "type": "filter",
+        "filter": {
+          "filterGroup": {
+            "mode": "and",
+            "items": [
+              {
+                "type": "shortcutType",
+                "inverted": false,
+                "params": {
+                  "kinds": [
+                    "dlc"
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
     "ids": [
       1014
-    ]
+    ],
+    "reportedTotal": 1
   },
   {
     "id": "builtin-soundtrack_source",
+    "read": {
+      "source": {
+        "type": "filter",
+        "filter": {
+          "filterGroup": {
+            "mode": "and",
+            "items": [
+              {
+                "type": "shortcutType",
+                "inverted": false,
+                "params": {
+                  "kinds": [
+                    "soundtrack"
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
     "ids": [
       1011
-    ]
+    ],
+    "reportedTotal": 1
   },
   {
     "id": "builtin-recently_updated",
-    "ids": []
+    "unavailable": "source recently_updated",
+    "ids": [],
+    "reportedTotal": 0
   },
   {
     "id": "builtin-controller_specific_source",
+    "read": {
+      "source": {
+        "type": "filter",
+        "filter": {
+          "filterGroup": {
+            "mode": "and",
+            "items": [
+              {
+                "type": "controllerSupport",
+                "inverted": false,
+                "params": {
+                  "min": 2
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
     "ids": [
       1001,
       1015
-    ]
+    ],
+    "reportedTotal": 2
   },
   {
     "id": "builtin-emudeck_collections",
-    "ids": [
-      3100000001,
-      3100000002
-    ]
+    "unavailable": "source emudeck_collections",
+    "ids": [],
+    "reportedTotal": 0
   },
   {
     "id": "builtin-retrodeck_collections",
-    "ids": []
+    "unavailable": "source retrodeck_collections",
+    "ids": [],
+    "reportedTotal": 0
   },
   {
     "id": "builtin-heroic_library",
-    "ids": [
-      3100000003
-    ]
+    "unavailable": "source heroic_library",
+    "ids": [],
+    "reportedTotal": 0
   },
   {
     "id": "builtin-lutris_library",
-    "ids": []
+    "unavailable": "source lutris_library",
+    "ids": [],
+    "reportedTotal": 0
   },
   {
     "id": "builtin-moonlight_sessions",
-    "ids": [
-      3100000004
-    ]
+    "unavailable": "source moonlight_sessions",
+    "ids": [],
+    "reportedTotal": 0
   },
   {
     "id": "builtin-chiaki_sessions",
-    "ids": []
+    "unavailable": "source chiaki_sessions",
+    "ids": [],
+    "reportedTotal": 0
   },
   {
     "id": "builtin-dynamic_collections",
@@ -601,23 +667,33 @@
   },
   {
     "id": "builtin-followed_games",
-    "ids": []
+    "unavailable": "source followed_games",
+    "ids": [],
+    "reportedTotal": 0
   },
   {
     "id": "builtin-ignored_games",
-    "ids": []
+    "unavailable": "source ignored_games",
+    "ids": [],
+    "reportedTotal": 0
   },
   {
     "id": "builtin-with_events",
-    "ids": []
+    "unavailable": "source with_events",
+    "ids": [],
+    "reportedTotal": 0
   },
   {
     "id": "builtin-with_workshop_updates",
-    "ids": []
+    "unavailable": "source with_workshop_updates",
+    "ids": [],
+    "reportedTotal": 0
   },
   {
     "id": "builtin-no_such_builtin",
-    "ids": []
+    "unavailable": "source no_such_builtin",
+    "ids": [],
+    "reportedTotal": 0
   },
   {
     "id": "builtin-pinned-sorted",
@@ -702,16 +778,16 @@
   {
     "id": "smart-daily_pick",
     "ids": [
-      1007,
-      1008,
-      1009,
-      1015,
-      1016,
-      1017,
-      1019,
-      1020,
-      1021,
-      1022
+      3100000001,
+      3100000002,
+      3100000003,
+      3100000004,
+      3100000005,
+      1001,
+      1002,
+      1004,
+      1005,
+      1006
     ]
   },
   {
@@ -737,7 +813,9 @@
       1025,
       1021,
       1016,
+      3100000001,
       1005,
+      3100000003,
       1019,
       1022
     ]
@@ -751,9 +829,10 @@
       1019,
       1001,
       1020,
+      3100000003,
       1022,
       1008,
-      1021
+      3100000001
     ]
   },
   {
@@ -770,16 +849,16 @@
   {
     "id": "smart-random_pick",
     "ids": [
-      1007,
-      1002,
-      1018,
-      1017,
-      1004,
-      1025,
-      1015,
       1019,
+      1022,
+      1025,
+      3100000002,
+      3100000006,
       1003,
-      1021
+      1018,
+      1015,
+      3100000005,
+      1006
     ]
   },
   {
@@ -840,6 +919,7 @@
   {
     "id": "smart-weekly_rotation",
     "ids": [
+      1015,
       1016,
       1017,
       1019,
@@ -848,8 +928,7 @@
       1022,
       1023,
       1024,
-      1025,
-      1001
+      1025
     ]
   },
   {
@@ -862,17 +941,9 @@
   },
   {
     "id": "smart-long_session_night",
-    "ids": [
-      1015,
-      1002,
-      1006,
-      1019,
-      1001,
-      1020,
-      1022,
-      1008,
-      1021
-    ]
+    "unavailable": "smart mode long_session_night",
+    "ids": [],
+    "reportedTotal": 0
   },
   {
     "id": "smart-travel_mode",
@@ -892,7 +963,9 @@
   },
   {
     "id": "smart-never_touched_classics",
-    "ids": []
+    "unavailable": "smart mode never_touched_classics",
+    "ids": [],
+    "reportedTotal": 0
   },
   {
     "id": "smart-recent_hidden_installs",
@@ -900,33 +973,15 @@
   },
   {
     "id": "smart-monthly_spotlight",
-    "ids": [
-      1025,
-      1001,
-      1002,
-      1004,
-      1005,
-      1006,
-      1008,
-      1009,
-      1015,
-      1016
-    ]
+    "unavailable": "smart mode monthly_spotlight",
+    "ids": [],
+    "reportedTotal": 0
   },
   {
     "id": "smart-seasonal_rotation",
-    "ids": [
-      1021,
-      1022,
-      1023,
-      1024,
-      1025,
-      1001,
-      1002,
-      1004,
-      1005,
-      1006
-    ]
+    "unavailable": "smart mode seasonal_rotation",
+    "ids": [],
+    "reportedTotal": 0
   },
   {
     "id": "smart-low_battery_mode",
@@ -938,22 +993,15 @@
   },
   {
     "id": "smart-almost_finished",
-    "ids": [
-      1021
-    ]
+    "ids": []
   },
   {
     "id": "smart-couch_gaming",
-    "ids": [
-      1004
-    ]
+    "ids": []
   },
   {
     "id": "smart-coop_ready",
-    "ids": [
-      1015,
-      1002
-    ]
+    "ids": []
   },
   {
     "id": "smart-party_games",
@@ -1035,7 +1083,7 @@
       1021,
       1009,
       1016,
-      1005
+      3100000001
     ]
   },
   {
@@ -1062,7 +1110,9 @@
   },
   {
     "id": "smart-unknown-mode",
-    "ids": []
+    "unavailable": "smart mode no_such_mode",
+    "ids": [],
+    "reportedTotal": 0
   },
   {
     "id": "wishlist",
@@ -1075,11 +1125,11 @@
   {
     "id": "composite-union-pinned-history",
     "ids": [
-      1004,
-      1015,
-      1019,
-      1001,
       3100000003,
+      1015,
+      1004,
+      1001,
+      1019,
       1025,
       1021,
       3100000001
@@ -1101,12 +1151,12 @@
   {
     "id": "composite-union-pinned-history-manual",
     "ids": [
-      1004,
       1001,
-      3100000003,
+      1004,
       1015,
-      1019,
+      3100000003,
       3100000001,
+      1019,
       1021,
       1025
     ]
@@ -1114,11 +1164,11 @@
   {
     "id": "composite-union-pinned-history-random",
     "ids": [
-      3100000003,
-      1021,
       1019,
-      1001,
+      1021,
       1004,
+      1001,
+      3100000003,
       3100000001,
       1015,
       1025
@@ -1189,13 +1239,343 @@
   {
     "id": "composite-limit-3",
     "ids": [
-      1004,
+      3100000003,
       1015,
-      1019
+      1004
     ]
   },
   {
     "id": "unknown-type",
     "ids": []
+  },
+  {
+    "id": "composite-source-order",
+    "ids": [
+      3100000003,
+      1004,
+      1019,
+      1015,
+      1001,
+      1025,
+      1021,
+      3100000001
+    ]
+  },
+  {
+    "id": "composite-child-limit",
+    "ids": [
+      3100000003,
+      1015,
+      1001,
+      1025,
+      1021,
+      3100000001
+    ]
+  },
+  {
+    "id": "composite-child-sort",
+    "ids": [
+      1015,
+      1001,
+      1025,
+      1021,
+      3100000001,
+      1003,
+      1009,
+      1018,
+      1024
+    ],
+    "reportedTotal": 4
+  },
+  {
+    "id": "composite-child-manual",
+    "ids": [
+      1021,
+      1001,
+      1015,
+      3100000001,
+      1025,
+      3100000003,
+      1004,
+      1019
+    ]
+  },
+  {
+    "id": "composite-child-own-order",
+    "ids": [
+      1015,
+      1019,
+      1001,
+      3100000003,
+      3100000001,
+      1021,
+      1004,
+      1025
+    ]
+  },
+  {
+    "id": "composite-post-filter",
+    "ids": [],
+    "reportedTotal": 4
+  },
+  {
+    "id": "composite-post-filter-unreadable",
+    "unavailable": "combined-result condition installed",
+    "ids": [],
+    "reportedTotal": 0
+  },
+  {
+    "id": "external-naming-built-in-list",
+    "read": {
+      "source": {
+        "type": "builtin",
+        "sourceId": "pinned_games"
+      }
+    },
+    "ids": [
+      3100000003,
+      1004,
+      1019
+    ]
+  },
+  {
+    "id": "filter-retired-sort",
+    "read": {
+      "source": {
+        "type": "filter",
+        "filter": {
+          "installed": true,
+          "sort": "size_on_disk",
+          "sortReverse": false
+        }
+      }
+    },
+    "ids": [
+      1015,
+      1002,
+      1006,
+      1009,
+      1001,
+      1019,
+      1024,
+      1005,
+      1020,
+      1022,
+      1008,
+      1016,
+      1021,
+      1025,
+      1004,
+      1023,
+      1010,
+      1017,
+      1013,
+      1011
+    ]
+  },
+  {
+    "id": "filter-unknown-sort",
+    "unavailable": "sort no_such_sort",
+    "ids": [],
+    "reportedTotal": 0
+  },
+  {
+    "id": "collection-unknown-condition",
+    "unavailable": "condition ext.unregistered",
+    "ids": [],
+    "reportedTotal": 0
+  },
+  {
+    "id": "composite-manual-placed",
+    "ids": [
+      1021,
+      1004,
+      1001,
+      1015,
+      3100000003,
+      3100000001,
+      1019,
+      1025,
+      1999
+    ]
+  },
+  {
+    "id": "composite-manual-base",
+    "ids": [
+      1018,
+      1003,
+      1009,
+      1024,
+      1004,
+      3100000003,
+      1019
+    ],
+    "reportedTotal": 4
+  },
+  {
+    "id": "composite-child-filter-same",
+    "ids": [
+      1004,
+      1009,
+      1015,
+      1024,
+      1021,
+      3100000001
+    ],
+    "reportedTotal": 2
+  },
+  {
+    "id": "composite-filter-child-sort",
+    "ids": [
+      1015,
+      1001,
+      1025,
+      1021,
+      1016,
+      3100000001,
+      1005,
+      3100000003,
+      1019,
+      1022,
+      1002,
+      1008,
+      1010,
+      1006,
+      1020,
+      1023,
+      1004,
+      1017,
+      1003,
+      1009
+    ],
+    "reportedTotal": 25
+  },
+  {
+    "id": "filter-own-sort-shelf-reverse",
+    "ids": [
+      1024,
+      1014,
+      1013,
+      1011,
+      1009,
+      3100000004,
+      3100000002,
+      1025,
+      3100000005,
+      1010,
+      1023,
+      1005,
+      1017,
+      1004,
+      1016,
+      1021,
+      1008,
+      1022,
+      3100000003,
+      1020
+    ],
+    "reportedTotal": 25
+  },
+  {
+    "id": "filter-own-chain-shelf-reverse",
+    "ids": [
+      3100000005,
+      3100000004,
+      1009,
+      1011,
+      1013,
+      1014,
+      3100000003,
+      3100000001,
+      1023,
+      1004,
+      1002,
+      1006,
+      1017,
+      1021,
+      1001,
+      1005,
+      1008,
+      1010,
+      1015,
+      1016
+    ],
+    "reportedTotal": 25
+  },
+  {
+    "id": "filter-manual-shelf",
+    "ids": [
+      1002,
+      1006,
+      1019,
+      1999
+    ],
+    "reportedTotal": 2
+  },
+  {
+    "id": "filter-own-sort-manual-shelf",
+    "ids": [
+      1002,
+      1006
+    ],
+    "reportedTotal": 2
+  },
+  {
+    "id": "collection-reverse-no-sort",
+    "ids": [
+      1024,
+      1018,
+      1009,
+      1003
+    ],
+    "reportedTotal": 4
+  },
+  {
+    "id": "collection-hidden-in-priority",
+    "ids": [
+      1008
+    ],
+    "reportedTotal": 1
+  },
+  {
+    "id": "collection-hidden-in-exclusion",
+    "ids": [
+      1001
+    ],
+    "reportedTotal": 1
+  },
+  {
+    "id": "tab-all-sorted-duplicates",
+    "ids": [
+      3100000006,
+      1024,
+      1018,
+      1014,
+      1013,
+      1012,
+      1011,
+      1009,
+      1003,
+      3100000004,
+      1025,
+      3100000005,
+      1010,
+      1023,
+      1005,
+      1017,
+      1004,
+      1016,
+      1021,
+      3100000001,
+      1022,
+      3100000003,
+      1007,
+      1020,
+      1001,
+      1019,
+      1006,
+      1002,
+      1015
+    ]
   }
 ]

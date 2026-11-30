@@ -1,0 +1,162 @@
+// The plugin's panel in the Quick Access menu, in 3.4.2's order, and its title row.
+import { ShButton, ShNavRow } from "@shelveshub/ui";
+import { useContext, useEffect, useState } from "react";
+import { CATEGORIES } from "../../settings/categories";
+import { isVisibleShelf } from "../../settings/preferences";
+import { DocsIcon, GearIcon, WandIcon } from "../icons";
+import { openAssistant, useFirstRunTour } from "../pages/assistant";
+import { useReading, useScreen, useTexts } from "../screen";
+import { BottomToolbar, SavedFilters, Shelves, SmartShelves } from "./lists";
+import {
+  FirstRunNotice,
+  MountFailureNotice,
+  RecentsFailureNotice,
+  SafeModeNotice,
+  UpdateNotice,
+} from "./notices";
+import { Profiles } from "./profiles";
+import { PanelContext, Toggle, usePanelDocument, ViewProvider } from "./rows";
+import { Additional, Behavior, Experimental, Navigation, Online } from "./sections";
+import { GlobalVisual } from "./visual";
+
+type Doc = Record<string, unknown>;
+
+// Hide recents needs a shelf the Home draws with at least one app in it.
+function useRecentsBlocked(shelves: unknown): boolean {
+  const { facade } = useScreen();
+  const [blocked, setBlocked] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    const visible = (Array.isArray(shelves) ? shelves : []).filter(isVisibleShelf) as Doc[];
+    if (visible.length === 0) {
+      setBlocked(true);
+      return;
+    }
+    void Promise.all(
+      visible.map((shelf) =>
+        facade.preview(shelf).then(
+          (result) => result.ids.length > 0,
+          () => false,
+        ),
+      ),
+    ).then((found) => {
+      if (alive) setBlocked(!found.some(Boolean));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [facade, shelves]);
+  return blocked;
+}
+
+/** The row that opens the column beside the panel, or closes it. */
+function ColumnRow() {
+  const t = useTexts();
+  const { column } = useContext(PanelContext);
+  if (!column) return null;
+  return (
+    <ShNavRow
+      icon={<GearIcon size={16} />}
+      label={t("qam_sidecar_toggle")}
+      okLabel={t("qam_sidecar_toggle")}
+      onActivate={column.toggle}
+    />
+  );
+}
+
+const sectionHidden = (doc: Doc, id: string) =>
+  Array.isArray(doc.qamHiddenSections) && (doc.qamHiddenSections as string[]).includes(id);
+
+export function Panel() {
+  const { facade } = useScreen();
+  const t = useTexts();
+  const view = usePanelDocument();
+  useFirstRunTour();
+  const doc = view?.doc;
+  const recentsBlocked = useRecentsBlocked(doc?.shelves);
+  const replaceError = useReading({
+    current: () => facade.mounts.failure("recents"),
+    subscribe: facade.mounts.subscribe,
+  });
+  if (!view || !doc) return <div className="ds-loading">{t("loading")}</div>;
+  const failure = facade.mounts.failure("home");
+  const on = doc.enabled === true;
+  const shelves = Array.isArray(doc.shelves) ? doc.shelves : [];
+  const smartShelves = Array.isArray(doc.smartShelves) ? doc.smartShelves : [];
+  const hidden = (id: string) => sectionHidden(doc, id);
+  const listed = (field: string) =>
+    Array.isArray(doc[field]) && (doc[field] as unknown[]).length > 0;
+  return (
+    <ViewProvider value={view}>
+      <UpdateNotice />
+      {shelves.length === 0 && !on ? <FirstRunNotice /> : null}
+      <Toggle
+        field="enabled"
+        label={t("enabled")}
+        checked={on && failure === undefined}
+        disabled={failure !== undefined}
+      />
+      <ColumnRow />
+      {failure !== undefined ? <MountFailureNotice error={failure} /> : null}
+      <SafeModeNotice />
+      {!hidden("profiles") && shelves.length + smartShelves.length > 0 ? <Profiles /> : null}
+      {hidden("behavior") ? null : (
+        <Behavior recentsBlocked={recentsBlocked} replaceFailed={replaceError !== undefined} />
+      )}
+      {hidden("additional") ? null : <Additional />}
+      {view.light || hidden("navigation") ? null : <Navigation />}
+      {hidden("online") ? null : <Online />}
+      {hidden("experimental") ? null : <Experimental />}
+      {replaceError !== undefined ? <RecentsFailureNotice error={replaceError} /> : null}
+      <Shelves />
+      {on && !hidden("smart") && doc.unifiedListEnabled !== true ? <SmartShelves /> : null}
+      {on && !hidden("visual_global") ? <GlobalVisual /> : null}
+      {on && listed("savedFilters") && !hidden("saved_filters") ? (
+        <SavedFilters list="savedFilters" />
+      ) : null}
+      {on && listed("savedSmartFilters") && !hidden("saved_smart_filters") ? (
+        <SavedFilters list="savedSmartFilters" />
+      ) : null}
+      <BottomToolbar categories={CATEGORIES} />
+      <div className="ds-footer">
+        Deck Shelves · {t("about_version")} {facade.pluginVersion}
+      </div>
+    </ViewProvider>
+  );
+}
+
+/** The row above the panel: the plugin's name on one line, the assistant, the documentation and
+ *  the settings. */
+export function TitleRow() {
+  const screen = useScreen();
+  const t = useTexts();
+  const pages = screen.edition.pages;
+  return (
+    <div className="ds-title-row">
+      <span className="ds-title-row__name">Deck Shelves</span>
+      <ShButton
+        shape="square"
+        ariaLabel={t("setup_wizard_open")}
+        okLabel={t("setup_wizard_open")}
+        icon={<WandIcon size={16} />}
+        onActivate={() => openAssistant(screen)}
+      />
+      {pages ? (
+        <>
+          <ShButton
+            shape="square"
+            ariaLabel={t("about")}
+            icon={<DocsIcon size={16} />}
+            onActivate={() => pages.open("docs")}
+          />
+          <ShButton
+            shape="square"
+            ariaLabel={t("settings_page_title")}
+            icon={<GearIcon size={16} />}
+            onActivate={() => pages.open("settings")}
+          />
+        </>
+      ) : null}
+    </div>
+  );
+}

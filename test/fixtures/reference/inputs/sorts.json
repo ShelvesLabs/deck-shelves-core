@@ -443,6 +443,26 @@
         1002,
         4000000
       ]
+    },
+    {
+      "id": "source_order",
+      "sort": "source_order"
+    },
+    {
+      "id": "source_order-reversed",
+      "sort": "source_order",
+      "reverse": true
+    },
+    {
+      "id": "chain-retired-reversed",
+      "sort": [
+        "smallest_install",
+        "alphabetical"
+      ],
+      "reverse": [
+        true,
+        false
+      ]
     }
   ],
   "manual": [

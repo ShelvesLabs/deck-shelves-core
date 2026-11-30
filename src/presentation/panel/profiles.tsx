@@ -1,0 +1,206 @@
+// The Profiles section: the active profile, the triggers switch and the reorderable list.
+import {
+  type ShChoiceOption,
+  ShDropdownRow,
+  type ShMenuAction,
+  ShReorderList,
+} from "@shelveshub/ui";
+import { FACTORY_PROFILE_ID, FACTORY_PROFILE_NAME } from "../../profiles/profiles";
+import type { Profile } from "../../settings/model";
+import { confirmAction, openRename, openSaveProfile } from "../dialogs";
+import { openTriggerDialog } from "../editor/rules";
+import { CheckIcon, PersonIcon, StackIcon } from "../icons";
+import { type Screen, useScreen } from "../screen";
+import type { Translate } from "../texts";
+import { Nameplate, RowMenu, reorderTexts } from "./lists";
+import { Hideable, Note, Section, Toggle, usePanelView } from "./rows";
+
+const SAVE = "__SAVE__";
+const NONE = "__NONE__";
+
+/** Where a profile's export goes: the default folder, named after it in lower case. */
+export function profileFile(folder: string, name: string): string {
+  const file = `profile-${name}.json`.replace(/\s+/g, "-").toLowerCase();
+  const sep = folder.includes("\\") && !folder.includes("/") ? "\\" : "/";
+  return folder.endsWith(sep) ? `${folder}${file}` : `${folder}${sep}${file}`;
+}
+
+function profileMenu(screen: Screen, t: Translate, profile: Profile, triggersOn: boolean) {
+  const { facade } = screen;
+  const { profiles } = facade;
+  const actions: ShMenuAction[] = [
+    {
+      id: "apply",
+      label: t("settings_profiles_apply"),
+      onSelect: () => void profiles.apply(profile.id),
+    },
+    {
+      id: "update",
+      label: t("settings_profiles_update"),
+      onSelect: () => void profiles.update(profile.id),
+    },
+    {
+      id: "link",
+      label: t(
+        profile.linkShelves ? "profile_unlink_shelves_action" : "profile_link_shelves_action",
+      ),
+      onSelect: () => void profiles.setLinkShelves(profile.id, !profile.linkShelves),
+    },
+  ];
+  if (triggersOn)
+    actions.push({
+      id: "trigger",
+      label: t("settings_profiles_set_trigger"),
+      onSelect: () => openTriggerDialog(screen, profile.id, profile.trigger),
+    });
+  actions.push(
+    {
+      id: "rename",
+      label: t("settings_profiles_rename"),
+      onSelect: () =>
+        openRename(screen, t("settings_profiles_rename"), profile.name, (name) =>
+          profiles.rename(profile.id, name),
+        ),
+    },
+    {
+      id: "duplicate",
+      label: t("settings_profiles_duplicate"),
+      onSelect: () => void profiles.duplicate(profile.id),
+    },
+    {
+      id: "hide",
+      label: t(profile.hidden ? "card_show" : "card_hide"),
+      onSelect: () => void profiles.toggleHidden(profile.id),
+    },
+    {
+      id: "export",
+      label: t("settings_profiles_export"),
+      onSelect: () =>
+        void facade.backups
+          .defaultFolder()
+          .then((folder) =>
+            profiles.exportTo(profileFile(folder || "~/Downloads", profile.name), profile.id),
+          ),
+    },
+    {
+      id: "delete",
+      label: t("settings_profiles_delete"),
+      onSelect: () =>
+        confirmAction(screen, {
+          title: t("settings_profiles_delete_confirm_title"),
+          body: t("settings_profiles_delete_confirm_message"),
+          okText: t("settings_profiles_delete"),
+          cancelText: t("settings_profiles_cancel"),
+          onConfirm: () => void profiles.remove(profile.id),
+        }),
+    },
+  );
+  return actions;
+}
+
+function ActiveProfile({ profiles, active }: { profiles: readonly Profile[]; active?: string }) {
+  const screen = useScreen();
+  const { facade, t } = usePanelView();
+  const visible = profiles.filter((p) => !p.hidden);
+  const options: ShChoiceOption<string>[] = [
+    { value: SAVE, label: `+ ${t("profile_add_action") || "Save current"}` },
+    { value: FACTORY_PROFILE_ID, label: t("profile_factory_name") || FACTORY_PROFILE_NAME },
+    { value: NONE, label: t("profile_none_option") || "None" },
+    ...visible.map((p) => ({
+      value: p.id,
+      label: p.linkShelves ? `${p.name} · ${t("profile_includes_shelves")}` : p.name,
+    })),
+  ];
+  const picked = active ? (visible.find((p) => p.name === active)?.id ?? NONE) : NONE;
+  const pick = (value: string) => {
+    if (value === SAVE) return openSaveProfile(screen);
+    if (value === NONE) return void facade.profiles.detach();
+    if (value === FACTORY_PROFILE_ID)
+      return confirmAction(screen, {
+        title: t("settings_profiles_apply_confirm_title"),
+        body: t("settings_profiles_factory_confirm_message"),
+        okText: t("settings_profiles_apply"),
+        cancelText: t("cancel"),
+        toggleLabel: t("settings_profiles_factory_reset_shelves"),
+        onConfirm: (resetShelves) => void facade.profiles.applyFactory(resetShelves),
+      });
+    void facade.profiles.apply(value);
+  };
+  const label = t("profile_active_label") || "Active profile";
+  return (
+    <ShDropdownRow
+      label={label}
+      menuTitle={label}
+      options={options}
+      value={picked}
+      onChange={pick}
+    />
+  );
+}
+
+export function Profiles() {
+  const screen = useScreen();
+  const { facade, t, doc, isHidden, column } = usePanelView();
+  const profiles = (doc.profiles as Profile[] | undefined) ?? [];
+  const active = typeof doc.activeProfileName === "string" ? doc.activeProfileName : undefined;
+  const triggersOn = doc.profileTriggersEnabled === true;
+  return (
+    <Section
+      id="profiles"
+      icon={<PersonIcon />}
+      title={t("profile_section_title") || "Profiles"}
+      count={profiles.length}
+      initialOpen={false}
+    >
+      <Hideable hideKey="profileDropdown">
+        <ActiveProfile profiles={profiles} active={active} />
+      </Hideable>
+      <Toggle
+        field="profileTriggersEnabled"
+        hideKey="profileTriggers"
+        label={t("settings_profile_triggers_label")}
+      />
+      {column || isHidden("profileTriggers") ? null : (
+        <Note>{t("settings_profile_triggers_qam_hint")}</Note>
+      )}
+      {column ? (
+        <Hideable hideKey="profileList">
+          <div className="ds-list-label">{t("profile_list_label") || "Profiles list"}</div>
+        </Hideable>
+      ) : isHidden("profileList") ? null : profiles.length === 0 ? (
+        <Note>{t("settings_profiles_empty")}</Note>
+      ) : (
+        <ShReorderList<Profile>
+          items={profiles}
+          getId={(p) => p.id}
+          renderLabel={(p) => (
+            <Nameplate
+              name={p.name}
+              hidden={p.hidden === true}
+              before={
+                active === p.name ? (
+                  <span className="ds-nameplate__mark">
+                    <CheckIcon size={14} color="currentColor" />
+                  </span>
+                ) : null
+              }
+              after={
+                p.linkShelves ? (
+                  <span className="ds-nameplate__mark">
+                    <StackIcon size={12} />
+                  </span>
+                ) : null
+              }
+            />
+          )}
+          renderActions={(p) => (
+            <RowMenu title={p.name} actions={profileMenu(screen, t, p, triggersOn)} />
+          )}
+          onReorder={(ids) => void facade.profiles.setOrder(ids)}
+          texts={reorderTexts(t)}
+          pointer
+        />
+      )}
+    </Section>
+  );
+}

@@ -1604,6 +1604,311 @@
           }
         ]
       }
+    },
+    {
+      "id": "store-category-any",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "storeCategory",
+            "params": {
+              "ids": [
+                2,
+                9
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "store-category-none",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "storeCategory",
+            "params": {
+              "ids": []
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "purchased-after-2026",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "purchaseDate",
+            "params": {
+              "op": "after",
+              "ts": 1767225600
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "purchased-before-2026",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "purchaseDate",
+            "params": {
+              "op": "before",
+              "ts": 1767225600
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "purchase-unknown",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "purchaseDate",
+            "params": {
+              "op": "unknown"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "release-unknown",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "releaseDate",
+            "params": {
+              "op": "unknown"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "release-no-ts",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "releaseDate",
+            "params": {
+              "op": "after"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "achievements-2-to-5",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "achievements",
+            "params": {
+              "min": 2,
+              "max": 5
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "retired-inverted-rewritten",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "installedNeverPlayed",
+            "inverted": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "retired-nested",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "merge",
+            "params": {
+              "mode": "or",
+              "items": [
+                {
+                  "type": "installed"
+                },
+                {
+                  "type": "launchCount",
+                  "params": {
+                    "min": 1
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "discount-without-prices",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "discount",
+            "params": {
+              "minDiscount": 30
+            }
+          }
+        ]
+      },
+      "records": {
+        "ds-price-cache-v1": null
+      }
+    },
+    {
+      "id": "price-without-prices",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "priceRange",
+            "params": {
+              "minPrice": 10,
+              "maxPrice": 20
+            }
+          }
+        ]
+      },
+      "records": {
+        "ds-price-cache-v1": null
+      }
+    },
+    {
+      "id": "deck-level-outside-scale",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "deckCompatibility",
+            "params": {
+              "levels": [
+                "excellent"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "collection-id-with-spaces",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "collection",
+            "params": {
+              "collectionId": " uc-couch "
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "playtime-text-bound",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "playtimeRange",
+            "params": {
+              "minHours": "20"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "controller-min-outside",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "controllerSupport",
+            "params": {
+              "min": 3
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "achievements-negative-max",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "achievementPercentRange",
+            "params": {
+              "min": -5
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "release-ts-text",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "releaseDate",
+            "params": {
+              "op": "after",
+              "ts": "soon"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "shortcut-kind-single",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "shortcutType",
+            "params": {
+              "kinds": "tool"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "played-within-negative",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "playedWithinDays",
+            "params": {
+              "days": -3
+            }
+          }
+        ]
+      }
     }
   ]
 }

@@ -36,7 +36,7 @@ export interface TagEntry {
   readonly deviceId: string;
 }
 
-interface TagBounds {
+export interface TagBounds {
   readonly tagLength: number;
   readonly perGame: number;
 }
@@ -58,14 +58,14 @@ export function compareRanked(a: RankedEntry, b: RankedEntry): number {
 }
 
 // The newest stamp first, ties as in rank order.
-function compareNewest(a: TagEntry, b: TagEntry): number {
+export function compareNewest(a: TagEntry, b: TagEntry): number {
   return (
     (b.updatedAt ?? 0) - (a.updatedAt ?? 0) || byText(a.deviceId, b.deviceId) || a.appId - b.appId
   );
 }
 
 // Trimmed, cut, each once without regard to case (the first spelling kept), and at most a few.
-function cleanTags(tags: readonly unknown[], bounds: TagBounds): string[] {
+export function cleanTags(tags: readonly unknown[], bounds: TagBounds): string[] {
   const seen = new Set<string>();
   const clean: string[] = [];
   for (const tag of tags) {

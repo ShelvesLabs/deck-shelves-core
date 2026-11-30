@@ -10,6 +10,13 @@ def _is_scalar(value: Any) -> bool:
     return isinstance(value, (bool, str)) or is_number(value)
 
 
+def _range_of(value: Any) -> dict[str, Any] | None:
+    """The holiday rule's date ranges are the only records a rule keeps in a list."""
+    if isinstance(value, dict) and _is_scalar(value.get("start")) and _is_scalar(value.get("end")):
+        return {"start": value["start"], "end": value["end"]}
+    return None
+
+
 def _read_rule(value: Any) -> dict[str, Any] | None:
     if not isinstance(value, dict) or not isinstance(value.get("kind"), str) or not value["kind"]:
         return None
@@ -21,7 +28,13 @@ def _read_rule(value: Any) -> dict[str, Any] | None:
         if _is_scalar(param):
             rule[cut(key, bounds["kindLength"])] = param
         elif isinstance(param, list):
-            listed = [item for item in param if _is_scalar(item)]
+            ranges = rule["kind"] == "holiday" and key == "ranges"
+            listed = []
+            for item in param:
+                if _is_scalar(item):
+                    listed.append(item)
+                elif ranges and (found := _range_of(item)) is not None:
+                    listed.append(found)
             rule[cut(key, bounds["kindLength"])] = listed[: bounds["maxListItems"]]
     return rule
 

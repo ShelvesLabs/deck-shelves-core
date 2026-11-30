@@ -1,0 +1,295 @@
+// @vitest-environment jsdom
+// The shelf and smart shelf editors and "Add shelf", drawn from the panel over the kit's fakes.
+import { act } from "react";
+import { describe, expect, it } from "vitest";
+import english from "../../texts/en-US.json";
+import { openSmartEditor } from "../../src/presentation/editor/smart-editor";
+import { fakeLibrary } from "../support/library";
+import { games } from "../support/rows";
+import { BASE, drawPanel } from "../support/screens";
+
+type Doc = Record<string, any>;
+
+const t = (key: string, values: Doc = {}) =>
+  ((english as Record<string, string>)[key] ?? key).replace(/\{\{(\w+)\}\}/g, (_, k) =>
+    String(values[k] ?? ""),
+  );
+
+const library = () =>
+  fakeLibrary(
+    games(8, (i) => ({ installed: i < 4 })),
+    {
+      collections: [
+        { id: "c1", name: "Faves", appIds: [101, 102] },
+        { id: "c2", name: "Auto", dynamic: true, appIds: [103] },
+      ],
+      tabs: [
+        { id: "all", name: "All Games", appIds: [101, 102, 103] },
+        { id: "collections", name: "Collections", appIds: [] },
+      ],
+    },
+  );
+const shelf = (id: string, fields: Doc = {}): Doc => ({
+  id,
+  title: id.toUpperCase(),
+  enabled: true,
+  limit: 20,
+  ...fields,
+});
+const installed = {
+  type: "filter",
+  filter: { condition: { match: "all", conditions: [{ filter: "installed" }] } },
+};
+const manualFilter = { type: "filter", filter: { ...installed.filter, sort: "manual" } };
+
+async function withEditor(fields: Doc, more: Doc = {}) {
+  const p = await drawPanel({ ...BASE, ...fields }, { ports: { library: library() }, ...more });
+  const resolve = async () => {
+    await act(async () => {
+      await p.env.advance(500);
+    });
+    await p.flush();
+  };
+  const tabs = () =>
+    Array.from(p.dialog().querySelectorAll('[role="tab"]')).map((el) => el.textContent?.trim());
+  const tab = async (label: string) => {
+    const found = Array.from(p.dialog().querySelectorAll<HTMLElement>('[role="tab"]')).find(
+      (el) => el.textContent?.trim() === label,
+    );
+    if (!found) throw new Error(`no tab ${label} in ${tabs().join(", ")}`);
+    await p.click(found);
+  };
+  const cards = () =>
+    Array.from(p.dialog().querySelectorAll<HTMLElement>(".ds-card[data-appid]")).map((el) =>
+      Number(el.dataset.appid),
+    );
+  const choose = async (row: string, option: string) => {
+    const label = Array.from(p.dialog().querySelectorAll<HTMLElement>(".sh-row__label")).find(
+      (el) => el.textContent === row,
+    );
+    const target = label?.closest<HTMLElement>("[aria-haspopup]");
+    if (!target) throw new Error(`no list ${row}`);
+    await p.click(target);
+    await p.click(p.button(option, p.dialog()));
+  };
+  return { ...p, resolve, tabs, tab, cards, choose };
+}
+
+async function openEdit(p: Awaited<ReturnType<typeof withEditor>>) {
+  await p.click(p.button(t("actions")));
+  await p.click(p.button(t("edit_shelf")));
+  await p.resolve();
+}
+
+describe("the shelf editor", () => {
+  it("opens from the shelf's menu, titled, with the count and the tabs of a tab shelf", async () => {
+    const p = await withEditor({ shelves: [shelf("a", { source: { type: "tab", tab: "all" } })] });
+    await openEdit(p);
+    expect(p.dialog().textContent).toContain(t("editing", { name: "A" }));
+    expect(p.dialog().textContent).toContain(t("preview_count", { count: 3 }));
+    expect(p.tabs()).toEqual([
+      t("edit_tab_source"),
+      t("edit_tab_additional_filters"),
+      t("edit_tab_visual"),
+      t("edit_tab_display"),
+      t("edit_tab_decoration"),
+      t("edit_tab_auto"),
+    ]);
+    await p.close();
+  });
+
+  it("saves with Save, and nothing with Cancel", async () => {
+    const p = await withEditor({ shelves: [shelf("a", { source: installed })] });
+    await openEdit(p);
+    await p.type("Couch");
+    await p.click(p.button(t("cancel"), p.dialog()));
+    expect(p.written).toHaveLength(0);
+    await openEdit(p);
+    await p.type("Couch");
+    await p.click(p.button(t("save"), p.dialog()));
+    expect(p.saved().shelves[0]).toMatchObject({ id: "a", title: "Couch", source: installed });
+    expect(p.toasts.at(-1)).toMatchObject({ body: t("toast_shelf_saved") });
+    await p.close();
+  });
+
+  it("shows the filter tabs of a filter shelf joined with the Store while online is on", async () => {
+    const source = { type: "composite", combine: "union", sources: [installed, { type: "store" }] };
+    const p = await withEditor({ onlineFeaturesEnabled: true, shelves: [shelf("a", { source })] });
+    await openEdit(p);
+    expect(p.tabs().slice(0, 3)).toEqual([
+      t("edit_tab_source"),
+      t("edit_tab_filters"),
+      t("edit_tab_online_filters"),
+    ]);
+    await p.tab(t("edit_tab_online_filters"));
+    expect(p.dialog().textContent).toContain(t("composite_post_filter_title"));
+    await p.close();
+  });
+
+  it("puts the placed games first and marks those the source does not hold", async () => {
+    const p = await withEditor({
+      shelves: [shelf("a", { source: manualFilter, manualOrder: [103, 107] })],
+    });
+    await openEdit(p);
+    expect(p.cards()).toEqual([103, 101, 102, 104, 107]);
+    const added = p.dialog().querySelector('.ds-card[data-appid="107"] .ds-card-selection--added');
+    expect(added).not.toBeNull();
+    await p.close();
+  });
+
+  it("grabs a card with A under a manual sort and moves it with the D-pad", async () => {
+    const p = await withEditor({ shelves: [shelf("a", { source: manualFilter })] });
+    await openEdit(p);
+    const card = p.dialog().querySelector<HTMLElement>('.ds-card[data-appid="101"]') as HTMLElement;
+    await act(async () => {
+      card.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+    await act(async () => {
+      card.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    });
+    expect(p.cards().slice(0, 2)).toEqual([102, 101]);
+    await p.click(p.button(t("save"), p.dialog()));
+    expect(p.saved().shelves[0].manualOrder).toEqual([102, 101, 103, 104]);
+    await p.close();
+  });
+
+  it("offers the source types in order and starts a collection on its first one, titled by it", async () => {
+    const p = await withEditor({ shelves: [shelf("a", { source: installed })] });
+    await openEdit(p);
+    await p.choose(t("source"), t("source_collection"));
+    expect(p.dialog().querySelector("input")?.value).toBe("Faves");
+    await p.click(p.button(t("save"), p.dialog()));
+    expect(p.saved().shelves[0]).toMatchObject({
+      title: "Faves",
+      source: { type: "collection", collectionId: "c1" },
+    });
+    await p.close();
+  });
+
+  it("adds a second source with the way they combine", async () => {
+    const p = await withEditor({ shelves: [shelf("a", { source: { type: "tab", tab: "all" } })] });
+    await openEdit(p);
+    await p.click(p.button(`+ ${t("composite_add_source")}`, p.dialog()));
+    expect(p.dialog().textContent).toContain(`${t("composite_source_label")} 2`);
+    expect(p.dialog().textContent).toContain(t("composite_combine_label"));
+    await p.click(p.button(t("save"), p.dialog()));
+    expect(p.saved().shelves[0].source).toMatchObject({
+      type: "composite",
+      combine: "union",
+      sources: [
+        { type: "tab", tab: "all" },
+        { type: "collection", collectionId: "c1" },
+      ],
+    });
+    await p.close();
+  });
+
+  it("saves a filter source's tree as a saved filter", async () => {
+    const p = await withEditor({ shelves: [shelf("a", { source: installed })] });
+    await openEdit(p);
+    await p.tab(t("edit_tab_filters"));
+    await p.click(p.button(t("saved_filter_save_current"), p.dialog()));
+    await p.type("Mine", 1);
+    await p.click(p.button(t("saved_filter_save"), p.dialog()));
+    expect(p.saved().savedFilters.at(-1)).toMatchObject({
+      name: "Mine",
+      condition: installed.filter.condition,
+    });
+    expect(p.toasts.at(-1)).toMatchObject({ body: t("toast_filter_saved") });
+    await p.close();
+  });
+
+  it("keeps the edition's row in the Display tab, and the hidden games off clears them", async () => {
+    const p = await withEditor(
+      { shelves: [shelf("a", { source: installed, hiddenAppIds: [101] })] },
+      {
+        screens: {
+          places: {
+            shelfDisplay: (_f: unknown, d: { get(k: string): unknown }) => (
+              <span>edition row {String(d.get("hideShelfTitle"))}</span>
+            ),
+          },
+        },
+      },
+    );
+    await openEdit(p);
+    await p.tab(t("edit_tab_display"));
+    expect(p.dialog().textContent).toContain("edition row false");
+    await p.click(p.row(t("edit_hidden_games")));
+    await p.click(p.button(t("save"), p.dialog()));
+    expect(p.saved().shelves[0].hiddenAppIds).toBeUndefined();
+    await p.close();
+  });
+});
+
+describe("the smart shelf editor", () => {
+  it("draws the recipe's parameters, and starts another recipe's over", async () => {
+    const p = await withEditor({});
+    const smart = { id: "quick", title: "Quick", mode: "quick_play", enabled: true };
+    await act(async () => openSmartEditor(p.screen(), smart, { mode: "edit" }));
+    await p.resolve();
+    expect(p.tabs()).toEqual([
+      t("edit_tab_source"),
+      t("edit_tab_smart_short"),
+      t("edit_tab_additional_filters"),
+      t("edit_tab_visual"),
+      t("edit_tab_display"),
+      t("edit_tab_auto"),
+    ]);
+    await p.tab(t("edit_tab_smart_short"));
+    expect(p.dialog().textContent).toContain(t("smart_param_max_playtime"));
+    expect(p.dialog().textContent).toContain(t("smart_param_min_deck_level"));
+    await p.close();
+  });
+});
+
+describe("adding a shelf", () => {
+  it("opens the editor on a template's draft with its tab, and adds it first", async () => {
+    const p = await withEditor({ shelves: [shelf("a", { source: installed })] });
+    await p.click(p.button(t("add_shelf")));
+    expect(p.dialog().textContent).toContain(t("create_shelf_modal_title"));
+    await p.click(p.button(t("template_favorites"), p.dialog()));
+    await p.resolve();
+    expect(p.dialog().textContent).toContain(t("editing", { name: t("template_favorites") }));
+    await p.click(p.button(t("save"), p.dialog()));
+    expect(p.saved().shelves.map((s: Doc) => s.source)).toEqual([
+      { type: "tab", tab: "favorites" },
+      installed,
+    ]);
+    expect(p.toasts.at(-1)).toMatchObject({ body: t("toast_shelf_created") });
+    await p.close();
+  });
+
+  it("adds a smart shelf first from the smart list, on the Smart tab", async () => {
+    const office = { id: "office", title: "Office", mode: "quick_play", enabled: true };
+    const p = await withEditor({ smartShelvesEnabled: true, smartShelves: [office] });
+    await p.click(p.button(t("smart_add_shelf")));
+    await p.click(p.button(t("smart_template_daily_pick"), p.dialog()));
+    await p.resolve();
+    expect(p.tabs()[1]).toBe(t("edit_tab_smart_short"));
+    await p.click(p.button(t("save"), p.dialog()));
+    expect(p.saved().smartShelves.map((s: Doc) => s.mode)).toEqual(["daily_pick", "quick_play"]);
+    expect(p.saved().smartShelves[0]).toMatchObject({
+      title: t("smart_template_daily_pick"),
+      sort: "random",
+      condition: { match: "all", conditions: [{ filter: "hidden", options: { mode: "exclude" } }] },
+    });
+    expect(p.toasts.at(-1)).toMatchObject({ body: t("toast_shelf_created") });
+    await p.close();
+  });
+
+  it("asks where a play-together template's games come from", async () => {
+    const p = await withEditor({ shelves: [shelf("a", { source: installed })] });
+    await p.click(p.button(t("add_shelf")));
+    await p.click(p.button(t("template_local_coop"), p.dialog()));
+    expect(p.dialog().textContent).toContain(t("template_origin_title"));
+    await p.click(p.button(t("template_origin_library"), p.dialog()));
+    await p.resolve();
+    await p.click(p.button(t("save"), p.dialog()));
+    expect(p.saved().shelves[0].source.filter.condition.conditions[0]).toEqual({
+      filter: "multiplayerType",
+      options: { kind: "local_coop" },
+    });
+    await p.close();
+  });
+});

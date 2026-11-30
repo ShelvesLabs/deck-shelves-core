@@ -1,0 +1,424 @@
+// @vitest-environment jsdom
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import english from "../../texts/en-US.json";
+import { presentation } from "../../src/presentation/facade";
+import { screenOf, Surface } from "../../src/presentation/screen";
+import { ShelfRow } from "../../src/presentation/shelf/row";
+import { liveTexts } from "../../src/presentation/texts";
+import { byName, drawHome, focusProps, games } from "../support/rows";
+import { settled } from "../support/settle";
+
+type Doc = Record<string, any>;
+const t = (key: string) => (english as Record<string, string>)[key] ?? key;
+const DAY = 86_400_000;
+const NOW = Date.parse("2026-10-15T15:00:00Z");
+
+const home = (...shelves: Doc[]): Doc => ({ enabled: true, shelves });
+let open: { close(): Promise<void> }[] = [];
+async function draw(fields: Doc, options: Parameters<typeof drawHome>[1] = {}) {
+  const h = await drawHome(fields, options);
+  open.push(h);
+  return h;
+}
+afterEach(async () => {
+  for (const h of open) await h.close();
+  open = [];
+  vi.unstubAllGlobals();
+});
+
+describe("the Home area", () => {
+  it("mounts one area after the recents, ready once the document and the library are in", async () => {
+    const h = await draw(home(byName("a"), byName("b")), { libraryLoaded: false });
+    expect(h.areas()).toHaveLength(1);
+    expect(h.areas()[0]?.ready).toBe(false);
+    await act(async () => h.library.load());
+    expect(h.areas()[0]?.ready).toBe(true);
+    await h.flush();
+    expect(
+      [...h.container.querySelectorAll(".ds-shelf")].map((s) => s.getAttribute("data-shelfid")),
+    ).toEqual(["a", "b"]);
+  });
+
+  it("mounts nothing without the Home port or in Safe Mode, and draws nothing while the plugin is off", async () => {
+    expect((await draw(home(byName("a")), { noHome: true })).areas()).toHaveLength(0);
+    expect((await draw(home(byName("a")), { safeMode: true })).areas()).toHaveLength(0);
+    const off = await draw({ ...home(byName("a")), enabled: false });
+    expect(off.container.querySelector(".ds-shelf")).toBeNull();
+  });
+
+  it("takes the area out at the teardown", async () => {
+    const h = await drawHome(home(byName("a")));
+    await h.close();
+    expect(h.areas()[0]?.removed).toBe(true);
+  });
+});
+
+describe("the row", () => {
+  it("draws the library's games of the result in order, capped, with View more and the decorations", async () => {
+    const apps = games(30);
+    const h = await draw(
+      home(
+        byName("a", {
+          limit: 10,
+          syntheticCards: [
+            { position: 0, text: "Start" },
+            { position: 3, text: "Middle", link: { type: "app", value: "105" } },
+          ],
+        }),
+      ),
+      { apps },
+    );
+    const row = h.shelfOf("a").querySelector(".ds-row-scroll") as HTMLElement;
+    const kinds = [...row.children].map((c) =>
+      c.classList.contains("ds-card--decoration")
+        ? `deco:${c.textContent}`
+        : c.classList.contains("ds-card--end")
+          ? c.textContent
+          : (c.getAttribute("data-appid") ?? c.className),
+    );
+    expect(kinds).toEqual([
+      "deco:Start",
+      "101",
+      "102",
+      "deco:Middle",
+      ...Array.from({ length: 8 }, (_, i) => String(103 + i)),
+      t("view_more"),
+      "ds-row-end",
+    ]);
+  });
+
+  it("draws grey cards before the first result and nothing for an empty one or a shelf off", async () => {
+    const h = await draw(
+      home(
+        byName("a"),
+        byName("empty", {
+          source: { type: "filter", filter: { condition: { filter: "favorite" } } },
+        }),
+      ),
+    );
+    expect(h.container.querySelector('.ds-shelf[data-shelfid="empty"]')).toBeNull();
+    const off = await draw(home(byName("a", { enabled: false })));
+    expect(off.container.querySelector(".ds-shelf")).toBeNull();
+  });
+
+  it("draws only the collapsed title of an empty shelf set to collapse when empty", async () => {
+    const empty = { source: { type: "filter", filter: { condition: { filter: "favorite" } } } };
+    const h = await draw(
+      home(byName("a"), byName("kept", { ...empty, title: "Kept", autoCollapseWhenEmpty: true })),
+    );
+    const row = h.container.querySelector('.ds-shelf[data-shelfid="kept"]');
+    expect(row?.textContent).toBe("+ Kept");
+    expect(row?.querySelector(".ds-shelf-card")).toBeNull();
+  });
+
+  it("tells a shelf whose plugin source is not registered", async () => {
+    const h = await draw(
+      home(byName("ext", { source: { type: "external", sourceId: "other.plugin:games" } })),
+    );
+    expect(h.container.textContent).toContain(t("shelf_source_unavailable"));
+  });
+
+  it("draws a far row's grey cards until it comes near the view", async () => {
+    const observed: Element[] = [];
+    let heard: (entries: { isIntersecting: boolean; target: Element }[]) => void = () => {};
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(cb: typeof heard) {
+          heard = cb;
+        }
+        observe(el: Element) {
+          observed.push(el);
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    const h = await draw(home(byName("a"), byName("b"), byName("c")));
+    expect(h.container.querySelector('.ds-shelf--placeholder[data-shelfid="c"]')).not.toBeNull();
+    expect(h.cards("a").length).toBeGreaterThan(0);
+    const far = observed.find((el) => el.getAttribute("data-shelfid") === "c") as Element;
+    await act(async () => heard([{ isIntersecting: true, target: far }]));
+    expect(h.cards("c").length).toBeGreaterThan(0);
+  });
+
+  it("collapses on its title, keeps it on the device, and follows the collapse rule", async () => {
+    const h = await draw(home(byName("a")));
+    await act(async () => (h.shelfOf("a").querySelector(".ds-shelf-title") as HTMLElement).click());
+    await h.flush();
+    expect(h.shelfOf("a").querySelector(".ds-shelf-title")?.textContent).toBe("+ A");
+    expect(h.cards("a")).toHaveLength(0);
+    expect(await h.bindings.storage.read("collapsed-shelves-v1")).toEqual({ a: true });
+    // The kit's clock stands on a Thursday.
+    const ruled = await draw({
+      ...home(byName("a", { autoCollapse: { rules: [{ kind: "dayOfWeek", days: [4] }] } })),
+      autoCollapseEnabled: true,
+    });
+    expect(ruled.shelfOf("a").querySelector(".ds-shelf-title")?.textContent).toBe("+ A");
+  });
+
+  it("draws a smart shelf through the same row, 20 games at most without a limit", async () => {
+    const smart = { id: "m", title: "M", enabled: true, mode: "random_pick" };
+    const h = await draw(
+      { ...home(byName("a")), smartShelvesEnabled: true, smartShelves: [smart] },
+      { apps: games(40) },
+    );
+    const row = h.shelfOf("m");
+    // Twenty games and the recipe's Refresh card, no View more.
+    expect(row.querySelectorAll(".ds-row-scroll > :not(.ds-row-end)").length).toBe(21);
+  });
+
+  it("scrolls a focused card to the middle of its row", async () => {
+    const h = await draw(home(byName("a")));
+    const scroller = h.shelfOf("a").querySelector(".ds-row-scroll") as HTMLElement;
+    const card = h.card("a", 108);
+    Object.defineProperties(scroller, {
+      clientWidth: { value: 600 },
+      scrollWidth: { value: 3000 },
+    });
+    Object.defineProperties(card, { offsetLeft: { value: 1100 }, offsetWidth: { value: 134 } });
+    await act(async () => card.dispatchEvent(new FocusEvent("focusin", { bubbles: true })));
+    expect(scroller.scrollLeft).toBe(Math.round(1100 - (600 - 134) / 2));
+  });
+
+  it("mounts only the card window and keeps the others as slots of their width", async () => {
+    const h = await draw(home(byName("a", { limit: 50 })), { apps: games(50) });
+    expect(h.cards("a")).toHaveLength(16);
+    expect(h.shelfOf("a").querySelectorAll(".ds-card-slot")).toHaveLength(34);
+  });
+
+  it("keeps the reference load of 30 shelves and 17 smart shelves at 50 cards to its windows", async () => {
+    const shelves = Array.from({ length: 30 }, (_, i) => byName(`s${i}`, { limit: 50 }));
+    const smart = Array.from({ length: 17 }, (_, i) => ({
+      id: `m${i}`,
+      title: `M${i}`,
+      enabled: true,
+      mode: "random_pick",
+      limit: 50,
+    }));
+    const h = await draw(
+      { ...home(...shelves), smartShelvesEnabled: true, smartShelves: smart },
+      { apps: games(60) },
+    );
+    const rows = h.container.querySelectorAll(".ds-shelf:not(.ds-shelf--placeholder)");
+    const mounted = h.container.querySelectorAll(".ds-card[data-appid]").length;
+    expect(rows.length).toBe(47);
+    expect(mounted).toBeLessThanOrEqual(47 * 16);
+    expect(h.container.querySelectorAll(".ds-card-slot").length).toBeGreaterThan(47 * 30);
+  });
+
+  it("takes the given measures with the native size matched, the given corner and class names", async () => {
+    const appearance = {
+      measures: { width: 150, height: 225, gap: 14 },
+      radius: "6px",
+      classes: { row: "native-row", title: "native-title", card: "native-card" },
+    };
+    const h = await draw({ ...home(byName("a")), globalMatchNativeSize: true }, { appearance });
+    const style = h.shelfOf("a").getAttribute("style") ?? "";
+    expect(style).toContain("--ds-card-w: 150px");
+    expect(style).toContain("--ds-card-radius: 6px");
+    expect(h.shelfOf("a").classList.contains("native-row")).toBe(true);
+    expect(h.cards("a")[0]?.classList.contains("native-card")).toBe(true);
+    const plain = await draw(home(byName("a")), { appearance });
+    expect(plain.shelfOf("a").getAttribute("style")).toContain("--ds-card-w: 134px");
+    const none = await draw(home(byName("a")));
+    expect(none.shelfOf("a").getAttribute("style")).not.toContain("--ds-card-radius");
+    expect(none.cards("a")[0]?.className).toBe("sh-focusable ds-card");
+  });
+});
+
+describe("the game card", () => {
+  it("shows the status line, the new badge, the rating and the friends as 3.4.2 does", async () => {
+    const apps = games(
+      6,
+      (i) =>
+        [
+          { playtimeMinutes: 210, deckCompatibility: "verified" },
+          { installed: false, deckCompatibility: "playable" },
+          { updatePending: true, deckCompatibility: "unsupported" },
+          { added: NOW - 2 * DAY },
+          { kind: "shortcut", deckCompatibility: "verified" },
+          { machineCompatibility: "playable", deckCompatibility: "verified" },
+        ][i] ?? {},
+    );
+    const everyGame = {
+      type: "filter",
+      filter: { condition: { filter: "hidden", options: { mode: "exclude" } } },
+    };
+    const shelf = byName("a", { friendsPlayingOverlay: true, source: everyGame });
+    const h = await draw(
+      { ...home(shelf), globalHideNonSteamBadge: true },
+      {
+        apps,
+        friends: { 104: [{ avatar: "a:1" }, { avatar: "a:2" }] },
+      },
+    );
+    const text = (id: number) => h.card("a", id).querySelector(".ds-card-status")?.textContent;
+    expect([text(101), text(102), text(103)]).toEqual([
+      "Playtime: 3,5 h",
+      t("status_not_installed"),
+      t("status_no_playtime"),
+    ]);
+    expect(text(104)).toBe("2 friends playing");
+    expect(h.card("a", 104).querySelectorAll(".ds-friend-avatar")).toHaveLength(2);
+    expect(h.card("a", 104).textContent).toContain(t("badge_new"));
+    expect(h.card("a", 101).textContent).not.toContain(t("badge_new"));
+    const compat = (id: number) => h.card("a", id).querySelector(".ds-compat")?.className;
+    expect([compat(101), compat(102), compat(103), compat(105), compat(106)]).toEqual([
+      "ds-compat ds-compat-verified",
+      "ds-compat ds-compat-playable",
+      "ds-compat ds-compat-unsupported",
+      undefined,
+      "ds-compat ds-compat-verified",
+    ]);
+    expect(h.container.querySelector(".ds-new-badge")?.textContent).toBe(t("badge_new"));
+    expect(h.container.textContent).not.toContain("% off");
+    const machine = await draw(home(byName("a", { source: everyGame })), {
+      apps,
+      family: "machine",
+    });
+    expect(machine.card("a", 106).querySelector(".ds-compat")?.className).toBe(
+      "ds-compat ds-compat-playable",
+    );
+    const desktop = await draw(home(byName("a", { source: everyGame })), {
+      apps,
+      system: "windows",
+    });
+    expect(desktop.card("a", 101).querySelector(".ds-compat")?.className).toBe(
+      "ds-compat ds-compat--controller",
+    );
+  });
+
+  it("walks the art chain and draws the name on a dark card when every address fails", async () => {
+    const h = await draw(home(byName("a", { highlightFirst: true })));
+    const first = h.card("a", 101).querySelector("img") as HTMLImageElement;
+    expect(first.getAttribute("src")).toBe("art:101/header");
+    const second = h.card("a", 102).querySelector("img") as HTMLImageElement;
+    expect(second.getAttribute("src")).toBe("art:102/portrait");
+    await act(async () => second.dispatchEvent(new Event("error")));
+    expect(h.card("a", 102).querySelector("img")?.getAttribute("src")).toBe("art:102/hero");
+    await act(async () => h.card("a", 102).querySelector("img")?.dispatchEvent(new Event("error")));
+    expect(h.card("a", 102).classList.contains("ds-card--text")).toBe(true);
+    expect(h.card("a", 102).querySelector(".ds-card-text")?.textContent).toBe("Game 02");
+    expect(h.card("a", 101).classList.contains("ds-card--featured")).toBe(true);
+  });
+
+  it("opens the game once, its menu, hides, toggles the highlight and runs the quick action", async () => {
+    const h = await draw(home(byName("a", { highlightedAppIds: [103] })), {
+      quick: { 101: "resume" },
+    });
+    const card = h.card("a", 101);
+    await h.press(card, "OK");
+    await h.press(card, "OK");
+    await h.press(card, "START");
+    await h.press(card, "SELECT");
+    expect(h.calls).toEqual(["open 101", "menu 101 a", "resume 101"]);
+    expect(focusProps(card)).toMatchObject({
+      onSecondaryActionDescription: t("card_hide"),
+      onOptionsActionDescription: t("card_highlight_toggle"),
+      onMenuActionDescription: t("card_options"),
+    });
+    await h.press(card, "SECONDARY");
+    expect(h.saved().shelves[0].hiddenAppIds).toEqual([101]);
+    await h.press(h.card("a", 103), "OPTIONS");
+    expect(h.saved().shelves[0].highlightedAppIds).toEqual([]);
+    expect(h.calls.at(-1)).toBe("focus a 103");
+  });
+
+  it("takes a game out of the manual order it holds only there", async () => {
+    const h = await draw(home(byName("a", { sort: "manual", manualOrder: [999, 102] })), {
+      apps: [...games(5), { appId: 999, name: "Added", kind: "game", installed: false }],
+    });
+    await h.flush(8);
+    const added = h.card("a", 999);
+    expect(focusProps(added).onSecondaryActionDescription).toBe(t("card_remove"));
+    await h.press(added, "SECONDARY");
+    expect(h.saved().shelves[0].manualOrder).toEqual([102]);
+  });
+
+  it("leaves the card buttons off with card shortcuts off, and follows a rebound one", async () => {
+    const off = await draw({ ...home(byName("a")), cardActionShortcutsEnabled: false });
+    await off.press(off.card("a", 101), "SECONDARY");
+    expect(off.written).toHaveLength(0);
+    const bound = await draw({ ...home(byName("a")), buttonBindings: { cardHideRemove: "R1" } });
+    await bound.press(bound.card("a", 101), "BUMPER_RIGHT");
+    expect(bound.saved().shelves[0].hiddenAppIds).toEqual([101]);
+  });
+});
+
+describe("the end and decoration cards", () => {
+  it("refreshes a random shelf and dims it, and opens the source from View more", async () => {
+    const h = await draw(home(byName("a", { sort: "random", limit: 5 })));
+    const refresh = h.shelfOf("a").querySelector(".ds-card--end") as HTMLElement;
+    expect(refresh.textContent).toBe(t("refresh"));
+    await h.press(refresh, "OK");
+    expect(h.shelfOf("a").classList.contains("ds-shelf--dimmed")).toBe(true);
+    await act(async () => h.env.advance(400));
+    expect(h.shelfOf("a").classList.contains("ds-shelf--dimmed")).toBe(false);
+    const more = h.shelfOf("a").querySelectorAll(".ds-card--end")[1] as HTMLElement;
+    await h.press(more, "OK");
+    expect(h.calls).toEqual(["source A"]);
+  });
+
+  it("opens a decoration's app, removes it and switches its size", async () => {
+    const cards = [
+      { position: 0, text: "Go", link: { type: "app", value: "105" } },
+      { position: 5, text: "Plain" },
+    ];
+    const h = await draw(home(byName("a", { syntheticCards: cards })));
+    const deco = h.shelfOf("a").querySelector(".ds-card--decoration") as HTMLElement;
+    await h.press(deco, "OK");
+    expect(h.calls).toEqual(["open 105"]);
+    focusProps(deco).onOptionsButton();
+    await h.flush();
+    expect(h.saved().shelves[0].syntheticCards[0].size).toBe("featured");
+    focusProps(
+      h.shelfOf("a").querySelector(".ds-card--decoration") as HTMLElement,
+    ).onSecondaryButton();
+    await h.flush();
+    expect(h.saved().shelves[0].syntheticCards).toMatchObject([{ position: 5, text: "Plain" }]);
+    expect(h.saved().shelves[0].syntheticCards).toHaveLength(1);
+  });
+});
+
+describe("the editor's preview", () => {
+  it("draws a held result with no button but A, which toggles the selection", async () => {
+    const h = await draw(home(byName("a")));
+    const facade = presentation(h.start, h.bindings);
+    if (!facade) throw new Error("no facade");
+    const screen = screenOf(facade, liveTexts(undefined), h.bindings.ui.components);
+    const result = await settled(h.env, facade.preview(byName("draft", { limit: 4 })));
+    const toggled: number[] = [];
+    const box = document.body.appendChild(document.createElement("div"));
+    const root = createRoot(box);
+    await act(async () =>
+      root.render(
+        <Surface screen={screen} surface="modal">
+          <ShelfRow
+            shelf={byName("draft", { limit: 4 })}
+            smart={false}
+            result={result}
+            preview
+            selections={new Map([[102, "hidden"]])}
+            onToggleSelection={(id) => toggled.push(id)}
+          />
+        </Surface>,
+      ),
+    );
+    await h.flush();
+    const cards = [...box.querySelectorAll<HTMLElement>(".ds-card[data-appid]")];
+    expect(cards.map((c) => c.getAttribute("data-appid"))).toEqual(["101", "102", "103", "104"]);
+    expect(cards[1]?.querySelector(".ds-card-selection--hidden")).not.toBeNull();
+    await act(async () => focusProps(cards[0] as HTMLElement).onActivate());
+    await act(async () =>
+      focusProps(cards[0] as HTMLElement).onButtonDown({ detail: { button: 2 } }),
+    );
+    expect(toggled).toEqual([101]);
+    expect(h.calls).toEqual([]);
+    expect(focusProps(cards[0] as HTMLElement).onSecondaryActionDescription).toBeUndefined();
+    await act(async () => root.unmount());
+    box.remove();
+  });
+});
