@@ -8,7 +8,7 @@ import type {
   RuleAlias,
   SortAlias,
 } from "@deck-shelves/api";
-import { type FieldType, type FieldValue, OPERATORS } from "@shelveslabs/resolver";
+import { type FieldType, type FieldValue, OPERATORS } from "@santojon/resolver";
 import { CORE, OFFICIAL_FILTERS, OFFICIAL_RULES, OFFICIAL_SORTS } from "../registry/official";
 import type { Descriptor, Registry } from "../registry/registry";
 

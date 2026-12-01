@@ -4,4 +4,4 @@ export type {
   ConditionGroup,
   FieldCondition,
   FilterCondition,
-} from "@shelveslabs/resolver";
+} from "@santojon/resolver";

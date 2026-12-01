@@ -5,7 +5,7 @@ of the plugin passes it the ports it fills for its place and ships it in its own
 Python backend in `backend/`.
 
 It holds the settings document and its store, the user's state (accounts, profiles and their
-triggers, snapshots, sync, the game lists), the shelves over `@shelveslabs/resolver`, the
+triggers, snapshots, sync, the game lists), the shelves over `@santojon/resolver`, the
 visibility rules and the Home's order, the runtime of the public API, and the panel's notice. It is
 tested against reference data of the 3.x line in `test/fixtures/reference`.
 
@@ -15,7 +15,7 @@ the UI library.
 
 ## Build
 
-`@shelveslabs/resolver`, `@deck-shelves/api` and `@shelveshub/ui` are built from their
+`@santojon/resolver`, `@deck-shelves/api` and `@shelveshub/ui` are built from their
 repositories. Build them first, then:
 
 ```sh

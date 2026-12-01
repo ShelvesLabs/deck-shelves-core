@@ -16,7 +16,7 @@ import type {
   SortAlias,
 } from "@deck-shelves/api";
 import type {
-  AppId,
+  ItemId,
   CompositeChild,
   Condition,
   Definition,
@@ -29,7 +29,7 @@ import type {
   Operators,
   Request,
   Sort,
-} from "@shelveslabs/resolver";
+} from "@santojon/resolver";
 import { describe, expectTypeOf, it } from "vitest";
 import { engineType } from "../../src/broker/catalog";
 
@@ -64,9 +64,9 @@ describe("the contract and the Engine", () => {
     expectTypeOf(engineType).parameter(0).toEqualTypeOf<FieldDescriptor>();
     expectTypeOf(engineType).returns.toEqualTypeOf<FieldType>();
     expectTypeOf<Awaited<ReturnType<OrderProviderDescriptor["order"]>>>().toExtend<
-      readonly AppId[]
+      readonly ItemId[]
     >();
-    expectTypeOf<NonNullable<Request["orders"]>[string]>().toEqualTypeOf<readonly AppId[]>();
+    expectTypeOf<NonNullable<Request["orders"]>[string]>().toEqualTypeOf<readonly ItemId[]>();
   });
 
   it("hold a shelf's sort and a composite entry's own pick in the Engine's shapes", () => {

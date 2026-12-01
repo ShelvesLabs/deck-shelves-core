@@ -6,7 +6,7 @@ import type {
   DataProviderDescriptor,
   FieldDescriptor,
 } from "@deck-shelves/api";
-import { type CellState, type FieldType, type FieldValue, OPERATORS } from "@shelveslabs/resolver";
+import { type CellState, type FieldType, type FieldValue, OPERATORS } from "@santojon/resolver";
 import type { AccountPort, EnvironmentPort } from "../ports";
 import type { Registry } from "../registry/registry";
 import { engineType, fitValue } from "./catalog";

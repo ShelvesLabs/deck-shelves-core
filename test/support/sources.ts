@@ -1,8 +1,8 @@
 // A stored source, as the core's migration reads it, turned into the Engine's source with the
 // answers the reference world's providers give: collections, the tab store, the game lists and
 // another plugin's sources.
-import type { CompositeChild, Request, Sort, Source } from "@shelveslabs/resolver";
-import { shelfOrder } from "../../src/shelves/resolve";
+import type { CompositeChild, Request, Sort, Source } from "@santojon/resolver";
+import { shelfOrder, UNNAMED_PREFIX } from "../../src/shelves/resolve";
 import { deviceRecords, library } from "./snapshot";
 
 type Doc = Record<string, any>;
@@ -36,7 +36,7 @@ export function engineSource(stored: Doc): Source | undefined {
         kind: "provided",
         id,
         family: "collection",
-        apps: found?.appIds ?? [],
+        items: found?.appIds ?? [],
         childFilter: stored.childFilter,
       };
     }
@@ -47,7 +47,7 @@ export function engineSource(stored: Doc): Source | undefined {
         kind: "provided",
         id: stored.tab,
         family: "tab",
-        apps: tab?.appIds ?? [],
+        items: tab?.appIds ?? [],
         childFilter: stored.childFilter,
       };
     }
@@ -62,14 +62,14 @@ export function engineSource(stored: Doc): Source | undefined {
         kind: "provided",
         id: stored.sourceId,
         family: "list",
-        apps: lists()[stored.sourceId],
+        items: lists()[stored.sourceId],
       };
     case "external":
       return {
         kind: "provided",
         id: stored.sourceId,
         family: "external",
-        apps: lib.external.sources[stored.sourceId],
+        items: lib.external.sources[stored.sourceId],
       };
     case "wishlist":
     case "store":
@@ -77,7 +77,7 @@ export function engineSource(stored: Doc): Source | undefined {
         kind: "provided",
         id: stored.type,
         family: "online",
-        apps: [],
+        items: [],
         childFilter: stored.childFilter,
       };
     case "composite": {
@@ -109,7 +109,7 @@ export function engineSource(stored: Doc): Source | undefined {
 
 export function engineRequest(
   shelf: Doc,
-  base: Omit<Request, "source" | "limit" | "shelfId">,
+  base: Omit<Request, "source" | "limit" | "viewId">,
 ): Request | undefined {
   const order = shelfOrder(shelf);
   const source = engineSource(order.source);
@@ -118,11 +118,12 @@ export function engineRequest(
     ...base,
     source,
     limit: shelf.limit,
-    shelfId: shelf.id,
+    viewId: shelf.id,
     sort: order.sort,
     manualBase: order.manualBase,
     manualOrder: shelf.manualOrder,
     hidden: shelf.hiddenAppIds,
     dedupeByName: shelf.dedupeByExactName,
+    unnamedPrefix: UNNAMED_PREFIX,
   };
 }

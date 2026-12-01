@@ -11,7 +11,7 @@ export type {
   MountFailures,
   Screens,
 } from "../start";
-export type { Result, ResultState } from "@shelveslabs/resolver";
+export type { Result, ResultState } from "@santojon/resolver";
 export { TAB_ICON_MARKUP } from "./icons";
 export type { DraftFields, PanelPlaces, PlaceRows } from "./panel/rows";
 export { type ScreensOptions, screens } from "./screens";

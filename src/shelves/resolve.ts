@@ -6,7 +6,7 @@ import type {
   SmartShelfSourceDescriptor,
 } from "@deck-shelves/api";
 import {
-  type AppId,
+  type ItemId,
   type CompositeChild,
   type Condition,
   type Definitions,
@@ -19,7 +19,7 @@ import {
   type Sort,
   type Source,
   sortIds,
-} from "@shelveslabs/resolver";
+} from "@santojon/resolver";
 import type { EnvironmentPort, LibraryPort } from "../ports";
 import { NAME_SORT, ORDERS } from "../providers/definitions";
 import { clockOf } from "../providers/official";
@@ -66,8 +66,10 @@ const MINUTE = 60_000;
 // Friends' activity changes from one minute to the next.
 const NEVER_KEPT = new Set(["friends_playing"]);
 const EVERY_SOURCE_ORDER = new Set<string>(ORDERS);
+/** Same-name removal compares a game with no known name as `App <id>`, as the 3.x line did. */
+export const UNNAMED_PREFIX = "App ";
 
-type Answer = { apps?: readonly AppId[]; state?: "error" };
+type Answer = { items?: readonly ItemId[]; state?: "error" };
 
 const sortOf = (keys: unknown, reverse: unknown): Sort | undefined =>
   keys === undefined || keys === null
@@ -136,9 +138,9 @@ const slug = (tab: string) =>
     .replace(/^_+|_+$/g, "");
 
 // One new app from each answer in turn.
-function interleave(groups: readonly (readonly AppId[])[]): AppId[] {
-  const seen = new Set<AppId>();
-  const out: AppId[] = [];
+function interleave(groups: readonly (readonly ItemId[])[]): ItemId[] {
+  const seen = new Set<ItemId>();
+  const out: ItemId[] = [];
   const longest = Math.max(0, ...groups.map((g) => g.length));
   for (let i = 0; i < longest; i++) {
     for (const group of groups) {
@@ -157,7 +159,7 @@ async function answerOf(call: () => unknown): Promise<Answer> {
   try {
     const ids = await call();
     if (!Array.isArray(ids)) return { state: "error" };
-    return { apps: ids.filter((id): id is AppId => finite(id)) };
+    return { items: ids.filter((id): id is ItemId => finite(id)) };
   } catch {
     return { state: "error" };
   }
@@ -232,7 +234,7 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
           if (keeps) {
             await kept.ready;
             const reused = kept.reuse(key, interval * MINUTE);
-            if (reused) return { apps: [...reused] } as Answer;
+            if (reused) return { items: [...reused] } as Answer;
           }
           const resolveWith = found.d.resolve as (
             limit: number,
@@ -244,21 +246,21 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
           );
           // An answer asked for another account, or for a request given up, is not kept.
           const current = !pass.signal?.aborted && (options.account?.() ?? "") === account;
-          if (keeps && answer.apps && current) kept.keep(key, answer.apps);
+          if (keeps && answer.items && current) kept.keep(key, answer.items);
           return answer;
         }),
       ).then((answers) => {
         if (answers.some((a) => a.state)) {
-          const kept = answers.filter((a) => a.apps).map((a) => a.apps as AppId[]);
-          pass.answers.set(smart, kept.length ? { apps: interleave(kept) } : { state: "error" });
+          const kept = answers.filter((a) => a.items).map((a) => a.items as ItemId[]);
+          pass.answers.set(smart, kept.length ? { items: interleave(kept) } : { state: "error" });
           return;
         }
-        const groups = answers.map((a) => a.apps as AppId[]);
+        const groups = answers.map((a) => a.items as ItemId[]);
         const apps =
           smart.compositeCombine === "intersection"
             ? (groups[0] ?? []).filter((id) => groups.every((g) => g.includes(id)))
             : interleave(groups);
-        pass.answers.set(smart, { apps });
+        pass.answers.set(smart, { items: apps });
       }),
     );
   }
@@ -293,7 +295,7 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
           kind: "provided",
           id,
           family: "collection",
-          apps: found?.appIds ?? [],
+          items: found?.appIds ?? [],
           childFilter: read(stored.childFilter),
         };
       }
@@ -327,7 +329,7 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
           kind: "provided",
           id: stored.type,
           family: "online",
-          apps: [],
+          items: [],
           childFilter: read(stored.childFilter),
         };
       case "composite": {
@@ -361,35 +363,35 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
       tabs.find((t) => t.id === tab) ??
       tabs.find((t) => t.name === tab) ??
       tabs.find((t) => t.path === tab);
-    if (own) return { kind: "provided", id: tab, family: "tab", apps: own.appIds, childFilter };
+    if (own) return { kind: "provided", id: tab, family: "tab", items: own.appIds, childFilter };
     const key = slug(tab);
     if (!(key in BUILT_IN_TABS))
-      return { kind: "provided", id: tab, family: "tab", apps: [], childFilter };
+      return { kind: "provided", id: tab, family: "tab", items: [], childFilter };
     const condition = BUILT_IN_TABS[key] ?? undefined;
     const clock = clockOf(environment);
-    const ctx = { snapshot, definitions, seed: 0, shelfId: "", clock };
+    const ctx = { snapshot, definitions, seed: 0, viewId: "", clock };
     // A built-in tab lists its apps by name; the Engine keeps one of its same-name shortcuts after
     // the shelf's sort.
-    const apps = sortIds(passing(condition, snapshot.apps, snapshot, clock), NAME_SORT, ctx);
+    const apps = sortIds(passing(condition, snapshot.items, snapshot, clock), NAME_SORT, ctx);
     return {
       kind: "provided",
       id: tab,
       family: "tab",
-      apps,
+      items: apps,
       childFilter,
-      keepsSteamHidden: key === "hidden",
+      keepsHidden: key === "hidden",
     };
   }
 
   // The orders of the sort keys that name an order provider, asked before the Engine sorts.
   async function ordersFor(
     keys: string[],
-    apps: AppId[],
+    apps: ItemId[],
     snapshot: Snapshot,
     definitions: Definitions,
     signal?: AbortSignal,
   ) {
-    const orders: Record<string, AppId[]> = {};
+    const orders: Record<string, ItemId[]> = {};
     await Promise.all(
       [...new Set(keys)]
         .filter(
@@ -460,7 +462,7 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
     ask(source, pass);
     await Promise.all(pass.asking);
     const libraryApps = library.apps().map((a) => a.appId);
-    const provided = [...pass.answers.values()].flatMap((a) => a.apps ?? []);
+    const provided = [...pass.answers.values()].flatMap((a) => a.items ?? []);
     const candidates = [...new Set([...libraryApps, ...provided])];
     const { snapshot } = await options.gather(candidates, o.signal);
     const definitions = definitionsOf(registry);
@@ -480,7 +482,8 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
       manualBase: order.manualBase,
       hidden: shelf.hiddenAppIds,
       dedupeByName: shelf.dedupeByExactName === true || o.globalDedupe === true,
-      shelfId: pass.shelfId,
+      unnamedPrefix: UNNAMED_PREFIX,
+      viewId: pass.shelfId,
       seed: options.seed(),
       clock: clockOf(environment),
       orders,

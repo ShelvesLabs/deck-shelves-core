@@ -1,6 +1,6 @@
 // One broker snapshot for a set of apps, as the Engine reads it: every game field of each app, and
 // each device field repeated on every app, so a condition on the device reads like any other.
-import type { AppId, Cell, FieldType, Snapshot } from "@shelveslabs/resolver";
+import type { Cell, FieldType, ItemId, Roles, Snapshot } from "@santojon/resolver";
 import type { Broker, CellRead } from "../broker/broker";
 
 export interface Gathered {
@@ -9,9 +9,18 @@ export interface Gathered {
   readonly device: ReadonlyMap<string, CellRead>;
 }
 
-export type Gather = (apps: readonly AppId[], signal?: AbortSignal) => Promise<Gathered>;
+export type Gather = (apps: readonly ItemId[], signal?: AbortSignal) => Promise<Gathered>;
 
-export function gatherer(broker: Broker, library: () => readonly AppId[]): Gather {
+/** The official fields behind the Engine's own rules: same-name shortcuts of one launcher stay
+ *  once, and hidden games stay out of collections and tabs. */
+export const ROLES: Roles = {
+  name: "game.name",
+  hidden: "game.hidden",
+  added: "game.nonSteam",
+  group: "game.launcher",
+};
+
+export function gatherer(broker: Broker, library: () => readonly ItemId[]): Gather {
   return async (apps, signal) => {
     const catalog = broker.fields();
     const byScope = { game: [] as string[], device: [] as string[] };
@@ -25,7 +34,7 @@ export function gatherer(broker: Broker, library: () => readonly AppId[]): Gathe
       broker.snapshot({ scope: "game", entities, fields: byScope.game }, signal),
       broker.snapshot({ scope: "device", entities: ["local"], fields: byScope.device }, signal),
     ]);
-    const cells = new Map<string, Map<AppId, Cell>>();
+    const cells = new Map<string, Map<ItemId, Cell>>();
     for (const [field, row] of games.cells) {
       cells.set(field, new Map([...row].map(([entity, cell]) => [Number(entity), cell] as const)));
     }
@@ -38,9 +47,10 @@ export function gatherer(broker: Broker, library: () => readonly AppId[]): Gathe
     const libraryApps = library();
     return {
       snapshot: {
-        apps: libraryApps,
+        items: libraryApps,
         fields: types,
         cells,
+        roles: ROLES,
         loading: games.completeness === "loading" || device.completeness === "loading",
       },
       device: own,

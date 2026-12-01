@@ -1,7 +1,7 @@
 // What the screens use of one activation: the commands, the readings they can subscribe to and the
 // ports the edition filled, so no screen reaches into the store, the registry or the broker. One
 // facade per activation; it goes with the teardown.
-import type { Result } from "@shelveslabs/resolver";
+import type { Result } from "@santojon/resolver";
 import type { Activation } from "../activation";
 import type { Accounts } from "../accounts/accounts";
 import type { Backups } from "../backups/backups";

@@ -76,7 +76,7 @@
   },
   "homepage": "https://github.com/shelveslabs/deck-shelves-core#readme",
   "dependencies": {
-    "@shelveslabs/resolver": "link:../resolver"
+    "@santojon/resolver": "link:../resolver"
   },
   "peerDependencies": {
     "@deck-shelves/api": "*",

@@ -1,13 +1,13 @@
 // The official smart recipes: each picks a pool of games from the library's official fields and
 // orders it, with numeric parameters the user tunes. They read one snapshot and fetch nothing.
-import { type AppId, type Clock, type Snapshot, sortIds } from "@shelveslabs/resolver";
+import { type ItemId, type Clock, type Snapshot, sortIds } from "@santojon/resolver";
 
 export type Params = Readonly<Record<string, number>>;
 
 export interface RecipeContext {
   readonly snapshot: Snapshot;
   /** The library's apps, in library order. */
-  readonly apps: readonly AppId[];
+  readonly apps: readonly ItemId[];
   readonly clock: Clock;
   readonly seed: number;
   readonly shelfId: string;
@@ -17,7 +17,7 @@ export interface RecipeContext {
   readonly online: boolean;
   readonly battery?: { readonly level?: number; readonly charging?: boolean };
   /** Per shelf, the games a cooling-down recipe showed and when; kept for the activation. */
-  readonly shown: Map<string, Map<AppId, number>>;
+  readonly shown: Map<string, Map<ItemId, number>>;
 }
 
 export interface Recipe {
@@ -25,7 +25,7 @@ export interface Recipe {
   /** The hours its smart shelves show at when they set none. */
   readonly windows?: readonly { readonly start: number; readonly end: number }[];
   /** The pool in the recipe's order; `params` as the shelf stores them. */
-  pick(ctx: RecipeContext, params: Params): AppId[];
+  pick(ctx: RecipeContext, params: Params): ItemId[];
 }
 
 type Param = (key: string) => number;
@@ -48,58 +48,59 @@ const COOP = "9";
 const ONLINE_COOP = "38";
 const LAN_COOP = "48";
 
-type Compare = (a: AppId, b: AppId) => number;
+type Compare = (a: ItemId, b: ItemId) => number;
 
 // The fields as the recipes read them: a value the snapshot lacks counts as none, 0 or false.
 function reader(ctx: RecipeContext) {
-  const value = (app: AppId, field: string) => {
+  const value = (app: ItemId, field: string) => {
     const cell = ctx.snapshot.cells.get(field)?.get(app);
     return cell && (cell.state === "known" || cell.state === "stale") ? cell.value : undefined;
   };
-  const num = (app: AppId, field: string) => {
+  const num = (app: ItemId, field: string) => {
     const v = value(app, field);
     return typeof v === "number" ? v : 0;
   };
-  const text = (app: AppId, field: string) => {
+  const text = (app: ItemId, field: string) => {
     const v = value(app, field);
     return typeof v === "string" ? v : undefined;
   };
-  const seconds = (app: AppId, field: string) => Math.floor(num(app, field) / 1000);
+  const seconds = (app: ItemId, field: string) => Math.floor(num(app, field) / 1000);
   const r = {
-    playtime: (app: AppId) => num(app, "game.playtime"),
-    lastPlayed: (app: AppId) => seconds(app, "game.lastPlayed"),
-    acquired: (app: AppId) => seconds(app, "game.added"),
-    purchased: (app: AppId) => seconds(app, "game.purchaseDate"),
-    deck: (app: AppId) => Math.max(0, RATINGS.indexOf(text(app, "game.deviceCompatibility") ?? "")),
-    installed: (app: AppId) => value(app, "game.installed") === true,
-    nonSteam: (app: AppId) => value(app, "game.nonSteam") === true,
-    kind: (app: AppId) => text(app, "game.kind"),
-    sizeMiB: (app: AppId) => num(app, "game.sizeOnDisk"),
-    review: (app: AppId) => num(app, "game.reviewPercent"),
-    metacritic: (app: AppId) => num(app, "game.metacritic"),
-    achievements: (app: AppId) => {
+    playtime: (app: ItemId) => num(app, "game.playtime"),
+    lastPlayed: (app: ItemId) => seconds(app, "game.lastPlayed"),
+    acquired: (app: ItemId) => seconds(app, "game.added"),
+    purchased: (app: ItemId) => seconds(app, "game.purchaseDate"),
+    deck: (app: ItemId) =>
+      Math.max(0, RATINGS.indexOf(text(app, "game.deviceCompatibility") ?? "")),
+    installed: (app: ItemId) => value(app, "game.installed") === true,
+    nonSteam: (app: ItemId) => value(app, "game.nonSteam") === true,
+    kind: (app: ItemId) => text(app, "game.kind"),
+    sizeMiB: (app: ItemId) => num(app, "game.sizeOnDisk"),
+    review: (app: ItemId) => num(app, "game.reviewPercent"),
+    metacritic: (app: ItemId) => num(app, "game.metacritic"),
+    achievements: (app: ItemId) => {
       const v = value(app, "game.achievementPercent");
       return typeof v === "number" ? v : -1;
     },
-    name: (app: AppId) => text(app, "game.sortName") ?? text(app, "game.name") ?? "",
-    friendsNow: (app: AppId) => num(app, "game.friendsPlayingNow") > 0,
-    friendsRecently: (app: AppId) => value(app, "game.friendsPlayedRecently") === true,
-    friendsKnown: (app: AppId) => value(app, "game.friendsPlayingNow") !== undefined,
-    categories: (app: AppId) => {
+    name: (app: ItemId) => text(app, "game.sortName") ?? text(app, "game.name") ?? "",
+    friendsNow: (app: ItemId) => num(app, "game.friendsPlayingNow") > 0,
+    friendsRecently: (app: ItemId) => value(app, "game.friendsPlayedRecently") === true,
+    friendsKnown: (app: ItemId) => value(app, "game.friendsPlayingNow") !== undefined,
+    categories: (app: ItemId) => {
       const v = value(app, "game.storeCategoryIds");
       return Array.isArray(v) ? v : [];
     },
   };
   // A game the client lists as one, or a kind it does not say.
-  const typed = (app: AppId) => {
+  const typed = (app: ItemId) => {
     const kind = r.kind(app);
     return kind === undefined || kind === "game";
   };
   return {
     ...r,
     typed,
-    steamGame: (app: AppId) => !r.nonSteam(app) && typed(app),
-    candidate: (app: AppId) => r.nonSteam(app) || typed(app),
+    steamGame: (app: ItemId) => !r.nonSteam(app) && typed(app),
+    candidate: (app: ItemId) => r.nonSteam(app) || typed(app),
   };
 }
 
@@ -107,11 +108,11 @@ type Reader = ReturnType<typeof reader>;
 
 const nowS = (ctx: RecipeContext) => Math.floor(ctx.clock.now / 1000);
 const desc =
-  (get: (app: AppId) => number): Compare =>
+  (get: (app: ItemId) => number): Compare =>
   (a, b) =>
     get(b) - get(a);
 const asc =
-  (get: (app: AppId) => number): Compare =>
+  (get: (app: ItemId) => number): Compare =>
   (a, b) =>
     get(a) - get(b);
 const byName =
@@ -136,7 +137,7 @@ const localHour = (clock: Clock) =>
 
 function recipe(
   defaults: Params,
-  pool: (r: Reader, p: Param, ctx: RecipeContext) => (app: AppId) => boolean,
+  pool: (r: Reader, p: Param, ctx: RecipeContext) => (app: ItemId) => boolean,
   order?: (r: Reader, p: Param, ctx: RecipeContext) => Compare,
 ): Recipe {
   return {
@@ -151,9 +152,9 @@ function recipe(
   };
 }
 
-const deckAtLeast = (r: Reader, p: Param) => (app: AppId) => r.deck(app) >= p("minDeckLevel");
+const deckAtLeast = (r: Reader, p: Param) => (app: ItemId) => r.deck(app) >= p("minDeckLevel");
 const deckThenRecent = (r: Reader) => chain(desc(r.deck), desc(r.lastPlayed));
-const unplayed = (r: Reader) => (app: AppId) => r.playtime(app) === 0 && r.lastPlayed(app) === 0;
+const unplayed = (r: Reader) => (app: ItemId) => r.playtime(app) === 0 && r.lastPlayed(app) === 0;
 
 const QUICK_PLAY = recipe(
   { maxPlaytimeMinutes: 120, minDeckLevel: 2 },
@@ -180,7 +181,7 @@ const REDISCOVER = recipe(
   (r) => desc(r.playtime),
 );
 
-const SMALL_INSTALL = (r: Reader, p: Param) => (a: AppId) =>
+const SMALL_INSTALL = (r: Reader, p: Param) => (a: ItemId) =>
   r.steamGame(a) &&
   r.installed(a) &&
   r.sizeMiB(a) > 0 &&
@@ -197,7 +198,7 @@ function byCategories(ids: readonly string[]): Recipe {
 }
 
 // A window of the pool that moves every few days, at an offset of its own per shelf.
-function rotate(apps: AppId[], key: string, days: number, ctx: RecipeContext): AppId[] {
+function rotate(apps: ItemId[], key: string, days: number, ctx: RecipeContext): ItemId[] {
   if (apps.length === 0) return [];
   const turn = Math.floor(localDay(ctx.clock) / Math.max(1, days));
   let h = 0;
@@ -207,9 +208,9 @@ function rotate(apps: AppId[], key: string, days: number, ctx: RecipeContext): A
 }
 
 // Leaves out the games this shelf showed within the cooldown, and remembers the ones it shows now.
-function coolDown(apps: AppId[], key: string, days: number, ctx: RecipeContext, limit: number) {
+function coolDown(apps: ItemId[], key: string, days: number, ctx: RecipeContext, limit: number) {
   if (days <= 0) return apps;
-  const shown = ctx.shown.get(key) ?? new Map<AppId, number>();
+  const shown = ctx.shown.get(key) ?? new Map<ItemId, number>();
   ctx.shown.set(key, shown);
   const now = nowS(ctx);
   for (const [id, at] of shown) if (at < now - days * DAY_S) shown.delete(id);
@@ -307,7 +308,7 @@ export const RECIPES: Readonly<Record<string, Recipe>> = {
       return sortIds(
         pool,
         { keys: "random" },
-        { snapshot: ctx.snapshot, seed: ctx.seed, shelfId: ctx.shelfId },
+        { snapshot: ctx.snapshot, seed: ctx.seed, viewId: ctx.shelfId },
       );
     },
   },
@@ -360,7 +361,7 @@ export const RECIPES: Readonly<Record<string, Recipe>> = {
           r.lastPlayed(a) < before &&
           deckAtLeast(r, p)(a),
       );
-      const score = (a: AppId) =>
+      const score = (a: ItemId) =>
         Math.min(r.playtime(a), 6000) +
         200 * (1 - halfLife(r.lastPlayed(a), 60, now)) +
         100 * r.deck(a);
@@ -436,7 +437,7 @@ export const RECIPES: Readonly<Record<string, Recipe>> = {
       const r = reader(ctx);
       const p = paramsOf(FRIENDS, params);
       const recent = p("includeRecentlyPlayed") === 1;
-      const among = (a: AppId) => r.friendsNow(a) || (recent && r.friendsRecently(a));
+      const among = (a: ItemId) => r.friendsNow(a) || (recent && r.friendsRecently(a));
       return ctx.apps
         .filter((a) => r.friendsKnown(a) && r.steamGame(a) && among(a) && deckAtLeast(r, p)(a))
         .sort(

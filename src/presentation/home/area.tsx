@@ -1,6 +1,6 @@
 // The plugin's area on the Home: the rows of the Home's order as the user meets them. Under plain
 // hiding the first row that draws sits on top, held open, with the smart rows under it.
-import type { Result } from "@shelveslabs/resolver";
+import type { Result } from "@santojon/resolver";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { HomeRow } from "../../visibility/home";
 import { useReading, useScreen, useTexts } from "../screen";

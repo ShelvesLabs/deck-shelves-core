@@ -1,6 +1,6 @@
 // Live shelves: each shelf someone shows is resolved again when its request or the data it reads
 // changes, the triggers of one turn joined, and its listeners hear only a result that moved.
-import type { Result } from "@shelveslabs/resolver";
+import type { Result } from "@santojon/resolver";
 import type { Broker } from "../broker/broker";
 import type { AccountPort, AppEventsPort, EnvironmentPort, LibraryPort } from "../ports";
 import type { DocumentSource } from "../public-api/reads";

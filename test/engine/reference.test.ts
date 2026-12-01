@@ -11,7 +11,7 @@ import {
   resolve,
   sortIds,
   type Snapshot,
-} from "@shelveslabs/resolver";
+} from "@santojon/resolver";
 import { NAME_SORT } from "../../src/providers/definitions";
 import { migrate } from "../../src/settings/model";
 import { fixture } from "../support/reference";
@@ -52,7 +52,7 @@ function asCondition(group: unknown): Condition | undefined {
 const request = (source: Request["source"], extra: Partial<Request> = {}): Request => ({
   source,
   limit: 1000,
-  shelfId: "case",
+  viewId: "case",
   seed: 1,
   clock: REFERENCE_CLOCK,
   definitions: OFFICIAL,
@@ -85,7 +85,7 @@ describe("the 3.4.2 reference on the Engine", () => {
         continue;
       }
       const read = condition && expandCondition(condition, OFFICIAL, REFERENCE_CLOCK);
-      const ours = passing(read, world.apps, world, REFERENCE_CLOCK);
+      const ours = passing(read, world.items, world, REFERENCE_CLOCK);
       const expected = [...theirs.matched].sort((a, b) => a - b);
       if (JSON.stringify([...ours].sort((a, b) => a - b)) !== JSON.stringify(expected)) {
         wrong.push(`${id}: ${JSON.stringify(ours)} vs ${JSON.stringify(theirs.matched)}`);
@@ -107,12 +107,12 @@ describe("the 3.4.2 reference on the Engine", () => {
       const world = c.records ? referenceSnapshot([], c.records) : snapshot;
       const condition = asCondition(c.group);
       const read = condition && expandCondition(condition, OFFICIAL, REFERENCE_CLOCK);
-      return { world, ids: passing(read, world.apps, world, REFERENCE_CLOCK) };
+      return { world, ids: passing(read, world.items, world, REFERENCE_CLOCK) };
     };
     expect(run("discount-without-prices").ids).toEqual([]);
     expect(run("price-without-prices").ids).toEqual([]);
     const fortnight = REFERENCE_CLOCK.now - 14 * 86_400_000;
-    const added = snapshot.apps.filter((id) => {
+    const added = snapshot.items.filter((id) => {
       const cell = snapshot.cells.get("game.added")?.get(id);
       return cell?.state === "known" && Number(cell.value) > fortnight;
     });
@@ -122,7 +122,7 @@ describe("the 3.4.2 reference on the Engine", () => {
 
   it("compares the store's tags without case only", () => {
     const tags: Snapshot = {
-      apps: [1, 2],
+      items: [1, 2],
       fields: { "game.storeTags": { kind: "set" } },
       cells: new Map([
         [
@@ -141,7 +141,7 @@ describe("the 3.4.2 reference on the Engine", () => {
           OFFICIAL,
           REFERENCE_CLOCK,
         ),
-        tags.apps,
+        tags.items,
         tags,
         REFERENCE_CLOCK,
       );
@@ -163,9 +163,9 @@ describe("the 3.4.2 reference on the Engine", () => {
       const absent = absentIn(request({ kind: "filter", condition }), snapshot);
       if (absent.length) return "orphan";
       const read = condition && expandCondition(condition, OFFICIAL, REFERENCE_CLOCK);
-      return passing(read, snapshot.apps, snapshot, REFERENCE_CLOCK);
+      return passing(read, snapshot.items, snapshot, REFERENCE_CLOCK);
     };
-    const longer = snapshot.apps.filter((id) => {
+    const longer = snapshot.items.filter((id) => {
       const cell = snapshot.cells.get("game.playtime")?.get(id);
       return cell?.state === "known" && Number(cell.value) >= 20 * 60;
     });
@@ -191,14 +191,14 @@ describe("the 3.4.2 reference on the Engine", () => {
       const sort = theirs.read
         ? { keys: theirs.read.sort, reverse: theirs.read.reverse }
         : { keys: c.sort, reverse: c.reverse };
-      const ids = c.ids ?? snapshot.apps;
+      const ids = c.ids ?? snapshot.items;
       const ours = sortIds(ids, sort, {
         snapshot: offline,
         definitions: OFFICIAL,
         nameSort: NAME_SORT,
         clock: REFERENCE_CLOCK,
         seed: 1,
-        shelfId: c.shelfId ?? "case",
+        viewId: c.shelfId ?? "case",
       });
       const random = JSON.stringify(c.sort).includes("random");
       const [a, b] = random ? [[...ours].sort(), [...theirs.order].sort()] : [ours, theirs.order];
