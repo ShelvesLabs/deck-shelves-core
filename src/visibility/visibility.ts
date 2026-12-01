@@ -2,7 +2,7 @@
 // registry's aliases, and one notice whenever either changes, for the triggers and the Home to
 // judge again.
 import type { SmartShelfSourceDescriptor } from "@deck-shelves/api";
-import type { Cell, FieldType, Snapshot } from "@shelveslabs/resolver";
+import type { Cell, FieldType, Snapshot } from "@santojon/resolver";
 import type { Broker } from "../broker/broker";
 import type { EnvironmentPort } from "../ports";
 import { clockOf } from "../providers/official";
@@ -36,7 +36,7 @@ export interface Visibility {
 
 export function visibility(o: VisibilityOptions): Visibility {
   const listeners = new Set<() => void>();
-  const empty: Snapshot = { apps: [DEVICE], fields: {}, cells: new Map() };
+  const empty: Snapshot = { items: [DEVICE], fields: {}, cells: new Map() };
   let current: Judge = judge({}, empty);
   let followed = "";
   let stopFollowing: (() => void) | undefined;
@@ -85,7 +85,7 @@ export function visibility(o: VisibilityOptions): Visibility {
       const type = catalog.get(id)?.type;
       if (type) fields[id] = type;
     }
-    current = judge(definitionsOf(o.registry).rules, { apps: [DEVICE], fields, cells });
+    current = judge(definitionsOf(o.registry).rules, { items: [DEVICE], fields, cells });
     follow(ids);
     for (const listener of [...listeners]) listener();
   }

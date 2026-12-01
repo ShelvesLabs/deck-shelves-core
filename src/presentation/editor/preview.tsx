@@ -1,6 +1,6 @@
 // The editors' preview: the draft resolved as a save would write it, a moment after each change,
 // and drawn as the Home's row with small cards and the editor's marks.
-import type { Result } from "@shelveslabs/resolver";
+import type { Result } from "@santojon/resolver";
 import { useEffect, useMemo, useState } from "react";
 import {
   addedGames,

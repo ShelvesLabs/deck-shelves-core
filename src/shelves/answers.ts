@@ -1,5 +1,5 @@
 // The recipes' answers, kept per shelf for the shelf's refresh interval and across restarts.
-import type { AppId } from "@shelveslabs/resolver";
+import type { ItemId } from "@santojon/resolver";
 import type { EnvironmentPort, StoragePort } from "../ports";
 
 export const ANSWERS_KEY = "smart-answers-v1";
@@ -17,8 +17,8 @@ export interface AnswerKey {
 export interface RecipeAnswers {
   /** Settles once the stored answers are read. */
   readonly ready: Promise<void>;
-  reuse(key: AnswerKey, maxAge: number): readonly AppId[] | undefined;
-  keep(key: AnswerKey, apps: readonly AppId[]): void;
+  reuse(key: AnswerKey, maxAge: number): readonly ItemId[] | undefined;
+  keep(key: AnswerKey, apps: readonly ItemId[]): void;
   /** Drops every answer of a shelf, its recipes' included. */
   drop(shelfId: string): void;
   /** The size of the kept answers as they are written, in characters. */
@@ -30,7 +30,7 @@ export interface RecipeAnswers {
   teardown(): void;
 }
 
-type Kept = { at: number; apps: AppId[] };
+type Kept = { at: number; apps: ItemId[] };
 
 const textOf = (k: AnswerKey) => {
   const params = Object.keys(k.params)
@@ -66,7 +66,7 @@ export function recipeAnswers(o: {
   })();
 
   // The most recent answers only, written once per turn.
-  function trimmed(): [string, number, AppId[]][] {
+  function trimmed(): [string, number, ItemId[]][] {
     return [...kept]
       .sort(([, a], [, b]) => b.at - a.at)
       .slice(0, MAX_KEPT)

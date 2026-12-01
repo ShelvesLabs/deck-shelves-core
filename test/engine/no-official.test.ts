@@ -2,7 +2,7 @@
 // `game` and `device` providers' aliases, and without them each is absent.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import * as engine from "@shelveslabs/resolver";
+import * as engine from "@santojon/resolver";
 import { describe, expect, it } from "vitest";
 import { OFFICIAL_FILTER_TYPES, OFFICIAL_SORT_KEYS, ORDERS } from "../../src/providers/definitions";
 import { OFFICIAL_RULE_KINDS } from "../../src/providers/rules";
@@ -18,7 +18,7 @@ describe("the Engine and the official ids", () => {
   const ask = (source: engine.Source, sort?: engine.Sort): engine.Request => ({
     source,
     limit: 20,
-    shelfId: "case",
+    viewId: "case",
     seed: 1,
     clock: REFERENCE_CLOCK,
     ...(sort ? { sort } : {}),
@@ -38,7 +38,7 @@ describe("the Engine and the official ids", () => {
   it("neither exports nor writes an official id", () => {
     const ids = [...OFFICIAL_FILTER_TYPES, ...DEFINED_SORTS, ...OFFICIAL_RULE_KINDS];
     expect(Object.keys(engine).filter((name) => ids.includes(name))).toEqual([]);
-    const built = readFileSync(fileURLToPath(import.meta.resolve("@shelveslabs/resolver")), "utf8");
+    const built = readFileSync(fileURLToPath(import.meta.resolve("@santojon/resolver")), "utf8");
     const written = ids.filter(
       (id) =>
         !SHARED_WORDS.has(id) && [`"${id}"`, `'${id}'`, `\`${id}\``].some((q) => built.includes(q)),

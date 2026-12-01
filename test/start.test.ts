@@ -1,6 +1,6 @@
 // The whole start over the kit's fakes: every part of the user's state composed in order, used,
 // and torn down with nothing left running.
-import type { Result } from "@shelveslabs/resolver";
+import type { Result } from "@santojon/resolver";
 import { describe, expect, it } from "vitest";
 import { startCore } from "../src/start";
 import { fakeHost } from "./support/host";

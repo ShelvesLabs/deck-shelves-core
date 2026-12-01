@@ -2,7 +2,7 @@
 // while the plugin is on with "Hide recent games", provides the shelf's games from memory, paces
 // its render requests around the user's moves in the row, and goes quiet when the row cannot be
 // filled or another plugin holds it. A failure the place reports turns it off until Retry.
-import type { Result } from "@shelveslabs/resolver";
+import type { Result } from "@santojon/resolver";
 import type {
   AppEventsPort,
   EnvironmentPort,

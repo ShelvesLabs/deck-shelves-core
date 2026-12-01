@@ -175,7 +175,7 @@ importers:
 
   .:
     dependencies:
-      '@shelveslabs/resolver':
+      '@santojon/resolver':
         specifier: link:../resolver
         version: link:../resolver
     devDependencies:

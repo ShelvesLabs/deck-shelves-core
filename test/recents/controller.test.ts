@@ -1,4 +1,4 @@
-import type { Result } from "@shelveslabs/resolver";
+import type { Result } from "@santojon/resolver";
 import { describe, expect, it } from "vitest";
 import type { LibraryApp, RecentsProvider, RecentsStatus } from "../../src/ports";
 import { recentsController, rowRequest, withManualOrder } from "../../src/recents/controller";

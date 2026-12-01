@@ -2,7 +2,7 @@
 // providers and a plugin's registered through the public calls, the broker's snapshot and the
 // Engine. The cases the Engine alone left out run here: smart shelves, the client's tabs and the
 // status groups.
-import { expandCondition, passing, type Snapshot, sortIds } from "@shelveslabs/resolver";
+import { expandCondition, passing, type Snapshot, sortIds } from "@santojon/resolver";
 import { describe, expect, it } from "vitest";
 import { activate } from "../../src/activation";
 import type { DeviceReadings } from "../../src/ports";
@@ -258,7 +258,7 @@ describe("the 3.4.2 reference through the core", () => {
       const ours = sortIds(
         c.ids ?? apps,
         { keys: c.sort, reverse: c.reverse },
-        { snapshot, definitions, clock, seed: 1, shelfId: "case" },
+        { snapshot, definitions, clock, seed: 1, viewId: "case" },
       );
       expect(ours, c.id).toEqual(orders.get(c.id));
     }
@@ -276,7 +276,7 @@ async function gatherAll(core: ReturnType<typeof activate>, apps: number[]): Pro
     fields: game,
   });
   return {
-    apps,
+    items: apps,
     fields: Object.fromEntries(fields.map(([id, f]) => [id, f.type])),
     cells: new Map(
       [...snap.cells].map(([f, row]) => [f, new Map([...row].map(([e, c]) => [Number(e), c]))]),

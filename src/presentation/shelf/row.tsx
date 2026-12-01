@@ -1,6 +1,6 @@
 // One shelf or smart shelf as a row of cards: the title that collapses it, the placeholder while it
 // loads or sits far from view, and the cards of its result, only those near the view mounted.
-import type { Result } from "@shelveslabs/resolver";
+import type { Result } from "@santojon/resolver";
 import { cx, ShFocusable, type ShPressButton } from "@shelveshub/ui";
 import {
   type CSSProperties,

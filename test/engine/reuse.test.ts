@@ -2,7 +2,7 @@
 // script that only imports the package and reads the case as JSON.
 import { execFileSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
-import { resolve } from "@shelveslabs/resolver";
+import { resolve } from "@santojon/resolver";
 import { migrate } from "../../src/settings/model";
 import { NAME_SORT } from "../../src/providers/definitions";
 import { OFFICIAL, REFERENCE_CLOCK, referenceSnapshot } from "../support/snapshot";
@@ -11,7 +11,7 @@ import { engineRequest } from "../support/sources";
 type Doc = Record<string, any>;
 
 const CONSUMER = `
-import { resolve } from "@shelveslabs/resolver";
+import { resolve } from "@santojon/resolver";
 let input = "";
 for await (const chunk of process.stdin) input += chunk;
 const { request, snapshot } = JSON.parse(input);

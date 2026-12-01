@@ -1,12 +1,7 @@
 // The definitions of every filter type, sort key and rule kind, from the aliases the registered
 // data providers declare: the core's `game` and `device` providers and a plugin's alike.
 import type { DataProviderDescriptor, FilterAlias, RuleAlias, SortAlias } from "@deck-shelves/api";
-import type {
-  Definition,
-  Definitions,
-  FilterDefinition,
-  SortDefinition,
-} from "@shelveslabs/resolver";
+import type { Definition, Definitions, FilterDefinition, SortDefinition } from "@santojon/resolver";
 import type { Registry } from "../registry/registry";
 
 export interface RuleDefinition {

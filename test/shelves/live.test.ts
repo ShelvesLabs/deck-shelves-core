@@ -1,6 +1,6 @@
 // Live shelves resolve again only when their request or the data they read changes.
 import type { DataChange, DataProviderDescriptor } from "@deck-shelves/api";
-import type { Result } from "@shelveslabs/resolver";
+import type { Result } from "@santojon/resolver";
 import { describe, expect, it } from "vitest";
 import { activate } from "../../src/activation";
 import type { AppEvent, DeviceReadings, LibraryApp, LibraryList } from "../../src/ports";

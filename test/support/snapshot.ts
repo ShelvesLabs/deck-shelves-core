@@ -1,9 +1,10 @@
 // The reference world as the built-in providers would give it: the library of
 // `inputs/library.json` and the device records, as official fields of a snapshot.
-import type { AppId, Cell, Definitions, FieldType, Snapshot } from "@shelveslabs/resolver";
+import type { Cell, Definitions, FieldType, ItemId, Snapshot } from "@santojon/resolver";
 import { engineType } from "../../src/broker/catalog";
 import { OFFICIAL_ALIASES } from "../../src/providers/definitions";
 import { GAME_FIELDS } from "../../src/providers/game";
+import { ROLES } from "../../src/shelves/gather";
 import { fixture } from "./reference";
 
 type Neutral = Record<string, any>;
@@ -97,7 +98,7 @@ export function referenceSnapshot(
     if (value === null) delete records.storage[key];
     else records.storage[key] = value;
   }
-  const cells = new Map<string, Map<AppId, Cell>>();
+  const cells = new Map<string, Map<ItemId, Cell>>();
   const fields = Object.fromEntries(Object.entries(FIELDS).filter(([f]) => !without.includes(f)));
   for (const field of Object.keys(fields)) cells.set(field, new Map());
   for (const app of lib.apps) {
@@ -110,7 +111,7 @@ export function referenceSnapshot(
         );
     }
   }
-  return { apps: lib.apps.map((a: Neutral) => a.appId), fields, cells };
+  return { items: lib.apps.map((a: Neutral) => a.appId), fields, cells, roles: ROLES };
 }
 
 /** 2026-10-15T15:00:00Z, the reference clock, in UTC. */

@@ -4,7 +4,7 @@
 contributed to that line is written again from a description of its behavior. The settings
 document, its store and the backend follow the core's specifications and the fields of the
 author's 3.4.1 settings; conditions are the core's own shape, shared with and evaluated by
-`@shelveslabs/resolver`, and the earlier filter trees, the groups inside them included, are only
+`@santojon/resolver`, and the earlier filter trees, the groups inside them included, are only
 read as stored data and converted once. The ids that line retired are read as their replacements
 by the author's 3.4.2 table, and the reference fixtures come from running the author's 3.4.2 code
 on invented inputs. The official smart recipes, the client's status groups and own tabs, and the

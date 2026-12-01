@@ -2,7 +2,7 @@
 // with the official aliases on them, filters, sorts and judges rules exactly as the official ids
 // do.
 import type { DataProviderDescriptor, FilterAlias, RuleAlias, SortAlias } from "@deck-shelves/api";
-import type { Condition, Result } from "@shelveslabs/resolver";
+import type { Condition, Result } from "@santojon/resolver";
 import { describe, expect, it } from "vitest";
 import { activate } from "../../src/activation";
 import {

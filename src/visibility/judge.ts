@@ -9,7 +9,7 @@ import {
   expandCondition,
   nextChange,
   type Snapshot,
-} from "@shelveslabs/resolver";
+} from "@santojon/resolver";
 import type { RuleDefinition } from "../shelves/aliases";
 
 export interface Rule {

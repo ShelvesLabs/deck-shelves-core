@@ -1,7 +1,7 @@
 // The core's official providers, registered through the same public calls a plugin makes: the
 // `game` and `device` data providers, the built-in lists and the smart recipes.
 import type { DeckShelvesPublicAPI, ShelfResolveContext } from "@deck-shelves/api";
-import type { AppId, Clock } from "@shelveslabs/resolver";
+import type { ItemId, Clock } from "@santojon/resolver";
 import type { EnvironmentPort, LibraryPort } from "../ports";
 import { OFFICIAL_LISTS } from "../registry/official";
 import type { Gather } from "../shelves/gather";
@@ -13,7 +13,7 @@ export interface OfficialSources extends Omit<GameSources, "library"> {
   readonly library: LibraryPort;
   readonly environment: EnvironmentPort;
   /** A game list's ids in its own order: pinned games, queues and history. */
-  readonly lists?: (id: string) => readonly AppId[] | undefined;
+  readonly lists?: (id: string) => readonly ItemId[] | undefined;
   readonly gather: Gather;
   readonly seed: () => number;
   /** Whether the online features are on. */
@@ -69,7 +69,7 @@ export function registerOfficial(api: DeckShelvesPublicAPI, s: OfficialSources):
     });
   }
 
-  const shown = new Map<string, Map<AppId, number>>();
+  const shown = new Map<string, Map<ItemId, number>>();
   for (const [id, recipe] of Object.entries(RECIPES)) {
     const keys = Object.keys(recipe.defaults);
     api.registerSmartShelfSource({
@@ -92,7 +92,7 @@ export function registerOfficial(api: DeckShelvesPublicAPI, s: OfficialSources):
         const picked = recipe.pick(
           {
             snapshot,
-            apps: snapshot.apps,
+            apps: snapshot.items,
             clock: clockOf(s.environment),
             seed: s.seed(),
             shelfId: context?.shelfId ?? "",
