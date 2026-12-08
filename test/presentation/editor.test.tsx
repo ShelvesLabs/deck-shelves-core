@@ -7,8 +7,7 @@ import { openSmartEditor } from "../../src/presentation/editor/smart-editor";
 import { fakeLibrary } from "../support/library";
 import { games } from "../support/rows";
 import { BASE, drawPanel } from "../support/screens";
-
-type Doc = Record<string, any>;
+import type { Doc, Stored } from "../../src/settings/values";
 
 const t = (key: string, values: Doc = {}) =>
   ((english as Record<string, string>)[key] ?? key).replace(/\{\{(\w+)\}\}/g, (_, k) =>
@@ -98,6 +97,41 @@ describe("the shelf editor", () => {
     await p.close();
   });
 
+  it("tells the place what the open preview reads, and resolves again when the place loads it", async () => {
+    const told: string[][] = [];
+    const lib = Object.assign(library(), {
+      fieldsInUse: (fields: readonly string[]) => told.push([...fields]),
+    });
+    const source = {
+      type: "filter",
+      filter: { condition: { filter: "developer", options: { developers: ["North"] } } },
+    };
+    const p = await drawPanel(
+      { ...BASE, shelves: [shelf("a", { source })] },
+      { ports: { library: lib } },
+    );
+    await p.click(p.button(t("actions")));
+    await p.click(p.button(t("edit_shelf")));
+    await act(async () => {
+      await p.env.advance(500);
+    });
+    const cards = () => p.dialog().querySelectorAll(".ds-card[data-appid]").length;
+    expect(told.at(-1)).toContain("game.developers");
+    expect(cards()).toBe(0);
+    await act(async () => {
+      lib.replace(games(8, (i) => ({ developers: i === 0 ? ["North"] : ["South"] })));
+      await p.env.advance(0);
+    });
+    await act(async () => {
+      await p.env.advance(500);
+    });
+    await p.flush();
+    expect(cards()).toBe(1);
+    await p.click(p.button(t("cancel"), p.dialog()));
+    expect(told.at(-1)).toEqual([]);
+    await p.close();
+  });
+
   it("saves with Save, and nothing with Cancel", async () => {
     const p = await withEditor({ shelves: [shelf("a", { source: installed })] });
     await openEdit(p);
@@ -107,9 +141,29 @@ describe("the shelf editor", () => {
     await openEdit(p);
     await p.type("Couch");
     await p.click(p.button(t("save"), p.dialog()));
-    expect(p.saved().shelves[0]).toMatchObject({ id: "a", title: "Couch", source: installed });
+    expect((p.saved().shelves as Doc[])[0]).toMatchObject({
+      id: "a",
+      title: "Couch",
+      source: installed,
+    });
     expect(p.toasts.at(-1)).toMatchObject({ body: t("toast_shelf_saved") });
     await p.close();
+  });
+
+  it("ends with Save and then Cancel after the preview, the focus on the title", async () => {
+    const p = await withEditor({ shelves: [shelf("a", { source: installed })] });
+    await openEdit(p);
+    const dialog = p.dialog();
+    const save = p.button(t("save"), dialog);
+    const cancel = p.button(t("cancel"), dialog);
+    const preview = dialog.querySelector(".ds-card");
+    const focused = document.activeElement;
+    expect(save.compareDocumentPosition(cancel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(preview?.compareDocumentPosition(save)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    const field = dialog.querySelector("input");
+    await p.close();
+    expect(field?.closest(".sh-modal")).not.toBeNull();
+    expect(focused?.contains(field)).toBe(true);
   });
 
   it("shows the filter tabs of a filter shelf joined with the Store while online is on", async () => {
@@ -149,7 +203,7 @@ describe("the shelf editor", () => {
     });
     expect(p.cards().slice(0, 2)).toEqual([102, 101]);
     await p.click(p.button(t("save"), p.dialog()));
-    expect(p.saved().shelves[0].manualOrder).toEqual([102, 101, 103, 104]);
+    expect((p.saved().shelves as Doc[])[0].manualOrder).toEqual([102, 101, 103, 104]);
     await p.close();
   });
 
@@ -159,7 +213,7 @@ describe("the shelf editor", () => {
     await p.choose(t("source"), t("source_collection"));
     expect(p.dialog().querySelector("input")?.value).toBe("Faves");
     await p.click(p.button(t("save"), p.dialog()));
-    expect(p.saved().shelves[0]).toMatchObject({
+    expect((p.saved().shelves as Doc[])[0]).toMatchObject({
       title: "Faves",
       source: { type: "collection", collectionId: "c1" },
     });
@@ -173,7 +227,7 @@ describe("the shelf editor", () => {
     expect(p.dialog().textContent).toContain(`${t("composite_source_label")} 2`);
     expect(p.dialog().textContent).toContain(t("composite_combine_label"));
     await p.click(p.button(t("save"), p.dialog()));
-    expect(p.saved().shelves[0].source).toMatchObject({
+    expect((p.saved().shelves as Doc[])[0].source).toMatchObject({
       type: "composite",
       combine: "union",
       sources: [
@@ -184,6 +238,21 @@ describe("the shelf editor", () => {
     await p.close();
   });
 
+  it("offers how long a random order holds only under a random order, and saves the choice", async () => {
+    const tab = { type: "tab", tab: "all" };
+    const recent = await withEditor({ shelves: [shelf("a", { source: tab, sort: "recent" })] });
+    await openEdit(recent);
+    expect(recent.dialog().textContent).not.toContain(t("sort_random_hold"));
+    await recent.close();
+    const p = await withEditor({ shelves: [shelf("a", { source: tab, sort: "random" })] });
+    await openEdit(p);
+    expect(p.dialog().textContent).toContain(t("sort_random_hold_24"));
+    await p.choose(t("sort_random_hold"), t("sort_random_hold_6"));
+    await p.click(p.button(t("save"), p.dialog()));
+    expect((p.saved().shelves as Doc[])[0]).toMatchObject({ sort: "random", randomHoldHours: 6 });
+    await p.close();
+  });
+
   it("saves a filter source's tree as a saved filter", async () => {
     const p = await withEditor({ shelves: [shelf("a", { source: installed })] });
     await openEdit(p);
@@ -191,7 +260,7 @@ describe("the shelf editor", () => {
     await p.click(p.button(t("saved_filter_save_current"), p.dialog()));
     await p.type("Mine", 1);
     await p.click(p.button(t("saved_filter_save"), p.dialog()));
-    expect(p.saved().savedFilters.at(-1)).toMatchObject({
+    expect((p.saved().savedFilters as Doc[]).at(-1)).toMatchObject({
       name: "Mine",
       condition: installed.filter.condition,
     });
@@ -217,7 +286,7 @@ describe("the shelf editor", () => {
     expect(p.dialog().textContent).toContain("edition row false");
     await p.click(p.row(t("edit_hidden_games")));
     await p.click(p.button(t("save"), p.dialog()));
-    expect(p.saved().shelves[0].hiddenAppIds).toBeUndefined();
+    expect((p.saved().shelves as Doc[])[0].hiddenAppIds).toBeUndefined();
     await p.close();
   });
 });
@@ -252,7 +321,7 @@ describe("adding a shelf", () => {
     await p.resolve();
     expect(p.dialog().textContent).toContain(t("editing", { name: t("template_favorites") }));
     await p.click(p.button(t("save"), p.dialog()));
-    expect(p.saved().shelves.map((s: Doc) => s.source)).toEqual([
+    expect((p.saved().shelves as Doc[]).map((s: Doc) => s.source)).toEqual([
       { type: "tab", tab: "favorites" },
       installed,
     ]);
@@ -268,8 +337,11 @@ describe("adding a shelf", () => {
     await p.resolve();
     expect(p.tabs()[1]).toBe(t("edit_tab_smart_short"));
     await p.click(p.button(t("save"), p.dialog()));
-    expect(p.saved().smartShelves.map((s: Doc) => s.mode)).toEqual(["daily_pick", "quick_play"]);
-    expect(p.saved().smartShelves[0]).toMatchObject({
+    expect((p.saved().smartShelves as Doc[]).map((s: Doc) => s.mode)).toEqual([
+      "daily_pick",
+      "quick_play",
+    ]);
+    expect((p.saved().smartShelves as Doc[])[0]).toMatchObject({
       title: t("smart_template_daily_pick"),
       sort: "random",
       condition: { match: "all", conditions: [{ filter: "hidden", options: { mode: "exclude" } }] },
@@ -286,7 +358,8 @@ describe("adding a shelf", () => {
     await p.click(p.button(t("template_origin_library"), p.dialog()));
     await p.resolve();
     await p.click(p.button(t("save"), p.dialog()));
-    expect(p.saved().shelves[0].source.filter.condition.conditions[0]).toEqual({
+    const condition = p.saved().shelves?.[0]?.source?.filter?.condition as Stored;
+    expect(condition.conditions?.[0]).toEqual({
       filter: "multiplayerType",
       options: { kind: "local_coop" },
     });

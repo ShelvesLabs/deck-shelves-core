@@ -164,6 +164,38 @@
       "limit": 20
     },
     {
+      "id": "tab-collection",
+      "source": {
+        "type": "tab",
+        "tab": "uc-couch"
+      },
+      "limit": 20
+    },
+    {
+      "id": "tab-collection-path",
+      "source": {
+        "type": "tab",
+        "tab": "/library/collection/uc-backlog"
+      },
+      "limit": 20
+    },
+    {
+      "id": "tab-collection-hidden",
+      "source": {
+        "type": "tab",
+        "tab": "uc-with-hidden"
+      },
+      "limit": 20
+    },
+    {
+      "id": "tab-collection-favorite",
+      "source": {
+        "type": "tab",
+        "tab": "favorite"
+      },
+      "limit": 20
+    },
+    {
       "id": "tab-child-filter",
       "source": {
         "type": "tab",

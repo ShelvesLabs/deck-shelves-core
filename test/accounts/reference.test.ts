@@ -12,8 +12,7 @@ import {
 } from "../../src/accounts/buckets";
 import { parseSettings, type SettingsDocument } from "../../src/settings/model";
 import { fixture } from "../support/reference";
-
-type Doc = Record<string, any>;
+import type { Doc } from "../../src/settings/values";
 
 interface Inputs {
   decisions: { id: string; document: Doc; key: string; previous?: string }[];
@@ -33,6 +32,12 @@ interface Results {
   keys: { id: string; key: string }[];
 }
 
+interface AccountRecord {
+  owner?: unknown;
+  mode?: unknown;
+  buckets?: Record<string, Doc>;
+}
+
 const inputs = fixture<Inputs>("inputs/accounts.json");
 const results = fixture<Results>("results/accounts.json");
 const read = (doc: Doc): SettingsDocument => parseSettings(doc).document;
@@ -41,7 +46,7 @@ const ids = (list: unknown) =>
 
 // What a move changes that a user sees: whose settings are shown, the shelves, the buckets.
 function seen(doc: Doc): Doc {
-  const record = doc.accountSettings ?? {};
+  const record = (doc.accountSettings ?? {}) as AccountRecord;
   const buckets = Object.fromEntries(
     Object.entries(record.buckets ?? {}).map(([key, bucket]) => [
       key,

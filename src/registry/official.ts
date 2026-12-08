@@ -44,6 +44,8 @@ export const OFFICIAL_RECIPES: readonly string[] = [
 ];
 
 export const OFFICIAL_LISTS: readonly string[] = [...BUILT_IN_LISTS];
+/** The wishlist and the store, the sources of the online feature. */
+export const OFFICIAL_ONLINE: readonly string[] = ["wishlist", "store"];
 export const OFFICIAL_DATA_PROVIDERS: readonly string[] = ["game", "device"];
 export const OFFICIAL_FILTERS: ReadonlySet<string> = new Set(OFFICIAL_FILTER_TYPES);
 export const OFFICIAL_SORTS: ReadonlySet<string> = new Set(OFFICIAL_SORT_KEYS);

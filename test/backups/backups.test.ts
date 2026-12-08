@@ -3,8 +3,7 @@ import { backups, snapshotKind } from "../../src/backups/backups";
 import { applyBundle, buildBundle, scopeCategories, settingsFiles } from "../../src/backups/files";
 import type { SettingsDocument } from "../../src/settings/model";
 import { manualEnvironment, scriptedBackend } from "../support/fakes";
-
-type Doc = Record<string, any>;
+import type { Doc } from "../../src/settings/values";
 
 const entry = {
   name: "settings-20261101-100000-manual.json",

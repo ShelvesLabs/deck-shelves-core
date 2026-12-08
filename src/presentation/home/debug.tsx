@@ -3,9 +3,7 @@
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import type { HomeRow } from "../../visibility/home";
 import { useReading, useScreen } from "../screen";
-
-// biome-ignore lint/suspicious/noExplicitAny: the document's shapes are validated by its reader
-type Doc = Record<string, any>;
+import type { Stored } from "../../settings/values";
 
 const EVERY_MS = 500;
 const OUTLINE_CAP = 800;
@@ -82,7 +80,7 @@ const DIM: CSSProperties = { opacity: 0.85 };
 
 export function DebugPanel({ rows }: { rows: readonly HomeRow[] }) {
   const { facade } = useScreen();
-  const doc = (useReading(facade.document) ?? {}) as Doc;
+  const doc = (useReading(facade.document) ?? {}) as Stored;
   const anchor = useRef<HTMLSpanElement>(null);
   const [stats, setStats] = useState<Stats>();
   const device = facade.ports.environment?.device;
@@ -129,7 +127,7 @@ export function DebugPanel({ rows }: { rows: readonly HomeRow[] }) {
   const vertical = doc.debugOverlayVertical !== false;
   const titleOf = (id: string) => {
     const row = rows.find((r) => r.id === id);
-    const all = [...(doc.shelves ?? []), ...(doc.smartShelves ?? [])] as Doc[];
+    const all = [...(doc.shelves ?? []), ...(doc.smartShelves ?? [])] as Stored[];
     return String(all.find((s) => s.id === id)?.title ?? row?.mode ?? id);
   };
   const context: string[] = [];

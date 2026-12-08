@@ -7,9 +7,10 @@ import {
   ShPageShell,
   ShPillTabs,
   ShToggleRow,
-} from "@shelveshub/ui";
+} from "@shelveslabs/ui";
 import { type ReactNode, useState } from "react";
 import { isUpdatePending } from "../../panel/notice";
+import { hostPageOpener } from "../host-page";
 import { DocsIcon, DownloadIcon, GearIcon } from "../icons";
 import { type Screen, useReading, useScreen, useTexts } from "../screen";
 
@@ -75,15 +76,15 @@ export function PageFrame(p: {
   );
   const last = useReading({ current: facade.updates.last, subscribe: facade.updates.subscribe });
   const doc = useDoc();
-  const hostPage = facade.ports.hostPage;
+  const download = hostPageOpener(facade.ports.hostPage, "updates");
   const actions: ShHeaderAction[] = [];
-  if (hostPage && last && isUpdatePending(last, doc) && last.latestVersion)
+  if (download && last && isUpdatePending(last, doc) && last.latestVersion)
     actions.push({
       id: "update",
       icon: <DownloadIcon size={20} />,
       label: t("update_available", { version: last.latestVersion }),
       highlight: true,
-      onActivate: () => hostPage.open("updates"),
+      onActivate: download,
     });
   if (pages)
     actions.push(

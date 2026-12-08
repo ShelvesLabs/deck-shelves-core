@@ -7,7 +7,7 @@ import {
   ShKeyCombo,
   ShModal,
   type ShMarkButton,
-} from "@shelveshub/ui";
+} from "@shelveslabs/ui";
 import { useEffect, useState } from "react";
 import {
   type BindingAction,

@@ -5,13 +5,18 @@ import { DIGESTS, scanText } from "./check-places.mjs";
 const matches = (text) => scanText(text).map((h) => h.match);
 
 describe("check-places", () => {
-  it("flags the hub by name", () => {
-    expect(matches("Open it in ShelvesHub")).toEqual(["ShelvesHub"]);
+  it("flags the word hub", () => {
+    expect(matches("Open it in the hub")).toEqual(["hub"]);
     expect(matches("// the hub edition")).toEqual(["hub"]);
   });
 
+  it("refuses a package scope that is not on the list", () => {
+    expect(matches('import { x } from "@unlisted/pkg";')).toEqual(["@unlisted/"]);
+    expect(matches('import { x } from "@santojon/resolver";')).toEqual([]);
+  });
+
   it("leaves the package scope and other words alone", () => {
-    expect(matches('import { ShButton } from "@shelveshub/ui";')).toEqual([]);
+    expect(matches('import { ShButton } from "@shelveslabs/ui";')).toEqual([]);
     expect(matches("https://github.com/shelveslabs")).toEqual([]);
   });
 

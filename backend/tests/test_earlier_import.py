@@ -1,9 +1,11 @@
 import asyncio
 import hashlib
 import json
+import os
 import re
 import shutil
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -99,6 +101,26 @@ class EarlierImport(unittest.TestCase):
         self.assertEqual(
             sorted(p.name for p in (self.root / "own" / "backups").iterdir()), snapshots
         )
+
+    def test_imported_snapshots_keep_the_times_the_earlier_line_lists(self):
+        earlier = sorted((self.root / "earlier").glob("*/backups/settings-*.json"))
+        days_ago = 1_791_000_000
+        for n, path in enumerate(earlier):
+            os.utime(path, (days_ago + n * 3_600, days_ago + n * 3_600))
+        kept = {days_ago + n * 3_600 for n, p in enumerate(earlier) if "-corrupt" not in p.name}
+        methods, _ = self.start()
+        listed = self.call(methods, "list_backups")["backups"]
+        imported = [entry for entry in listed if "-import" in entry["name"]]
+        self.assertEqual({entry["mtime"] for entry in imported}, kept)
+        for entry in imported:
+            stamp = time.strftime("%Y%m%d-%H%M%S", time.gmtime(entry["mtime"]))
+            self.assertTrue(entry["name"].startswith(f"settings-{stamp}-import"))
+
+    def test_gives_the_earlier_record_s_time_in_milliseconds(self):
+        methods, _ = self.start()
+        marker = self.call(methods, "earlier_import_marker")
+        self.assertEqual(marker["updatedAt"], 1_791_600_000_000)
+        self.assertEqual(self.call(methods, "earlier_settings")["updatedAt"], 1_791_600_000_000)
 
     def test_falls_back_to_a_previous_copy_and_marks_even_when_nothing_is_found(self):
         methods, _ = self.start(earlier=("unreadable",))

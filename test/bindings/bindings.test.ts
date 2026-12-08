@@ -6,16 +6,18 @@ import {
   collisions,
   keyBindings,
   keyError,
+  keepsDefaultButton,
   keyText,
 } from "../../src/bindings/bindings";
+import * as integrations from "../../src/integrations";
 import { type CaptureEnd, capture, completes, listenBindings } from "../../src/bindings/input";
-import type { InputEvent } from "../../src/ports";
+import type { ControllerButton, InputEvent } from "../../src/ports";
 import { manualEnvironment } from "../support/fakes";
 
 const pressOf = (name: string, button = 0): InputEvent => ({
   device: "controller",
   button,
-  name: name as any,
+  name: name as ControllerButton,
   pressed: true,
 });
 const keyOf = (code: string, modifiers = {}): InputEvent => ({
@@ -102,6 +104,22 @@ describe("a combination", () => {
     expect(buttonBindings({ buttonBindings: { cardHideRemove: null } }).cardHideRemove).toBeNull();
     expect(keyBindings({}).navSidecarOpen).toBe("ControlLeft+ShiftLeft+KeyS");
     expect(keyBindings({ keyboardBindings: { navSidecarOpen: null } }).navSidecarOpen).toBeNull();
+  });
+
+  it("tells whether an action keeps its controller default, from the integrations entry too", () => {
+    const changed = {
+      buttonBindings: { navSidecarOpen: "L4" },
+      buttonBindingsDisabled: ["navSidecarClose"],
+    };
+    expect(keepsDefaultButton({}, "navSidecarOpen")).toBe(true);
+    expect(keepsDefaultButton({ buttonBindings: { navSidecarOpen: "" } }, "navSidecarOpen")).toBe(
+      true,
+    );
+    expect(keepsDefaultButton(changed, "navSidecarOpen")).toBe(false);
+    expect(keepsDefaultButton(changed, "navSidecarClose")).toBe(false);
+    expect(integrations.keepsDefaultButton).toBe(keepsDefaultButton);
+    expect(integrations.buttonBindings(changed).navSidecarOpen).toBe("L4");
+    expect(integrations.DEFAULT_BUTTONS.navSidecarClose).toBe("DPAD_LEFT");
   });
 });
 

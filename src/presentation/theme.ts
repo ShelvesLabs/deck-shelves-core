@@ -80,6 +80,9 @@ export const themeCss = `
   padding: 4px 12px 8px;
   font-size: 12px;
 }
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-preview-line {
+  display: block;
+}
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-error-text {
   font-size: 11px;
   opacity: 0.6;
@@ -112,7 +115,8 @@ export const themeCss = `
 }
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-dialog-layer {
   position: fixed;
-  inset: 0;
+  inset: var(--ds-status-bar-height, 40px) 0 var(--ds-footer-bar-height, 42px);
+  container-type: size;
   z-index: 1000;
   display: flex;
   align-items: center;

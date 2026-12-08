@@ -9,31 +9,27 @@ import {
   ShProvider,
   type ShDialogPlace,
   type ShSurface,
-} from "@shelveshub/ui";
-import { libraryCss } from "@shelveshub/ui/css-text";
-import {
-  createContext,
-  type ReactElement,
-  type ReactNode,
-  useContext,
-  useState,
-  useSyncExternalStore,
-} from "react";
-import type { HostUiPort } from "@shelveshub/ui";
+} from "@shelveslabs/ui";
+import { libraryCss } from "@shelveslabs/ui/css-text";
+import { type ReactElement, type ReactNode, useState, useSyncExternalStore } from "react";
+import type { HostUiPort } from "@shelveslabs/ui";
 import type { CacheGroup, CacheGroupId } from "../diagnostics/caches";
 import type { SystemInfo } from "../diagnostics/system";
-import type { Presentation, Reading } from "./facade";
+import type { Presentation } from "./facade";
 import type { PageOpener } from "./pages/page";
-import { localImages } from "./images";
 import type { KeptSections, PanelPlaces } from "./panel/rows";
+import { ScreenContext, useScreen } from "./screen-context";
 import { SnapshotRecovery } from "./snapshots";
-import type { LiveTexts, Translate } from "./texts";
+import type { LiveTexts } from "./texts";
 import { overlayCss } from "./overlays/styles";
 import { shelfCss } from "./shelf/styles";
 import { themeCss } from "./theme";
 
+export { useImage, useReading, useScreen, useTexts } from "./screen-context";
+
 export const PLUGIN_ID = "io.github.shelveslabs.deck-shelves";
-const CSS = `${libraryCss}\n${themeCss}\n${shelfCss}\n${overlayCss}`;
+/** Every rule the plugin's screens draw with, held by each root in its own document. */
+export const SCREEN_CSS = `${libraryCss}\n${themeCss}\n${shelfCss}\n${overlayCss}`;
 
 export type DialogContent = (close: () => void) => ReactElement;
 
@@ -81,32 +77,6 @@ export interface Screen {
   open(content: DialogContent): () => void;
   /** Asks one question the same way. */
   confirm(props: ShConfirmProps): () => void;
-}
-
-const ScreenContext = createContext<Screen | undefined>(undefined);
-
-export function useScreen(): Screen {
-  const screen = useContext(ScreenContext);
-  if (!screen) throw new Error("a Deck Shelves screen drawn outside its surface");
-  return screen;
-}
-
-export function useReading<T>(reading: Reading<T>): T {
-  return useSyncExternalStore(reading.subscribe, reading.current, reading.current);
-}
-
-const NO_IMAGES = localImages(undefined);
-
-/** What to draw for a stored image, drawn again when a read arrives; outside a screen, an address
- *  only. */
-export function useImage(value: string | undefined): string | undefined {
-  const images = useContext(ScreenContext)?.facade.images ?? NO_IMAGES;
-  return useSyncExternalStore(images.subscribe, () => images.address(value));
-}
-
-export function useTexts(): Translate {
-  const { texts } = useScreen();
-  return useSyncExternalStore(texts.subscribe, texts.current, texts.current);
 }
 
 /** The dialogs drawn in a surface when the place has no modal stack. */
@@ -228,7 +198,7 @@ export function Surface({
   const layer = dialogs ? layers.get(screen) : undefined;
   return (
     <ScreenContext.Provider value={screen}>
-      <ShProvider pluginId={PLUGIN_ID} ui={screen.ui} surface={surface} css={CSS}>
+      <ShProvider pluginId={PLUGIN_ID} ui={screen.ui} surface={surface} css={SCREEN_CSS}>
         <Guarded>{children}</Guarded>
         {layer ? <Layer layer={layer} /> : null}
       </ShProvider>

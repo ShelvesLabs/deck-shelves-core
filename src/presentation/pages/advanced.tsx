@@ -1,8 +1,7 @@
 // The Advanced tab: Diagnostics, the resets, the snapshots, the caches and the developer switch.
-import { ShButton, ShButtonSet, ShRow, ShSection } from "@shelveshub/ui";
+import { ShButton, ShButtonSet, ShRow, ShSection } from "@shelveslabs/ui";
 import { useEffect, useState } from "react";
 import { CACHE_GROUPS, type CacheGroup, cacheLabel, sizeText } from "../../diagnostics/caches";
-import { CATEGORIES } from "../../settings/categories";
 import { confirmAction, confirmReset } from "../dialogs";
 import { openResetCategories } from "../files";
 import { StackIcon, TrashIcon } from "../icons";
@@ -23,7 +22,6 @@ function Caches() {
   const groups = cacheGroups(screen);
   const [tick, setTick] = useState(0);
   const [sizes, setSizes] = useState<readonly number[]>(() => groups.map(() => 0));
-  // biome-ignore lint/correctness/useExhaustiveDependencies: measured again after each clear
   useEffect(() => {
     let alive = true;
     void Promise.all(groups.map(([, g]) => Promise.resolve(g?.size() ?? 0).catch(() => 0))).then(
@@ -98,20 +96,14 @@ export function AdvancedTab() {
         <ShButtonSet fill>
           <ShButton
             icon={<TrashIcon size={12} />}
-            onActivate={() => confirmReset(screen, "shelves", ["shelves"])}
+            onActivate={() => confirmReset(screen, "shelves")}
           >
             {t("settings_advanced_reset_shelves")}
           </ShButton>
-          <ShButton
-            icon={<TrashIcon size={12} />}
-            onActivate={() => confirmReset(screen, "smart", ["smart"])}
-          >
+          <ShButton icon={<TrashIcon size={12} />} onActivate={() => confirmReset(screen, "smart")}>
             {t("settings_advanced_reset_smart")}
           </ShButton>
-          <ShButton
-            icon={<TrashIcon size={12} />}
-            onActivate={() => confirmReset(screen, "all", CATEGORIES)}
-          >
+          <ShButton icon={<TrashIcon size={12} />} onActivate={() => confirmReset(screen, "all")}>
             {t("settings_advanced_reset_all")}
           </ShButton>
           <ShButton icon={<TrashIcon size={12} />} onActivate={() => openResetCategories(screen)}>

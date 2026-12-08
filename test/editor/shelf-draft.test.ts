@@ -24,8 +24,7 @@ import { SMART_RECIPES } from "../../src/editor/choices";
 import { blankShelfDraft } from "../../src/editor/templates";
 import { parseSettings, SCHEMA_VERSION } from "../../src/settings/model";
 import { ctx, draftOf, shelfOf } from "./support";
-
-type Doc = Record<string, unknown>;
+import type { Doc } from "../../src/settings/values";
 
 const options = { collections: [], tabs: [], externals: [], recipes: SMART_RECIPES, online: false };
 const typeChoices = {

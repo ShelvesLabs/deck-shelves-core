@@ -8,11 +8,11 @@ import {
   heroRoom,
   heroShows,
   labelOffset,
+  rowRoom,
 } from "../../src/presentation/shelf/hero";
 import { rowLook } from "../../src/presentation/shelf/look";
 import { byName, drawHome, games } from "../support/rows";
-
-type Doc = Record<string, any>;
+import type { Doc } from "../../src/settings/values";
 
 const home = (...shelves: Doc[]): Doc => ({ enabled: true, shelves });
 let open: { close(): Promise<void> }[] = [];
@@ -72,6 +72,15 @@ describe("the hero's measures", () => {
       top: 0,
       bottom: 0,
     });
+  });
+
+  it("opens a band above the first row's cards under plain hiding with art, in place of no room", () => {
+    const art = { shelfHeroBackground: true };
+    expect(rowRoom(lookOf({}, art, true), true)).toEqual({ top: 128, bottom: 0 });
+    expect(rowRoom(lookOf({ fullPageShelf: true }, art, true), true).top).toBe(128);
+    expect(rowRoom(lookOf({ gameInfoAbove: true }, art, true), true).top).toBe(50);
+    expect(rowRoom(lookOf({ gameInfoAbove: true }, {}, true), true).top).toBe(50);
+    expect(rowRoom(lookOf({ heroEnabled: true }, {}), false).top).toBe(0);
   });
 
   it("chooses the focused card, then the last chosen, then the first game", () => {

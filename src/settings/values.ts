@@ -3,6 +3,26 @@
 import { type FieldRule, TABLE } from "./table";
 
 export type Doc = Record<string, unknown>;
+
+/**
+ * A shelf, a smart shelf or one of their sources as stored. The members the readers walk are
+ * typed; each one is still checked where it is read.
+ */
+export interface Stored {
+  [key: string]: unknown;
+  shelves?: Stored[];
+  smartShelves?: Stored[];
+  sources?: Stored[];
+  source?: Stored;
+  filter?: Stored;
+  options?: Stored;
+  conditions?: Stored[];
+  smartParams?: Stored;
+  compositeModes?: unknown[];
+  manualOrder?: number[];
+  hiddenAppIds?: number[];
+  limit?: number;
+}
 export type Issues = string[];
 export type Read = (value: unknown, at: string, issues: Issues) => unknown;
 

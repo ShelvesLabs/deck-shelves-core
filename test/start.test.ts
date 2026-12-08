@@ -1,13 +1,39 @@
 // The whole start over the kit's fakes: every part of the user's state composed in order, used,
 // and torn down with nothing left running.
+import type { DataProviderDescriptor, DataQuery } from "@deck-shelves/api";
 import type { Result } from "@santojon/resolver";
 import { describe, expect, it } from "vitest";
+import type { Registry } from "../src/registry/registry";
 import { startCore } from "../src/start";
 import { fakeHost } from "./support/host";
 import { FILE, kit, started, THURSDAY_3PM } from "./support/kit";
 import { settled } from "./support/settle";
+import type { Doc } from "../src/settings/values";
 
-type Doc = Record<string, any>;
+// A plugin's provider of a field that depends on the account, recording what it is asked.
+function recordQueries(registry: Registry): DataQuery[] {
+  const queries: DataQuery[] = [];
+  const provider: DataProviderDescriptor = {
+    id: "plugin",
+    displayName: "Plugin",
+    fields: [
+      {
+        id: "plugin.mine",
+        scope: "game",
+        type: "number",
+        displayName: "Mine",
+        uses: ["filter"],
+        dependsOnAccount: true,
+      },
+    ],
+    async resolve(query) {
+      queries.push(query);
+      return { cells: {}, complete: true };
+    },
+  };
+  registry.register("dataProvider", "plugin", provider);
+  return queries;
+}
 
 describe("the whole start", () => {
   it("starts the user's state in order and uses it through one document", async () => {
@@ -82,7 +108,7 @@ describe("the whole start", () => {
     expect(k.env.pending).toBe(0);
   });
 
-  it("keeps the account read at the start when another signs in, and drops the old account's results", async () => {
+  it("knows no account from another's sign-in until its round settles, and drops the old account's results", async () => {
     const s = await started();
     const key = s.features.accounts.currentKey();
     const results: Result[] = [];
@@ -91,24 +117,74 @@ describe("the whole start", () => {
     const before = results.length;
     s.switchAccount("76561190000000002");
     await s.env.advance(0);
-    expect(s.features.accounts.currentKey()).toBe(key);
+    expect(s.features.accounts.currentKey()).toBeUndefined();
     expect(results.length).toBeGreaterThan(before);
     expect(results.at(-1)?.ids).toEqual([10, 30]);
+    await settled(s.env, s.features.accounts.settled(), 1_000);
+    expect(s.features.accounts.currentKey()).toMatch(/^[0-9a-f]{16}$/);
+    expect(s.features.accounts.currentKey()).not.toBe(key);
     await s.start.teardown();
     expect(s.env.pending).toBe(0);
     expect(s.listening()).toBe(0);
   });
 
-  it("exports and resets this line's records, keeping the account's, the device id and the earlier marks", async () => {
+  it("keeps the recipes' answers under the key and tells a provider its own value, never the account id", async () => {
+    const k = kit();
+    const start = startCore(k.bindings, { host: fakeHost() });
+    const { activation, features } = start;
+    if (!activation || !features) throw new Error("not started");
+    const queries = recordQueries(activation.registry);
+    const ask = () =>
+      settled(
+        k.env,
+        activation.broker.snapshot({ scope: "game", entities: ["10"], fields: ["plugin.mine"] }),
+      );
+    await ask();
+    await settled(k.env, features.started, 1_000);
+    await ask();
+    activation.live.subscribe("office", () => {});
+    await k.env.advance(0);
+    await k.env.advance(0);
+    const key = features.accounts.currentKey() ?? "";
+    const [first, ...after] = queries.map((q) => q.account);
+    expect(first).toBeNull();
+    expect(new Set(after).size).toBe(1);
+    expect(after[0]).toMatch(/^[0-9a-f]{16}$/);
+    expect(after[0]).not.toBe(key);
+    const stored = JSON.stringify([...k.bindings.storage.entries]);
+    expect(stored).not.toContain("76561190000000001");
+    expect(JSON.stringify(k.bindings.storage.entries.get("smart-answers-v2"))).toContain(key);
+    await start.teardown();
+  });
+
+  it("gives no account to the shelves or the providers without a backend", async () => {
+    const k = kit();
+    const start = startCore({ ...k.bindings, backend: undefined }, { host: fakeHost() });
+    const activation = start.activation;
+    if (!activation) throw new Error("not started");
+    const queries = recordQueries(activation.registry);
+    await k.env.advance(30_000);
+    await settled(
+      k.env,
+      activation.broker.snapshot({ scope: "game", entities: ["10"], fields: ["plugin.mine"] }),
+    );
+    expect(queries.map((q) => q.account)).toEqual([null]);
+    await start.teardown();
+  });
+
+  it("exports and resets this line's records and every account's history, keeping the account's, the device id and the earlier marks", async () => {
     const s = await started();
     const storage = s.bindings.storage;
     const key = s.features.accounts.currentKey();
-    await storage.write("smart-answers-v1", []);
+    await storage.write("smart-answers-v2", []);
     await storage.write("trigger-baseline-v1", { name: "x", settings: {} });
     await storage.write(`play-history-v1:${key}`, [10]);
+    await storage.write("play-history-v1:bbbbbbbbbbbbbbbb", [20]);
+    await storage.write("play-history-keys-v1", [key, "bbbbbbbbbbbbbbbb"]);
+    await storage.write("descriptions-v1:en", [[10, "A game"]]);
     s.features.mounts.report("recents", true);
     expect(await s.features.exportAndReset("/full/disk.json")).toBe(false);
-    expect(storage.entries.has("smart-answers-v1")).toBe(true);
+    expect(storage.entries.has("smart-answers-v2")).toBe(true);
     expect(await s.features.exportAndReset("/home/user/Downloads/all.json")).toBe(true);
     // The save after the reset writes the cache and its result again, as the 3.x reset did.
     expect([...storage.entries.keys()].sort()).toEqual([
@@ -124,6 +200,31 @@ describe("the whole start", () => {
     expect(doc.accountSettings).toEqual((FILE as Doc).accountSettings);
     expect(s.features.notice.current()).toBeUndefined();
     await s.start.teardown();
+  });
+
+  it("starts the user's state and the screens with a backend and no library", async () => {
+    const k = kit();
+    let drawn = 0;
+    const start = startCore(
+      { ...k.bindings, library: undefined },
+      {
+        host: fakeHost(),
+        screens: () => {
+          drawn += 1;
+          return () => {};
+        },
+      },
+    );
+    const features = start.features;
+    if (!features || !start.activation) throw new Error("no features");
+    await settled(k.env, features.started, 1_000);
+    expect(drawn).toBe(1);
+    expect(start.diagnostics().unavailable).toContain("library");
+    const shelf = { id: "all", title: "All", source: { type: "filter", filter: {} } };
+    const { ids } = await settled(k.env, start.activation.shelves.resolveShelf(shelf));
+    expect(ids).toEqual([]);
+    await start.teardown();
+    expect(k.env.pending).toBe(0);
   });
 
   it("starts only the domain without a backend", async () => {

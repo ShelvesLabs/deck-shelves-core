@@ -6,7 +6,7 @@ import {
   ShHairline,
   ShSliderRow,
   ShToggleRow,
-} from "@shelveshub/ui";
+} from "@shelveslabs/ui";
 import type { ReactNode } from "react";
 import { patternPicks } from "../../editor/preview";
 import { useTexts } from "../screen";

@@ -4,7 +4,7 @@ import {
   ShDropdownRow,
   type ShMenuAction,
   ShReorderList,
-} from "@shelveshub/ui";
+} from "@shelveslabs/ui";
 import { FACTORY_PROFILE_ID, FACTORY_PROFILE_NAME } from "../../profiles/profiles";
 import type { Profile } from "../../settings/model";
 import { confirmAction, openRename, openSaveProfile } from "../dialogs";

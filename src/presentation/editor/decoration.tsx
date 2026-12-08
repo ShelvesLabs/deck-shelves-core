@@ -8,7 +8,7 @@ import {
   ShFocusable,
   ShTextField,
   ShToggleRow,
-} from "@shelveshub/ui";
+} from "@shelveslabs/ui";
 import { useId, useState } from "react";
 import {
   type DecorationMode,
@@ -227,7 +227,6 @@ export function DecorationTab(p: {
         {p.cards.map((card, at) =>
           open === at ? (
             <Open
-              // biome-ignore lint/suspicious/noArrayIndexKey: cards have no id; the place is the key
               key={at}
               card={card}
               at={at}
@@ -237,7 +236,6 @@ export function DecorationTab(p: {
               t={t}
             />
           ) : (
-            // biome-ignore lint/suspicious/noArrayIndexKey: cards have no id; the place is the key
             <Closed key={at} card={card} at={at} open={() => setOpen(at)} t={t} />
           ),
         )}

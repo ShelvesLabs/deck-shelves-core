@@ -7,8 +7,7 @@ import {
 } from "../../src/home/screensaver";
 import type { IdleTimeouts } from "../../src/ports";
 import { manualEnvironment } from "../support/fakes";
-
-type Doc = Record<string, unknown>;
+import type { Doc } from "../../src/settings/values";
 
 const ids = (from: number, count: number) => Array.from({ length: count }, (_, i) => from + i);
 const shelf = (id: string, games: number[], fields: Doc = {}) => ({
@@ -87,6 +86,37 @@ describe("the screensaver's pool", () => {
     );
     expect(withShots).toHaveLength(32);
     expect(withShots[2]).toEqual({ kind: "screenshot", appId: 1, address: "shot:1" });
+  });
+
+  it("adds two store screenshots of each allowed game after the user's, at most 30", async () => {
+    const store = new Map(ids(1, 20).map((i) => [i, [`a:${i}`, `b:${i}`, `c:${i}`]] as const));
+    const asked: number[][] = [];
+    const more: Partial<PoolSources> = {
+      recent: undefined,
+      storeScreenshots: async (games) => {
+        asked.push([...games]);
+        return store;
+      },
+      screenshotsAllowed: (games) => games.filter((g) => g !== 2),
+    };
+    const doc = { shelves: [shelf("a", ids(1, 20))], screensaverShelfBatchSize: 20 };
+    expect(await screensaverPool(sources(doc, more))).toHaveLength(20);
+    const pool = await screensaverPool(
+      sources({ ...doc, screensaverOnlineScreenshotsEnabled: true }, more),
+    );
+    const shots = pool.filter((s) => s.kind === "screenshot");
+    expect(shots).toHaveLength(30);
+    expect(shots.slice(0, 3)).toEqual([
+      { kind: "screenshot", appId: 1, address: "a:1" },
+      { kind: "screenshot", appId: 1, address: "b:1" },
+      { kind: "screenshot", appId: 3, address: "a:3" },
+    ]);
+    expect(asked).toEqual([ids(1, 20).filter((g) => g !== 2)]);
+    const none = { ...more, screenshotsAllowed: () => [] };
+    const off = await screensaverPool(
+      sources({ ...doc, screensaverOnlineScreenshotsEnabled: true }, none),
+    );
+    expect(off.every((s) => s.kind === "app")).toBe(true);
   });
 
   it("keeps a shelf that fails out", async () => {

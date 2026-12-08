@@ -1,6 +1,7 @@
 // The commands that change shelves and smart shelves, each one save through the store, and the
 // event each saved command raises. A command that changes nothing saves nothing.
 import type { EnvironmentPort } from "../ports";
+import { resetCategories } from "../settings/categories";
 import type { SettingsDocument, Shelf } from "../settings/model";
 
 export type ShelfChange = "added" | "changed" | "removed" | "order";
@@ -25,6 +26,13 @@ export interface ShelfCommandsOptions {
 type Doc = Record<string, unknown>;
 type Row = Shelf & Doc;
 type ListName = "shelves" | "smartShelves";
+
+/** The kinds a reset puts back to their defaults, each by its settings category. */
+export type ResetKind = "shelves" | "smart";
+const LIST_OF: Readonly<Record<ResetKind, ListName>> = {
+  shelves: "shelves",
+  smart: "smartShelves",
+};
 
 // A manual order the menus build stays within the editors' largest limit.
 const MANUAL_CAP = 50;
@@ -98,19 +106,22 @@ export function shelfCommands(options: ShelfCommandsOptions) {
 
   const newId = () => `s_${random().toString(16).slice(2, 10)}`;
 
-  // The store shows the document at once and writes it after; the event goes out as it shows,
+  function hear(event: ShelfEvent) {
+    for (const listener of Array.from(listeners)) {
+      try {
+        listener(event);
+      } catch {
+        // A listener that throws stops only itself.
+      }
+    }
+  }
+
+  // The store shows the document at once and writes it after; the events go out as it shows,
   // so a shelf follows the change as soon as the screen does.
-  async function commit(next: Doc, event: ShelfEvent): Promise<boolean> {
+  async function commit(next: Doc, ...events: ShelfEvent[]): Promise<boolean> {
     const before = store.current();
     const saving = store.save(next);
-    if (store.current() !== before)
-      for (const listener of Array.from(listeners)) {
-        try {
-          listener(event);
-        } catch {
-          // A listener that throws stops only itself.
-        }
-      }
+    if (store.current() !== before) for (const event of events) hear(event);
     return saving;
   }
 
@@ -260,6 +271,19 @@ export function shelfCommands(options: ShelfCommandsOptions) {
       if (from < 0 || to < 0 || to >= rows.length) return false;
       [rows[from], rows[to]] = [rows[to] as Row, rows[from] as Row];
       return commit({ ...doc, smartShelves: rows }, { shelf: id, change: "order" });
+    },
+
+    /** The shelves, or the smart shelves, back to their defaults as the 3.4.2 reset of that kind
+     *  wrote them, with a removed event for each shelf that goes. */
+    async reset(kind: ResetKind): Promise<boolean> {
+      const doc = store.current();
+      if (!doc) return false;
+      const next = resetCategories(doc, [kind]);
+      if (JSON.stringify(next) === JSON.stringify(doc)) return false;
+      const gone = rowsOf(doc, LIST_OF[kind]).map(
+        (s): ShelfEvent => ({ shelf: s.id, change: "removed" }),
+      );
+      return commit(next, ...gone);
     },
 
     toggleHidden: (id: string) => patchRow(id, (row) => ({ hidden: !row.hidden })),

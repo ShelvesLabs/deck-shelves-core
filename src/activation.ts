@@ -5,27 +5,48 @@ import { dataProviderReason } from "./broker/catalog";
 import type { GameLists } from "./game-lists/lists";
 import type {
   AccountPort,
+  AppEvent,
   AppEventsPort,
   DeviceReadings,
+  EarlierRecordsPort,
   EnvironmentPort,
   LibraryPort,
+  Logger,
   StoragePort,
 } from "./ports";
+import { type FocusedCard, focusedCard } from "./home/focused-card";
 import { type ShelfSearch, shelfSearch } from "./home/search";
+import { gameOnline } from "./online/fields";
+import { type Online, SCORE_FIELDS } from "./online/online";
+import { type OwnedOptions, registerOnlineSources } from "./online/sources";
 import { deviceSession } from "./providers/device";
 import { type OfficialSources, registerOfficial } from "./providers/official";
 import { ownedApi } from "./public-api/api";
 import { contractVersionOf } from "./public-api/range";
-import { type DocumentSource, documentReads } from "./public-api/reads";
+import { type DocumentSource, documentReads, environmentOf } from "./public-api/reads";
+import { type PluginTexts, pluginTexts } from "./public-api/translations";
 import { registerStatistics } from "./usage/providers";
-import { type Host, type Journal, type Runtime, startRuntime } from "./public-api/runtime";
+import {
+  type Host,
+  type Journal,
+  journalOf,
+  type Runtime,
+  type RuntimeOptions,
+  startRuntime,
+} from "./public-api/runtime";
 import { CORE } from "./registry/official";
 import { createRegistry, type Registry } from "./registry/registry";
 import { defaultSettings, migrate, type SettingsDocument } from "./settings/model";
 import { type RecipeAnswers, recipeAnswers } from "./shelves/answers";
+import { type RandomDraws, randomDraws } from "./shelves/draws";
+import { definitionsOf } from "./shelves/aliases";
+import { type ArtBook, artBook } from "./shelves/art";
+import { type FieldsInUse, fieldsInUse } from "./shelves/fields-in-use";
+import { judgedTrees, ruleFields } from "./visibility/judged";
 import { gatherer } from "./shelves/gather";
 import { type LiveShelves, liveShelves } from "./shelves/live";
 import { type ShelfResolver, shelfResolver } from "./shelves/resolve";
+import { type StoppedShelves, stoppedShelves } from "./shelves/stopped";
 import { type Visibility, visibility } from "./visibility/visibility";
 
 // The version of the contract package the core is built with.
@@ -42,11 +63,16 @@ export interface ActivationOptions
   readonly host: Host;
   readonly environment: EnvironmentPort;
   readonly library: LibraryPort;
+  /** The account the shelves, their kept answers and the broker follow, by its key. */
   readonly account?: AccountPort;
+  /** What a data provider is told of the account: a value derived for it. */
+  readonly providerAccount?: (provider: string) => Promise<unknown>;
   readonly appEvents?: AppEventsPort;
   readonly document?: DocumentSource;
-  /** Keeps the recipes' answers across restarts. */
+  /** Keeps the recipes' answers and the shelves' random draws across restarts. */
   readonly storage?: StoragePort;
+  /** Where a random shelf looks for the order the earlier line drew for it. */
+  readonly earlierRecords?: EarlierRecordsPort;
   /** The game lists feature; stands for `lists`, `tags` and `listChanges` when given. */
   readonly gameLists?: GameLists;
   /** Hears the game lists that changed, by list id. */
@@ -58,7 +84,8 @@ export interface ActivationOptions
   readonly refreshShelf?: (id: string) => void;
   readonly pluginVersion?: string;
   readonly locale?: string;
-  /** Seeds the random orders; the activation's own when left out. */
+  /** Seeds the random orders, each draw a shelf keeps included; the activation's own and a new one
+   *  per draw when left out. */
   readonly seed?: () => number;
   readonly contractVersion?: string;
   readonly journal?: Journal;
@@ -66,6 +93,11 @@ export interface ActivationOptions
   readonly recentsRow?: () => readonly number[];
   /** The shelf the recents row shows in place of the client's, and its games, for the search. */
   readonly recentsShelf?: () => { readonly title: string; readonly games: readonly number[] };
+  /** The online feature: the wishlist and store sources, and the prices and catalog. */
+  readonly onlineData?: Online;
+  /** Whether this copy holds the public API's global, and its changes; held without it. */
+  readonly publicApi?: RuntimeOptions["held"];
+  readonly log?: Logger;
 }
 
 export interface Activation {
@@ -73,13 +105,25 @@ export interface Activation {
   readonly broker: Broker;
   readonly shelves: ShelfResolver;
   readonly live: LiveShelves;
+  /** The shelves stopped so they could not hold the client. */
+  readonly stopped: StoppedShelves;
+  /** What the shelves on show read, for the place; the editors' previews count too. */
+  readonly fieldsInUse: FieldsInUse;
   /** The visibility and trigger rules over the device's readings. */
   readonly rules: Visibility;
   readonly runtime: Runtime;
   /** The smart recipes' kept answers. */
   readonly answers: RecipeAnswers;
+  /** The shelves' kept random draws. */
+  readonly draws: RandomDraws;
   /** The core's search provider and the games the Home's rows publish to it. */
   readonly search: ShelfSearch;
+  /** The card of the Home's area that holds the focus, which the area tells. */
+  readonly focusedCard: FocusedCard;
+  /** The apps' art the cards draw, which the public API reads too. */
+  readonly art: ArtBook;
+  /** The texts plugins gave, which the screens look up after their own. */
+  readonly texts: PluginTexts;
   /** Readings a developer simulates over the device's, for this activation. */
   readonly simulation: {
     current(): Partial<DeviceReadings>;
@@ -99,44 +143,73 @@ function withGameLists(o: ActivationOptions): ActivationOptions {
   };
 }
 
+// The store details a sort asked for came: the broker reads those cells again, whoever listens.
+function sortData(online: Online | undefined, broker: Broker) {
+  if (!online) return undefined;
+  return async (fields: ReadonlySet<string>, passing: () => readonly number[]) => {
+    const came = await online.beforeSort(fields, passing);
+    if (came.length)
+      broker.invalidate("game", { fields: [...SCORE_FIELDS], entities: came.map(String) });
+    return came.length > 0;
+  };
+}
+
 const fixedDocument = (doc: SettingsDocument): DocumentSource => ({
   current: () => doc,
   subscribe: () => () => {},
 });
 
+// The library's cells wait for its first listing, so a library still loading never reads empty.
+function holdGamesUntilListed(library: LibraryPort, broker: Broker) {
+  if (library.loaded) return undefined;
+  broker.hold("game");
+  return library.subscribe(() => {
+    if (library.loaded) broker.release("game");
+  });
+}
+
+const customTagsChange = (broker: Broker) => (lists: readonly string[]) => {
+  if (lists.includes("custom_tags")) broker.invalidate("game", { fields: ["game.customTags"] });
+};
+
+const suspendWith = (broker: Broker) => (event: AppEvent) => {
+  if (event.kind === "suspend") broker.suspend();
+  if (event.kind === "resume") broker.resume();
+};
+
+function heardBy() {
+  const listeners = new Set<() => void>();
+  return {
+    add(listener: () => void) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    tell() {
+      for (const listener of [...listeners]) listener();
+    },
+  };
+}
+
 export function activate(options: ActivationOptions): Activation {
   const o = withGameLists(options);
   const registry = createRegistry({ dataProvider: dataProviderReason });
-  const broker = createBroker({ registry, environment: o.environment, account: o.account });
-  const stops: (() => void)[] = [];
-  // The library's cells wait for its first listing, so a library still loading never reads empty.
-  if (!o.library.loaded) {
-    broker.hold("game");
-    stops.push(
-      o.library.subscribe(() => {
-        if (o.library.loaded) broker.release("game");
-      }),
-    );
-  }
-  if (o.listChanges)
-    stops.push(
-      o.listChanges((lists) => {
-        if (lists.includes("custom_tags"))
-          broker.invalidate("game", { fields: ["game.customTags"] });
-      }),
-    );
-  if (o.appEvents) {
-    stops.push(
-      o.appEvents.subscribe((event) => {
-        if (event.kind === "suspend") broker.suspend();
-        if (event.kind === "resume") broker.resume();
-      }),
-    );
-  }
+  const broker = createBroker({
+    registry,
+    environment: o.environment,
+    account: o.account,
+    providerAccount: o.providerAccount,
+  });
+  const stops = [
+    holdGamesUntilListed(o.library, broker),
+    o.listChanges?.(customTagsChange(broker)),
+    o.appEvents?.subscribe(suspendWith(broker)),
+  ].filter((stop) => stop !== undefined);
   const startSeed = o.environment.clock.now();
   const seed = o.seed ?? (() => startSeed);
   const gather = gatherer(broker, () => o.library.apps().map((a) => a.appId));
   const answers = recipeAnswers({ storage: o.storage, environment: o.environment });
+  const draws = randomDraws({ storage: o.storage, environment: o.environment, seed: o.seed });
+  const stopped = stoppedShelves(o.log);
   const shelves = shelfResolver({
     registry,
     library: o.library,
@@ -144,10 +217,29 @@ export function activate(options: ActivationOptions): Activation {
     gather,
     seed,
     answers,
+    draws,
+    earlierRecords: o.earlierRecords,
     account: () => o.account?.current() ?? "",
+    prefetch: o.onlineData?.prefetch,
+    beforeSort: sortData(o.onlineData, broker),
+    stopped,
   });
   const contractVersion = o.contractVersion ?? CONTRACT_VERSION;
   const document = o.document ?? fixedDocument(migrate(defaultSettings()));
+  const inUse = fieldsInUse({
+    library: o.library,
+    device: o.environment.device,
+    definitions: () => definitionsOf(registry),
+    ruleFields: (definitions) => ruleFields(judgedTrees(document.current()), definitions.rules),
+  });
+  const rulesMoved = () => inUse.rulesChanged();
+  stops.push(
+    document.subscribe(rulesMoved),
+    registry.subscribe((entry) => {
+      if (entry.kind === "dataProvider") rulesMoved();
+    }),
+  );
+  rulesMoved();
   const live = liveShelves({
     resolver: shelves,
     document: o.shelfDocument ?? document,
@@ -160,7 +252,14 @@ export function activate(options: ActivationOptions): Activation {
     appEvents: o.appEvents,
     listChanges: o.listChanges,
     answers,
+    fieldsInUse: inUse,
+    stopped,
   });
+  const focused = focusedCard();
+  const art = artBook(o.library);
+  const texts = pluginTexts();
+  const journal = journalOf(o.journal);
+  const judged = heardBy();
   const reads = documentReads({
     document,
     registry,
@@ -168,13 +267,16 @@ export function activate(options: ActivationOptions): Activation {
       o.refreshShelf?.(id);
       live.refresh(id);
     },
-    environment: () => ({
-      pluginVersion: o.pluginVersion ?? "",
-      apiVersion: Number.parseInt(contractVersion, 10),
-      contractVersion,
-      locale: o.locale ?? "en",
-      isGamepadUi: true,
-    }),
+    environment: () =>
+      environmentOf(o.environment, {
+        pluginVersion: o.pluginVersion,
+        locale: o.locale,
+        contractVersion,
+      }),
+    focusedCard: focused,
+    art,
+    texts,
+    integrations: { records: () => journal.records, subscribe: judged.add },
   });
   const session = deviceSession({
     offlineMode: () => document.current()?.offlineModeEnabled === true,
@@ -183,7 +285,13 @@ export function activate(options: ActivationOptions): Activation {
     library: o.library,
   });
   const official = ownedApi(CORE, registry, reads);
-  registerOfficial(official.api, { ...o, gather, seed, session });
+  const now = () => o.environment.clock.now();
+  registerOfficial(official.api, { ...o, ...gameOnline(o.onlineData, now), gather, seed, session });
+  registerOnlineSources(official.api, {
+    online: o.onlineData,
+    library: o.library,
+    document: () => document.current() as OwnedOptions | undefined,
+  });
   registerStatistics(official.api, { ...o, document });
   const search = shelfSearch({
     document: () => document.current() as Record<string, unknown> | undefined,
@@ -199,7 +307,9 @@ export function activate(options: ActivationOptions): Activation {
     reads,
     environment: o.environment,
     contractVersion,
-    journal: o.journal,
+    journal,
+    held: o.publicApi,
+    changed: judged.tell,
   });
   let ended: Promise<void> | undefined;
   return {
@@ -207,10 +317,16 @@ export function activate(options: ActivationOptions): Activation {
     broker,
     shelves,
     live,
+    stopped,
+    fieldsInUse: inUse,
     rules,
     runtime,
     answers,
+    draws,
     search,
+    focusedCard: focused,
+    art,
+    texts,
     simulation: {
       current: () => session.simulated(),
       set: (readings) => session.simulate(readings),
@@ -219,13 +335,17 @@ export function activate(options: ActivationOptions): Activation {
       ended ??= (async () => {
         rules.teardown();
         live.teardown();
+        inUse.end();
         answers.teardown();
+        draws.teardown();
         await runtime.teardown();
         official.invalidate();
         official.release();
         for (const stop of stops) stop();
         session.teardown();
         broker.teardown();
+        art.end();
+        focused.set(null);
       })();
       return ended;
     },

@@ -170,6 +170,11 @@ export function buttonBindings(doc: Doc): Record<BindingAction, string | null> {
   return out;
 }
 
+/** Whether the action's controller combination is its default, which a place's own gesture may
+ *  stand for. */
+export const keepsDefaultButton = (doc: Doc, action: BindingAction): boolean =>
+  buttonBindings(doc)[action] === DEFAULT_BUTTONS[action];
+
 /** The keyboard combination each action has; a saved null is a cleared one. */
 export function keyBindings(doc: Doc): Record<BindingAction, string | null> {
   const saved = (doc.keyboardBindings ?? {}) as Doc;

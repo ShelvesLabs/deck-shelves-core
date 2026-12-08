@@ -7,7 +7,7 @@ import { OFFICIAL_LISTS } from "../registry/official";
 import type { Gather } from "../shelves/gather";
 import { type DeviceSession, deviceProvider } from "./device";
 import { type GameSources, gameProvider } from "./game";
-import { type Params, RECIPES } from "./recipes";
+import { type Params, RECIPES, recipeReads } from "./recipes";
 
 export interface OfficialSources extends Omit<GameSources, "library"> {
   readonly library: LibraryPort;
@@ -44,6 +44,10 @@ const RECIPE_PARAMS: Readonly<
 
 const label = (id: string) => id.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 
+// Friends' activity, read as the `game` fields read it.
+const friendsOf = (s: OfficialSources) => () =>
+  s.friendsAllowed?.() === false ? undefined : s.library.friends?.();
+
 export function clockOf(environment: EnvironmentPort): Clock {
   return { now: environment.clock.now(), offsetMinutes: environment.clock.offsetMinutes?.() ?? 0 };
 }
@@ -72,6 +76,7 @@ export function registerOfficial(api: DeckShelvesPublicAPI, s: OfficialSources):
   const shown = new Map<string, Map<ItemId, number>>();
   for (const [id, recipe] of Object.entries(RECIPES)) {
     const keys = Object.keys(recipe.defaults);
+    const reads = new Set(recipeReads(id));
     api.registerSmartShelfSource({
       id,
       displayName: label(id),
@@ -86,7 +91,7 @@ export function registerOfficial(api: DeckShelvesPublicAPI, s: OfficialSources):
       // The resolve context is the shelf's, so a rotating recipe differs between two shelves.
       async resolve(limit: number, params?: Params, context?: ShelfResolveContext) {
         const apps = s.library.apps().map((a) => a.appId);
-        const { snapshot, device } = await s.gather(apps);
+        const { snapshot, device } = await s.gather(apps, undefined, reads);
         const level = device.get("device.batteryLevel");
         const charging = device.get("device.charging");
         const picked = recipe.pick(
@@ -99,6 +104,7 @@ export function registerOfficial(api: DeckShelvesPublicAPI, s: OfficialSources):
             limit,
             online: s.online?.() === true,
             shown,
+            friends: friendsOf(s),
             battery: {
               level: level?.state === "known" ? (level.value as number) : undefined,
               charging: charging?.state === "known" ? (charging.value as boolean) : undefined,

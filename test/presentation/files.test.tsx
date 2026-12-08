@@ -7,8 +7,8 @@ import {
   openResetCategories,
 } from "../../src/presentation/files";
 import { BASE, drawPanel } from "../support/screens";
+import type { Doc } from "../../src/settings/values";
 
-type Doc = Record<string, any>;
 const t = (key: string, values: Doc = {}) =>
   ((english as Record<string, string>)[key] ?? key).replace(/\{\{(\w+)\}\}/g, (_, n) =>
     String(values[n] ?? ""),
@@ -80,7 +80,7 @@ describe("the import dialogs", () => {
     await p.openAll();
     await p.click(p.button(t("import_shelves"), p.container));
     await p.click(p.button(t("import_shelves"), p.dialog()));
-    expect(p.saved().shelves.map((s: Doc) => s.id)).toEqual(["s1"]);
+    expect((p.saved().shelves as Doc[]).map((s: Doc) => s.id)).toEqual(["s1"]);
     expect(p.backend.calls.some((c) => c.method === "create_safety_snapshot")).toBe(true);
     expect(p.toasts.at(-1)?.body).toBe(`${t("toast_imported")}: ${path}`);
     expect(document.querySelector(".ds-dialog-layer .ds-file-status")).toBeNull();
@@ -101,7 +101,7 @@ describe("the import dialogs", () => {
       }),
     );
     await p.click(p.button(t("import_shelves"), p.dialog()));
-    expect(p.saved().shelves.map((s: Doc) => s.id)).toEqual(["s1"]);
+    expect((p.saved().shelves as Doc[]).map((s: Doc) => s.id)).toEqual(["s1"]);
     await p.close();
   });
 
@@ -189,7 +189,7 @@ describe("the dialogs by category", () => {
     await p.click(switchIn(p.dialog(), t("select_items_all")));
     await p.click(switchIn(p.dialog(), t("settings_category_shelves")));
     await p.click(p.button(t("import_settings"), p.dialog()));
-    expect(p.saved().shelves.map((s: Doc) => s.id)).toEqual(["s1"]);
+    expect((p.saved().shelves as Doc[]).map((s: Doc) => s.id)).toEqual(["s1"]);
     expect(p.saved().hideHomeTabs).not.toBe(true);
     await p.close();
   });

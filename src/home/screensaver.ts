@@ -7,6 +7,8 @@ type Doc = Record<string, unknown>;
 // Each shelf can reach its own limit, with a ceiling for memory.
 const PER_SHELF = 50;
 const MOST = 300;
+const MOST_SHOTS = 30;
+const STORE_SHOTS_A_GAME = 2;
 const BACKUP_TRIES = 5;
 const BACKUP_WAIT_MS = 200;
 
@@ -51,6 +53,27 @@ export interface PoolSources {
   /** The shelf the recents row shows or would show. */
   readonly recentsShelf: () => Doc | undefined;
   readonly screenshots?: () => Promise<readonly Screenshot[]>;
+  /** The store's screenshots of the games named; none while the online features are off. */
+  readonly storeScreenshots?: (
+    appIds: readonly number[],
+  ) => Promise<ReadonlyMap<number, readonly string[]>>;
+  /** Of the games named, those the client's own screensaver settings allow screenshots of. */
+  readonly screenshotsAllowed?: (appIds: readonly number[]) => readonly number[];
+}
+
+// Two of each allowed game's store screenshots, in the pool's order, up to the ceiling.
+async function storeSlides(s: PoolSources, appIds: readonly number[]): Promise<Slide[]> {
+  if (s.document.screensaverOnlineScreenshotsEnabled !== true || !s.storeScreenshots) return [];
+  const allowed = s.screenshotsAllowed?.(appIds) ?? appIds;
+  if (allowed.length === 0) return [];
+  const byGame = await s.storeScreenshots(allowed).catch(() => new Map<number, string[]>());
+  return allowed
+    .flatMap((appId) =>
+      (byGame.get(appId) ?? [])
+        .slice(0, STORE_SHOTS_A_GAME)
+        .map((address): Slide => ({ kind: "screenshot", appId, address })),
+    )
+    .slice(0, MOST_SHOTS);
 }
 
 export async function screensaverPool(s: PoolSources): Promise<Slide[]> {
@@ -77,9 +100,10 @@ export async function screensaverPool(s: PoolSources): Promise<Slide[]> {
   }
   if (doc.screensaverShelvesIncludeScreenshots === true && s.screenshots) {
     const shots = await s.screenshots().catch(() => []);
-    for (const shot of shots.slice(0, 30))
+    for (const shot of shots.slice(0, MOST_SHOTS))
       slides.push({ kind: "screenshot", appId: shot.appId, address: shot.address });
   }
+  slides.push(...(await storeSlides(s, [...seen])));
   return slides;
 }
 

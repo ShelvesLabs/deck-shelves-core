@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { showcase, showcaseShelves } from "../../src/home/showcase";
 import { manualEnvironment } from "../support/fakes";
-
-type Doc = Record<string, unknown>;
+import type { Doc } from "../../src/settings/values";
 
 const on = (fields: Doc = {}): Doc => ({
   showcaseModeEnabled: true,

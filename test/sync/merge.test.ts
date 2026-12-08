@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { mergeSettings } from "../../src/sync/merge";
 import { fixture } from "../support/reference";
-
-type Doc = Record<string, any>;
+import type { Doc } from "../../src/settings/values";
 
 const inputs = fixture<{
-  cases: { id: string; local: Doc; remote: Doc; opts?: Doc; now?: number }[];
+  cases: {
+    id: string;
+    local: Doc;
+    remote: Doc;
+    opts?: { scalars?: "auto" | "keepLocal" };
+    now?: number;
+  }[];
 }>("inputs/sync-merge.json");
 const results = fixture<{ id: string; merged: Doc }[]>("results/settings/sync-merge.json");
 const NOW = Date.parse("2026-10-15T15:00:00Z");
@@ -43,7 +48,7 @@ describe("the merge", () => {
     const ba = mergeSettings(b, a, { now: NOW }) as Doc;
     const synced = (d: Doc) => ({ ...d, activeProfileName: undefined });
     expect(synced(ab)).toEqual(synced(ba));
-    expect(ab.shelves.map((s: Doc) => s.title)).toEqual(["Y", "x"]);
+    expect((ab.shelves as Doc[]).map((s: Doc) => s.title)).toEqual(["Y", "x"]);
     expect(ab.globalLogoSize).toBe(90);
     expect(ab.activeProfileName).toBe("A");
     expect(mergeSettings(ab, b, { now: NOW })).toEqual(ab);
@@ -60,8 +65,8 @@ describe("the merge", () => {
       syncTombstones: { old: NOW - 61 * day },
     };
     const merged = mergeSettings(a, b, { now: NOW }) as Doc;
-    expect(merged.shelves.map((s: Doc) => s.id)).toEqual(["old"]);
-    expect(Object.keys(merged.syncTombstones)).toEqual(["kept"]);
+    expect((merged.shelves as Doc[]).map((s: Doc) => s.id)).toEqual(["old"]);
+    expect(Object.keys(merged.syncTombstones as Doc)).toEqual(["kept"]);
   });
 
   it("merges the game lists entry by entry", () => {
@@ -72,7 +77,9 @@ describe("the merge", () => {
       pinnedGames: [{ id: "pin:2", appId: 2, rank: 1, updatedAt: 6, deviceId: "b" }],
     };
     expect(
-      (mergeSettings(a, b, { now: NOW }) as Doc).pinnedGames.map((e: Doc) => e.appId).sort(),
+      ((mergeSettings(a, b, { now: NOW }) as Doc).pinnedGames as Doc[])
+        .map((e: Doc) => e.appId)
+        .sort(),
     ).toEqual([1, 2]);
   });
 });

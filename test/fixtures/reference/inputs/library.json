@@ -95,7 +95,9 @@
         "Shared/Split Screen"
       ],
       "controllerSupport": "none",
-      "recentActivityAt": "2026-10-12T10:00:00Z"
+      "recentActivityAt": "2026-10-12T10:00:00Z",
+      "libraryCategory": "external",
+      "libraryId": "usb-3"
     },
     {
       "appId": 1005,
@@ -305,7 +307,9 @@
       "lastPlayed": "2026-03-03T21:00:00Z",
       "playtimeMinutes": 700,
       "releaseDate": "2016-09-09T00:00:00Z",
-      "sizeOnDiskBytes": 7000000000
+      "sizeOnDiskBytes": 7000000000,
+      "libraryCategory": "network",
+      "libraryId": "nas-2"
     },
     {
       "appId": 1021,
@@ -509,6 +513,31 @@
     "3100000002": [
       "Nintendo 64"
     ]
+  },
+  "streamed": [
+    3100000003,
+    3100000004
+  ],
+  "storeTags": {
+    "1001": [
+      1716,
+      4255
+    ],
+    "1005": [
+      19
+    ],
+    "1015": [
+      19,
+      1716
+    ],
+    "1021": [
+      4255
+    ]
+  },
+  "storeTagNames": {
+    "19": "Ação",
+    "1716": "Roguelike",
+    "4255": "Shoot 'Em Up"
   },
   "external": {
     "sources": {

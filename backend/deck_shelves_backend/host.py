@@ -5,6 +5,14 @@ import os
 from collections.abc import Mapping
 from typing import Protocol
 
+# Windows has no such flag.
+NO_LINK = getattr(os, "O_NOFOLLOW", 0)
+
+
+def no_link(path: str, flags: int) -> int:
+    """An opener for `open` that fails when the path's last part is a symbolic link."""
+    return os.open(path, flags | NO_LINK, 0o666)
+
 
 class Host(Protocol):
     """What an edition tells the backend about the place it runs in."""
@@ -59,6 +67,10 @@ class Disk(Protocol):
         """The names of the files in `folder` with their modification times, or [] without it."""
         ...
 
+    def set_modified(self, path: str, at: float) -> None:
+        """Gives a file the modification time `at`, in seconds since the epoch."""
+        ...
+
     def make_folder(self, path: str) -> None: ...
 
 
@@ -77,7 +89,7 @@ class LocalDisk:
 
     def write_new(self, path: str, data: bytes, private: bool = False) -> None:
         mode = 0o600 if private else 0o666
-        descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode)
+        descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | NO_LINK, mode)
         with os.fdopen(descriptor, "wb") as file:
             file.write(data)
             file.flush()
@@ -98,6 +110,9 @@ class LocalDisk:
                 return [(e.name, e.stat().st_mtime) for e in entries if e.is_file()]
         except FileNotFoundError:
             return []
+
+    def set_modified(self, path: str, at: float) -> None:
+        os.utime(path, (at, at))
 
     def make_folder(self, path: str) -> None:
         os.makedirs(path, exist_ok=True)

@@ -35,6 +35,8 @@ export interface SyncStore {
 
 export interface SyncAccount {
   settled(): Promise<void>;
+  /** The settled round, or undefined while the account is read again after a change. */
+  round(): number | undefined;
   syncHeld(): boolean;
   markSynced(): void;
   onSyncResumed(listener: () => void): () => void;
@@ -46,6 +48,8 @@ export interface SyncOptions {
   readonly account: SyncAccount;
   readonly environment: Pick<EnvironmentPort, "clock" | "timers">;
   readonly isActingCopy: () => boolean;
+  /** Hears this copy come to hold the roaming copy, for a pass at once. */
+  readonly gained?: (listener: () => void) => () => void;
   /** The earlier line's cloud copy, read once when this line's key holds nothing. */
   readonly earlierCopy?: () => Promise<string | undefined>;
   readonly notify?: (notice: SyncNotice) => void;
@@ -170,6 +174,26 @@ function plan(local: SettingsDocument, remote: Remote, now: number) {
 const isReal = (doc: SettingsDocument) =>
   (doc.shelves?.length ?? 0) > 0 || (doc.smartShelves?.length ?? 0) > 0;
 
+type Read = { cloud?: CloudCopy; earlier?: CloudCopy };
+type Planned = ReturnType<typeof plan> & {
+  local: SettingsDocument;
+  remote: Remote;
+  cloud?: CloudCopy;
+  mergedJson: string;
+  adopted: boolean;
+};
+
+function planFor(local: SettingsDocument | undefined, read: Read, now: number) {
+  if (!local) return undefined;
+  const remote = remoteOf(read.cloud ?? read.earlier);
+  const p = plan(local, remote, now);
+  if (!isReal(p.merged)) return undefined;
+  const mergedJson = payloadJson(p.merged, p.localActive);
+  const adopted = mergedJson !== payloadJson(local, p.localActive);
+  const planned: Planned = { ...p, local, remote, cloud: read.cloud, mergedJson, adopted };
+  return planned;
+}
+
 function withoutGameLists(payload: Doc): Doc {
   const out: Doc = { ...payload };
   for (const field of GAME_LISTS) delete out[field];
@@ -190,10 +214,17 @@ export function cloudSync(options: SyncOptions) {
   let lastKnown: string | undefined;
   let wasEnabled = false;
   let earlierRead = false;
+  let running: Promise<void> | undefined;
+  let again = false;
   const stops: (() => void)[] = [];
 
   const enabled = (doc: SettingsDocument | undefined) => doc?.cloudSyncEnabled === true;
-  const canSync = () => !stopped && !!roaming && options.isActingCopy() && !account.syncHeld();
+  const canSync = () =>
+    !stopped &&
+    !!roaming &&
+    options.isActingCopy() &&
+    !account.syncHeld() &&
+    enabled(store.current());
 
   async function readCloud(): Promise<CloudCopy | undefined> {
     try {
@@ -204,7 +235,7 @@ export function cloudSync(options: SyncOptions) {
   }
 
   // The earlier line's copy is read once, as the remote, while this line's key holds nothing.
-  async function readRemote(): Promise<{ cloud?: CloudCopy; earlier?: CloudCopy }> {
+  async function readRemote(): Promise<Read> {
     const cloud = await readCloud();
     if (cloud || earlierRead || !options.earlierCopy) return { cloud };
     earlierRead = true;
@@ -247,20 +278,25 @@ export function cloudSync(options: SyncOptions) {
 
   const wait = (ms: number) => new Promise<void>((resolve) => environment.timers.set(ms, resolve));
 
-  // A plain save can lose the patch to a concurrent one, so it is rebuilt and checked each time.
+  async function patchOnce(patch: Doc, check: (doc: SettingsDocument) => boolean) {
+    const doc = store.current();
+    if (!doc) return false;
+    await store.save({ ...doc, ...patch });
+    await wait(VERIFY_WAIT_MS);
+    const after = store.current();
+    return !!after && check(after);
+  }
+
+  // A plain save can lose the patch to a concurrent one, so it is rebuilt and checked each time,
+  // each try only while the pass may still run.
   async function patchVerified(
     patch: Doc,
     check: (doc: SettingsDocument) => boolean,
+    still: () => boolean,
+    tries = VERIFY_ATTEMPTS,
   ): Promise<boolean> {
-    for (let attempt = 0; attempt < VERIFY_ATTEMPTS; attempt += 1) {
-      const doc = store.current();
-      if (!doc) return false;
-      await store.save({ ...doc, ...patch });
-      await wait(VERIFY_WAIT_MS);
-      const after = store.current();
-      if (after && check(after)) return true;
-    }
-    return false;
+    if (tries === 0 || !still()) return false;
+    return (await patchOnce(patch, check)) || patchVerified(patch, check, still, tries - 1);
   }
 
   async function publish(
@@ -274,28 +310,67 @@ export function cloudSync(options: SyncOptions) {
     return writeCloud(doc, active);
   }
 
-  async function pass(local: SettingsDocument): Promise<void> {
-    if (!canSync()) return;
-    const { cloud, earlier } = await readRemote();
-    if (stopped) return;
-    const remote = remoteOf(cloud ?? earlier);
-    const now = environment.clock.now();
-    const p = plan(local, remote, now);
-    if (!isReal(p.merged)) return;
-    const mergedJson = payloadJson(p.merged, p.localActive);
-    const adopted = mergedJson !== payloadJson(local, p.localActive);
-    if (adopted) {
-      // The adopting save notifies like any other; this keeps it from scheduling a push.
-      lastKnown = mergedJson;
-      await store.save(p.merged, { fromAnotherDevice: true });
-      if (visibleChange(local, p.merged, p.localActive)) options.notify?.("applied");
-    }
-    const at = await publish(p.publish, p.publishActive, cloud, remote);
-    if (!at || stopped) return;
-    lastKnown = mergedJson;
+  async function adopt(planned: Planned) {
+    if (!planned.adopted) return;
+    // The adopting save notifies like any other; this keeps it from scheduling a push.
+    lastKnown = planned.mergedJson;
+    await store.save(planned.merged, { fromAnotherDevice: true });
+    if (visibleChange(planned.local, planned.merged, planned.localActive))
+      options.notify?.("applied");
+  }
+
+  async function recordSync(at: number, planned: Planned, still: () => boolean) {
+    lastKnown = planned.mergedJson;
     account.markSynced();
-    if (adopted || at !== cloud?.updatedAt)
-      await patchVerified({ cloudSyncLastSyncedAt: at }, (doc) => doc.cloudSyncLastSyncedAt === at);
+    if (planned.adopted || at !== planned.cloud?.updatedAt)
+      await patchVerified(
+        { cloudSyncLastSyncedAt: at },
+        (doc) => doc.cloudSyncLastSyncedAt === at,
+        still,
+      );
+  }
+
+  async function share(planned: Planned, still: () => boolean) {
+    const { publish: doc, publishActive, cloud, remote } = planned;
+    const at = still() ? await publish(doc, publishActive, cloud, remote) : undefined;
+    if (at && still()) await recordSync(at, planned, still);
+  }
+
+  // The merge is built from the shown document once the read answers and adopted before any other
+  // wait, so no save made meanwhile is lost under it.
+  async function merge(read: Read, still: () => boolean) {
+    const planned = still() ? planFor(store.current(), read, environment.clock.now()) : undefined;
+    if (!planned) return;
+    await adopt(planned);
+    await share(planned, still);
+  }
+
+  // Every effect waits until the pass knows it may still run for the account it began under.
+  async function pass(): Promise<void> {
+    const round = account.round();
+    const still = () => round !== undefined && canSync() && account.round() === round;
+    if (still()) await merge(await readRemote(), still);
+  }
+
+  // One pass at a time: the triggers that come while one runs make a single pass after it.
+  async function passes(): Promise<void> {
+    try {
+      do {
+        again = false;
+        await pass();
+      } while (again && !stopped);
+    } finally {
+      running = undefined;
+    }
+  }
+
+  function runPass(): Promise<void> {
+    if (running) {
+      again = true;
+      return running;
+    }
+    running = passes();
+    return running;
   }
 
   function schedulePush(doc: SettingsDocument): void {
@@ -304,7 +379,7 @@ export function cloudSync(options: SyncOptions) {
     cancelDebounce?.();
     cancelDebounce = environment.timers.set(PUSH_DEBOUNCE_MS, () => {
       cancelDebounce = undefined;
-      void pass(doc);
+      void runPass();
     });
   }
 
@@ -312,7 +387,7 @@ export function cloudSync(options: SyncOptions) {
     const on = enabled(doc);
     if (on && !wasEnabled) {
       wasEnabled = true;
-      void pass(doc);
+      void runPass();
       return;
     }
     wasEnabled = on;
@@ -322,40 +397,34 @@ export function cloudSync(options: SyncOptions) {
   function pull(): void {
     cancelPull = environment.timers.set(PULL_INTERVAL_MS, () => {
       if (stopped) return;
-      const live = store.current();
-      if (live && enabled(live)) void pass(live);
+      void runPass();
       pull();
     });
+  }
+
+  async function firstPass(): Promise<void> {
+    await account.settled();
+    wasEnabled = !stopped && enabled(store.current());
+    if (wasEnabled) await runPass();
+    if (!stopped) stops.push(store.subscribe(onChange));
+  }
+
+  function stop(): void {
+    stopped = true;
+    cancelDebounce?.();
+    cancelPull?.();
+    for (const each of stops.splice(0)) each();
   }
 
   return {
     start(): () => void {
       // A fixture build never touches the account's copy.
       if (options.fixtureBuild) return () => {};
-      stops.push(
-        account.onSyncResumed(() => {
-          const live = store.current();
-          if (live && enabled(live)) void pass(live);
-        }),
-      );
-      void (async () => {
-        await account.settled();
-        if (stopped) return;
-        const local = store.current();
-        if (local && enabled(local)) {
-          wasEnabled = true;
-          await pass(local);
-        }
-        if (stopped) return;
-        stops.push(store.subscribe(onChange));
-      })();
+      stops.push(account.onSyncResumed(() => void runPass()));
+      if (options.gained) stops.push(options.gained(() => void runPass()));
+      void firstPass();
       pull();
-      return () => {
-        stopped = true;
-        cancelDebounce?.();
-        cancelPull?.();
-        for (const stop of stops.splice(0)) stop();
-      };
+      return stop;
     },
   };
 }

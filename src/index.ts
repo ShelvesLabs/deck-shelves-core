@@ -1,59 +1,9 @@
-// The domain entry: the settings document and its store, the ports, the broker's and the
-// resolver's shapes. Nothing here draws, so a consumer without a UI loads no UI library.
-export {
-  ACCOUNT_KEY,
-  type AccountEvent,
-  type Accounts,
-  type AccountsOptions,
-  accounts,
-  redactAccountIds,
-} from "./accounts/accounts";
-export {
-  type BackupEntry,
-  type Backups,
-  type BackupsOptions,
-  backups,
-  type SafetyKind,
-  snapshotKind,
-} from "./backups/backups";
-export {
-  applyBundle,
-  BUNDLE_CONCEPTS,
-  type Bundle,
-  type BundleConcept,
-  buildBundle,
-  type FileHandler,
-  type SettingsFiles,
-  type SettingsFilesOptions,
-  settingsFiles,
-  unwrapPayload,
-} from "./backups/files";
-export {
-  EARLIER_SYNC_KEY,
-  earlierImportNotice,
-  importEarlierLists,
-  importEarlierRecords,
-  MARKER_KEY as EARLIER_MARKER_KEY,
-} from "./earlier-line/records";
-export type { AccountChoice, AccountQuestion, AccountRecord } from "./accounts/buckets";
-export type { Condition, ConditionGroup, FieldCondition, FilterCondition } from "./conditions";
-export type {
-  BrokerSnapshot,
-  CatalogField,
-  CellChange,
-  CellQuery,
-  CellRead,
-  Completeness,
-  ProviderDiagnostics,
-} from "./broker/broker";
-export {
-  type GameLists,
-  type GameListsOptions,
-  gameLists,
-  type ListId,
-  type Outcome,
-} from "./game-lists/lists";
-export { type GameListParts, mergeGameLists } from "./game-lists/merge";
+// The domain entry, for the official editions: the types of the ports they fill and the errors
+// their bindings throw, the hosts the Network port may reach, the settings reader, the ids the
+// editors know, and the shapes of a condition tree and of an update check. Nothing here draws, so a
+// consumer without a UI loads no UI library.
+export type { ConditionGroup, FilterCondition } from "./conditions";
+export { EDITOR_IDS } from "./editor/ids";
 export {
   type AccountPort,
   type AppArt,
@@ -70,6 +20,10 @@ export {
   type CardClasses,
   type CardMeasures,
   type ClientSettingsPort,
+  type CoexistencePort,
+  type CopyLine,
+  type CopyStanding,
+  type CopyState,
   type DeviceReadings,
   type EarlierRecordsPort,
   type EnvironmentPort,
@@ -81,6 +35,7 @@ export {
   type HomeOverlay,
   type HomeOverlayOptions,
   type HomePort,
+  type HostPage,
   type HostPagePort,
   type IdleTimeouts,
   type ControllerButton,
@@ -94,6 +49,12 @@ export {
   type LogFields,
   type Logger,
   type NavigationPort,
+  NETWORK_HOSTS,
+  NetworkError,
+  type NetworkFailure,
+  type NetworkPort,
+  type NetworkRequest,
+  type NetworkResponse,
   type NotificationsPort,
   type OnScreenKeyboard,
   type OverlayClosed,
@@ -113,90 +74,15 @@ export {
   type RecentsStatus,
   type RoamingStoragePort,
   type Screenshot,
+  type SidecarColumn,
   type SidecarPort,
   type SidecarTab,
+  type StandByReason,
   type StoragePort,
   type SystemName,
   type Toast,
   type ToastKind,
   type UiPort,
 } from "./ports";
-export {
-  iconMarked,
-  isUpdatePending,
-  type NoticeState,
-  type PanelNotice,
-  panelNotice,
-  panelNoticeOf,
-  type UpdateCheck,
-  type UpdateChecks,
-  updateChecks,
-} from "./panel/notice";
-export {
-  FACTORY_PROFILE_ID,
-  FACTORY_PROFILE_NAME,
-  type ImportMode,
-  type ProfileFiles,
-  type ProfileNotice,
-  type Profiles,
-  type ProfilesOptions,
-  profiles,
-} from "./profiles/profiles";
-export {
-  BASELINE_KEY,
-  type ProfileTriggers,
-  profileTriggers,
-  type Trigger,
-  type TriggerNotice,
-  type TriggerRule,
-  type TriggerRules,
-  type TriggersOptions,
-} from "./profiles/triggers";
-export {
-  type CommandsStore,
-  moveAmongShown,
-  type ShelfChange,
-  type ShelfCommands,
-  type ShelfCommandsOptions,
-  type ShelfEvent,
-  shelfCommands,
-  unifiedShelfIds,
-} from "./shelves/commands";
-export { type SavedFilterList, type SavedFilters, savedFilters } from "./shelves/saved-filters";
-export {
-  isVisibleShelf,
-  NOTIFICATION_AREAS,
-  type Preferences,
-  preferences,
-} from "./settings/preferences";
-export type { LiveShelves } from "./shelves/live";
-export { type MergeOptions, mergeSettings, SYNC_LISTS } from "./sync/merge";
-export {
-  type CloudSync,
-  cloudSync,
-  DEFAULT_CEILING,
-  payloadOf,
-  SYNC_KEY,
-  type SyncAccount,
-  type SyncNotice,
-  type SyncOptions,
-  type SyncStore,
-} from "./sync/sync";
-export type { ResolveOptions, ShelfResolver } from "./shelves/resolve";
-export {
-  type ParsedSettings,
-  type Profile,
-  parseSettings,
-  SCHEMA_VERSION,
-  type SettingsDocument,
-  type Shelf,
-} from "./settings/model";
-export {
-  CACHE_KEY,
-  createSettingsStore,
-  FIXTURE_TAG,
-  LAST_SAVE_KEY,
-  type SaveOptions,
-  type SettingsStore,
-  type SettingsStoreOptions,
-} from "./settings/store";
+export type { UpdateCheck } from "./panel/notice";
+export { parseSettings } from "./settings/model";

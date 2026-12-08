@@ -12,8 +12,7 @@ import { startCore } from "../../src/start";
 import { fakeHost } from "../support/host";
 import { kit, started } from "../support/kit";
 import { settled } from "../support/settle";
-
-type Doc = Record<string, any>;
+import type { Doc } from "../../src/settings/values";
 
 function memoryStore(fields: Doc = {}) {
   let doc = { ...migrate(defaultSettings()), ...fields } as SettingsDocument;
@@ -162,7 +161,7 @@ describe("the smart list and the saved filters", () => {
     expect(await commands.reorderSmart(["c", "a"])).toBe(false);
     expect(await commands.reorderSmart(["c", "a", "b"])).toBe(true);
     expect(await commands.moveSmart("a", -1)).toBe(true);
-    expect(store.doc().smartShelves.map((s: Doc) => s.id)).toEqual(["a", "c", "b"]);
+    expect((store.doc().smartShelves as Doc[]).map((s: Doc) => s.id)).toEqual(["a", "c", "b"]);
     expect(await commands.moveSmart("a", -1)).toBe(false);
     expect(await commands.moveSmart("b", 1)).toBe(false);
   });
@@ -175,7 +174,7 @@ describe("the smart list and the saved filters", () => {
     const filters = savedFilters(store);
     expect(await filters.rename("savedFilters", "f1", "   ")).toBe(false);
     await filters.rename("savedFilters", "f1", `  ${"n".repeat(70)} `);
-    expect(store.doc().savedFilters[0].name).toBe("n".repeat(64));
+    expect((store.doc().savedFilters as Doc[])[0].name).toBe("n".repeat(64));
     await filters.remove("savedSmartFilters", "s1");
     expect(store.doc().savedSmartFilters).toEqual([]);
   });
@@ -188,7 +187,7 @@ describe("the smart list and the saved filters", () => {
     expect(store.saves).toHaveLength(0);
     const saved = await filters.save("savedFilters", ` ${"n".repeat(70)}`, { condition });
     expect(saved).toEqual({ id: expect.stringMatching(/^sf_/), name: "n".repeat(64), condition });
-    expect(store.doc().savedFilters.map((f: Doc) => f.id)).toEqual(["f1", saved?.id]);
+    expect((store.doc().savedFilters as Doc[]).map((f: Doc) => f.id)).toEqual(["f1", saved?.id]);
     const smart = await filters.save("savedSmartFilters", "Quick", {
       mode: "quick_play",
       limit: 20,
@@ -203,7 +202,7 @@ describe("the smart list and the saved filters", () => {
       title: "B",
       mode: "daily_pick",
     });
-    expect(store.doc().smartShelves.map((s: Doc) => s.id)).toEqual(["b", "a"]);
+    expect((store.doc().smartShelves as Doc[]).map((s: Doc) => s.id)).toEqual(["b", "a"]);
   });
 });
 

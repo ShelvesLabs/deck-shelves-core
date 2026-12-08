@@ -1,7 +1,7 @@
 // The shelf nav over the Home: the rows on screen in a column at the left, the plugins' entries
 // under them, and the focus on the row the user came from.
 import type { SideMenuEntry } from "@deck-shelves/api";
-import { focusElement, type ShPress, ShFocusable } from "@shelveshub/ui";
+import { focusElement, type ShPress, ShFocusable } from "@shelveslabs/ui";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { NavRow } from "../../home/shelf-nav";
 import type { EnvironmentPort } from "../../ports";
@@ -77,7 +77,6 @@ export function ShelfNav(p: ShelfNavProps) {
     idle.current = p.timers.set(IDLE_MS, () => p.close());
   };
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: once, as the menu opens
   useEffect(() => {
     let alive = true;
     void p.entries.then((list) => {
@@ -101,7 +100,6 @@ export function ShelfNav(p: ShelfNavProps) {
   }, []);
 
   // A pointer outside the column closes the menu; B and right do it for the controller.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the listeners stay for the menu's life
   useEffect(() => {
     const el = backdrop.current;
     if (!el) return;

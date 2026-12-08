@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { type ActivationOptions, activate } from "../../src/activation";
 import type { LibraryApp } from "../../src/ports";
 import { parseSettings, type SettingsDocument } from "../../src/settings/model";
+import type { Stored } from "../../src/settings/values";
 import { startConsumerB } from "../consumers/client-consumer";
 import { earlierShape } from "../consumers/earlier-shape";
 import { startConsumerA } from "../consumers/global-consumer";
@@ -86,7 +87,8 @@ function world(host: ActivationOptions["host"]) {
       document: { current: () => document, subscribe: () => () => {} },
       refreshShelf: (id) => refreshed.push(id),
     });
-  const shelf = (id: string) => document.shelves?.find((s) => s.id === id) as any;
+  // The resolver reads a shelf as stored, loosely; the document types it closely.
+  const shelf = (id: string) => document.shelves?.find((s) => s.id === id) as unknown as Stored;
   return { env, open, refreshed, document, shelf };
 }
 
@@ -119,7 +121,7 @@ describe("reference consumer A, on the global", () => {
     expect((await resolve("s-long")).ids).toEqual([2, 3]);
     expect((await resolve("s-coop")).ids).toEqual([1, 3, 5, 6]);
     expect((await resolve("s-ordered")).ids).toEqual([3, 2, 4, 1]);
-    const smart = w.document.smartShelves?.[0] as any;
+    const smart = w.document.smartShelves?.[0] as unknown as Stored;
     expect((await settled(w.env, core.shelves.resolveSmartShelf(smart))).ids).toEqual([1, 4]);
     expect(a.shelves.map((s) => s.id)).toContain("s-long");
     expect(a.smartShelves.map((s) => s.id)).toEqual(["m-short"]);
@@ -188,7 +190,7 @@ describe("an integration of the earlier shape", () => {
   it("is refused whole, through the global and from the queue, and none of its calls run", async () => {
     const host = fakeHost();
     const ran: string[] = [];
-    host[QUEUE] = [{ integration: earlierShape(ran) }];
+    host[QUEUE] = [{ integration: earlierShape(ran) as never }];
     const w = world(host);
     const core = w.open();
     const sourcesBefore = core.registry.list("source").length;

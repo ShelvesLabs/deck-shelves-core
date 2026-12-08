@@ -9,8 +9,8 @@ import {
   ShLogLine,
   type ShLogLevel,
   ShToggleRow,
-} from "@shelveshub/ui";
-import { ShBarList, ShMeter } from "@shelveshub/ui/charts";
+} from "@shelveslabs/ui";
+import { ShBarList, ShMeter } from "@shelveslabs/ui/charts";
 import { useState } from "react";
 import type { Condition } from "../../conditions";
 import { DASH } from "../../diagnostics/system";
@@ -67,9 +67,13 @@ const ms = (v: number | undefined) => (v === undefined ? DASH : `${v.toFixed(0)}
 function Performance() {
   const { facade } = useScreen();
   const t = useTexts();
-  const read = () => ({ m: facade.measures.snapshot(), reuses: facade.recipeReuses() });
+  const read = () => ({
+    m: facade.measures.snapshot(),
+    reuses: facade.recipeReuses(),
+    stopped: facade.stoppedShelves().length,
+  });
   const [shown, setShown] = useState(read);
-  const { m, reuses } = shown;
+  const { m, reuses, stopped } = shown;
   const reads = reuses.hits + reuses.misses;
   const bar = (id: string, label: string, value: number) => ({
     id,
@@ -99,6 +103,7 @@ function Performance() {
           { key: "cards", label: t("perf_mount_cards"), value: String(m.mountCards) },
           { key: "fetches", label: t("perf_mount_fetches"), value: String(m.mountShelves) },
           { key: "retries", label: t("perf_remount_tries"), value: String(m.remounts) },
+          { key: "stopped", label: t("perf_stopped_shelves"), value: String(stopped) },
         ]}
       />
       <ShBarList

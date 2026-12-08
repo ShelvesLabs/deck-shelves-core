@@ -3,12 +3,12 @@ import { act } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { BOOTS_KEY, boots } from "../../src/home/boots";
 import type { AppMenuContext, AppMenuEntry } from "../../src/ports";
+import { focusAfterLeaving } from "../../src/presentation/home/leaving";
 import { surpriseModes } from "../../src/visibility/home";
 import { memoryStorage } from "../support/fakes";
 import { byName, drawHome } from "../support/rows";
 import en from "../../texts/en-US.json";
-
-type Doc = Record<string, any>;
+import type { Doc } from "../../src/settings/values";
 
 const home = (...shelves: Doc[]): Doc => ({ enabled: true, shelves });
 const six = () => ["a", "b", "c", "d", "e", "f"].map((id) => byName(id));
@@ -87,6 +87,20 @@ describe("the placed Home", () => {
     expect(shownRows(bottom)).toEqual(["b", "c", "s1", "s2"]);
   });
 
+  it("sets the first row's cards a band lower under plain hiding with its art, the art rising from above the band", async () => {
+    const h = await draw({
+      ...home(byName("a"), byName("b")),
+      hideRecents: true,
+      shelfHeroBackground: true,
+    });
+    const first = h.shelfOf("a");
+    expect(first.style.paddingTop).toBe("128px");
+    expect(first.querySelector(".ds-hero-box--first")).not.toBeNull();
+    expect(h.shelfOf("b").style.paddingTop).toBe("");
+    const off = await draw({ ...home(byName("a"), byName("b")), hideRecents: true });
+    expect(off.shelfOf("a").style.paddingTop).toBe("");
+  });
+
   it("hides the client's recents row once a row with games shows, also when the place cannot fill it, and the tabs with their switch", async () => {
     const h = await draw({ ...home(...six()), hideRecents: true, hideHomeTabs: true });
     expect([...h.hidden].sort()).toEqual(["recents", "tabs"]);
@@ -151,6 +165,28 @@ describe("the placed Home", () => {
     });
     await h.rebuild();
     expect(h.calls).toContain("focus a 103");
+  });
+
+  it("tells the public API the card that holds the focus, and none once it leaves or the area goes", async () => {
+    const h = await draw(home(byName("a"), byName("b")));
+    const focused = () => h.start.activation?.focusedCard.current();
+    const focus = (row: string, appId: number) =>
+      act(async () => {
+        h.card(row, appId).dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+      });
+    await focus("a", 103);
+    expect(focused()).toEqual({ appid: 103, shelfId: "a" });
+    await focus("b", 105);
+    expect(focused()).toEqual({ appid: 105, shelfId: "b" });
+    await act(async () => {
+      h.card("b", 105).dispatchEvent(
+        new FocusEvent("focusout", { bubbles: true, relatedTarget: document.body }),
+      );
+    });
+    expect(focused()).toBeNull();
+    await focus("a", 103);
+    await act(async () => h.start.features?.mounts.report("home", true, "gone"));
+    expect(focused()).toBeNull();
   });
 
   it("asks for the recents row's focus when the plugin is turned off", async () => {
@@ -282,6 +318,32 @@ describe("the game menu", () => {
     expect(h.nav).not.toContain("close menus");
   });
 
+  it("puts the edition's switches of a shelf's fields after the compatibility icons' one", async () => {
+    const menu = withEntries();
+    const places = {
+      shelfMenuDisplay: () => [{ field: "hideNonSteamBadge", label: "Hide the other mark" }],
+    };
+    const h = await draw(home(byName("a", { hideNonSteamBadge: true })), {
+      ports: { appMenu: menu.port },
+      screens: { places },
+    });
+    const card = menu.entries({ appId: 101, card: { shelfId: "a", index: 0 } });
+    const display = find(card, "ds-display")?.children ?? [];
+    const at = display.findIndex((e) => e.id === "ds-d-compat");
+    expect(display[at + 1]).toMatchObject({
+      id: "ds-d-hideNonSteamBadge",
+      label: "✓ Hide the other mark",
+    });
+    expect(display).toHaveLength(10);
+    await act(async () => display[at + 1]?.onSelect?.());
+    await h.flush();
+    expect((h.saved().shelves as Doc[])[0]?.hideNonSteamBadge).toBe(false);
+    const plain = withEntries();
+    await draw(home(byName("a")), { ports: { appMenu: plain.port } });
+    const own = plain.entries({ appId: 101, card: { shelfId: "a", index: 0 } });
+    expect(find(own, "ds-display")?.children).toHaveLength(9);
+  });
+
   it("gives every app's menu adding and taking out, and the lists the shelves use", async () => {
     const menu = withEntries();
     await draw(
@@ -310,7 +372,7 @@ describe("the game menu", () => {
     const card = menu.entries({ appId: 101, card: { shelfId: "a", index: 0 } });
     await act(async () => find(card, "ds-card-add-b")?.onSelect?.());
     await h.flush();
-    expect(h.saved().shelves[1]).toMatchObject({
+    expect((h.saved().shelves as Doc[])[1]).toMatchObject({
       id: "b",
       sort: "manual",
       manualBaseSort: "lastPlayed",
@@ -320,11 +382,45 @@ describe("the game menu", () => {
     const again = menu.entries({ appId: 102, card: { shelfId: "a", index: 1 } });
     await act(async () => find(again, "ds-card-highlight")?.onSelect?.());
     await h.flush();
-    expect(h.saved().shelves[0].highlightedAppIds).toEqual([102]);
+    expect((h.saved().shelves as Doc[])[0].highlightedAppIds).toEqual([102]);
     const hide = menu.entries({ appId: 103, card: { shelfId: "a", index: 2 } });
     await act(async () => find(hide, "ds-card-hide")?.onSelect?.());
     await h.flush();
-    expect(h.saved().shelves[0].hiddenAppIds).toEqual([103]);
+    expect((h.saved().shelves as Doc[])[0].hiddenAppIds).toEqual([103]);
+  });
+
+  it("moves the focus to the card or the row that takes a hidden card's place", async () => {
+    const menu = withEntries();
+    const three = (id: string) => byName(id, { limit: 3 });
+    const h = await draw(home(three("a"), three("b"), three("c")), {
+      ports: { appMenu: menu.port },
+    });
+    // What the menu asked for first: the area asks for its first focus again once its rows change.
+    const select = async (appId: number, shelfId: string, entry: string) => {
+      const from = { calls: h.calls.length, nav: h.nav.length };
+      const entries = menu.entries({ appId, card: { shelfId, index: 0 } });
+      await act(async () => find(entries, entry)?.onSelect?.());
+      await h.flush();
+      return [...h.calls.slice(from.calls), ...h.nav.slice(from.nav)][0];
+    };
+    expect(await select(102, "a", "ds-card-hide")).toBe("focus a 103");
+    expect(await select(103, "b", "ds-card-hide")).toBe("focus b 102");
+    expect(await select(101, "b", "ds-hide")).toBe("row c");
+    expect(await select(101, "c", "ds-hide")).toBe("row a");
+    expect(await select(101, "a", "ds-hide")).toBe("recents");
+    expect((h.saved().shelves as Doc[]).map((s) => s.hidden === true)).toEqual([true, true, true]);
+  });
+
+  it("hides a shelf from its menu as the panel's own command does", async () => {
+    const menu = withEntries();
+    const fromHome = await draw(home(byName("a"), byName("b")), { ports: { appMenu: menu.port } });
+    const entries = menu.entries({ appId: 101, card: { shelfId: "b", index: 0 } });
+    await act(async () => find(entries, "ds-hide")?.onSelect?.());
+    await fromHome.flush();
+    const fromPanel = await draw(home(byName("a"), byName("b")));
+    await act(async () => fromPanel.start.features?.commands.toggleHidden("b"));
+    await fromPanel.flush();
+    expect(fromHome.saved().shelves).toEqual(fromPanel.saved().shelves);
   });
 
   it("opens the place's menu for a card where it can, and its own menu otherwise", async () => {
@@ -338,6 +434,28 @@ describe("the game menu", () => {
     );
     expect(items.slice(0, 2)).toEqual([en.highlight_this, en.hide_from_shelf]);
     expect(own.nav).toContain("close menus");
+  });
+
+  it("opens its own menu when the place answers that it opened nothing", async () => {
+    const asked: string[] = [];
+    const appMenu = {
+      openForCard: (appId: number) => {
+        asked.push(`menu ${appId}`);
+        return false;
+      },
+    };
+    const h = await draw(home(byName("a")), { ports: { appMenu } });
+    await h.press(h.card("a", 101), "START");
+    expect(asked).toEqual(["menu 101"]);
+    const items = Array.from(h.container.querySelectorAll('[role="menuitem"]')).map(
+      (el) => el.textContent,
+    );
+    expect(items.slice(0, 2)).toEqual([en.highlight_this, en.hide_from_shelf]);
+    const opened = await draw(home(byName("a")), {
+      ports: { appMenu: { openForCard: () => true } },
+    });
+    await opened.press(opened.card("a", 101), "START");
+    expect(opened.container.querySelectorAll('[role="menuitem"]')).toHaveLength(0);
   });
 
   it("asks before Delete and Compose, and keeps the tags a game is given", async () => {
@@ -367,6 +485,20 @@ describe("the game menu", () => {
       "#ds-game-tags input, input#ds-game-tags",
     );
     expect(field).not.toBeNull();
+  });
+});
+
+describe("the focus after a card leaves the Home", () => {
+  it("takes the next card, the one before, then the next row, the row before, or none", () => {
+    const cards: Record<string, number[]> = { a: [1, 2, 3], b: [4], c: [5, 6] };
+    const after = (shelfId: string, appId: number, rowGoes = false, rows = ["a", "b", "c"]) =>
+      focusAfterLeaving({ shelfId, appId, index: 0 }, rowGoes, rows, (row) => cards[row] ?? []);
+    expect(after("a", 2)).toEqual({ row: "a", appId: 3 });
+    expect(after("a", 3)).toEqual({ row: "a", appId: 2 });
+    expect(after("b", 4)).toEqual({ row: "c" });
+    expect(after("c", 5, true)).toEqual({ row: "b" });
+    expect(after("a", 1, true, ["a"])).toBeUndefined();
+    expect(after("recents", 7)).toBeUndefined();
   });
 });
 

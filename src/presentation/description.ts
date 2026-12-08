@@ -1,20 +1,20 @@
-// A game's short description for the hero and the screensaver. The place may still be fetching it
-// when a screen first asks, so it is asked at once and every 400 ms until it comes, for 6 s at most.
+// A game's short description for the hero, the cards and the screensaver. The place may still be
+// fetching it when a screen first asks, so it is asked at once and every 400 ms until it comes, for
+// 6 s at most.
 import { useEffect, useState } from "react";
-import type { EnvironmentPort, LibraryPort } from "../ports";
+import type { AppDescriptions, EnvironmentPort } from "../ports";
 
 const EVERY_MS = 400;
 const AT_MOST_MS = 6_000;
 
 export function useShortDescription(
   appId: number | undefined,
-  library: LibraryPort | undefined,
+  describe: ((appId: number) => Promise<AppDescriptions>) | undefined,
   timers: EnvironmentPort["timers"] | undefined,
 ): string | undefined {
   const [text, setText] = useState<string>();
   useEffect(() => {
     setText(undefined);
-    const describe = library?.descriptions?.bind(library);
     if (appId === undefined || !describe || !timers) return;
     let waiting = true;
     let asking = false;
@@ -45,6 +45,6 @@ export function useShortDescription(
     const giveUp = timers.set(AT_MOST_MS, stop);
     ask();
     return stop;
-  }, [appId, library, timers]);
+  }, [appId, describe, timers]);
   return text;
 }

@@ -4,8 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { LibraryApp } from "../../src/ports";
 import { documentRows, firstShown } from "../../src/home/shelf-nav";
 import { byName, drawHome, games, type OpenedOverlay, pressOn } from "../support/rows";
+import type { Doc } from "../../src/settings/values";
 
-type Doc = Record<string, any>;
 type Home = Awaited<ReturnType<typeof drawHome>>;
 
 const NAMED: LibraryApp[] = [
@@ -168,6 +168,18 @@ describe("the search", () => {
     await pressBoth(h, focusCard(h, "a", 101), "BUMPER_LEFT", "BUMPER_RIGHT");
     await h.sendInput({ device: "controller", button: 5, name: "R1", pressed: true });
     expect(h.overlays[1]?.open).toBe(false);
+  });
+
+  it("stays open on the press through the Input port that opened it, and closes on the next", async () => {
+    const h = await draw(onHome(), { input: true });
+    await h.sendInput({ device: "controller", button: 4, name: "L1", pressed: true });
+    await h.sendInput({ device: "controller", button: 5, name: "R1", pressed: true });
+    expect(h.overlays).toHaveLength(1);
+    expect(h.overlays[0]?.open).toBe(true);
+    await h.sendInput({ device: "controller", button: 5, name: "R1", pressed: false });
+    expect(h.overlays[0]?.open).toBe(true);
+    await h.sendInput({ device: "controller", button: 5, name: "R1", pressed: true });
+    expect(h.overlays[0]?.open).toBe(false);
   });
 
   it("types the on-screen keyboard's keys at the caret", async () => {
@@ -453,6 +465,45 @@ describe("the screensaver", () => {
     await pressBoth(h, focusCard(h, "a", 102), "BUMPER_LEFT", "BUMPER_RIGHT");
     expect(h.overlays[1]?.open).toBe(false);
     expect(h.overlays).toHaveLength(2);
+  });
+
+  it("builds no pool again before the next input when the place opens nothing or none shows", async () => {
+    const h = await draw(saver(), { idle: { onPower: 300, onBattery: 120 }, input: true });
+    let tries = 0;
+    Object.assign(h.bindings.home ?? {}, {
+      overlay: () => {
+        tries += 1;
+        return undefined;
+      },
+    });
+    await later(h, 61_000);
+    expect(tries).toBe(1);
+    await later(h, 10_000);
+    expect(tries).toBe(1);
+    await h.sendInput({ device: "controller", button: 0, name: "A", pressed: true });
+    await later(h, 59_000);
+    expect(tries).toBe(1);
+    await later(h, 2_000);
+    expect(tries).toBe(2);
+
+    const empty = await draw(saver({ shelves: [] }), {
+      idle: { onPower: 300, onBattery: 120 },
+      input: true,
+      recent: [],
+    });
+    let pools = 0;
+    Object.assign(empty.library, {
+      recent: async () => {
+        pools += 1;
+        return [];
+      },
+    });
+    await later(empty, 71_000);
+    expect(pools).toBe(1);
+    expect(empty.overlays).toHaveLength(0);
+    await empty.sendInput({ device: "controller", button: 0, name: "A", pressed: true });
+    await later(empty, 61_000);
+    expect(pools).toBe(2);
   });
 
   it("never opens while the plugin is off", async () => {

@@ -11,14 +11,62 @@ import {
   resolve,
   sortIds,
   type Snapshot,
+  type Sort,
 } from "@santojon/resolver";
 import { NAME_SORT } from "../../src/providers/definitions";
 import { migrate } from "../../src/settings/model";
 import { fixture } from "../support/reference";
 import { OFFICIAL, REFERENCE_CLOCK, referenceSnapshot } from "../support/snapshot";
 import { engineRequest } from "../support/sources";
+import type { Doc, Stored } from "../../src/settings/values";
 
-type Doc = Record<string, any>;
+type Shelf = Parameters<typeof engineRequest>[0];
+
+interface FilterCase {
+  id: string;
+  group: unknown;
+  records?: Doc;
+}
+interface FilterResult {
+  id: string;
+  matched?: number[];
+  unavailable?: string;
+}
+interface SortCase {
+  id: string;
+  sort: string | string[];
+  reverse?: boolean | boolean[];
+  shelfId?: string;
+  ids?: number[];
+}
+interface SortResult {
+  id: string;
+  order: number[];
+  unavailable?: string;
+  read?: { sort: Sort["keys"]; reverse?: Sort["reverse"] };
+}
+interface ManualCase {
+  id: string;
+  ids: number[];
+  manualOrder?: number[];
+  hiddenAppIds?: number[];
+}
+interface SourceCase {
+  id: string;
+  source?: Stored;
+  limit: number;
+  sort?: string | string[];
+  reverse?: boolean | boolean[];
+  options?: { dedupeByName?: boolean; hiddenAppIds?: number[] };
+  shelfId?: string;
+  shelf?: Doc;
+}
+interface SourceResult {
+  id: string;
+  ids?: number[];
+  reportedTotal?: number;
+  unavailable?: string;
+}
 
 // The status groups come from the client's status table, which the game provider translates;
 // these cases run through the whole core in test/shelves/reference.test.ts.
@@ -46,7 +94,7 @@ const STORED_AS_GIVEN = new Set([
 
 function asCondition(group: unknown): Condition | undefined {
   const doc = migrate({ schemaVersion: 2, savedFilters: [{ id: "f", name: "F", group }] }) as Doc;
-  return doc.savedFilters[0]?.condition;
+  return (doc.savedFilters as { condition?: Condition }[])[0]?.condition;
 }
 
 const request = (source: Request["source"], extra: Partial<Request> = {}): Request => ({
@@ -64,16 +112,16 @@ describe("the 3.4.2 reference on the Engine", () => {
   const snapshot: Snapshot = referenceSnapshot();
 
   it("passes the apps each filter case matched, and refuses the ones the release refused", () => {
-    const inputs = fixture<{ cases: { id: string; group: unknown; records?: Doc }[] }>(
-      "inputs/filters.json",
-    ).cases;
-    const results = new Map(fixture<Doc[]>("results/filters.json").map((r) => [r.id, r] as const));
+    const inputs = fixture<{ cases: FilterCase[] }>("inputs/filters.json").cases;
+    const results = new Map(
+      fixture<FilterResult[]>("results/filters.json").map((r) => [r.id, r] as const),
+    );
     let compared = 0;
     const wrong: string[] = [];
     for (const { id, group, records } of inputs) {
       if (NO_FIELD.has(id) || STORED_AS_GIVEN.has(id) || PASSES_OTHERS.has(id)) continue;
       const world = records ? referenceSnapshot([], records) : snapshot;
-      const theirs = results.get(id) as Doc;
+      const theirs = results.get(id) as FilterResult;
       const condition = asCondition(group);
       const absent = absentIn(request({ kind: "filter", condition }), snapshot);
       if (theirs.unavailable || id.startsWith("external-")) {
@@ -86,7 +134,7 @@ describe("the 3.4.2 reference on the Engine", () => {
       }
       const read = condition && expandCondition(condition, OFFICIAL, REFERENCE_CLOCK);
       const ours = passing(read, world.items, world, REFERENCE_CLOCK);
-      const expected = [...theirs.matched].sort((a, b) => a - b);
+      const expected = [...(theirs.matched ?? [])].sort((a, b) => a - b);
       if (JSON.stringify([...ours].sort((a, b) => a - b)) !== JSON.stringify(expected)) {
         wrong.push(`${id}: ${JSON.stringify(ours)} vs ${JSON.stringify(theirs.matched)}`);
       }
@@ -98,12 +146,10 @@ describe("the 3.4.2 reference on the Engine", () => {
 
   it("passes no game without a price, and reads a new game from its purchase or arrival", () => {
     const inputs = new Map(
-      fixture<{ cases: { id: string; group: unknown; records?: Doc }[] }>(
-        "inputs/filters.json",
-      ).cases.map((c) => [c.id, c] as const),
+      fixture<{ cases: FilterCase[] }>("inputs/filters.json").cases.map((c) => [c.id, c] as const),
     );
     const run = (id: string) => {
-      const c = inputs.get(id) as Doc;
+      const c = inputs.get(id) as FilterCase;
       const world = c.records ? referenceSnapshot([], c.records) : snapshot;
       const condition = asCondition(c.group);
       const read = condition && expandCondition(condition, OFFICIAL, REFERENCE_CLOCK);
@@ -120,9 +166,9 @@ describe("the 3.4.2 reference on the Engine", () => {
     expect(added.length).toBeGreaterThan(0);
   });
 
-  it("compares the store's tags without case only", () => {
+  it("compares the store's tags without case, marks or punctuation, the hyphen kept", () => {
     const tags: Snapshot = {
-      items: [1, 2],
+      items: [1, 2, 3, 4],
       fields: { "game.storeTags": { kind: "set" } },
       cells: new Map([
         [
@@ -130,6 +176,8 @@ describe("the 3.4.2 reference on the Engine", () => {
           new Map([
             [1, { state: "known", value: ["Rogue-lite"] }],
             [2, { state: "known", value: ["Roguelite"] }],
+            [3, { state: "known", value: ["4255", "Shoot 'Em Up"] }],
+            [4, { state: "known", value: ["19", "Ação"] }],
           ]),
         ],
       ]),
@@ -150,6 +198,7 @@ describe("the 3.4.2 reference on the Engine", () => {
       [2],
       [],
     ]);
+    expect([tagged("shoot em up"), tagged("ACAO"), tagged("4255")]).toEqual([[3], [4], [3]]);
   });
 
   it("reads the options no editor writes by their stored value", () => {
@@ -180,14 +229,15 @@ describe("the 3.4.2 reference on the Engine", () => {
   // The sorts ran without the online price map, as a shelf sorts with online features off.
   it("orders the apps as each sort case did, random ones by their members", () => {
     const offline = referenceSnapshot(["game.price", "game.discount"]);
-    const inputs = fixture<{ cases: Doc[] }>("inputs/sorts.json").cases;
+    const inputs = fixture<{ cases: SortCase[] }>("inputs/sorts.json").cases;
     const results = new Map(
-      fixture<{ sorts: Doc[] }>("results/sorts.json").sorts.map((r) => [r.id, r] as const),
+      fixture<{ sorts: SortResult[] }>("results/sorts.json").sorts.map((r) => [r.id, r] as const),
     );
     const wrong: string[] = [];
     for (const c of inputs) {
-      const theirs = results.get(c.id) as Doc;
-      if (theirs.unavailable || String(c.sort).startsWith("ext.") || NO_FIELD.has(c.sort)) continue;
+      const theirs = results.get(c.id) as SortResult;
+      if (theirs.unavailable || String(c.sort).startsWith("ext.") || NO_FIELD.has(String(c.sort)))
+        continue;
       const sort = theirs.read
         ? { keys: theirs.read.sort, reverse: theirs.read.reverse }
         : { keys: c.sort, reverse: c.reverse };
@@ -211,8 +261,8 @@ describe("the 3.4.2 reference on the Engine", () => {
 
 describe("the 3.4.2 manual orders on the Engine", () => {
   it("lays each manual order as the reference did", () => {
-    const manual = fixture<{ manual: Doc[] }>("inputs/sorts.json").manual;
-    const results = fixture<{ manual: Doc[] }>("results/sorts.json").manual;
+    const manual = fixture<{ manual: ManualCase[] }>("inputs/sorts.json").manual;
+    const results = fixture<{ manual: SortResult[] }>("results/sorts.json").manual;
     for (const [i, c] of manual.entries()) {
       expect(placeManually(c.ids, c.manualOrder, new Set(c.hiddenAppIds ?? [])), c.id).toEqual(
         results[i]?.order,
@@ -238,30 +288,34 @@ const CORRECTED = new Set([
 describe("the 3.4.2 reference sources on the Engine", () => {
   it("gives each case's first limit ids, its total and its refusal", () => {
     const snapshot = referenceSnapshot(["game.price", "game.discount"]);
-    const inputs = fixture<{ cases: Doc[] }>("inputs/sources.json").cases;
-    const results = new Map(fixture<Doc[]>("results/sources.json").map((r) => [r.id, r] as const));
+    const inputs = fixture<{ cases: SourceCase[] }>("inputs/sources.json").cases;
+    const results = new Map(
+      fixture<SourceResult[]>("results/sources.json").map((r) => [r.id, r] as const),
+    );
     const wrong: string[] = [];
     let compared = 0;
     for (const c of inputs) {
       if (CORRECTED.has(c.id)) continue;
       const shelf = (
-        migrate({
-          schemaVersion: 2,
-          shelves: [
-            {
-              id: c.shelfId ?? "case",
-              title: "Case",
-              limit: c.limit,
-              sort: c.sort,
-              sortReverse: c.reverse,
-              hiddenAppIds: c.options?.hiddenAppIds,
-              dedupeByExactName: c.options?.dedupeByName,
-              source: c.source,
-              ...c.shelf,
-            },
-          ],
-        }) as Doc
-      ).shelves[0];
+        (
+          migrate({
+            schemaVersion: 2,
+            shelves: [
+              {
+                id: c.shelfId ?? "case",
+                title: "Case",
+                limit: c.limit,
+                sort: c.sort,
+                sortReverse: c.reverse,
+                hiddenAppIds: c.options?.hiddenAppIds,
+                dedupeByExactName: c.options?.dedupeByName,
+                source: c.source,
+                ...c.shelf,
+              },
+            ],
+          }) as Doc
+        ).shelves as Shelf[]
+      )[0] as Shelf;
       const req = engineRequest(shelf, {
         seed: 1,
         clock: REFERENCE_CLOCK,
@@ -269,7 +323,7 @@ describe("the 3.4.2 reference sources on the Engine", () => {
         nameSort: NAME_SORT,
       });
       if (!req) continue;
-      const theirs = results.get(c.id) as Doc;
+      const theirs = results.get(c.id) as SourceResult;
       const ours = resolve(req, snapshot);
       compared += 1;
       if (theirs.unavailable) {
@@ -277,13 +331,13 @@ describe("the 3.4.2 reference sources on the Engine", () => {
         continue;
       }
       const random = JSON.stringify(c.sort ?? "").includes("random");
-      const want = theirs.ids.slice(0, c.limit);
+      const want = (theirs.ids ?? []).slice(0, c.limit);
       const [a, b] = random ? [[...ours.ids].sort(), [...want].sort()] : [ours.ids, want];
       if (JSON.stringify(a) !== JSON.stringify(b))
         wrong.push(`${c.id}: ${JSON.stringify(ours.ids)} vs ${JSON.stringify(want)}`);
       // A filter source always tells its total; a composite only when no child was cut.
       const told = theirs.reportedTotal !== undefined && theirs.reportedTotal !== 0;
-      if (told && c.source.type !== "composite" && ours.total !== theirs.reportedTotal) {
+      if (told && c.source?.type !== "composite" && ours.total !== theirs.reportedTotal) {
         wrong.push(`${c.id}: total ${ours.total} vs ${theirs.reportedTotal}`);
       }
     }

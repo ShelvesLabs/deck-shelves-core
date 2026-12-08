@@ -6,7 +6,8 @@ import json
 from typing import Any
 
 from ..sanitizer import fields_of
-from .files import UserFiles
+from .files import UserFiles, read_at_most
+from .records import MAX_SIZE
 from .settings_store import SettingsStore
 from .snapshots import is_snapshot_name, sweep
 
@@ -79,8 +80,7 @@ class Backups:
         ok = False
         if path:
             try:
-                with open(path, "rb") as file:
-                    data = file.read()
+                data = read_at_most(path, MAX_SIZE)
                 value = json.loads(data.decode("utf-8"))
                 state = value.get("state") if isinstance(value.get("state"), dict) else value
                 if isinstance(state, dict) and ("enabled" in state or "shelves" in state):

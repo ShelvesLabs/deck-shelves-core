@@ -215,6 +215,38 @@
     "ids": []
   },
   {
+    "id": "tab-collection",
+    "ids": [
+      1004,
+      1015,
+      3100000001,
+      1021
+    ]
+  },
+  {
+    "id": "tab-collection-path",
+    "ids": [
+      1003,
+      1009,
+      1018,
+      1024
+    ]
+  },
+  {
+    "id": "tab-collection-hidden",
+    "ids": [
+      1001
+    ]
+  },
+  {
+    "id": "tab-collection-favorite",
+    "ids": [
+      1002,
+      1006,
+      1019
+    ]
+  },
+  {
     "id": "tab-child-filter",
     "ids": [
       1001,
@@ -898,7 +930,10 @@
   },
   {
     "id": "smart-cloud_games",
-    "ids": []
+    "ids": [
+      3100000003,
+      3100000004
+    ]
   },
   {
     "id": "smart-backlog_rescue",

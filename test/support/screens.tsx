@@ -9,6 +9,7 @@ import type {
   InputEvent,
   PanelMark,
   QuickAccessPanel,
+  SidecarColumn,
   SidecarTab,
   Toast,
 } from "../../src/ports";
@@ -23,10 +24,9 @@ import { type BackendHandler, recordingLog, scriptedBackend } from "./fakes";
 import { fakeHost } from "./host";
 import { kit } from "./kit";
 import { settled } from "./settle";
+import type { Doc, Stored } from "../../src/settings/values";
 
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
-
-type Doc = Record<string, unknown>;
 
 export const BASE: Doc = {
   enabled: true,
@@ -73,7 +73,7 @@ export interface PanelOptions {
 
 export async function drawPanel(fields: Doc = BASE, options: PanelOptions = {}) {
   const k = kit();
-  const written: Doc[] = [];
+  const written: Stored[] = [];
   const files: Record<string, string> = { ...options.files };
   const exported: string[] = [];
   const file = parseSettings(fields).document;
@@ -83,7 +83,7 @@ export async function drawPanel(fields: Doc = BASE, options: PanelOptions = {}) 
         ? new Promise(() => {})
         : { ok: true, state: written.at(-1) ?? file, rev: written.length + 1 },
     set_settings: ({ settings }) => {
-      written.push(settings as Doc);
+      written.push(settings as Stored);
       return true;
     },
     keep_account_salt: ({ salt }) => ({ salt }),
@@ -109,11 +109,13 @@ export async function drawPanel(fields: Doc = BASE, options: PanelOptions = {}) 
     ...options.methods,
   });
   const tabs: (readonly SidecarTab[])[] = [];
+  const backLabels: (string | undefined)[] = [];
   const columnCalls: string[] = [];
   const columnHeard = new Set<(open: boolean) => void>();
   const sidecar = options.sidecar && {
-    tabs(next: readonly SidecarTab[]) {
+    tabs(next: readonly SidecarTab[], column?: SidecarColumn) {
       tabs.push(next);
+      backLabels.push(column?.backLabel);
       return () => columnCalls.push("removed");
     },
     ...(options.sidecar === true
@@ -357,6 +359,7 @@ export async function drawPanel(fields: Doc = BASE, options: PanelOptions = {}) 
     files,
     exported,
     tabs,
+    backLabels,
     columnCalls,
     column,
     drawColumn,
@@ -389,7 +392,7 @@ export async function drawPanel(fields: Doc = BASE, options: PanelOptions = {}) 
     dialog,
     openAll,
     /** The last document saved, as the backend got it. */
-    saved: (): Record<string, any> => written.at(-1) ?? {},
+    saved: (): Stored => written.at(-1) ?? {},
     text: () => container.textContent ?? "",
     async close() {
       await act(async () => {

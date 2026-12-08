@@ -2,10 +2,16 @@
 // place, and nothing in the source imports one outside the presentation folder.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
+import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
+import * as domain from "../src/index";
+import * as integrations from "../src/integrations";
+import * as screens from "../src/presentation/index";
+import { referenceLibrary, type World } from "../src/reference";
+import { worldLibrary } from "./support/library";
 
 const SRC = join(import.meta.dirname, "..", "src");
-const UI = /from\s+["'](react|react-dom|@shelveshub\/ui)(\/[^"']*)?["']/;
+const UI = /from\s+["'](react|react-dom|@shelveslabs\/ui)(\/[^"']*)?["']/;
 const IMPORTS = /(?:import|export)\s[^;]*?from\s+["']([^"']+)["']/g;
 
 // Every module an entry reaches, and every outside package it names.
@@ -48,30 +54,73 @@ describe("the core's entries", () => {
   });
 
   it("keep React and the UI library out of everything the domain and the integrations reach", () => {
-    for (const entry of ["index.ts", "integrations.ts"]) {
+    for (const entry of ["index.ts", "integrations.ts", "reference.ts"]) {
       const { files, packages } = reached(entry);
       expect(
         files.filter((f) => f.startsWith("presentation")),
         entry,
       ).toEqual([]);
       expect(
-        packages.filter((p) => /^(react|react-dom|@shelveshub\/ui)(\/|$)/.test(p)),
+        packages.filter((p) => /^(react|react-dom|@shelveslabs\/ui)(\/|$)/.test(p)),
         entry,
       ).toEqual([]);
     }
     const presentation = reached("presentation/index.ts");
     expect(presentation.files).toContain("start.ts");
-    expect(presentation.packages).toContain("@shelveshub/ui");
+    expect(presentation.packages).toContain("@shelveslabs/ui");
   });
 
-  it("export the domain, the integrations and the presentation by their own paths", () => {
+  it("export the domain, the integrations, the presentation and the reference by their own paths", () => {
     const pkg = JSON.parse(readFileSync(join(SRC, "..", "package.json"), "utf8"));
     expect(Object.keys(pkg.exports)).toEqual([
       ".",
       "./integrations",
       "./presentation",
+      "./reference",
+      "./reference/fixtures/*",
       "./texts/*",
       "./package.json",
     ]);
+  });
+
+  it("give at run time only what the official editions and the core's tests use", () => {
+    expect(Object.keys(domain).sort()).toEqual([
+      "BackendError",
+      "EDITOR_IDS",
+      "NETWORK_HOSTS",
+      "NetworkError",
+      "parseSettings",
+    ]);
+    expect(Object.keys(integrations).sort()).toEqual([
+      "DEFAULT_BUTTONS",
+      "NETWORK_HOSTS",
+      "PORTS_VERSION",
+      "activate",
+      "buttonBindings",
+      "keepsDefaultButton",
+      "kitPassed",
+      "runPortKit",
+      "sharedCoexistence",
+      "startCore",
+      "unavailable",
+    ]);
+    expect(Object.keys(screens).sort()).toEqual([
+      "LANGUAGES",
+      "TAB_ICON_MARKUP",
+      "languageOf",
+      "presentation",
+      "screens",
+      "translator",
+    ]);
+  });
+
+  it("give the reference's files by the package's own path, and its world as the core's tests read it", () => {
+    const own = createRequire(join(SRC, "..", "package.json"));
+    const path = own.resolve("@deck-shelves/core/reference/fixtures/inputs/library.json");
+    const world = JSON.parse(readFileSync(path, "utf8")) as World;
+    expect(referenceLibrary(world).apps()).toEqual(worldLibrary().apps());
+    expect(own.resolve("@deck-shelves/core/reference/fixtures/manifest.json")).toMatch(
+      /test\/fixtures\/reference\/manifest\.json$/,
+    );
   });
 });

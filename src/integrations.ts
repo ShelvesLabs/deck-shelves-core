@@ -1,28 +1,17 @@
-// The entry an edition and the integrations use: the start over the ports, with the user's state
-// it composes, one activation of the domain with the runtime global that plugins register
-// through, the contract version it is built with, the port set with its version and the port kit.
-export { type Activation, type ActivationOptions, activate, CONTRACT_VERSION } from "./activation";
-export type { DocumentSource } from "./public-api/reads";
-export type { Host, RegistrationRecord, RegistrationState, Refusal } from "./public-api/runtime";
-export { type KitOptions, type KitResult, kitPassed, runPortKit } from "./port-kit";
+// The entry an edition starts the core from: the start over the ports and one activation of the
+// domain, with the runtime global plugins register through; the ports version and the kit; the
+// copies' registry the Coexistence port binds; and the rule by which a place's own gestures stand
+// for the bindings' controller defaults.
+export { type Activation, activate } from "./activation";
 export {
-  incomplete,
-  type PortBindings,
-  type PortName,
-  PORTS,
-  PORTS_VERSION,
-  unavailable,
-} from "./port-set";
-export {
-  type CoreBindings,
-  type CoreDiagnostics,
-  type CoreFeatures,
-  type CoreNotice,
-  type CoreStart,
-  type LifecyclePort,
-  type MountArea,
-  type MountFailures,
-  type Screens,
-  type StartOptions,
-  startCore,
-} from "./start";
+  type BindingAction,
+  buttonBindings,
+  DEFAULT_BUTTONS,
+  keepsDefaultButton,
+} from "./bindings/bindings";
+export { sharedCoexistence } from "./coexistence/shared";
+export { kitPassed, runPortKit } from "./port-kit";
+export { PORTS_VERSION, unavailable } from "./port-set";
+export { NETWORK_HOSTS } from "./ports";
+export type { Host } from "./public-api/runtime";
+export { type CoreBindings, type CoreStart, type LifecyclePort, startCore } from "./start";

@@ -117,6 +117,94 @@ export function applyBundle(
   return next;
 }
 
+/** One shelf or smart shelf of a handler's snapshot, as its preview lists it. */
+export interface PreviewItem {
+  /** The list and the id, or the place in the list for an entry without an id. */
+  readonly key: string;
+  readonly title: string;
+  readonly state: "shown" | "hidden" | "off";
+  /** Its title is an existing shelf's or smart shelf's. */
+  readonly sameTitle: boolean;
+  /** The report's lines for it. */
+  readonly notes: readonly string[];
+}
+
+/** A handler's snapshot before anything of it is created. */
+export interface SnapshotPreview {
+  /** The report's lines for the whole file. */
+  readonly notes: readonly string[];
+  readonly items: readonly PreviewItem[];
+  readonly snapshot: Doc;
+}
+
+const PREVIEWED = ["shelves", "smartShelves"] as const;
+
+// A report line is a text in the user's language; anything else is left out.
+const linesOf = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((line): line is string => typeof line === "string") : [];
+
+const titleOf = (entity: Doc) => (typeof entity.title === "string" ? entity.title.trim() : "");
+
+function stateOf(entity: Doc): PreviewItem["state"] {
+  if (entity.enabled === false) return "off";
+  return entity.hidden === true ? "hidden" : "shown";
+}
+
+const itemKey = (concept: string, entity: Doc, at: number) =>
+  `${concept}:${entity.id == null ? `#${at}` : String(entity.id)}`;
+
+function entitiesOf(raw: Doc, concept: (typeof PREVIEWED)[number]): [Doc, string][] {
+  const list = bundleList(raw, concept) ?? [];
+  return list.flatMap((entity, at) =>
+    isRecord(entity) ? [[entity, itemKey(concept, entity, at)] as [Doc, string]] : [],
+  );
+}
+
+/** What a handler's snapshot would create, beside the document as it is. */
+export function previewOf(doc: SettingsDocument, raw: unknown): SnapshotPreview | undefined {
+  if (!isRecord(raw)) return undefined;
+  const report = isRecord(raw.report) ? raw.report : {};
+  const byShelf = isRecord(report.shelves) ? report.shelves : {};
+  const existing = PREVIEWED.flatMap((concept) =>
+    Array.isArray(doc[concept]) ? doc[concept] : [],
+  );
+  const taken = new Set(existing.filter(isRecord).map(titleOf).filter(Boolean));
+  const items = PREVIEWED.flatMap((concept) =>
+    entitiesOf(raw, concept).map(([entity, key]) => ({
+      key,
+      title: titleOf(entity),
+      state: stateOf(entity),
+      sameTitle: taken.has(titleOf(entity)),
+      notes: linesOf(byShelf[String(entity.id)]),
+    })),
+  );
+  return { notes: linesOf(report.file), items, snapshot: raw };
+}
+
+/** The snapshot with only the chosen shelves and smart shelves; its other lists as they come. */
+export function chosenOf(preview: SnapshotPreview, chosen: ReadonlySet<string>): Doc {
+  const state: Doc = {};
+  for (const concept of BUNDLE_CONCEPTS) {
+    const list = bundleList(preview.snapshot, concept);
+    if (list) state[concept] = list;
+  }
+  for (const concept of PREVIEWED)
+    state[concept] = entitiesOf(preview.snapshot, concept)
+      .filter(([, key]) => chosen.has(key))
+      .map(([entity]) => entity);
+  return { state };
+}
+
+// A handler's answer for a text, parsed; none when it fails or answers no text.
+async function answerOf(handler: FileHandler, text: string): Promise<unknown> {
+  try {
+    const out = await handler.import?.(text);
+    return typeof out === "string" ? JSON.parse(out) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** The payload of a file, unwrapped from `state` when it has one. */
 export function unwrapPayload(payload: unknown): Doc {
   if (!isRecord(payload)) return {};
@@ -156,6 +244,15 @@ export function settingsFiles(options: SettingsFilesOptions) {
       () => true,
       () => false,
     );
+  }
+
+  async function previewThrough(
+    handler: FileHandler,
+    text: string,
+  ): Promise<SnapshotPreview | undefined> {
+    const doc = current();
+    if (!doc || !handler.import) return undefined;
+    return previewOf(doc, await answerOf(handler, text));
   }
 
   async function parsed(path: string): Promise<unknown> {
@@ -274,6 +371,19 @@ export function settingsFiles(options: SettingsFilesOptions) {
       } catch {
         return false;
       }
+    },
+    /** A handler's snapshot of a text, to preview; none when the handler fails or gives none. */
+    previewThrough,
+    /** The same for a file the handler reads. */
+    async previewFile(handler: FileHandler, path: string): Promise<SnapshotPreview | undefined> {
+      const raw = await readJson(path);
+      return raw === undefined ? undefined : previewThrough(handler, raw);
+    },
+    /** Imports the chosen shelves and smart shelves of a preview after the existing ones. */
+    importPreview(preview: SnapshotPreview, chosen: readonly string[]): Promise<boolean> {
+      const doc = current();
+      if (!doc) return Promise.resolve(false);
+      return importing(applyBundle(doc, chosenOf(preview, new Set(chosen)), "merge"));
     },
     async importThrough(
       handler: FileHandler,

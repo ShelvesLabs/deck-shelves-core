@@ -8,8 +8,7 @@ import { manualEnvironment, memoryStorage, scriptedBackend } from "./fakes";
 import { fakeHost } from "./host";
 import { fakeLibrary } from "./library";
 import { settled } from "./settle";
-
-type Doc = Record<string, any>;
+import type { Doc } from "../../src/settings/values";
 
 export const THURSDAY_3PM = Date.parse("2026-10-15T15:00:00Z");
 const APPS: LibraryApp[] = [

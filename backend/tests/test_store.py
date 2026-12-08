@@ -6,11 +6,13 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from deck_shelves_backend.host import LocalDisk
 from deck_shelves_backend.methods import SettingsMethods
 from deck_shelves_backend.sanitizer import sanitize
-from deck_shelves_backend.store import SettingsStore, parse_record
+from deck_shelves_backend.store import SettingsStore, parse_record, settings_store
+from deck_shelves_backend.store.records import MAX_SIZE, Origin, Record, record_bytes
 
 NOW = 1_792_076_400.0
 
@@ -152,6 +154,56 @@ class Records(StoreCase):
         self.assertEqual(stored(self.primary / "settings.json").rev, 4)
         self.assertFalse((self.primary / "settings.json.bak").exists())
         self.assertFalse((self.primary / "backups").exists())
+
+    def test_refuses_a_record_over_16_mib_before_writing_anything(self):
+        self.assertEqual(MAX_SIZE, 16 * 1024 * 1024)
+        put(self.primary / "settings.json", record({"enabled": True}, 2))
+        put(self.primary / "settings.json.bak", record({"enabled": True}, 1))
+        put(self.shared / "settings.json", record({"enabled": True}, 2))
+        store = self.store()
+        document = {"enabled": False, "hideRecents": True}
+        size = len(record_bytes(Record(sanitize(document), 3, int(NOW * 1000))))
+        folders = [self.primary, self.shared]
+
+        def contents():
+            return {p: p.read_bytes() for f in folders for p in f.rglob("*") if p.is_file()}
+
+        before = contents()
+        with mock.patch.object(settings_store, "MAX_SIZE", size - 1):
+            self.assertFalse(store.write(document))
+        self.assertEqual(contents(), before)
+        self.assertIn(("error", "settings: refused a document over 16 MiB"), self.host.logs)
+        with mock.patch.object(settings_store, "MAX_SIZE", size):
+            self.assertTrue(store.write(document))
+        self.assertEqual(stored(self.primary / "settings.json").rev, 3)
+
+    def test_never_writes_through_a_link_at_its_temporary_name(self):
+        put(self.primary / "settings.json", record({"enabled": True}, 1))
+        outside = self.root / "outside.txt"
+        outside.write_text("mine")
+        temporary = self.primary / "settings.json.4242.tmp"
+        temporary.symlink_to(outside)
+        store = self.store()
+        self.assertFalse(store.write({"enabled": False}))
+        self.assertEqual(outside.read_text(), "mine")
+        self.assertFalse(os.path.lexists(temporary))
+        self.assertTrue(store.write({"enabled": False}))
+        self.assertEqual(stored(self.primary / "settings.json").rev, 2)
+
+    def test_refuses_a_save_its_own_store_has_already_overtaken(self):
+        store = self.store()
+        late = {"session": "a", "order": 4}
+        self.assertTrue(store.write({"enabled": True}, origin={"session": "a", "order": 5}))
+        self.assertFalse(asyncio.run(SettingsMethods(store).set_settings({}, origin=late)))
+        self.assertTrue(stored(self.primary / "settings.json").state["enabled"])
+        self.assertIn(("warning", "settings: refused a save older than the record"), self.host.logs)
+        self.assertTrue(store.write({"hideRecents": True}, origin={"session": "a", "order": 6}))
+        self.assertTrue(store.write({"hideRecents": True}, origin={"session": "a", "order": 6}))
+        self.assertTrue(store.write({"hideRecents": False}, origin={"session": "b", "order": 1}))
+        self.assertTrue(store.write({"hideRecents": True}))
+        current = stored(self.primary / "settings.json")
+        self.assertEqual((current.rev, current.origin), (4, Origin("b", 1)))
+        self.assertEqual(stored(self.shared / "settings.json").origin, Origin("b", 1))
 
     def test_mirrors_into_the_shared_folder_by_revision(self):
         put(self.primary / "settings.json", record({"enabled": True}, 2))

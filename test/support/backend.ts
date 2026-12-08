@@ -23,3 +23,12 @@ export function sanitizeInBackend(documents: readonly unknown[]): unknown[] {
   if (run.status !== 0) throw new Error(run.stderr || String(run.error));
   return JSON.parse(run.stdout) as unknown[];
 }
+
+/** The hosts the backend's request method sends to. */
+export function backendHosts(): unknown {
+  const code =
+    "import json; from deck_shelves_backend.network import HOSTS; print(json.dumps(HOSTS))";
+  const run = spawnSync(python, ["-c", code], { cwd: backend, encoding: "utf8" });
+  if (run.status !== 0) throw new Error(run.stderr || String(run.error));
+  return JSON.parse(run.stdout);
+}

@@ -97,6 +97,7 @@ def _common_fields(rules: dict[str, dict[str, Any]]) -> dict[str, Read]:
         "enabled": read_flag,
         "hidden": read_flag,
         "limit": _whole(rules.get("limit")),
+        "randomHoldHours": _whole(rules.get("randomHoldHours")),
         "sort": read_sort_keys,
         "sortReverse": read_reverse,
         "manualOrder": read_app_ids,
@@ -229,6 +230,8 @@ def _shelf_fields(trees: Trees) -> dict[str, Read]:
         **_common_fields(SHELF),
         "source": lambda value: read_source(value, trees),
         "syntheticCards": _read_cards,
+        "discountBadgeMode": _one_of(SHELF["discountBadgeMode"]),
+        "discountBadgeFocusMode": _one_of(SHELF["discountBadgeFocusMode"]),
     }
 
 

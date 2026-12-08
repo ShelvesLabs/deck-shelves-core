@@ -4,8 +4,7 @@ import { parseSettings, type SettingsDocument } from "../../src/settings/model";
 import type { SaveOptions } from "../../src/settings/store";
 import { cloudSync, payloadOf, SYNC_KEY, type SyncNotice } from "../../src/sync/sync";
 import { manualEnvironment, recordingLog } from "../support/fakes";
-
-type Doc = Record<string, any>;
+import type { Doc } from "../../src/settings/values";
 
 const shelf = (id: string, updatedAt = 10, title = id) => ({
   id,
@@ -24,31 +23,44 @@ interface Given {
   noReadBack?: boolean;
   earlier?: string;
   fixtureBuild?: boolean;
+  /** Another copy holds the roaming copy at first. */
+  standing?: boolean;
+  /** How many saves of "last synced" a concurrent save drops. */
+  drops?: number;
 }
 
 function harness(given: Given = {}) {
   const environment = manualEnvironment(Date.parse("2026-10-15T15:00:00Z"));
   const values = new Map<string, string>(given.cloud ? [[SYNC_KEY, given.cloud]] : []);
   const calls: string[] = [];
+  const gates: Partial<Record<"read" | "write", Promise<void>>> = {};
   const roaming: RoamingStoragePort = {
     ceiling: given.ceiling,
     async read(key) {
       calls.push(`read ${key}`);
+      await gates.read;
       return values.get(key);
     },
     async write(key, value) {
       calls.push(`write ${key}`);
+      await gates.write;
       if (!given.noReadBack) values.set(key, value);
     },
   };
   let shown: SettingsDocument = doc(given.local ?? { shelves: [shelf("a")] });
+  let drops = given.drops ?? 0;
+  const dropped = (next: SettingsDocument): SettingsDocument => {
+    if (drops === 0 || next.cloudSyncLastSyncedAt === shown.cloudSyncLastSyncedAt) return next;
+    drops -= 1;
+    return { ...next, cloudSyncLastSyncedAt: shown.cloudSyncLastSyncedAt };
+  };
   const listeners = new Set<(d: SettingsDocument) => void>();
   const saves: { doc: Doc; options?: SaveOptions }[] = [];
   const store = {
     current: () => shown,
     async save(next: SettingsDocument, options?: SaveOptions) {
       saves.push({ doc: next, options });
-      shown = next;
+      shown = dropped(next);
       for (const l of Array.from(listeners)) l(next);
       return true;
     },
@@ -59,6 +71,9 @@ function harness(given: Given = {}) {
     },
   };
   let held = given.held ?? false;
+  let round: number | undefined = 1;
+  let acting = given.standing !== true;
+  const gains = new Set<() => void>();
   let synced = 0;
   const resumes = new Set<() => void>();
   let settle = () => {};
@@ -67,6 +82,7 @@ function harness(given: Given = {}) {
   });
   const account = {
     settled: () => settled,
+    round: () => round,
     syncHeld: () => held,
     markSynced: () => {
       synced += 1;
@@ -83,7 +99,11 @@ function harness(given: Given = {}) {
     store,
     account,
     environment,
-    isActingCopy: () => true,
+    isActingCopy: () => acting,
+    gained(listener) {
+      gains.add(listener);
+      return () => gains.delete(listener);
+    },
     earlierCopy: given.earlier === undefined ? undefined : async () => given.earlier,
     notify: (n) => notices.push(n),
     log,
@@ -102,6 +122,28 @@ function harness(given: Given = {}) {
     lift() {
       held = false;
       for (const l of resumes) l();
+    },
+    /** Holds the roaming storage's reads or writes until the result is called. */
+    hold(kind: "read" | "write") {
+      let release = () => {};
+      gates[kind] = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return release;
+    },
+    changeAccount() {
+      round = undefined;
+    },
+    holdSync() {
+      held = true;
+    },
+    standDown() {
+      acting = false;
+    },
+    /** This copy comes to hold the roaming copy. */
+    takeOver() {
+      acting = true;
+      for (const l of gains) l();
     },
     edit(fields: Doc) {
       return store.save({ ...shown, ...fields });
@@ -149,6 +191,18 @@ describe("when a pass runs", () => {
     }
   });
 
+  it("touches nothing while another copy holds it, and runs at once when this one comes to", async () => {
+    const h = harness({ standing: true });
+    h.sync.start();
+    h.settle();
+    await h.edit({ shelves: [shelf("a", 20, "A")] });
+    await h.environment.advance(4 * 60_000);
+    expect(h.calls).toEqual([]);
+    h.takeOver();
+    await h.environment.advance(1);
+    expect(h.calls[0]).toBe(`read ${SYNC_KEY}`);
+  });
+
   it("runs at once when the hold is lifted and marks the account synced", async () => {
     const h = harness({ held: true });
     h.sync.start();
@@ -171,6 +225,98 @@ describe("when a pass runs", () => {
     await h.environment.advance(10 * 60_000);
     expect(h.calls).toEqual([]);
     expect(h.environment.pending).toBe(0);
+  });
+});
+
+describe("one pass at a time", () => {
+  it("joins the triggers that come during a pass into one more pass", async () => {
+    const h = harness();
+    h.sync.start();
+    h.settle();
+    await h.environment.advance(1);
+    h.calls.length = 0;
+    const release = h.hold("read");
+    await h.environment.advance(3 * 60_000);
+    await h.edit({ shelves: [shelf("a", 20, "A")] });
+    await h.environment.advance(4_000);
+    h.lift();
+    expect(h.calls).toEqual([`read ${SYNC_KEY}`]);
+    release();
+    await h.environment.advance(1_000);
+    expect(h.calls).toEqual([
+      `read ${SYNC_KEY}`,
+      `write ${SYNC_KEY}`,
+      `read ${SYNC_KEY}`,
+      `read ${SYNC_KEY}`,
+    ]);
+    expect(h.cloud().settings.shelves[0].title).toBe("A");
+  });
+
+  const remote = copy({ schemaVersion: 3, shelves: [shelf("a"), shelf("b", 50)] });
+  const events: ((h: ReturnType<typeof harness>, stop: () => void) => void)[] = [
+    (h) => h.changeAccount(),
+    (h) => h.holdSync(),
+    (h) => h.standDown(),
+    (_, stop) => stop(),
+  ];
+
+  it("adopts and writes nothing once the account or the guards changed during the read", async () => {
+    for (const event of events) {
+      const h = harness({ cloud: remote });
+      const release = h.hold("read");
+      const stop = h.sync.start();
+      h.settle();
+      await h.environment.advance(1);
+      event(h, stop);
+      release();
+      await h.environment.advance(1_000);
+      expect(h.saves).toEqual([]);
+      expect(h.calls).toEqual([`read ${SYNC_KEY}`]);
+      expect(h.synced()).toBe(0);
+    }
+  });
+
+  it("marks and records no sync once the account or the guards changed during the write", async () => {
+    for (const event of events) {
+      const h = harness({ cloud: remote });
+      const release = h.hold("write");
+      const stop = h.sync.start();
+      h.settle();
+      await h.environment.advance(1);
+      event(h, stop);
+      release();
+      await h.environment.advance(1_000);
+      expect(h.saves.map((save) => save.options)).toEqual([{ fromAnotherDevice: true }]);
+      expect(h.synced()).toBe(0);
+      expect(h.shown().cloudSyncLastSyncedAt).toBeUndefined();
+    }
+  });
+});
+
+describe("the record of the last sync", () => {
+  type Harness = ReturnType<typeof harness>;
+  const remote = copy({ schemaVersion: 3, shelves: [shelf("a"), shelf("b", 50)] });
+
+  it("is tried again after a concurrent save drops it", async () => {
+    const h = harness({ cloud: remote, drops: 1 });
+    h.sync.start();
+    h.settle();
+    await h.environment.advance(1_000);
+    expect(h.saves.filter((save) => save.doc.cloudSyncLastSyncedAt)).toHaveLength(2);
+    expect(h.shown().cloudSyncLastSyncedAt).toBeTypeOf("number");
+  });
+
+  it("is not tried again once the account changed or the sync was held", async () => {
+    for (const event of [(h: Harness) => h.changeAccount(), (h: Harness) => h.holdSync()]) {
+      const h = harness({ cloud: remote, drops: 1 });
+      h.sync.start();
+      h.settle();
+      await h.environment.advance(1);
+      event(h);
+      await h.environment.advance(1_000);
+      expect(h.saves.filter((save) => save.doc.cloudSyncLastSyncedAt)).toHaveLength(1);
+      expect(h.shown().cloudSyncLastSyncedAt).toBeUndefined();
+    }
   });
 });
 
@@ -203,7 +349,7 @@ describe("the payload", () => {
       h.sync.start();
       h.settle();
       await h.environment.advance(1);
-      expect(h.shown().shelves.map((s: Doc) => s.id)).toEqual(["a"]);
+      expect((h.shown().shelves as Doc[]).map((s: Doc) => s.id)).toEqual(["a"]);
       expect(h.cloud().settings.shelves.map((s: Doc) => s.id)).toEqual(["a"]);
     }
   });
@@ -256,7 +402,7 @@ describe("a pass", () => {
     await h.environment.advance(1_000);
     const adopted = h.saves[0];
     expect(adopted?.options).toEqual({ fromAnotherDevice: true });
-    expect(adopted?.doc.shelves.map((s: Doc) => s.id)).toEqual(["a", "b"]);
+    expect((adopted.doc.shelves as Doc[]).map((s: Doc) => s.id)).toEqual(["a", "b"]);
     expect(adopted?.doc.globalLogoSize).toBe(170);
     expect(h.notices).toContain("applied");
     expect(h.shown().cloudSyncLastSyncedAt).toBeTypeOf("number");
@@ -274,7 +420,7 @@ describe("a pass", () => {
     h.settle();
     await h.environment.advance(1_000);
     expect(h.shown().schemaVersion).toBe(3);
-    expect(h.shown().shelves.map((s: Doc) => s.id)).toEqual(["a", "b"]);
+    expect((h.shown().shelves as Doc[]).map((s: Doc) => s.id)).toEqual(["a", "b"]);
   });
 
   it("neither adopts nor publishes a merge without shelves", async () => {
@@ -300,7 +446,7 @@ describe("a pass", () => {
     h.sync.start();
     h.settle();
     await h.environment.advance(1_000);
-    expect(h.shown().shelves.map((s: Doc) => s.id)).toEqual(["a", "old"]);
+    expect((h.shown().shelves as Doc[]).map((s: Doc) => s.id)).toEqual(["a", "old"]);
     expect([...h.values.keys()]).toEqual([SYNC_KEY]);
   });
 

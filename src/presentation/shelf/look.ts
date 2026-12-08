@@ -1,7 +1,7 @@
 // How one row draws, from the shelf's look fields and the global ones: what it hides, where each
 // text goes, which cards are featured, which end cards follow, and what each card button does.
 import type { CardMeasures, LibraryApp } from "../../ports";
-import type { ShPressButton } from "@shelveshub/ui";
+import type { ShPressButton } from "@shelveslabs/ui";
 import { isOnlineSource } from "../../settings/sources";
 
 type Doc = Record<string, unknown>;

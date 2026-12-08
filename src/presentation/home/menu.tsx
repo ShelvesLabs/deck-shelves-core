@@ -8,7 +8,7 @@ import {
   ShModal,
   ShTextField,
   useShActionMenu,
-} from "@shelveshub/ui";
+} from "@shelveslabs/ui";
 import { useEffect, useRef, useState } from "react";
 import type { GameLists, ListId } from "../../game-lists/lists";
 import type { AppMenuEntry } from "../../ports";
@@ -17,9 +17,7 @@ import { confirmAction, confirmDelete } from "../dialogs";
 import { openEditor } from "../editor/open";
 import { type Screen, useTexts } from "../screen";
 import { collapsedRows } from "../shelf/collapsed";
-
-// biome-ignore lint/suspicious/noExplicitAny: the document's shapes are validated by its reader
-type Doc = Record<string, any>;
+import type { Stored } from "../../settings/values";
 
 /** What the Home tells the menus: the rows it draws, the lists once they are in. */
 export interface HomeState {
@@ -28,6 +26,8 @@ export interface HomeState {
   lists(): GameLists | undefined;
   /** Puts the focus back on the card a menu opened from. */
   refocus(shelfId: string, appId: number): void;
+  /** Puts the focus where that card was, once it leaves the Home, with its row or alone. */
+  replace(card: MenuCard, rowGoes: boolean): void;
 }
 
 export interface MenuCard {
@@ -38,11 +38,11 @@ export interface MenuCard {
 
 const MANUAL_CAP = 50;
 const checked = (on: boolean, label: string) => (on ? `✓ ${label}` : label);
-const rowsOf = (doc: Doc, list: string): Doc[] => (Array.isArray(doc[list]) ? doc[list] : []);
-const manualOf = (shelf: Doc): number[] =>
+const rowsOf = (doc: Stored, list: string): Stored[] => (Array.isArray(doc[list]) ? doc[list] : []);
+const manualOf = (shelf: Stored): number[] =>
   Array.isArray(shelf.manualOrder) ? (shelf.manualOrder as number[]) : [];
 
-function canTake(shelf: Doc, appId: number): boolean {
+function canTake(shelf: Stored, appId: number): boolean {
   const manual = manualOf(shelf);
   const cap = Math.min(typeof shelf.limit === "number" ? shelf.limit : MANUAL_CAP, MANUAL_CAP);
   return !manual.includes(appId) && manual.length < cap;
@@ -53,7 +53,7 @@ function sub(id: string, label: string, children: AppMenuEntry[]): AppMenuEntry[
 }
 
 // A shelf, setting or profile that names the list.
-function mentions(doc: Doc, id: string): boolean {
+function mentions(doc: Stored, id: string): boolean {
   const text = JSON.stringify([doc.shelves, doc.smartShelves, doc.savedFilters, doc.profiles]);
   return text.includes(`"${id}"`);
 }
@@ -89,7 +89,7 @@ const LISTS: readonly {
 ];
 
 function listEntries(screen: Screen, home: HomeState, appId: number): AppMenuEntry[] {
-  const doc = (screen.facade.document.current() ?? {}) as Doc;
+  const doc = (screen.facade.document.current() ?? {}) as Stored;
   const lists = home.lists();
   const t = screen.texts.current();
   if (!lists || appId <= 0) return [];
@@ -112,10 +112,10 @@ function listEntries(screen: Screen, home: HomeState, appId: number): AppMenuEnt
   return out;
 }
 
-function addRemove(screen: Screen, shelves: Doc[], appId: number, prefix: string) {
+function addRemove(screen: Screen, shelves: Stored[], appId: number, prefix: string) {
   const { commands } = screen.facade;
   const t = screen.texts.current();
-  const label = (s: Doc) => String(s.title ?? s.id);
+  const label = (s: Stored) => String(s.title ?? s.id);
   return [
     ...sub(
       `${prefix}add-shelf`,
@@ -144,7 +144,7 @@ function addRemove(screen: Screen, shelves: Doc[], appId: number, prefix: string
 
 /** The entries every app's menu gets. */
 export function libraryEntries(screen: Screen, home: HomeState, appId: number): AppMenuEntry[] {
-  const doc = screen.facade.document.current() as Doc | undefined;
+  const doc = screen.facade.document.current() as Stored | undefined;
   if (!doc || appId <= 0) return [];
   const smart = rowsOf(doc, "smartShelves").filter(
     (s) => s.sort === "manual" || manualOf(s).length > 0,
@@ -181,26 +181,38 @@ const VISUAL: readonly (readonly [string, string, string])[] = [
   ["fullPageShelf", "ds-v-fullpage", "full_page_shelf_label"],
 ];
 
+type Toggle = (field: string, entry: string, text: string) => AppMenuEntry;
+
+// The Display group: the core's switches, and the edition's after the compatibility icons' one.
+function displayGroup(screen: Screen, smart: boolean, toggle: Toggle): AppMenuEntry[] {
+  const t = screen.texts.current();
+  const own = DISPLAY.map(([field, entry, label]) => toggle(field, entry, t(label)));
+  const added = screen.places.shelfMenuDisplay?.(screen.facade, smart) ?? [];
+  const extra = added.map((s) => toggle(s.field, `ds-d-${s.field}`, s.label));
+  const at = own.findIndex((entry) => entry.id === "ds-d-compat") + 1;
+  return [...own.slice(0, at), ...extra, ...own.slice(at)];
+}
+
 // A shelf whose order or games a refresh draws again.
-function refreshable(shelf: Doc, smart: boolean): boolean {
-  const source = shelf.source as Doc | undefined;
+function refreshable(shelf: Stored, smart: boolean): boolean {
+  const source = shelf.source as Stored | undefined;
   if (smart || isOnlineSource(source) || source?.type === "smart" || shelf.sort === "random")
     return true;
   return source?.type === "filter" && source.filter?.sort === "random";
 }
 
-function shelfEntries(screen: Screen, home: HomeState, shelf: Doc, smart: boolean) {
+function shelfEntries(screen: Screen, home: HomeState, shelf: Stored, smart: boolean) {
   const { facade } = screen;
   const { commands } = facade;
   const t = screen.texts.current();
-  const doc = (facade.document.current() ?? {}) as Doc;
+  const doc = (facade.document.current() ?? {}) as Stored;
   const id = String(shelf.id);
   const shown = home.shown();
   const onScreen = shown.size ? (row: string) => shown.has(row) : undefined;
   const collapsed = collapsedRows(facade.ports.storage);
-  const toggle = (field: string, entry: string, label: string): AppMenuEntry => ({
+  const toggle: Toggle = (field, entry, text) => ({
     id: entry,
-    label: checked(shelf[field] === true, t(label)),
+    label: checked(shelf[field] === true, text),
     onSelect: () => void commands.toggle(id, field),
   });
   const online = isOnlineSource(shelf.source);
@@ -248,11 +260,11 @@ function shelfEntries(screen: Screen, home: HomeState, shelf: Doc, smart: boolea
       onSelect: () => confirmDelete(screen, String(shelf.title ?? ""), () => commands.remove(id)),
     },
   ];
-  const visual = VISUAL.map(([field, entry, label]) => toggle(field, entry, label));
+  const visual = VISUAL.map(([field, entry, label]) => toggle(field, entry, t(label)));
   if (shelf.enableLogo && shelf.enableDescription)
-    visual.push(toggle("descriptionBelowLogo", "ds-v-descBelow", "description_below_logo"));
+    visual.push(toggle("descriptionBelowLogo", "ds-v-descBelow", t("description_below_logo")));
   const others = smart ? [] : rowsOf(doc, "shelves").filter((s) => s.id !== id);
-  const compose = (target: Doc) =>
+  const compose = (target: Stored) =>
     confirmAction(screen, {
       title: t("compose_with_confirm_title"),
       body: t("compose_with_confirm_body", { source: shelf.title, target: target.title }),
@@ -267,11 +279,7 @@ function shelfEntries(screen: Screen, home: HomeState, shelf: Doc, smart: boolea
       onSelect: () => void commands.toggle(id, "sortReverse"),
     },
     { id: "ds-mgmt", label: t("menu_management"), children: management },
-    {
-      id: "ds-display",
-      label: t("menu_display"),
-      children: DISPLAY.map(([field, entry, label]) => toggle(field, entry, label)),
-    },
+    { id: "ds-display", label: t("menu_display"), children: displayGroup(screen, smart, toggle) },
     { id: "ds-visual", label: t("menu_visual"), children: visual },
     ...(smart
       ? []
@@ -294,7 +302,7 @@ function shelfEntries(screen: Screen, home: HomeState, shelf: Doc, smart: boolea
   ];
 }
 
-function locate(doc: Doc, shelfId: string): { shelf: Doc; smart: boolean } | undefined {
+function locate(doc: Stored, shelfId: string): { shelf: Stored; smart: boolean } | undefined {
   const shelf = rowsOf(doc, "shelves").find((s) => s.id === shelfId);
   if (shelf) return { shelf, smart: false };
   const smart = rowsOf(doc, "smartShelves").find((s) => s.id === shelfId);
@@ -303,7 +311,7 @@ function locate(doc: Doc, shelfId: string): { shelf: Doc; smart: boolean } | und
 
 /** A card's entries: its game's, then its shelf's; a decoration card's (appId 0) only the shelf's. */
 export function cardEntries(screen: Screen, home: HomeState, card: MenuCard): AppMenuEntry[] {
-  const doc = screen.facade.document.current() as Doc | undefined;
+  const doc = screen.facade.document.current() as Stored | undefined;
   const found = doc && locate(doc, card.shelfId);
   if (!doc || !found) return [];
   const { shelf, smart } = found;
@@ -326,7 +334,7 @@ export function cardEntries(screen: Screen, home: HomeState, card: MenuCard): Ap
         id: "ds-card-highlight",
         label: featured ? checked(true, t("remove_highlight")) : t("highlight_this"),
         onSelect: () => {
-          const patch: Doc = featured
+          const patch: Stored = featured
             ? {
                 ...(byAll ? { highlightAll: false } : {}),
                 ...(byFirst ? { highlightFirst: false } : {}),
@@ -359,7 +367,18 @@ export function cardEntries(screen: Screen, home: HomeState, card: MenuCard): Ap
   return out;
 }
 
-// After an entry runs, the focus goes back to the card the menu opened from.
+// The entries that take the card off the Home, and whether its row goes with it.
+const LEAVING: Readonly<Record<string, boolean>> = { "ds-card-hide": false, "ds-hide": true };
+
+function focusAfter(entry: string, home: HomeState, card: MenuCard) {
+  if (card.appId <= 0) return;
+  const rowGoes = LEAVING[entry];
+  if (rowGoes === undefined) home.refocus(card.shelfId, card.appId);
+  else home.replace(card, rowGoes);
+}
+
+// After an entry runs, the focus goes back to the card the menu opened from, or to the one that
+// takes its place.
 export function refocusing(
   entries: readonly AppMenuEntry[],
   home: HomeState,
@@ -371,7 +390,7 @@ export function refocusing(
       ? {
           onSelect: () => {
             e.onSelect?.();
-            if (card.appId > 0) home.refocus(card.shelfId, card.appId);
+            focusAfter(e.id, home, card);
           },
         }
       : {}),
@@ -400,7 +419,6 @@ function OwnMenu(p: { title: string; entries: readonly AppMenuEntry[]; close: ()
     showTitle: true,
     closeLabel: t("cancel"),
   });
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the menu opens once, with the dialog
   useEffect(() => {
     menu.open();
   }, []);

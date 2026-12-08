@@ -1,10 +1,12 @@
 // The Backup tab: the snapshots line, the account choice, the files of each scope, by category and
-// through the plugins' handlers; and the snapshots section the Advanced tab holds.
-import { ShButton, ShButtonSet, ShFocusable, ShRow, ShSection, ShToggleRow } from "@shelveshub/ui";
+// through the plugins' handlers, and the earlier line's settings; and the snapshots section the
+// Advanced tab holds.
+import { ShButton, ShButtonSet, ShFocusable, ShRow, ShSection, ShToggleRow } from "@shelveslabs/ui";
 import { useCallback, useEffect, useState } from "react";
 import { isPerAccount } from "../../accounts/buckets";
 import type { BackupEntry } from "../../backups/backups";
 import { sizeText } from "../../diagnostics/caches";
+import type { EarlierView } from "../../earlier-line/records";
 import type { SettingsDocument } from "../../settings/model";
 import { openAccountChoice } from "../announcements";
 import { confirmAction } from "../dialogs";
@@ -32,6 +34,7 @@ import {
   UploadIcon,
 } from "../icons";
 import { type Screen, useReading, useScreen, useTexts } from "../screen";
+import type { Translate } from "../texts";
 import { openSnapshotPicker, snapshotOrigin } from "../snapshots";
 import { toast } from "../toast";
 import { PageSection, useDoc } from "./page";
@@ -78,6 +81,65 @@ function LastSnapshot({ items }: { items: readonly BackupEntry[] | undefined }) 
         ? t("snapshot_none_yet")
         : t("snapshot_last", { when: snapshotAge(newest, now, language) })}
     </div>
+  );
+}
+
+/** The earlier line's settings, read again after an import. */
+function useEarlier(): [EarlierView | undefined, () => void] {
+  const { facade } = useScreen();
+  const [view, setView] = useState<EarlierView>();
+  const load = useCallback(() => {
+    void facade.earlier.read().then(setView);
+  }, [facade]);
+  useEffect(load, [load]);
+  return [view, load];
+}
+
+// The earlier record's time, left out for a document older releases saved without one.
+const saved = (t: Translate, ms: number) =>
+  ms > 0 ? [t("earlier_import_saved", { when: new Date(ms).toLocaleString() })] : [];
+
+function EarlierOrigin({ view }: { view: EarlierView | undefined }) {
+  const t = useTexts();
+  const imported = view?.imported;
+  if (!imported) return null;
+  return (
+    <div className="ds-page-hint">
+      {[t("earlier_import_origin", { rev: imported.rev }), ...saved(t, imported.updatedAt)].join(
+        " · ",
+      )}
+    </div>
+  );
+}
+
+function importEarlier(screen: Screen, reload: () => void): void {
+  void screen.facade.earlier.importAgain().then((doc) => {
+    const t = screen.texts.current();
+    if (doc) toast(screen, "import", t("earlier_import_toast"));
+    else toast(screen, "error", t("snapshot_import_failed"));
+    reload();
+  });
+}
+
+function EarlierGroup({ view, reload }: { view: EarlierView | undefined; reload: () => void }) {
+  const screen = useScreen();
+  const t = useTexts();
+  const found = view?.found;
+  if (!found) return null;
+  const run = () => importEarlier(screen, reload);
+  return (
+    <FileGroup
+      title={t("earlier_import_title")}
+      description={[
+        ...saved(t, found.updatedAt),
+        t("earlier_import_counts", {
+          shelves: found.shelves,
+          smart: found.smartShelves,
+          profiles: found.profiles,
+        }),
+      ].join(" · ")}
+      onImport={() => ask(screen, t("earlier_import_title"), t("earlier_import_confirm"), run)}
+    />
   );
 }
 
@@ -155,6 +217,7 @@ export function BackupTab() {
   const { facade } = screen;
   const t = useTexts();
   const [items] = useBackupList();
+  const [earlier, reloadEarlier] = useEarlier();
   const [folder, setFolder] = useState(FALLBACK_FOLDER);
   useEffect(() => {
     void facade.backups.defaultFolder().then((f) => setFolder(f || FALLBACK_FOLDER));
@@ -174,6 +237,7 @@ export function BackupTab() {
         }
       >
         <LastSnapshot items={items} />
+        <EarlierOrigin view={earlier} />
       </ShSection>
       <Accounts />
       <div className="ds-page-hint">{t("settings_backup_path_hint", { path: folder })}</div>
@@ -201,6 +265,7 @@ export function BackupTab() {
         onExport={() => openExportCategories(screen)}
         onImport={() => openImportCategories(screen)}
       />
+      <EarlierGroup view={earlier} reload={reloadEarlier} />
       {handlers("exportHandler").map((h) => (
         <FileGroup
           key={`exp-${h.id}`}

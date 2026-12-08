@@ -7,9 +7,10 @@ import {
   ShCollapsible,
   ShTextBlock,
   ShTextList,
-} from "@shelveshub/ui";
-import { ShQrCode } from "@shelveshub/ui/qr-code";
-import type { ReactNode } from "react";
+} from "@shelveslabs/ui";
+import { ShQrCode } from "@shelveslabs/ui/qr-code";
+import { isValidElement, type ReactNode } from "react";
+import type { OverviewItem } from "../panel/rows";
 import { FunnelIcon, InfoCircleIcon, OnlineIcon, SortIcon, SparkleIcon } from "../icons";
 import { type Screen, useScreen, useTexts } from "../screen";
 import type { Translate } from "../texts";
@@ -424,6 +425,26 @@ function Blocks({ blocks }: { blocks: readonly Block[] }): ReactNode {
   return <>{out}</>;
 }
 
+const placed = (item: ReactNode | OverviewItem): OverviewItem =>
+  typeof item === "object" && item !== null && !isValidElement(item) && "text" in item
+    ? item
+    : { text: item as ReactNode };
+
+const lacks = (keys: readonly string[], item: OverviewItem) =>
+  item.after !== "start" && !keys.includes(item.after ?? "");
+
+/** A feature group's items: the core's in order, and the edition's after the one each names. */
+export function groupItems(
+  keys: readonly string[],
+  t: Translate,
+  extra: readonly (ReactNode | OverviewItem)[],
+): ReactNode[] {
+  const items = extra.map(placed);
+  const after = (key: string) => items.filter((item) => item.after === key).map((i) => i.text);
+  const ends = items.filter((item) => lacks(keys, item)).map((item) => item.text);
+  return [...after("start"), ...keys.flatMap((key) => [t(key), ...after(key)]), ...ends];
+}
+
 function Overview() {
   const { facade, places } = useScreen();
   const t = useTexts();
@@ -439,10 +460,7 @@ function Overview() {
       {OVERVIEW_GROUPS.map((g, i) => (
         <ShCollapsible key={g.key} title={t(g.key)} defaultOpen={i === 0}>
           <ShTextList
-            items={[
-              ...g.items.map((key) => t(key)),
-              ...(places.overviewFeatures?.(facade, g.key) ?? []),
-            ]}
+            items={groupItems(g.items, t, places.overviewFeatures?.(facade, g.key) ?? [])}
           />
         </ShCollapsible>
       ))}

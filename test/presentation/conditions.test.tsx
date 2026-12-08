@@ -9,8 +9,7 @@ import type { LibraryApp } from "../../src/ports";
 import { fakeLibrary } from "../support/library";
 import { games } from "../support/rows";
 import { BASE, drawPanel, type PanelOptions } from "../support/screens";
-
-type Doc = Record<string, any>;
+import type { Doc, Stored } from "../../src/settings/values";
 
 const t = (key: string, values: Doc = {}) =>
   ((english as Record<string, string>)[key] ?? key).replace(/\{\{(\w+)\}\}/g, (_, k) =>
@@ -97,19 +96,23 @@ async function withFilters(
     Array.from(
       p.dialog().querySelectorAll<HTMLElement>(`[aria-label="${t("filter_condition_add")}"]`),
     );
-  /** Picks an option of the row labelled `row`, inside `within`. */
-  const choose = async (row: string, option: string, within: ParentNode = p.dialog()) => {
+  /** The list row labelled `row`, inside `within`. */
+  const listRow = (row: string, within: ParentNode = p.dialog()) => {
     const label = Array.from(within.querySelectorAll<HTMLElement>(".sh-row__label")).find(
       (el) => el.textContent === row,
     );
     const target = label?.closest<HTMLElement>("[aria-haspopup]");
     if (!target) throw new Error(`no list ${row}`);
-    await click(target);
+    return target;
+  };
+  /** Picks an option of the row labelled `row`, inside `within`. */
+  const choose = async (row: string, option: string, within: ParentNode = p.dialog()) => {
+    await click(listRow(row, within));
     await click(p.button(option, p.dialog()));
   };
   const save = async () => {
     await click(p.button(t("save"), p.dialog()));
-    return p.saved().shelves[0].source.filter.condition;
+    return p.saved().shelves?.[0]?.source?.filter?.condition as Stored & { conditions: Stored[] };
   };
   let closed = false;
   const close = async () => {
@@ -130,6 +133,7 @@ async function withFilters(
     innerHeaders,
     labelled,
     adds,
+    listRow,
     choose,
     save,
     flushFrames,
@@ -376,7 +380,7 @@ describe("every official type", () => {
     await p.close();
   });
 
-  it("applies a saved filter closed, keeping the focus", async () => {
+  it("applies a saved filter closed, the focus on the row it came from", async () => {
     const p = await withFilters(
       { match: "all", conditions: [{ filter: "installed" }] },
       {
@@ -394,19 +398,39 @@ describe("every official type", () => {
       },
     );
     await p.click(p.headers()[0] as HTMLElement);
-    const focused = document.activeElement;
     await p.choose(t("saved_filter_apply"), "Couch");
     expect(p.headers().map(p.title)).toEqual([
       t("filter_type_favorites"),
       t("filter_type_non_steam"),
     ]);
     expect(p.headers().map(p.isOpen)).toEqual([false, false]);
-    expect(document.activeElement).toBe(focused);
+    expect(document.activeElement).toBe(p.listRow(t("saved_filter_apply")));
     await p.close();
   });
 });
 
 describe("conditions holding others", () => {
+  it("applies a saved filter inside a group, the focus on that group's row", async () => {
+    const p = await withFilters(
+      { match: "all", conditions: [{ match: "all", conditions: [{ filter: "installed" }] }] },
+      {
+        schemaVersion: 3,
+        savedFilters: [
+          {
+            id: "f1",
+            name: "Couch",
+            condition: { match: "any", conditions: [{ filter: "favorites" }] },
+          },
+        ],
+      },
+    );
+    await p.click(p.headers()[0] as HTMLElement);
+    const group = p.boxOf(p.headers()[0] as HTMLElement);
+    await p.choose(t("saved_filter_apply"), "Couch", group);
+    expect(p.innerHeaders(group).map(p.title)).toEqual([t("filter_type_favorites")]);
+    expect(document.activeElement).toBe(p.listRow(t("saved_filter_apply"), group));
+    await p.close();
+  });
   it("adds inside a nested group and keeps the grouping types on offer", async () => {
     const p = await withFilters({
       match: "all",

@@ -66,7 +66,13 @@ export interface Accounts {
   start(): () => void;
   /** Resolves when the account is known and its settings decided, or found unknown. */
   settled(): Promise<void>;
+  /** The settled round's number; undefined from a change notice until its round settles. */
+  round(): number | undefined;
+  /** The settled round's key; undefined while unknown and from a change notice until its round
+   *  settles. */
   currentKey(): string | undefined;
+  /** Hears each change notice and each time the rounds settle; `round()` tells which. */
+  subscribeRounds(listener: () => void): () => void;
   syncHeld(): boolean;
   holdSync(): void;
   /** Lifts the hold and marks the current key as synced. */
@@ -99,12 +105,16 @@ export function accounts(options: AccountsOptions): Accounts {
   const { account, storage, backend, environment, store, log } = options;
   const listeners = new Set<(event: AccountEvent) => void>();
   const resumeListeners = new Set<() => void>();
+  const roundListeners = new Set<() => void>();
   let state: AccountState | undefined;
   let key: string | undefined;
   let held = false;
   let pending: { key: string; question: AccountQuestion } | undefined;
   let unkeptSalt: string | undefined;
   let ready: Promise<void> = Promise.resolve();
+  let rounds = 0;
+  let unsettled = 0;
+  let recordRead = false;
   let stopped = false;
   const cancels = new Set<() => void>();
 
@@ -287,37 +297,72 @@ export function accounts(options: AccountsOptions): Accounts {
     keep({ ...state, synced: key });
   }
 
+  function tellRounds(): void {
+    for (const listener of Array.from(roundListeners)) {
+      try {
+        listener();
+      } catch {}
+    }
+  }
+
+  // A round counts from the notice that starts it, so work begun before it can tell it changed.
+  function counted(round: Promise<void>): Promise<void> {
+    rounds += 1;
+    unsettled += 1;
+    return round
+      .catch(() => {})
+      .finally(() => {
+        unsettled -= 1;
+        if (unsettled === 0 && !stopped) tellRounds();
+      });
+  }
+
+  // From a notice until its round settles the account is not known, so nothing done meanwhile is
+  // kept under the key of the account that left.
+  function noticed(): void {
+    if (stopped) return;
+    key = undefined;
+    ready = counted(ready.then(nextRound));
+    tellRounds();
+  }
+
+  async function firstRound(from: StoragePort): Promise<void> {
+    let raw: unknown;
+    try {
+      raw = await from.read(ACCOUNT_KEY);
+    } catch {
+      return;
+    }
+    recordRead = true;
+    state = stateOf(raw);
+    await settle(state);
+    if (!stopped && unkeptSalt && (await keepInBackend(unkeptSalt))) unkeptSalt = undefined;
+  }
+
+  const nextRound = () => (recordRead && !stopped ? settle(state) : undefined);
+
   return {
     start() {
       if (!account || !storage) return () => {};
-      let read = false;
-      ready = (async () => {
-        let raw: unknown;
-        try {
-          raw = await storage.read(ACCOUNT_KEY);
-        } catch {
-          return;
-        }
-        read = true;
-        state = stateOf(raw);
-        await settle(state);
-        if (!stopped && unkeptSalt && (await keepInBackend(unkeptSalt))) unkeptSalt = undefined;
-      })().catch(() => {});
+      ready = counted(firstRound(storage));
       // A switch the port tells starts another round once the current one is done.
-      const stopNotices = account.subscribe(() => {
-        if (stopped) return;
-        ready = ready.then(() => (read && !stopped ? settle(state) : undefined)).catch(() => {});
-      });
+      const stopNotices = account.subscribe(noticed);
       return () => {
         stopNotices();
         stopped = true;
         for (const cancel of Array.from(cancels)) cancel();
         listeners.clear();
         resumeListeners.clear();
+        roundListeners.clear();
       };
     },
     settled: () => ready,
-    currentKey: () => key,
+    round: () => (unsettled > 0 ? undefined : rounds),
+    currentKey: () => (unsettled > 0 ? undefined : key),
+    subscribeRounds(listener) {
+      roundListeners.add(listener);
+      return () => roundListeners.delete(listener);
+    },
     syncHeld: () => held,
     holdSync() {
       held = true;

@@ -12,6 +12,8 @@ export interface ColumnControl {
   open(): boolean;
   subscribe(listener: () => void): () => void;
   toggle(): void;
+  /** Closes the column while it is open. */
+  close(): void;
   stop(): void;
 }
 
@@ -32,6 +34,9 @@ export function columnControl(sidecar: SidecarPort | undefined): ColumnControl |
       return () => listeners.delete(listener);
     },
     toggle: () => (shown ? close.call(sidecar) : open.call(sidecar, GENERAL_TAB)),
+    close: () => {
+      if (shown) close.call(sidecar);
+    },
     stop,
   };
 }

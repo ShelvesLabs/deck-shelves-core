@@ -5,7 +5,7 @@
     "locale": "en-US",
     "platform": "Linux x86_64",
     "random": "mulberry32, seeded per case from the case's name",
-    "online": "off",
+    "online": "off, except the online family over an invented store",
     "node": "v26.13.0"
   },
   "sha256": {
@@ -27,9 +27,11 @@
     "inputs/earlier/folders/place/settings.json": "c8d506ec8fccd851880feae76d10a6d41df6380fc011daae1806d2a5b3f85e29",
     "inputs/earlier/folders/unreadable/settings.json": "92628a747890d02d1459c6eb45fd13cfa63bbb6d346412cff190297cf9c33d39",
     "inputs/earlier/folders/unreadable/settings.json.bak": "a650034c8acb062d5bb277053e478a1ab792b486bff0058353eae7077c2cc291",
-    "inputs/filters.json": "75c4011636e7c0cd87e219bf2f445ee359d58461bd0f674f6d4d47555f789715",
-    "inputs/library.json": "5c98b16d57a713da08856dea5eae287ed02869bccea988dfdac1cd34f4c7bef5",
+    "inputs/filters.json": "c146d55248fa8e009459ccda13cdb4480c089ef2cbe71895c3e06f3eb242fa98",
+    "inputs/library.json": "6afb4c191e62a0d2ff49c00f19abe7f6933996d2e23d9faaff1e68c345561225",
     "inputs/migrations.json": "58b1457ccad36920bef2b70cbf9beac0eaa40f6557cba87e08ed0b201f8de2fe",
+    "inputs/online-details.json": "2c23291116f81a87e66c03a55aedfd24cbef9d84bc16d5eaa6511de57d95702a",
+    "inputs/online.json": "4cb617142c0419cce7fb807d75e617daad5d81cef5d95f8c2a32552cbbc450b6",
     "inputs/profiles.json": "16baaadac694f80bbf51afaeac8f238f8e952b23172559e8ad55370cf7ed306b",
     "inputs/rules.json": "7c11e1b17c1e3b2e08912b12d7ae8002c11b9c90ef819ad2cd2dcd4edf6f2bf8",
     "inputs/settings/invalid-field.json": "d4b650100f28438e85e0c7b2747d546345ca912bc1ec81e56f5c65551298486c",
@@ -44,7 +46,7 @@
     "inputs/settings/v2-per-account.json": "c6a1a47202ce65d5fd3de7499523b9838efe743afc2b1a548bfc3bb30e1e294c",
     "inputs/settings/v3-newer.json": "93d5179ac4a5ca1d58ba5e233e4ed2bbc5eb7dd1aecca56082359e535136467c",
     "inputs/sorts.json": "6630cdfbd30f913640d6a54d92a7371e420243efeb9785049eb786387841627f",
-    "inputs/sources.json": "8e241ff8d2daaace088b8c115700218aa53adde3777702e04aa5a04d690525e5",
+    "inputs/sources.json": "ca23965a0fd40fde490a4b27a5a6190a04075be32e840e43e611c97bafda05d9",
     "inputs/stamping.json": "2212f8f6943109eaf6d20a2dfd5adb5a517820c7cc53ab3679fa364ac310934a",
     "inputs/sync-merge.json": "36880cceb0b4970041ead01a940d67d9d584d7a1e653607b0e239d9eba85b64e",
     "inputs/triggers.json": "a292cb79d141f88ec7b3531ddb0d5c30af271bd5254760cf74ccfe0c6f02d5c7",
@@ -52,7 +54,9 @@
     "results/earlier/device-records.json": "71fa32c76d61eaba87756fed960c19b1e51aa3d596b7b8fc2f9fcead9f76b0fb",
     "results/earlier/records.json": "ae3b307f1a18b5da70d6c3c1695e3da0a62c2a84949f1283bab577abe917b8b6",
     "results/earlier/sanitized.json": "6bf1a59aa03d2788f703ca0c75dba87bbd463cf6f42b2661fdf22f7c22d28b84",
-    "results/filters.json": "e1009833e96b541cdc1aca568beb070e65f3114a1a679fb618c05dc57d9eef2a",
+    "results/filters.json": "9cbac9494ce3edfd9d468cbe9e073472ceb8345e9a5db27f577e6db82b164d02",
+    "results/online-details.json": "57ed75b11f57bc84b8436b2bfffc98a133e917eb6c4dd3fd6a1d6240805661cd",
+    "results/online.json": "26623c7e6a9512677b5e49b4652f6ffec598be5d553301a1e38acc5bcc18557d",
     "results/profiles/actions.json": "b72381017cc50d3cad985e0bb854b16de0d4f8dca62ea84b1edc109892555ecf",
     "results/profiles/triggers.json": "fff05a8223c58a7949a710377a4acdfb96465f03c535a95ba478219bf1e0b142",
     "results/rules.json": "22b275ba07322d7615a1faa1a3fd3928d14de76a0cf5662b9af033b85b90123c",
@@ -95,6 +99,6 @@
     "results/settings/stamping.json": "9a0ac86b29ee2ae8d2d7638d6dfa749675a07dc514d0615811cbc5248de93825",
     "results/settings/sync-merge.json": "1200eefb2ec34fac3a6cd2a207ba36995ac5479df4394107269eb6801ecfea54",
     "results/sorts.json": "a8ae946267150dd954c601463ea00b490faae6eee667304fed0a6430328fe715",
-    "results/sources.json": "cd8625c9f096a3f9ecc73d93f4cbfe2d40fb7b7ada37878543cf81a95add1824"
+    "results/sources.json": "0d6df86c0191dd202eb65355822c668deb49f2f7fb2b4d4f342b6807812a877b"
   }
 }

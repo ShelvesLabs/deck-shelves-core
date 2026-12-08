@@ -2,7 +2,13 @@
 // Mode is known, mounted again after its failure is cleared, the client's blocks it hides, the
 // focus it asks for, the boots it records and the menus of its cards.
 import type { GameLists } from "../../game-lists/lists";
-import type { AppMenuContext, HomeAreaHandle, HomeBlock, HomePort } from "../../ports";
+import type {
+  AppMenuContext,
+  HomeAreaHandle,
+  HomeBlock,
+  HomePort,
+  NavigationPort,
+} from "../../ports";
 import type { Presentation } from "../facade";
 import { type Screen, Surface } from "../screen";
 import { type HomeRows, HomeRowsContext, RowMenusContext, type RowMenus } from "../shelf/row";
@@ -16,14 +22,20 @@ import {
   openOwnMenu,
   refocusing,
 } from "./menu";
+import { type FocusTarget, focusAfterLeaving } from "./leaving";
 import { homeTracker } from "./tracker";
 import { CARD_ACTIONS } from "../../bindings/bindings";
 import { listenBindings } from "../../bindings/input";
 import { CardActionsContext, cardActions } from "../shelf/actions";
 import { type CardAction, cardButtons } from "../shelf/look";
+import type { Stored } from "../../settings/values";
 
-// biome-ignore lint/suspicious/noExplicitAny: the document's shapes are validated by its reader
-type Doc = Record<string, any>;
+// Asks the focus for a card, a row, or the client's recents row without either.
+function focusOn(navigation: NavigationPort | undefined, target: FocusTarget | undefined) {
+  if (!target) navigation?.focusRecents?.();
+  else if (target.appId === undefined) navigation?.focusRow(target.row);
+  else navigation?.focusApp(target.row, target.appId);
+}
 
 function blockKeeper(home: HomePort) {
   const held = new Map<HomeBlock, () => void>();
@@ -46,7 +58,7 @@ function blockKeeper(home: HomePort) {
 /** Mounts the area through the Home port outside Safe Mode; the answer takes everything back. */
 export function mountHome(home: HomePort, screen: Screen, facade: Presentation): () => void {
   const { library, navigation, appMenu } = facade.ports;
-  const doc = () => (facade.document.current() ?? {}) as Doc;
+  const doc = () => (facade.document.current() ?? {}) as Stored;
   const stops: (() => void)[] = [];
   const blocks = blockKeeper(home);
   let area: HomeAreaHandle | undefined;
@@ -67,11 +79,22 @@ export function mountHome(home: HomePort, screen: Screen, facade: Presentation):
       else if (first) navigation?.focusRow(first);
     },
     rooted: () => overlays?.rooted(),
+    holding: (card) =>
+      facade.focusedCard.set(card ? { appid: card.appId, shelfId: card.shelfId } : null),
   });
   // The overlays come with the area, outside Safe Mode.
   let overlays: ReturnType<typeof homeOverlays> | undefined;
   const reveals = new Map<string, (appId: number) => boolean>();
   const rows: HomeRows = { heard: (button) => overlays?.heard(button), reveals };
+  // The row draws the card first, so the place finds it however far the row has scrolled.
+  const focusCard = (shelfId: string, appId: number) => {
+    reveals.get(shelfId)?.(appId);
+    navigation?.focusApp(shelfId, appId);
+  };
+  const refocusLast = () => {
+    const last = tracker.view().lastFocus;
+    if (last) focusCard(last.shelfId, last.appId);
+  };
   const state: HomeState = {
     shown() {
       const shown = new Set(tracker.view().drawn);
@@ -80,7 +103,12 @@ export function mountHome(home: HomePort, screen: Screen, facade: Presentation):
       return shown;
     },
     lists: () => lists,
-    refocus: (shelfId, appId) => navigation?.focusApp(shelfId, appId),
+    refocus: focusCard,
+    replace(card, rowGoes) {
+      const rows = [...tracker.view().drawn];
+      const cardsOf = (row: string) => facade.shelf(row).current()?.ids ?? [];
+      focusOn(navigation, focusAfterLeaving(card, rowGoes, rows, cardsOf));
+    },
   };
   const held = cardActions();
   const { input, environment } = facade.ports;
@@ -107,11 +135,9 @@ export function mountHome(home: HomePort, screen: Screen, facade: Presentation):
   const menus: RowMenus = {
     card(shelfId, appId, index) {
       const card = { shelfId, appId, index };
-      if (appMenu?.openForCard) {
-        opened = card;
-        appMenu.openForCard(appId, shelfId, index);
-        return;
-      }
+      opened = card;
+      if (appMenu?.openForCard && appMenu.openForCard(appId, shelfId, index) !== false) return;
+      opened = undefined;
       const name = library?.apps().find((a) => a.appId === appId)?.name;
       const title = name ?? screen.texts.current()("card_options");
       openOwnMenu(screen, title, refocusing(cardEntries(screen, state, card), state, card));
@@ -186,41 +212,42 @@ export function mountHome(home: HomePort, screen: Screen, facade: Presentation):
   function unmount() {
     area?.remove();
     area = undefined;
+    facade.focusedCard.set(null);
     settle();
   }
 
-  void facade.safeMode.ready.then(() => {
-    if (ended || facade.safeMode.current()) return;
+  const remount = () => {
+    if (facade.mounts.failure("home") !== undefined) unmount();
+    else mount();
+  };
+
+  // The card the place's app menu is for: the one it names, else the card it was last opened for.
+  const cardOf = (context: AppMenuContext): MenuCard | undefined =>
+    context.card
+      ? { ...context.card, appId: context.appId }
+      : opened?.appId === context.appId
+        ? opened
+        : undefined;
+
+  function entriesFor(context: AppMenuContext) {
+    const card = cardOf(context);
+    return card
+      ? refocusing(cardEntries(screen, state, card), state, card)
+      : libraryEntries(screen, state, context.appId);
+  }
+
+  function follow() {
     stops.push(
       facade.document.subscribe(settle),
       facade.home.subscribe(settle),
       facade.recents.subscribe(settle),
-      facade.mounts.subscribe(() => {
-        if (facade.mounts.failure("home") !== undefined) unmount();
-        else mount();
-      }),
+      facade.mounts.subscribe(remount),
     );
-    if (home.subscribeRebuilt)
-      stops.push(
-        home.subscribeRebuilt(() => {
-          const last = tracker.view().lastFocus;
-          if (last) navigation?.focusApp(last.shelfId, last.appId);
-        }),
-      );
-    if (appMenu?.entries)
-      stops.push(
-        appMenu.entries((context: AppMenuContext) => {
-          const card = context.card
-            ? { ...context.card, appId: context.appId }
-            : opened?.appId === context.appId
-              ? opened
-              : undefined;
-          return card
-            ? refocusing(cardEntries(screen, state, card), state, card)
-            : libraryEntries(screen, state, context.appId);
-        }),
-      );
-    if (facade.mounts.failure("home") === undefined) mount();
+    if (home.subscribeRebuilt) stops.push(home.subscribeRebuilt(refocusLast));
+    if (appMenu?.entries) stops.push(appMenu.entries(entriesFor));
+  }
+
+  function startOverlays() {
     const made = homeOverlays(screen, facade, home, {
       root: () => tracker.root(),
       focused: () => (tracker.view().holding ? tracker.view().lastFocus : undefined),
@@ -230,6 +257,13 @@ export function mountHome(home: HomePort, screen: Screen, facade: Presentation):
     overlays = made;
     made.rooted();
     stops.push(() => made.stop());
+  }
+
+  void facade.safeMode.ready.then(() => {
+    if (ended || facade.safeMode.current()) return;
+    follow();
+    if (facade.mounts.failure("home") === undefined) mount();
+    startOverlays();
   });
 
   return () => {
@@ -238,5 +272,6 @@ export function mountHome(home: HomePort, screen: Screen, facade: Presentation):
     blocks.release();
     area?.remove();
     area = undefined;
+    facade.focusedCard.set(null);
   };
 }

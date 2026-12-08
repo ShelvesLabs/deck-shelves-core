@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { activate } from "../../src/activation";
-import { DEVICE_ID_KEY, gameLists, HISTORY_KEY, type ListId } from "../../src/game-lists/lists";
+import {
+  DEVICE_ID_KEY,
+  gameLists,
+  HISTORY_KEY,
+  HISTORY_KEYS_KEY,
+  type ListId,
+} from "../../src/game-lists/lists";
 import type { AppEvent, LibraryApp } from "../../src/ports";
 import { defaultSettings, migrate, type SettingsDocument } from "../../src/settings/model";
 import { stamp } from "../../src/settings/stamp";
@@ -8,8 +14,7 @@ import { manualEnvironment, memoryStorage } from "../support/fakes";
 import { fakeHost } from "../support/host";
 import { fakeLibrary } from "../support/library";
 import { fixture } from "../support/reference";
-
-type Doc = Record<string, any>;
+import type { Doc } from "../../src/settings/values";
 
 // A store that stamps each save as the real one does and tells its listeners.
 function fakeStore(env: { clock: { now(): number } }, deviceId: () => string, initial: Doc = {}) {
@@ -80,6 +85,13 @@ function start(initial: Doc = {}, storage = memoryStorage()) {
   };
 }
 
+interface Records {
+  pinned: number[];
+  history: number[];
+  temporaryQueue: number[];
+}
+
+const tombstones = (doc: Doc) => doc.syncTombstones as Record<string, number>;
 const appIds = (entries: Doc[] | undefined) => (entries ?? []).map((e) => e.appId);
 
 describe("game lists", () => {
@@ -158,7 +170,7 @@ describe("game lists", () => {
     expect(await t.lists.pin(2)).toBe("unchanged");
     await t.lists.unpin(1);
     expect(appIds(t.store.current().pinnedGames as unknown as Doc[])).toEqual([2]);
-    expect((t.store.current() as Doc).syncTombstones["pin:1"]).toBeGreaterThan(0);
+    expect(tombstones(t.store.current())["pin:1"]).toBeGreaterThan(0);
     expect(await t.lists.unpin(1)).toBe("unchanged");
     expect(await t.lists.pin(0)).toBe("unchanged");
     expect(t.store.saves).toHaveLength(3);
@@ -175,7 +187,7 @@ describe("game lists", () => {
     expect(t.lists.list("temporary_queue_source")).toEqual([5]);
     expect(t.lists.list("session_queue_source")).toEqual([7]);
     expect(t.lists.list("history_source")).toEqual([6]);
-    expect((t.store.current() as Doc).syncTombstones["queue:6"]).toBeGreaterThan(0);
+    expect(tombstones(t.store.current())["queue:6"]).toBeGreaterThan(0);
     t.switchAccount("b");
     await t.env.advance(0);
     expect(t.lists.list("session_queue_source")).toEqual([]);
@@ -212,7 +224,7 @@ describe("game lists", () => {
       store,
       storage,
       environment: env,
-      accountKey: () => key,
+      account: { current: () => key || undefined, subscribe: () => () => {} },
       historyAfter: new Promise<void>((resolve) => {
         known = resolve;
       }),
@@ -232,6 +244,54 @@ describe("game lists", () => {
     expect(storage.entries.get(`${HISTORY_KEY}:k1`)).toEqual([9, 7, 8]);
     expect(storage.entries.has(`${HISTORY_KEY}:`)).toBe(false);
     expect(heard).toContainEqual(["history_source"]);
+  });
+
+  it("keeps a launch made while another account is read for the account the round settles on", async () => {
+    const env = manualEnvironment(1_000_000);
+    const storage = memoryStorage({ [`${HISTORY_KEY}:a`]: [1, 2], [`${HISTORY_KEY}:b`]: [3] });
+    let key: string | undefined = "a";
+    const heard = new Set<() => void>();
+    const tellAccount = (next: string | undefined) => {
+      key = next;
+      for (const l of [...heard]) l();
+    };
+    const lists = gameLists({
+      store: fakeStore(env, () => "0123456789abcdef"),
+      storage,
+      environment: env,
+      account: {
+        current: () => key,
+        subscribe(l) {
+          heard.add(l);
+          return () => heard.delete(l);
+        },
+      },
+    });
+    await lists.ready;
+    tellAccount(undefined);
+    const launched = lists.noteLaunch(9);
+    await env.advance(0);
+    expect(storage.entries.get(`${HISTORY_KEY}:a`)).toEqual([1, 2]);
+    tellAccount("b");
+    await launched;
+    expect(storage.entries.get(`${HISTORY_KEY}:b`)).toEqual([9, 3]);
+    expect(storage.entries.get(`${HISTORY_KEY}:a`)).toEqual([1, 2]);
+    expect(lists.list("history_source")).toEqual([9, 3]);
+  });
+
+  it("forgets every account's history, the one the earlier line's import listed included", async () => {
+    const storage = memoryStorage({ [`${HISTORY_KEY}:old`]: [5], [HISTORY_KEYS_KEY]: ["old"] });
+    const t = start({}, storage);
+    await t.lists.ready;
+    await t.lists.noteLaunch(1);
+    t.switchAccount("b");
+    await t.env.advance(0);
+    await t.lists.noteLaunch(2);
+    expect(storage.entries.get(HISTORY_KEYS_KEY)).toEqual(["old", "a", "b"]);
+    await t.lists.forgetHistory();
+    expect([...storage.entries.keys()].filter((k) => k.startsWith("play-history"))).toEqual([]);
+    expect(t.lists.list("history_source")).toEqual([]);
+    expect(t.heard.at(-1)).toEqual(["history_source"]);
   });
 
   it("reads a broken history as empty and writes it only with a launch", async () => {
@@ -258,7 +318,7 @@ describe("game lists", () => {
     expect(read).toHaveLength(20);
     await t.lists.setTags(4, ["  "]);
     expect(t.lists.tagsOf(4)).toEqual([]);
-    expect((t.store.current() as Doc).syncTombstones["tags:4"]).toBeGreaterThan(0);
+    expect(tombstones(t.store.current())["tags:4"]).toBeGreaterThan(0);
   });
 
   it("changes nothing past a cap and says so", async () => {
@@ -296,7 +356,7 @@ describe("game lists", () => {
   });
 
   it("gives the reference's lists in the sources' order", async () => {
-    const earlier = fixture<Doc>("results/earlier/device-records.json");
+    const earlier = fixture<Records>("results/earlier/device-records.json");
     const t = start({}, memoryStorage({ [`${HISTORY_KEY}:a`]: earlier.history }));
     for (const app of [...earlier.pinned].reverse()) await t.lists.pin(app);
     for (const app of earlier.temporaryQueue) await t.lists.queue(app);

@@ -88,6 +88,10 @@ export function createSettingsStore(options: SettingsStoreOptions): SettingsStor
   let retries = 0;
   let recovered: Promise<boolean> | undefined;
   let stopped = false;
+  // Every write names this store and its number, so the backend can refuse one that a later write
+  // overtook while the renderer had given up on it.
+  const session = (environment.random ?? Math.random)().toString(36).slice(2);
+  let sent = 0;
 
   function later(ms: number, run: () => void): () => void {
     const cancel = environment.timers.set(ms, () => {
@@ -148,10 +152,15 @@ export function createSettingsStore(options: SettingsStoreOptions): SettingsStor
     return tagged(document);
   }
 
+  function argsOf(doc: SettingsDocument, kind: string | undefined) {
+    sent += 1;
+    const origin = { session, order: sent };
+    return kind ? { settings: doc, snapshot: kind, origin } : { settings: doc, origin };
+  }
+
   async function send(doc: SettingsDocument): Promise<boolean> {
     const kind = snapshot;
-    const args = kind ? { settings: doc, snapshot: kind } : { settings: doc };
-    const ok = await within(backend.call("set_settings", args), SAVE_MS).then(
+    const ok = await within(backend.call("set_settings", argsOf(doc, kind)), SAVE_MS).then(
       (answer) => answer === true,
       () => false,
     );

@@ -1,10 +1,11 @@
 // Restoring a snapshot: the list with each one's time, origin and counts, and the way to it from a
 // screen that failed to draw.
-import { ShButton, ShButtonSet, ShModal, ShRow } from "@shelveshub/ui";
+import { ShButton, ShButtonSet, ShModal, ShRow } from "@shelveslabs/ui";
 import { useEffect, useState } from "react";
 import { type BackupEntry, snapshotKind } from "../backups/backups";
 import type { Presentation } from "./facade";
-import { type Screen, useScreen, useTexts } from "./screen";
+import type { Screen } from "./screen";
+import { useScreen, useTexts } from "./screen-context";
 import type { Translate } from "./texts";
 import { toast } from "./toast";
 

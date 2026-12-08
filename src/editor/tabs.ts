@@ -1,5 +1,6 @@
-// The library's tabs as the editor offers them: the client's own named by text key in any
-// language, the collections tab left out, and five defaults when the place lists none.
+// The library's tabs as the editor offers them: the client's five first, each as the place lists it
+// when it does, then the place's others; the client's own named by text key in any language, and
+// the collections tab left out.
 
 const slug = (s: string) =>
   String(s ?? "")
@@ -139,11 +140,21 @@ const UNSUPPORTED = new Set([
 export const isUnsupportedTab = (tab: { readonly id: string; readonly name: string }) =>
   UNSUPPORTED.has(slug(tab.id)) || UNSUPPORTED.has(slug(tab.name));
 
-/** The tabs to offer when the place lists none. */
-export const DEFAULT_TABS: readonly { readonly id: string; readonly name: string }[] = [
+type Tab = { readonly id: string; readonly name: string };
+
+/** The client's five tabs, as offered when the place lists none of them. */
+export const DEFAULT_TABS: readonly Tab[] = [
   { id: "all", name: "All Games" },
   { id: "favorites", name: "Favorites" },
   { id: "installed", name: "Installed" },
   { id: "hidden", name: "Hidden" },
   { id: "nonsteam", name: "Non-Steam" },
 ];
+
+/** The client's five, each as the place lists it when it does, then the other tabs it lists. */
+export function offeredTabs<T extends Tab>(listed: readonly T[]): (T | Tab)[] {
+  const natives = DEFAULT_TABS.map(
+    (own) => listed.find((tab) => nativeTabText(tab) === nativeTabText(own)) ?? own,
+  );
+  return [...natives, ...listed.filter((tab) => !natives.includes(tab))];
+}

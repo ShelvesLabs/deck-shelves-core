@@ -1,11 +1,12 @@
 // What the features tell the user while the plugin runs: the toasts at the start and those of the
 // profiles, their triggers, the sync and the account, and the account's question as a dialog.
-import { ShButton, ShButtonSet, ShModal } from "@shelveshub/ui";
+import { ShButton, ShButtonSet, ShModal } from "@shelveslabs/ui";
 import type { AccountChoice, AccountQuestion } from "../accounts/buckets";
 import { isUpdatePending } from "../panel/notice";
 import { FACTORY_PROFILE_NAME } from "../profiles/profiles";
 import type { CoreNotice } from "../start";
 import { confirmAction } from "./dialogs";
+import { hostPageOpener } from "./host-page";
 import { openSettings } from "./pages/page";
 import { type Screen, useScreen, useTexts } from "./screen";
 import { openSnapshotPicker } from "./snapshots";
@@ -96,6 +97,13 @@ function openAccountSwitch(screen: Screen): void {
   });
 }
 
+// The version the last recorded check found, while the notice would offer it.
+function pendingVersion(facade: Screen["facade"]): string | undefined {
+  const last = facade.updates.last();
+  if (!isUpdatePending(last, facade.document.current())) return undefined;
+  return last?.latestVersion ?? undefined;
+}
+
 /** Starts telling the user; the answer stops it and closes the account's question. */
 export function announce(screen: Screen): () => void {
   const { facade } = screen;
@@ -117,7 +125,9 @@ export function announce(screen: Screen): () => void {
   const pending = facade.accounts.question();
   if (pending) ask(pending);
 
-  const hostPage = facade.ports.hostPage;
+  const download = hostPageOpener(facade.ports.hostPage, "updates");
+  // Each check the edition records is heard; a version toasts once.
+  let toasted: string | undefined;
   const stopRecovered = facade.ports.environment?.timers.set(RECOVERED_CHECK_MS, () => {
     void facade.settingsRecovered().then((recovered) => {
       if (recovered)
@@ -137,11 +147,16 @@ export function announce(screen: Screen): () => void {
         });
     }),
     facade.updates.subscribe(() => {
-      const last = facade.updates.last();
-      if (!isUpdatePending(last, facade.document.current()) || !last?.latestVersion) return;
-      toast(screen, "update", t()("update_available", { version: last.latestVersion }), undefined, {
-        onActivate: hostPage ? () => hostPage.open("updates") : undefined,
+      const version = pendingVersion(facade);
+      if (version === undefined || version === toasted) return;
+      toasted = version;
+      toast(screen, "update", t()("update_available", { version }), undefined, {
+        onActivate: download,
       });
+    }),
+    // The notices turned off forget the version, so the check that turns them on toasts again.
+    facade.document.subscribe(() => {
+      if (facade.document.current()?.updateNotifyEnabled === false) toasted = undefined;
     }),
     () => stopRecovered?.(),
     () => closeQuestion?.(),

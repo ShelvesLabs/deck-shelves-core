@@ -1,17 +1,24 @@
 """The files of the user's the plugin touches: the JSON files they export and import, only as a
 `.json` path under their home, with no symbolic link on the way, inside a store folder or the
-Downloads, Desktop or Documents folder; and their images, read for the decoration cards."""
+Downloads, Desktop or Documents folder; and their images, read for the decoration cards from those
+folders and Pictures."""
 
 import base64
+import contextlib
 import json
 import os
+import re
+import secrets
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from typing import Any
 
-from ..host import Host
+from ..host import Host, no_link
+from .records import MAX_SIZE
 
 USER_FOLDERS = ("Downloads", "Desktop", "Documents")
+# Where the image picker opens.
+IMAGE_FOLDER = "Pictures"
 IMAGE_TYPES = {
     "png": "image/png",
     "jpg": "image/jpeg",
@@ -24,6 +31,39 @@ MAX_IMAGE = 8 * 1024 * 1024
 STALE_EXPORT = 600
 # A temporary that young may be another export still writing.
 FINISHED_GRACE = 30
+# An export's temporary file: the export's name, then a random part, which earlier ones lacked.
+EXPORT_TEMPORARY = re.compile(r"(.+\.json)(?:\.[0-9a-f]{8})?\.tmp")
+
+
+class TooLarge(OSError):
+    """A file over the size its method reads."""
+
+
+def read_at_most(path: str, limit: int) -> bytes:
+    """The file's bytes, opened through no symbolic link; raises TooLarge past `limit`."""
+    with open(path, "rb", opener=no_link) as file:
+        if os.fstat(file.fileno()).st_size > limit:
+            raise TooLarge
+        data = file.read(limit + 1)
+    if len(data) > limit:
+        raise TooLarge
+    return data
+
+
+def _under(path: str, folders: Iterable[str]) -> bool:
+    reals = (os.path.realpath(folder) for folder in folders)
+    return any(path == real or path.startswith(real + os.sep) for real in reals)
+
+
+def _new_temporary(destination: str, data: bytes) -> str:
+    """Writes the data to a new file beside the destination, under a name no file has yet, and
+    returns its path."""
+    temporary = f"{destination}.{secrets.token_hex(4)}.tmp"
+    with open(temporary, "xb", opener=no_link) as file:
+        file.write(data)
+        file.flush()
+        os.fsync(file.fileno())
+    return temporary
 
 
 class UserFiles:
@@ -40,6 +80,9 @@ class UserFiles:
     def _roots(self) -> list[str]:
         home = self._host.home()
         return [*self._store_folders, *(os.path.join(home, name) for name in USER_FOLDERS)]
+
+    def _image_roots(self) -> list[str]:
+        return [*self._roots(), os.path.join(self._host.home(), IMAGE_FOLDER)]
 
     def _within_home(self, path: Any) -> str:
         if not isinstance(path, str):
@@ -58,66 +101,59 @@ class UserFiles:
     def allowed(self, path: Any) -> str:
         """The resolved path when the user's files may be touched there, else ""."""
         resolved = self._within_home(path)
-        if not resolved or not resolved.lower().endswith(".json"):
-            return ""
-        for root in self._roots():
-            real = os.path.realpath(root)
-            if resolved == real or resolved.startswith(real + os.sep):
-                return resolved
-        return ""
+        ok = resolved.lower().endswith(".json") and _under(resolved, self._roots())
+        return resolved if ok else ""
+
+    def _stale(self, path: str, finished: str) -> bool:
+        try:
+            age = self._clock() - os.path.getmtime(path)
+        except OSError:
+            return False
+        return age >= STALE_EXPORT or (age >= FINISHED_GRACE and os.path.exists(finished))
 
     def sweep_exports(self, destination: str) -> None:
-        """Earlier export temporaries in the destination's folder only, never this export's own."""
+        """Earlier export temporaries in the destination's folder only."""
         folder = os.path.dirname(destination)
         try:
             names = os.listdir(folder)
         except OSError:
             return
         for name in names:
+            found = EXPORT_TEMPORARY.fullmatch(name)
             path = os.path.join(folder, name)
-            if not name.endswith(".json.tmp") or path == destination + ".tmp":
-                continue
-            try:
-                age = self._clock() - os.path.getmtime(path)
-                finished = os.path.exists(path[: -len(".tmp")])
-                if age >= STALE_EXPORT or (finished and age >= FINISHED_GRACE):
+            if found and self._stale(path, os.path.join(folder, found[1])):
+                with contextlib.suppress(OSError):
                     os.remove(path)
-            except OSError:
-                pass
 
     def write_text(self, destination: str, content: str) -> bool:
-        """Writes through a temporary next to the file, flushed, synced and renamed."""
-        temporary = destination + ".tmp"
+        """Writes through a new temporary next to the file, flushed, synced and renamed."""
         try:
+            data = content.encode("utf-8")
             os.makedirs(os.path.dirname(destination), exist_ok=True)
             self.sweep_exports(destination)
-            with open(temporary, "w", encoding="utf-8") as file:
-                file.write(content)
-                file.flush()
-                os.fsync(file.fileno())
-            os.replace(temporary, destination)
+            os.replace(_new_temporary(destination, data), destination)
             return True
-        except OSError as error:
+        except (OSError, UnicodeError) as error:
             self._host.log("error", f"export not written: {type(error).__name__}")
             return False
 
     def write_json(self, path: Any, content: Any) -> bool:
         destination = self.allowed(path)
-        if not destination or not isinstance(content, str):
+        if not destination or not isinstance(content, str) or len(content) > MAX_SIZE:
             return False
         try:
             json.loads(content)
+            fits = len(content.encode("utf-8")) <= MAX_SIZE
         except ValueError:
             return False
-        return self.write_text(destination, content)
+        return fits and self.write_text(destination, content)
 
     def read_json(self, path: Any) -> dict[str, Any]:
         source = self.allowed(path)
         if not source or not os.path.exists(source):
             return {"ok": False}
         try:
-            with open(source, encoding="utf-8") as file:
-                return {"ok": True, "content": file.read()}
+            return {"ok": True, "content": read_at_most(source, MAX_SIZE).decode("utf-8")}
         except (OSError, ValueError) as error:
             self._host.log("error", f"import not read: {type(error).__name__}")
             return {"ok": False}
@@ -133,21 +169,18 @@ class UserFiles:
     def pictures_folder(self) -> str:
         """Pictures, else the home folder."""
         home = self._host.home()
-        pictures = os.path.join(home, "Pictures")
+        pictures = os.path.join(home, IMAGE_FOLDER)
         return pictures if os.path.exists(pictures) else home
 
     def read_image(self, path: Any) -> dict[str, Any]:
-        """An image file of the user's home as a data address, since the client draws no path of
-        the disk."""
+        """An image file of the folders the pickers open as a data address, since the client draws
+        no path of the disk."""
         source = self._within_home(path)
         mime = IMAGE_TYPES.get(os.path.splitext(source)[1].lower().lstrip("."))
-        if not source or not mime or not os.path.isfile(source):
+        if not mime or not _under(source, self._image_roots()) or not os.path.isfile(source):
             return {"ok": False}
         try:
-            if os.path.getsize(source) > MAX_IMAGE:
-                return {"ok": False}
-            with open(source, "rb") as file:
-                data = base64.b64encode(file.read()).decode("ascii")
+            data = base64.b64encode(read_at_most(source, MAX_IMAGE)).decode("ascii")
         except OSError as error:
             self._host.log("error", f"image not read: {type(error).__name__}")
             return {"ok": False}

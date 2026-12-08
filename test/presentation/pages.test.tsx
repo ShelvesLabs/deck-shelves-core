@@ -2,11 +2,12 @@
 import { act } from "react";
 import { describe, expect, it } from "vitest";
 import english from "../../texts/en-US.json";
+import { sharedCoexistence } from "../../src/coexistence/shared";
 import { settingsTabs } from "../../src/presentation/pages/settings";
-import type { InputEvent } from "../../src/ports";
+import type { ControllerButton, InputEvent } from "../../src/ports";
 import { BASE, drawPanel, type PanelOptions } from "../support/screens";
+import type { Doc } from "../../src/settings/values";
 
-type Doc = Record<string, any>;
 const t = (key: string, values: Doc = {}) =>
   ((english as Record<string, string>)[key] ?? key).replace(/\{\{(\w+)\}\}/g, (_, n) =>
     String(values[n] ?? ""),
@@ -161,7 +162,7 @@ describe("the Shelves tab", () => {
     expect(text).toContain("mode: quick_play");
     expect(text).toContain(t("shelf_type_smart"));
     await p.press(t("settings_move_down"), p.page);
-    expect(p.saved().shelves.map((s: Doc) => s.id)).toEqual(["b", "a"]);
+    expect((p.saved().shelves as Doc[]).map((s: Doc) => s.id)).toEqual(["b", "a"]);
     await p.press(t("unified_list_enabled"), p.page);
     expect(p.saved().unifiedListEnabled).toBe(true);
     await p.press(t("settings_move_down"), p.page);
@@ -252,12 +253,33 @@ describe("the Integrations tab", () => {
     expect(p.saved().integrationsEnabled).toEqual({});
     await p.close();
   });
+
+  it("names a plugin's entry by the text it gave, in the user's language", async () => {
+    const p = await settingsPage(
+      { ...SHELVES, advancedModeEnabled: true },
+      { locale: "pt-BR", screens: { catalogs: async () => ({}) } },
+    );
+    p.start.activation?.runtime.global.register({
+      name: "acme",
+      apiRange: ">=5.0.0 <6.0.0",
+      onMount(api) {
+        api.registerTranslations("PT-br", { "integration_acme.picks": "Escolhas da Acme" });
+        api.registerTranslations("pt-BR", { "integration_acme.picks": "Outro nome" });
+        api.registerShelfSource({ id: "acme.picks", displayName: "Acme picks", resolve: () => [] });
+      },
+    });
+    await p.wait(0);
+    await p.tab(t("settings_card_integrations_title"));
+    expect(p.pageText()).toContain("Escolhas da Acme");
+    expect(p.pageText()).not.toContain("Outro nome");
+    await p.close();
+  });
 });
 
 const named_ = (name: string, button = 1): InputEvent => ({
   device: "controller",
   button,
-  name: name as any,
+  name: name as ControllerButton,
   pressed: true,
 });
 
@@ -277,19 +299,19 @@ describe("the Bindings tab", () => {
     await p.sendInput(named_("L4", 44));
     expect(p.dialog().textContent).toContain("raw id 44 → L4");
     await p.env.advance(300);
-    expect(p.saved().buttonBindings.cardHideRemove).toBe("L4");
+    expect((p.saved().buttonBindings as Doc).cardHideRemove).toBe("L4");
     await p.click(captures[0] as HTMLElement);
     await p.env.advance(300);
     await p.sendInput(named_("X"));
     await p.env.advance(100);
     await p.sendInput(named_("X"));
     await p.env.advance(300);
-    expect(p.saved().buttonBindings.cardHideRemove).toBe("X+X");
+    expect((p.saved().buttonBindings as Doc).cardHideRemove).toBe("X+X");
     const deletes = Array.from(p.page.querySelectorAll<HTMLElement>("button")).filter(
       (b) => b.textContent === t("binding_delete"),
     );
     await p.click(deletes[0] as HTMLElement);
-    expect(p.saved().buttonBindings.cardHideRemove).toBeNull();
+    expect((p.saved().buttonBindings as Doc).cardHideRemove).toBeNull();
     await p.press(t("binding_reset_scope"), p.page);
     await p.press(t("binding_reset_scope"), p.dialog());
     expect(p.saved().buttonBindings).toMatchObject({
@@ -348,6 +370,60 @@ describe("the Backup and Advanced tabs", () => {
     expect(exports).toHaveLength(4);
     await p.click(exports[0] as HTMLElement);
     expect(p.dialog().textContent).toContain(t("export_shelves"));
+    await p.close();
+  });
+
+  it("say where the settings came from and import the earlier line's after a confirmation", async () => {
+    let answer: unknown = { ok: true, state: { ...SHELVES, shelves: [] } };
+    const p = await settingsPage(SHELVES, {
+      methods: {
+        earlier_import_marker: () => ({
+          source: "record",
+          rev: 42,
+          updatedAt: 1_791_600_000_000,
+          copied: { document: true },
+        }),
+        earlier_settings: () => ({
+          rev: 43,
+          updatedAt: 0,
+          shelves: 3,
+          smartShelves: 1,
+          profiles: 2,
+        }),
+        import_earlier_settings: () => answer,
+      },
+    });
+    await p.tab(t("settings_card_backup_title"));
+    const text = p.pageText();
+    const saved = t("earlier_import_saved", { when: new Date(1_791_600_000_000).toLocaleString() });
+    expect(text).toContain(`${t("earlier_import_origin", { rev: 42 })} · ${saved}`);
+    expect(text).toContain(t("earlier_import_counts", { shelves: 3, smart: 1, profiles: 2 }));
+    expect(text.indexOf(t("earlier_import_title"))).toBeGreaterThan(
+      text.indexOf(t("settings_backup_custom_title")),
+    );
+    const importEarlier = async () => {
+      const buttons = Array.from(p.page.querySelectorAll<HTMLElement>("button")).filter(
+        (b) => b.textContent === t("settings_backup_import"),
+      );
+      await p.click(buttons.at(-1) as HTMLElement);
+      expect(p.dialog().textContent).toContain(t("earlier_import_confirm"));
+      await p.click(p.button(t("confirm_continue"), p.dialog()));
+      await p.flush();
+    };
+    await importEarlier();
+    expect(p.start.features?.store.current()?.shelves).toEqual([]);
+    expect(p.toasts.at(-1)?.body).toBe(t("earlier_import_toast"));
+    answer = { ok: false, error: "not_written" };
+    await importEarlier();
+    expect(p.toasts.at(-1)?.body).toBe(t("snapshot_import_failed"));
+    expect(p.start.features?.store.current()?.shelves).toEqual([]);
+    await p.close();
+  });
+
+  it("show nothing of the earlier line without its import or its record", async () => {
+    const p = await settingsPage(SHELVES);
+    await p.tab(t("settings_card_backup_title"));
+    expect(p.pageText()).not.toContain("Deck Shelves 3.x");
     await p.close();
   });
 
@@ -412,6 +488,226 @@ describe("the Backup and Advanced tabs", () => {
     expect(sent.searchParams.get("template")).toBe("bug_report.yml");
     expect(sent.searchParams.get("os")).toBe("SteamOS");
     expect(sent.searchParams.get("context")).toContain("OS: SteamOS 3.7 (x86_64)");
+    expect(sent.searchParams.get("context")).not.toContain("Other copy");
+    expect(text).not.toContain("Other copy");
+    await p.close();
+  });
+
+  it("list each other copy in the Diagnostics and in the report, in English", async () => {
+    const registry = {};
+    sharedCoexistence(registry).publish({
+      edition: "",
+      version: "3.4.2",
+      acts: true,
+      line: "earlier",
+    });
+    const later = sharedCoexistence(registry);
+    const p = await settingsPage(
+      { ...SHELVES, advancedModeEnabled: true },
+      {
+        ports: { coexistence: sharedCoexistence(registry) },
+        screens: { report: { address: "https://example.org/new" } },
+      },
+    );
+    later.publish({
+      edition: "other",
+      version: "3.5.1",
+      acts: false,
+      state: "standing-by",
+      reason: "another-acts",
+    });
+    await p.tab(t("settings_card_advanced_title"));
+    await p.open(t("diagnostics_title"));
+    await p.wait(10);
+    const lines = [
+      "Other copy: 3.4.2, earlier line, acts",
+      "Other copy: other 3.5.1, standing by (another copy acts)",
+    ];
+    for (const line of lines) expect(p.pageText()).toContain(line);
+    await p.drawPage(DOCS);
+    await p.tab(t("about"));
+    await p.press(t("about_report_bug"), p.page);
+    await p.wait(10);
+    const context = new URL(p.addresses[0] as string).searchParams.get("context");
+    for (const line of lines) expect(context).toContain(line);
+    await p.close();
+  });
+});
+
+describe("a plugin's import previewed", () => {
+  const SNAPSHOT = {
+    deckShelvesSnapshot: 1,
+    state: {
+      shelves: [
+        { id: "t1", title: "Alpha", enabled: true, source: { type: "tab", tab: "favorites" } },
+        { id: "t2", title: "Role-playing", hidden: true, source: { type: "tab", tab: "all" } },
+        { id: "t3", title: "Off", enabled: false, source: { type: "tab", tab: "all" } },
+      ],
+    },
+    report: { file: ["Two tabs were left out."], shelves: { t2: ["The sort was left out."] } },
+  };
+  type Panel = Awaited<ReturnType<typeof drawPanel>>;
+  function register(p: Pick<Panel, "start">, importer: () => unknown) {
+    let ran = 0;
+    p.start.activation?.runtime.global.register({
+      name: "acme",
+      apiRange: ">=5.0.0 <6.0.0",
+      onMount(api) {
+        api.registerImportType({ id: "acme.tabs", displayName: "Acme tabs", importer });
+        api.registerImportHandler({
+          id: "acme.tabs",
+          displayName: "Acme tabs",
+          fileExtension: "json",
+          import: (raw: string) => (raw === "tabs" ? JSON.stringify(SNAPSHOT) : "{"),
+        });
+        api.registerImportType({
+          id: "acme.plain",
+          displayName: "Acme plain",
+          runImport: () => void ran++,
+        });
+      },
+    });
+    return () => ran;
+  }
+  // The panel draws the import types it finds when it draws, as it does once a plugin is up.
+  const shown = async (p: Pick<Panel, "env" | "screen" | "flush" | "openAll">) => {
+    await act(async () => p.env.advance(10));
+    await act(async () => void p.screen().facade.preferences.set("showcaseSeen", false));
+    await p.flush();
+    await p.openAll();
+  };
+  const choices = (dialog: HTMLElement) =>
+    Array.from(dialog.querySelectorAll<HTMLElement>('[role="switch"]')).map(
+      (row) => row.textContent,
+    );
+
+  it("runs an import type with a handler of its id as that handler's import, previewed first", async () => {
+    const p = await drawPanel({ ...SHELVES, showcaseSeen: true });
+    const ran = register(p, () => "tabs");
+    await shown(p);
+    await p.click(p.button(t("import_more_options"), p.container));
+    await p.click(p.button("Acme plain"));
+    expect(ran()).toBe(1);
+    await p.click(p.button(t("import_more_options"), p.container));
+    await p.click(p.button("Acme tabs"));
+    const dialog = p.dialog();
+    expect(dialog.textContent).toContain("Acme tabs");
+    expect(dialog.textContent).toContain("Two tabs were left out.");
+    const [all, ...rows] = choices(dialog);
+    expect(all).toBe(t("select_items_all"));
+    expect(rows).toEqual([
+      `Alpha${t("import_preview_shown")}${t("import_preview_same_title")}`,
+      `Role-playing${t("import_preview_hidden")}The sort was left out.`,
+      `Off${t("import_preview_off")}`,
+    ]);
+    const third = Array.from(dialog.querySelectorAll<HTMLElement>('[role="switch"]'))[3];
+    await p.click(third as HTMLElement);
+    await p.click(p.button(t("settings_backup_import"), dialog));
+    await p.flush();
+    const shelves = (p.saved().shelves ?? []) as Doc[];
+    expect(shelves.map((shelf) => shelf.id)).toEqual(["a", "b", "t1", "t2"]);
+    expect(p.toasts.at(-1)?.body).toBe(t("toast_imported"));
+    await p.close();
+  });
+
+  it("previews a handler's file in the Backup tab, and creates nothing when it fails", async () => {
+    const files = { "/home/user/Downloads/deck-shelves.json": "tabs" };
+    const p = await settingsPage(SHELVES, {
+      methods: {
+        read_json_file: ({ path }: Doc) =>
+          String(path) in files
+            ? { ok: true, content: files[String(path) as keyof typeof files] }
+            : { ok: false },
+      },
+    });
+    register(p, () => {
+      throw new Error("no file");
+    });
+    await p.wait(0);
+    await p.tab(t("settings_card_backup_title"));
+    const imports = Array.from(p.page.querySelectorAll<HTMLElement>("button")).filter(
+      (b) => b.textContent === t("settings_backup_import"),
+    );
+    await p.click(imports.at(-1) as HTMLElement);
+    await p.click(p.button(t("settings_backup_import"), p.dialog()));
+    await p.flush();
+    expect(choices(p.dialog())).toHaveLength(4);
+    await p.click(p.button(t("cancel"), p.dialog()));
+    await shown(p);
+    await p.click(p.button(t("import_more_options"), p.container));
+    await p.click(p.button("Acme tabs"));
+    await p.flush();
+    expect(p.toasts.at(-1)?.body).toBe(t("import_error_failed", { path: "Acme tabs" }));
+    expect(((p.saved().shelves ?? []) as Doc[]).map((shelf) => shelf.id)).toEqual(["a", "b"]);
+    await p.close();
+  });
+});
+
+describe("the edition's places in the pages", () => {
+  it("draw the software rows after the system line and tell both places each refresh", async () => {
+    const registry = {};
+    sharedCoexistence(registry).publish({
+      edition: "",
+      version: "3.4.2",
+      acts: true,
+      line: "earlier",
+    });
+    const places = {
+      diagnosticsSoftware: (_: unknown, refreshes: number) => (
+        <span className="edition-row">{`Client: ${refreshes}`}</span>
+      ),
+      diagnostics: (_: unknown, refreshes: number) => (
+        <span className="edition-block">{`Block: ${refreshes}`}</span>
+      ),
+    };
+    const p = await settingsPage(
+      { ...SHELVES, advancedModeEnabled: true },
+      { ports: { coexistence: sharedCoexistence(registry) }, screens: { places } },
+    );
+    await p.tab(t("settings_card_advanced_title"));
+    await p.open(t("diagnostics_title"));
+    await p.wait(10);
+    const row = p.page.querySelector(".edition-row") as HTMLElement;
+    const card = row.closest(".ds-diag-card") as HTMLElement;
+    expect(card.textContent).toContain(t("diag_software"));
+    const text = card.textContent ?? "";
+    expect(text.indexOf(t("diag_os"))).toBeLessThan(text.indexOf("Client: 0"));
+    expect(text.indexOf("Client: 0")).toBeLessThan(text.indexOf("Other copy"));
+    expect(p.page.querySelector(".edition-block")?.closest(".ds-diag-card")).toBeNull();
+    await p.press(t("diag_refresh"), p.page);
+    await p.press(t("diag_refresh"), p.page);
+    expect(p.page.querySelector(".edition-row")?.textContent).toBe("Client: 2");
+    expect(p.page.querySelector(".edition-block")?.textContent).toBe("Block: 2");
+    await p.close();
+  });
+
+  it("put the edition's overview items first, after the item they name or at the group's end", async () => {
+    const places = {
+      overviewFeatures: (_: unknown, group: string) =>
+        group === "about_group_shelves_filters"
+          ? [
+              "Plain",
+              { text: "After sources", after: "about_feature_sources" },
+              { text: "First", after: "start" },
+              { text: "Unknown", after: "about_feature_nothing" },
+            ]
+          : [],
+    };
+    const p = await drawPanel(BASE, { pages: true, hostPage: true, screens: { places } });
+    await p.drawPage(DOCS);
+    const group = Array.from(p.page.querySelectorAll<HTMLElement>(".sh-collapsible")).find((c) =>
+      c.textContent?.startsWith(t("about_group_shelves_filters")),
+    );
+    const header = group?.querySelector<HTMLElement>("[aria-expanded]");
+    if (header?.getAttribute("aria-expanded") === "false") await p.click(header);
+    const items = Array.from(group?.querySelectorAll("li") ?? []).map((li) => li.textContent);
+    expect(items[0]).toBe("First");
+    expect(items.slice(1, 4)).toEqual([
+      t("about_feature_shelves"),
+      t("about_feature_sources"),
+      "After sources",
+    ]);
+    expect(items.slice(-2)).toEqual(["Plain", "Unknown"]);
     await p.close();
   });
 });

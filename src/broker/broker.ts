@@ -4,6 +4,7 @@ import type {
   DataChange,
   DataEnvelope,
   DataProviderDescriptor,
+  DataQuery,
   FieldDescriptor,
 } from "@deck-shelves/api";
 import { type CellState, type FieldType, type FieldValue, OPERATORS } from "@santojon/resolver";
@@ -91,6 +92,8 @@ export interface BrokerOptions {
   readonly registry: Registry;
   readonly environment: EnvironmentPort;
   readonly account?: AccountPort;
+  /** What a query tells a provider of the account, in place of the account itself. */
+  readonly providerAccount?: (provider: string) => Promise<unknown>;
   readonly callTimeout?: number;
   readonly cacheSize?: number;
 }
@@ -129,8 +132,20 @@ interface Call {
   running: boolean;
 }
 
+/** The cells a consumer reads, as sets. */
+interface Reader {
+  readonly fields: ReadonlySet<string>;
+  readonly entities: ReadonlySet<string>;
+}
+
+interface Subscription extends Reader {
+  readonly query: CellQuery;
+  readonly listener: (changed: CellChange[]) => void;
+}
+
 interface Waiting {
   readonly query: CellQuery;
+  readonly reader: Reader;
   readonly signal?: AbortSignal;
   readonly calls: Set<Call>;
   partial: boolean;
@@ -159,9 +174,61 @@ interface ProviderState {
   };
 }
 
+// A query that carries the account carries the provider's own value for it, when there is a way
+// to derive one, so no two providers are told the same thing.
+function resolveFor(
+  descriptor: DataProviderDescriptor,
+  query: DataQuery,
+  signal: AbortSignal,
+  providerAccount?: (provider: string) => Promise<unknown>,
+): unknown {
+  if (query.account === null || !providerAccount) return descriptor.resolve(query, signal);
+  return providerAccount(descriptor.id).then((account) =>
+    descriptor.resolve({ ...query, account }, signal),
+  );
+}
+
 const keyOf = (provider: string, account: string, entity: string, field: string) =>
   `${provider}\u0000${account}\u0000${entity}\u0000${field}`;
 const providerOf = (field: string) => field.slice(0, Math.max(0, field.indexOf(".")));
+const readerOf = (query: CellQuery): Reader => ({
+  fields: new Set(query.fields),
+  entities: new Set(query.entities),
+});
+const reads = (reader: Reader, field: string, entity: string) =>
+  reader.fields.has(field) && reader.entities.has(entity);
+const consumersOf = (state: ProviderState) => state.inFlight.flatMap((call) => [...call.consumers]);
+const keysOf = (state: ProviderState) => state.inFlight.map((call) => call.keys);
+
+const sameStored = (a: Stored | undefined, b: Stored) =>
+  a !== undefined &&
+  a.state === b.state &&
+  a.stale === b.stale &&
+  JSON.stringify(a.value) === JSON.stringify(b.value);
+
+function tell(sub: Subscription, all: readonly CellChange[]) {
+  const mine = all.filter((c) => reads(sub, c.field, c.entity));
+  if (mine.length) sub.listener(mine);
+}
+
+// A cell can go when no call in flight carries it and no reader reads it.
+function unread(readers: readonly Reader[], flying: readonly ReadonlySet<string>[]) {
+  return (key: string) => {
+    if (flying.some((keys) => keys.has(key))) return false;
+    const [, , entity = "", field = ""] = key.split("\u0000");
+    return !readers.some((reader) => reads(reader, field, entity));
+  };
+}
+
+/** Up to `count` keys `free` lets go, the least recently read first. */
+function oldest(cache: ReadonlyMap<string, Stored>, count: number, free: (key: string) => boolean) {
+  const gone: string[] = [];
+  for (const key of cache.keys()) {
+    if (gone.length === count) return gone;
+    if (free(key)) gone.push(key);
+  }
+  return gone;
+}
 const isEnvelope = (value: unknown): value is DataEnvelope =>
   typeof value === "object" &&
   value !== null &&
@@ -181,7 +248,7 @@ export function createBroker(options: BrokerOptions): Broker {
   // Kept past a provider leaving, so registering again starts a new revision.
   const revisions = new Map<string, number>();
   const pending: Waiting[] = [];
-  const subscriptions = new Set<{ query: CellQuery; listener: (c: CellChange[]) => void }>();
+  const subscriptions = new Set<Subscription>();
   const changed = new Map<string, CellChange>();
   const notices = new Map<string, DataChange[]>();
   let flushTimer: (() => void) | undefined;
@@ -219,47 +286,29 @@ export function createBroker(options: BrokerOptions): Broker {
     if (changed.size === 0) return;
     const all = [...changed.values()];
     changed.clear();
-    for (const sub of [...subscriptions]) {
-      const entities = new Set(sub.query.entities);
-      const named = new Set(sub.query.fields);
-      const mine = all.filter((c) => named.has(c.field) && entities.has(c.entity));
-      if (mine.length) sub.listener(mine);
-    }
+    for (const sub of [...subscriptions]) tell(sub, all);
   }
 
   function store(key: string, field: string, entity: string, next: Stored) {
     const earlier = cache.get(key);
     cache.delete(key);
     cache.set(key, next);
-    const same =
-      earlier &&
-      earlier.state === next.state &&
-      earlier.stale === next.stale &&
-      JSON.stringify(earlier.value) === JSON.stringify(next.value);
-    if (!same) markChanged(field, entity);
-    trim();
+    if (!sameStored(earlier, next)) markChanged(field, entity);
   }
 
-  function subscribed(key: string): boolean {
-    const [, , entity, field] = key.split("\u0000");
-    for (const sub of subscriptions) {
-      if (
-        sub.query.fields.includes(field as string) &&
-        sub.query.entities.includes(entity as string)
-      )
-        return true;
-    }
-    return false;
+  // The subscribers and the consumers still waiting for a snapshot.
+  function readers(): Reader[] {
+    const waiting = new Set([...pending, ...[...providers.values()].flatMap(consumersOf)]);
+    return [...subscriptions, ...[...waiting].map((w) => w.reader)];
   }
 
+  // Once per answer, after its consumers read it: past the cap go the least recently read cells
+  // nobody reads, and a cell someone reads stays even past it.
   function trim() {
-    if (cache.size <= cacheSize) return;
-    for (const pass of [false, true]) {
-      for (const key of cache.keys()) {
-        if (cache.size <= cacheSize) return;
-        if (pass || !subscribed(key)) cache.delete(key);
-      }
-    }
+    const over = cache.size - cacheSize;
+    if (over <= 0) return;
+    const free = unread(readers(), [...providers.values()].flatMap(keysOf));
+    for (const key of oldest(cache, over, free)) cache.delete(key);
   }
 
   function read(field: CatalogField, entity: string): CellRead {
@@ -353,6 +402,7 @@ export function createBroker(options: BrokerOptions): Broker {
     }
     for (const w of batch) if (settled(w)) w.settle();
     notify();
+    trim();
   }
 
   function failCell(field: CatalogField, entity: string) {
@@ -408,6 +458,7 @@ export function createBroker(options: BrokerOptions): Broker {
         if (settled(w)) w.settle();
       }
       notify();
+      trim();
     };
     const late = () => {
       state.stats.discarded += 1;
@@ -426,7 +477,7 @@ export function createBroker(options: BrokerOptions): Broker {
       const current = () => !answered && providers.get(state.descriptor.id) === state;
       let result: unknown;
       try {
-        result = state.descriptor.resolve(query, controller.signal);
+        result = resolveFor(state.descriptor, query, controller.signal, options.providerAccount);
       } catch {
         end({ failure: "thrown" });
         return;
@@ -645,6 +696,7 @@ export function createBroker(options: BrokerOptions): Broker {
       return new Promise((resolve) => {
         const w: Waiting = {
           query,
+          reader: readerOf(query),
           signal,
           calls: new Set(),
           partial: false,
@@ -669,7 +721,11 @@ export function createBroker(options: BrokerOptions): Broker {
       });
     },
     subscribe(query, listener) {
-      const sub = { query, listener: (c: CellChange[]) => listener(c) };
+      const sub: Subscription = {
+        query,
+        ...readerOf(query),
+        listener: (c: CellChange[]) => listener(c),
+      };
       subscriptions.add(sub);
       for (const state of providers.values()) followNotices(state);
       return () => {

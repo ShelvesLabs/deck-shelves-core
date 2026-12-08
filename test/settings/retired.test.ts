@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { migrate as migrateDoc } from "../../src/settings/model";
 import { fixture } from "../support/reference";
-
-type Doc = Record<string, any>;
+import type { Doc, Stored } from "../../src/settings/values";
 
 const migrate = (doc: Doc): Doc => migrateDoc(doc) as Doc;
 type Case = { id: string; read?: Doc; unavailable?: string };
@@ -40,10 +39,9 @@ describe("retired ids of the earlier line", () => {
     for (const { id, read } of results.filter((c) => c.read)) {
       const input = inputs.get(id) as Doc;
       const ours = migrate(earlier([shelf({ sort: input.sort, sortReverse: input.reverse })]));
-      expect([ours.shelves[0].sort, ours.shelves[0].sortReverse], id).toEqual([
-        read?.sort,
-        read?.reverse,
-      ]);
+      expect([(ours.shelves as Doc[])[0].sort, (ours.shelves as Doc[])[0].sortReverse], id).toEqual(
+        [read?.sort, read?.reverse],
+      );
     }
   });
 
@@ -54,7 +52,7 @@ describe("retired ids of the earlier line", () => {
       const input = inputs.get(id) as Doc;
       const ours = migrate(earlier([shelf({ source: input.source, sort: input.sort })]));
       const theirs = migrate(earlier([shelf({ source: read?.source, sort: read?.sort })]));
-      expect(ours.shelves[0].source, id).toEqual(theirs.shelves[0].source);
+      expect((ours.shelves as Doc[])[0].source, id).toEqual((theirs.shelves as Doc[])[0].source);
     }
   });
 
@@ -70,12 +68,15 @@ describe("retired ids of the earlier line", () => {
         }),
       ]),
     );
-    expect(doc.shelves[0].source.filter.condition).toEqual({
+    expect((((doc.shelves as Stored[])[0].source as Stored).filter as Stored).condition).toEqual({
       match: "all",
       conditions: [{ filter: "launchCount", options: { min: 3 } }],
     });
-    expect(doc.shelves[1].sort).toBe("most_launched");
-    expect(doc.shelves[1].source).toEqual({ type: "builtin", sourceId: "recently_updated" });
+    expect((doc.shelves as Doc[])[1].sort).toBe("most_launched");
+    expect((doc.shelves as Doc[])[1].source).toEqual({
+      type: "builtin",
+      sourceId: "recently_updated",
+    });
   });
 
   it("rewrite the smart modes that duplicated another, carrying the rotation", () => {
@@ -87,7 +88,9 @@ describe("retired ids of the earlier line", () => {
         { id: "c", title: "C", mode: "quick_play", compositeModes: ["long_session_night"] },
       ],
     });
-    expect(doc.smartShelves.map((m: Doc) => [m.mode, m.smartParams, m.compositeModes])).toEqual([
+    expect(
+      (doc.smartShelves as Doc[]).map((m: Doc) => [m.mode, m.smartParams, m.compositeModes]),
+    ).toEqual([
       ["weekly_rotation", { rotateEveryDays: 90, minDeckLevel: 2 }, undefined],
       ["weekly_rotation", { rotateEveryDays: 45 }, undefined],
       ["quick_play", undefined, ["long_session"]],
@@ -101,11 +104,13 @@ describe("retired ids of the earlier line", () => {
         profiles: [{ id: "p", name: "P", snapshot: { shelves: [external] } }],
       }),
     );
-    expect([doc.shelves[0].source, doc.shelves[0].updatedAt]).toEqual([
+    expect([(doc.shelves as Doc[])[0].source, (doc.shelves as Doc[])[0].updatedAt]).toEqual([
       { type: "builtin", sourceId: "pinned_games" },
       6,
     ]);
-    expect(doc.profiles[0].snapshot.shelves[0].source.type).toBe("builtin");
+    expect(
+      ((((doc.profiles as Doc[])[0].snapshot as Doc).shelves as Doc[])[0].source as Doc).type,
+    ).toBe("builtin");
   });
 
   it("leave a version 3 document alone", () => {
@@ -113,6 +118,6 @@ describe("retired ids of the earlier line", () => {
       schemaVersion: 3,
       shelves: [shelf({ sort: "most_ignored", source: { type: "tab", tab: "all" } })],
     };
-    expect(migrate(doc).shelves[0].sort).toBe("most_ignored");
+    expect((migrate(doc).shelves as Doc[])[0].sort).toBe("most_ignored");
   });
 });

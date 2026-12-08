@@ -6,11 +6,10 @@ import type { HomeRow } from "../../visibility/home";
 import { useReading, useScreen, useTexts } from "../screen";
 import type { HeroPlace } from "../shelf/hero";
 import { LiveShelfRow, ShelfRow } from "../shelf/row";
+import { clientRecents } from "../shelf/theme-hooks";
 import { DebugPanel } from "./debug";
 import type { HomeTracker } from "./tracker";
-
-// biome-ignore lint/suspicious/noExplicitAny: the document's shapes are validated by its reader
-type Doc = Record<string, any>;
+import type { Stored } from "../../settings/values";
 
 // The first rows draw their cards at once; the others when they come near.
 const EAGER_ROWS = 2;
@@ -21,13 +20,13 @@ const INPUT_EVENTS = ["keydown", "pointerdown", "pointermove", "wheel", "touchst
 
 /** Whether the client's recents row is hidden outright: "Hide recent games" without "Use shelf as
  *  Recents", or with it when the row cannot show the shelf. */
-export function plainHiding(doc: Doc, recentsFailed: boolean): boolean {
+export function plainHiding(doc: Stored, recentsFailed: boolean): boolean {
   return doc.hideRecents === true && (doc.recentsReplaceSource !== true || recentsFailed);
 }
 
 /** Whether any shelf is on and not hidden. */
-export const shelfShown = (doc: Doc): boolean =>
-  ((doc.shelves ?? []) as Doc[]).some((s) => s?.enabled !== false && s?.hidden !== true);
+export const shelfShown = (doc: Stored): boolean =>
+  ((doc.shelves ?? []) as Stored[]).some((s) => s?.enabled !== false && s?.hidden !== true);
 
 /** The first visible row, then the other smart rows, then the other shelves. */
 export function underFirst(rows: readonly HomeRow[], first: string): readonly HomeRow[] {
@@ -71,7 +70,7 @@ function SurpriseRow({ row, eager, layer }: { row: HomeRow; eager: boolean; laye
 
 export function HomeArea({ tracker }: { tracker: HomeTracker }) {
   const { facade } = useScreen();
-  const doc = (useReading(facade.document) ?? undefined) as Doc | undefined;
+  const doc = (useReading(facade.document) ?? undefined) as Stored | undefined;
   const rows = useReading(facade.home);
   const failed = useReading({
     current: () => facade.mounts.failure("recents") !== undefined,
@@ -81,13 +80,16 @@ export function HomeArea({ tracker }: { tracker: HomeTracker }) {
     current: facade.recents.blocked,
     subscribe: facade.recents.subscribe,
   });
+  const filled = useReading({
+    current: facade.recents.inUse,
+    subscribe: facade.recents.subscribe,
+  });
   const results = useResults(rows);
   const root = useRef<HTMLDivElement>(null);
   const plain = !!doc && plainHiding(doc, failed || blocked);
   const [settled, setSettled] = useState(false);
   const allIn = rows.every((r) => results.get(r.id) !== undefined);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the wait starts again when the rows change
   useEffect(() => {
     setSettled(false);
     const stop = facade.ports.environment?.timers.set(FIRST_PICK_MS, () => setSettled(true));
@@ -104,7 +106,7 @@ export function HomeArea({ tracker }: { tracker: HomeTracker }) {
   const placeOf = (index: number): HeroPlace =>
     index === firstAt ? "first" : firstAt >= 0 && index === firstAt + 1 ? "after-first" : "plain";
   const games = rows.some((r) => (results.get(r.id)?.ids.length ?? 0) > 0);
-  const drawn = rows.filter((r) => (results.get(r.id)?.ids.length ?? 0) > 0).map((r) => r.id);
+  const drawn = ordered.filter((r) => (results.get(r.id)?.ids.length ?? 0) > 0).map((r) => r.id);
 
   useEffect(() => {
     tracker.drew(on && rows.length > 0, games, drawn, first);
@@ -163,13 +165,17 @@ export function HomeArea({ tracker }: { tracker: HomeTracker }) {
   }, [facade]);
   useEffect(() => tracker.rooted(root.current));
   const focusWanted = `${on && rows.length > 0}:${plain}:${ordered.length}:${first ?? ""}`;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: asked again only when these move
   useEffect(() => {
     if (on && rows.length > 0) tracker.askFirstFocus(plain, first);
   }, [focusWanted]);
   if (!doc || !on) return <div ref={root} hidden />;
   return (
-    <div ref={root} className="deck-shelves-root" hidden={rows.length === 0}>
+    <div
+      ref={root}
+      className="deck-shelves-root"
+      data-ds-client-recents={clientRecents(plain, filled)}
+      hidden={rows.length === 0}
+    >
       {ordered.map((row, index) =>
         row.mode !== undefined ? (
           <SurpriseRow

@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { act } from "react";
+import React from "react";
 import { describe, expect, it } from "vitest";
 import english from "../../texts/en-US.json";
 import { BASE, drawPanel } from "../support/screens";
+import type { Doc } from "../../src/settings/values";
 
-type Doc = Record<string, any>;
 const t = (key: string) => (english as Record<string, string>)[key] ?? key;
 
 const labels = (root: ParentNode) =>
@@ -35,14 +36,46 @@ describe("the column beside the panel", () => {
     expect(p.columnCalls.at(-1)).toBe("removed");
   });
 
-  it("puts the tab again when the client's language changes", async () => {
+  it("closes before a shelf row's menu opens as the client's, and stays for the library's own", async () => {
+    const opened: string[] = [];
+    const MenuItem = () => null;
+    const choice = {
+      openMenu: () => opened.push("menu"),
+      ActionMenu: MenuItem,
+      ActionMenuItem: MenuItem,
+    };
+    const doc = {
+      ...BASE,
+      shelves: [{ id: "a", title: "A", enabled: true, source: { type: "tab", tab: "all" } }],
+    };
+    const p = await drawPanel(doc, {
+      sidecar: true,
+      ports: { ui: { components: { choice }, react: React } },
+    });
+    await p.click(p.button(t("qam_sidecar_toggle"), p.container));
+    await p.click(p.button(t("actions"), p.container));
+    expect(p.columnCalls).toEqual(["open general", "close"]);
+    expect(opened).toEqual(["menu"]);
+    await p.close();
+    const own = await drawPanel(doc, { sidecar: true });
+    await own.click(own.button(t("qam_sidecar_toggle"), own.container));
+    await own.click(own.button(t("actions"), own.container));
+    expect(own.columnCalls).toEqual(["open general"]);
+    expect(own.container.querySelector('[role="menuitem"]')).not.toBeNull();
+    await own.close();
+  });
+
+  it("puts the tab and the back control's label again when the client's language changes", async () => {
     const p = await drawPanel(BASE, {
       sidecar: true,
       locale: "en-US",
-      screens: { catalogs: async () => ({ settings_title: "Exibir ou ocultar" }) },
+      screens: {
+        catalogs: async () => ({ settings_title: "Exibir ou ocultar", sidecar_back: "Voltar" }),
+      },
     });
     await p.setLocale("pt-BR");
     expect(p.tabs.map((put) => put[0]?.title)).toEqual([t("settings_title"), "Exibir ou ocultar"]);
+    expect(p.backLabels).toEqual([t("sidecar_back"), "Voltar"]);
     await p.close();
   });
 

@@ -20,18 +20,27 @@ import {
   type Source,
   sortIds,
 } from "@santojon/resolver";
-import type { EnvironmentPort, LibraryPort } from "../ports";
+import { earlierDraw } from "../earlier-line/draws";
+import { OUTSIDE_FIELDS } from "../online/online";
+import {
+  type EarlierRecordsPort,
+  type EnvironmentPort,
+  type LibraryList,
+  type LibraryPort,
+  NetworkError,
+} from "../ports";
 import { NAME_SORT, ORDERS } from "../providers/definitions";
 import { clockOf } from "../providers/official";
 import type { Registry } from "../registry/registry";
 import { RETIRED_MODES } from "../settings/retired";
 import { definitionsOf } from "./aliases";
-import type { RecipeAnswers } from "./answers";
-import type { Gather } from "./gather";
-
-// A stored shelf as the settings reader left it; each member is checked where it is read.
-// biome-ignore lint/suspicious/noExplicitAny: the document's shapes are validated by its reader
-type Doc = Record<string, any>;
+import type { AnswerKey, RecipeAnswers } from "./answers";
+import { type DrawAsk, holdOf, keptOrder, type RandomDraws } from "./draws";
+import { type Gather, ROLES } from "./gather";
+import { fieldsRead } from "./fields-read";
+import { fieldsIn, IN_LIBRARY, outsideFilter } from "./outside";
+import type { StoppedShelves } from "./stopped";
+import type { Stored } from "../settings/values";
 
 export interface ShelfResolverOptions {
   readonly registry: Registry;
@@ -45,6 +54,25 @@ export interface ShelfResolverOptions {
   readonly answers?: RecipeAnswers;
   /** The account the kept answers belong to. */
   readonly account?: () => string;
+  /** Asks, before the snapshot, for the data behind the fields a shelf reads: the apps its
+   *  sources gave first, then the library's. */
+  readonly prefetch?: (
+    fields: ReadonlySet<string>,
+    given: readonly ItemId[],
+    library: readonly ItemId[],
+  ) => Promise<void>;
+  /** Asks, once the apps that pass are known and before they are sorted, for the data the sort's
+   *  fields need; true when any came, so the snapshot is read again. */
+  readonly beforeSort?: (
+    fields: ReadonlySet<string>,
+    passing: () => readonly ItemId[],
+  ) => Promise<boolean>;
+  /** Where a shelf whose snapshot would be too large is stopped instead of gathered. */
+  readonly stopped?: StoppedShelves;
+  /** The shelves' kept draws; every random order takes the activation's seed without them. */
+  readonly draws?: RandomDraws;
+  /** Where a shelf with no draw yet looks for the order the earlier line drew for it. */
+  readonly earlierRecords?: EarlierRecordsPort;
 }
 
 export interface ResolveOptions {
@@ -52,13 +80,15 @@ export interface ResolveOptions {
   readonly focusedAppid?: number | null;
   /** The document's option that removes same-name duplicates on every shelf. */
   readonly globalDedupe?: boolean;
+  /** A draft the editor previews, whose random draw is never kept. */
+  readonly draft?: boolean;
 }
 
 export interface ShelfResolver {
   /** A shelf of the document's `shelves`. */
-  resolveShelf(shelf: Doc, options?: ResolveOptions): Promise<Result>;
+  resolveShelf(shelf: Stored, options?: ResolveOptions): Promise<Result>;
   /** A smart shelf of the document's `smartShelves`. */
-  resolveSmartShelf(smart: Doc, options?: ResolveOptions): Promise<Result>;
+  resolveSmartShelf(smart: Stored, options?: ResolveOptions): Promise<Result>;
 }
 
 const MAX_MODES = 5;
@@ -66,10 +96,63 @@ const MINUTE = 60_000;
 // Friends' activity changes from one minute to the next.
 const NEVER_KEPT = new Set(["friends_playing"]);
 const EVERY_SOURCE_ORDER = new Set<string>(ORDERS);
+// A snapshot is read in one go: past this many cells, reading it would hold the client for seconds.
+const MAX_CELLS = 400_000;
+const NOTHING_GATHERED: Snapshot = { items: [], fields: {}, cells: new Map() };
+
 /** Same-name removal compares a game with no known name as `App <id>`, as the 3.x line did. */
 export const UNNAMED_PREFIX = "App ";
 
-type Answer = { items?: readonly ItemId[]; state?: "error" };
+type Answer = { items?: readonly ItemId[]; state?: "error" | "offline" };
+
+// The stored kinds a source provider answers: the online ones by their kind, the others by id.
+const ASKED = new Set(["builtin", "external", "wishlist", "store"]);
+const ONLINE = new Set(["wishlist", "store"]);
+
+// An online source's provider is told the owned games to leave out, as its parameters.
+function askedOf(stored: Stored): { id: string; params?: Stored } {
+  if (!ONLINE.has(String(stored.type))) return { id: String(stored.sourceId ?? "") };
+  const { excludeOwned, excludeOwnedNonSteam, hideOwnedNonSteamCloud } = stored;
+  return {
+    id: String(stored.type),
+    params: { excludeOwned, excludeOwnedNonSteam, hideOwnedNonSteamCloud },
+  };
+}
+
+// Without the online feature an online source gives no app, as while it is off.
+function onlineSource(
+  stored: Stored,
+  childFilter: Condition | undefined,
+  pass: { answers: Map<object, Answer>; definitions: Definitions },
+): ProvidedSource {
+  const answer = pass.answers.get(stored) ?? { items: [] };
+  const read = outsideFilter(childFilter, pass.definitions, OUTSIDE_FIELDS);
+  return {
+    kind: "provided",
+    id: String(stored.type),
+    family: "online",
+    ...answer,
+    childFilter: read,
+  };
+}
+
+// A condition with anything at its top; an empty group passes every app, negated or not.
+const narrows = (c: Condition | undefined) =>
+  c !== undefined && !("match" in c && c.conditions.length === 0);
+
+/** A smart shelf's source: a condition that narrows keeps only the library's games of the
+ *  recipes' answer, as 3.4.2 did. */
+function smartSource(stored: Stored, answer: Answer | undefined, snapshot: Snapshot): Source {
+  const id = String(stored.mode ?? "");
+  if (!answer) return { kind: "provided", id, family: "smart" };
+  const condition = stored.condition as Condition | undefined;
+  const listed = new Set(snapshot.items);
+  const items =
+    narrows(condition) && answer.items
+      ? answer.items.filter((app) => listed.has(app))
+      : answer.items;
+  return { kind: "provided", id, family: "smart", ...answer, items, condition };
+}
 
 const sortOf = (keys: unknown, reverse: unknown): Sort | undefined =>
   keys === undefined || keys === null
@@ -87,8 +170,8 @@ const field = (id: string, operator: string, value?: unknown): Condition =>
  * composite in its combined order), and a filter's own sort becomes that base. A filter orders by
  * its own sort, else by the shelf's.
  */
-export function shelfOrder(shelf: Doc): { sort?: Sort; manualBase?: Sort; source: Doc } {
-  const source = (shelf.source as Doc | undefined) ?? {};
+export function shelfOrder(shelf: Stored): { sort?: Sort; manualBase?: Sort; source: Stored } {
+  const source = (shelf.source as Stored | undefined) ?? {};
   const filter = source.type === "filter";
   const manual = (sort: unknown) => keysOf(sortOf(sort, false))[0] === "manual";
   if (manual(shelf.sort) || (filter && manual(source.filter?.sort))) {
@@ -102,6 +185,13 @@ export function shelfOrder(shelf: Doc): { sort?: Sort; manualBase?: Sort; source
   // Reverse flags need a sort to reverse: the shelf's, or a filter's own.
   const named = shelf.sort ?? (filter ? source.filter?.sort : undefined);
   return { sort: sortOf(named, shelf.sortReverse), source };
+}
+
+/** Whether a shelf's order is random alone, on a source that is not a composite: a filter's own
+ *  sort decides for it. */
+export function randomAlone(sort: Sort | undefined, source: Stored): boolean {
+  const own = source.type === "filter" ? sortOf(source.filter?.sort, false) : undefined;
+  return source.type !== "composite" && keysOf(own ?? sort).join() === "random";
 }
 
 // The client's own tabs, as conditions on the official fields.
@@ -131,11 +221,73 @@ const BUILT_IN_TABS: Readonly<Record<string, Condition | null>> = {
   },
 };
 
+// What the resolver adds to a stored source of each kind: the client's own tabs read their rules,
+// and an online source tells the games outside the library apart.
+const ADDED_READS: Readonly<Record<string, readonly string[]>> = {
+  tab: [...fieldsIn(Object.values(BUILT_IN_TABS), new Set<string>())],
+  wishlist: [IN_LIBRARY],
+  store: [IN_LIBRARY],
+};
+
+function addedReads(stored: Stored | undefined, out: Set<string>, depth = 0): void {
+  if (!stored || depth > 8) return;
+  for (const field of ADDED_READS[String(stored.type)] ?? []) out.add(field);
+  for (const child of stored.sources ?? []) addedReads(child, out, depth + 1);
+}
+
+/**
+ * The fields a shelf's snapshot gathers: what its conditions and sorts read, the name the Engine
+ * orders by, the Engine's roles and what the resolver adds to the kinds of source it holds.
+ */
+export function gatheredFields(
+  stored: Stored | undefined,
+  keys: readonly string[],
+  definitions: Definitions,
+): Set<string> {
+  const out = fieldsRead(stored, [...keys, NAME_SORT.keys], definitions);
+  for (const field of Object.values(ROLES)) out.add(field);
+  addedReads(stored, out);
+  return out;
+}
+
 const slug = (tab: string) =>
   (tab.startsWith("/") ? (tab.split("/").pop() ?? tab) : tab)
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "_")
     .replace(/^_+|_+$/g, "");
+
+// A collection by its id, or by that id URL-decoded.
+function collectionOf(library: LibraryPort, raw: string): LibraryList | undefined {
+  const id = raw.trim();
+  let decoded = id;
+  try {
+    decoded = decodeURIComponent(id);
+  } catch {}
+  return library.collections().find((c) => c.id === id || c.id === decoded);
+}
+
+// A tab the place lists, by its id, name or path.
+const placeTab = (tabs: readonly LibraryList[], tab: string) =>
+  tabs.find((t) => t.id === tab) ??
+  tabs.find((t) => t.name === tab) ??
+  tabs.find((t) => t.path === tab);
+
+const lastSegment = (tab: string) => tab.split("/").pop() ?? tab;
+
+/** The sort keys a stored shelf and its source name, at any depth. */
+export function sortKeysOf(shelf: Stored, source: Stored | undefined): string[] {
+  const out = [
+    ...keysOf(sortOf(shelf.sort, shelf.sortReverse)),
+    ...keysOf(sortOf(shelf.manualBaseSort, false)),
+  ];
+  const walk = (s: Stored | undefined, depth = 0) => {
+    if (!s || depth > 8) return;
+    out.push(...keysOf(sortOf(s.filter?.sort, false)), ...keysOf(sortOf(s.sort, false)));
+    for (const child of s.sources ?? []) walk(child, depth + 1);
+  };
+  walk(source);
+  return out;
+}
 
 // One new app from each answer in turn.
 function interleave(groups: readonly (readonly ItemId[])[]): ItemId[] {
@@ -154,15 +306,56 @@ function interleave(groups: readonly (readonly ItemId[])[]): ItemId[] {
   return out;
 }
 
+// A failure holds no app and says so, so the Engine tells it from an empty answer.
+const FAILED: Answer = { items: [], state: "error" };
+const OFFLINE: Answer = { items: [], state: "offline" };
+
+const offline = (error: unknown) =>
+  error instanceof NetworkError && (error.reason === "offline" || error.reason === "timed-out");
+
 // Waits for a provider's answer, which may come at once, as a promise, or throw.
 async function answerOf(call: () => unknown): Promise<Answer> {
   try {
     const ids = await call();
-    if (!Array.isArray(ids)) return { state: "error" };
+    if (!Array.isArray(ids)) return FAILED;
     return { items: ids.filter((id): id is ItemId => finite(id)) };
-  } catch {
-    return { state: "error" };
+  } catch (error) {
+    return offline(error) ? OFFLINE : FAILED;
   }
+}
+
+type Recipe = { d: SmartShelfSourceDescriptor; params?: Stored };
+
+// What a smart shelf asks its recipes: the modes, how many apps, and how long an answer holds.
+function recipeRequest(smart: Stored, limitOf: number) {
+  const modes = [...new Set([smart.mode, ...(smart.compositeModes ?? [])])]
+    .filter((m): m is string => typeof m === "string")
+    .slice(0, MAX_MODES);
+  const wants = smart.condition !== undefined || smart.sort !== undefined;
+  const interval = finite(smart.refreshIntervalMinutes) ? smart.refreshIntervalMinutes : 60;
+  return {
+    modes,
+    limit: wants ? Math.max(limitOf * 4, 200) : limitOf,
+    maxAge: interval * MINUTE,
+    stored: (smart.smartParams ?? {}) as Stored,
+  };
+}
+
+function paramsOf(recipe: Recipe, stored: Stored): Record<string, number> {
+  const params: Record<string, number> = { ...(recipe.d.defaultParams ?? {}) };
+  for (const [k, v] of Object.entries({ ...recipe.params, ...stored }))
+    if (finite(v)) params[k] = v;
+  return params;
+}
+
+// The recipes of composite modes: one that fails leaves the others, and all failing is a failure.
+function combined(smart: Stored, answers: readonly Answer[]): Answer {
+  const good = answers.filter((a) => !a.state).map((a) => a.items ?? []);
+  if (good.length === 0) return FAILED;
+  if (good.length < answers.length || smart.compositeCombine !== "intersection")
+    return { items: interleave(good) };
+  const [first = []] = good;
+  return { items: first.filter((id) => good.every((g) => g.includes(id))) };
 }
 
 export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
@@ -180,8 +373,8 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
     readonly asking: Promise<void>[];
   }
 
-  function askSource(stored: Doc, pass: Pass) {
-    const id = String(stored.sourceId ?? "");
+  function askSource(stored: Stored, pass: Pass) {
+    const { id, params } = askedOf(stored);
     const entry = registry.find<ContextAwareShelfSourceDescriptor>("source", id);
     if (!entry) return;
     const d = entry.descriptor;
@@ -189,7 +382,7 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
     pass.asking.push(
       answerOf(() =>
         entry.kind === "contextSource"
-          ? d.resolve(pass.fetch, undefined, context, pass.signal)
+          ? d.resolve(pass.fetch, params, context, pass.signal)
           : d.resolve(pass.fetch),
       ).then((answer) => {
         // An answer that settles after its provider left counts as none.
@@ -199,7 +392,7 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
     );
   }
 
-  function recipeFor(mode: string): { d: SmartShelfSourceDescriptor; params?: Doc } | undefined {
+  function recipeFor(mode: string): { d: SmartShelfSourceDescriptor; params?: Stored } | undefined {
     const entry = registry.find<SmartShelfSourceDescriptor>("smartSource", mode);
     if (entry) return { d: entry.descriptor };
     const retired = RETIRED_MODES[mode];
@@ -208,67 +401,71 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
     return replaced ? { d: replaced.descriptor, params: retired.params } : undefined;
   }
 
-  function askSmart(smart: Doc, pass: Pass) {
-    const modes = [...new Set([smart.mode, ...(smart.compositeModes ?? [])])]
-      .filter((m): m is string => typeof m === "string")
-      .slice(0, MAX_MODES);
+  interface RecipeAsk {
+    readonly recipe: Recipe;
+    readonly key: AnswerKey;
+    readonly maxAge: number;
+    readonly context: object;
+    readonly pass: Pass;
+  }
+
+  async function reused(kept: RecipeAnswers | undefined, ask: RecipeAsk) {
+    await kept?.ready;
+    return kept?.reuse(ask.key, ask.maxAge);
+  }
+
+  // An answer asked for another account or for a request given up is not kept, nor a failure.
+  function keep(kept: RecipeAnswers | undefined, ask: RecipeAsk, answer: Answer) {
+    const current = !ask.pass.signal?.aborted && (options.account?.() ?? "") === ask.key.account;
+    if (current && answer.items && !answer.state) kept?.keep(ask.key, answer.items);
+  }
+
+  async function askRecipe(ask: RecipeAsk): Promise<Answer> {
+    const { recipe, key } = ask;
+    const kept = NEVER_KEPT.has(recipe.d.id) ? undefined : options.answers;
+    const again = await reused(kept, ask);
+    if (again) return { items: [...again] };
+    const resolveWith = recipe.d.resolve as (
+      limit: number,
+      params: Record<string, number>,
+      context: object,
+    ) => unknown;
+    const answer = await answerOf(() =>
+      resolveWith.call(recipe.d, key.limit, key.params, ask.context),
+    );
+    keep(kept, ask, answer);
+    return answer;
+  }
+
+  function askSmart(smart: Stored, pass: Pass) {
+    const { modes, limit, maxAge, stored } = recipeRequest(smart, pass.limitOf);
     const recipes = modes.map(recipeFor);
     if (recipes.some((r) => !r)) return;
-    const stored: Doc = smart.smartParams ?? {};
-    const wants = smart.condition !== undefined || smart.sort !== undefined;
-    const limit = wants ? Math.max(pass.limitOf * 4, 200) : pass.limitOf;
-    const context = { focusedAppid: pass.focusedAppid, shelfId: pass.shelfId };
-    const interval = finite(smart.refreshIntervalMinutes) ? smart.refreshIntervalMinutes : 60;
     const account = options.account?.() ?? "";
-    const kept = options.answers;
+    const asked = recipes.map((r, i) => {
+      const recipe = r as Recipe;
+      const shelfId = modes.length > 1 ? `${pass.shelfId}:${modes[i]}` : pass.shelfId;
+      const key = {
+        account,
+        shelfId,
+        mode: modes[i] as string,
+        limit,
+        params: paramsOf(recipe, stored),
+      };
+      const context = { focusedAppid: pass.focusedAppid, shelfId };
+      return askRecipe({ recipe, key, maxAge, context, pass });
+    });
     pass.asking.push(
-      Promise.all(
-        recipes.map(async (r, i) => {
-          const found = r as { d: SmartShelfSourceDescriptor; params?: Doc };
-          const params: Record<string, number> = { ...(found.d.defaultParams ?? {}) };
-          for (const [k, v] of Object.entries({ ...found.params, ...stored }))
-            if (finite(v)) params[k] = v;
-          const childShelf = modes.length > 1 ? `${pass.shelfId}:${modes[i]}` : pass.shelfId;
-          const key = { account, shelfId: childShelf, mode: modes[i] as string, limit, params };
-          const keeps = kept && !NEVER_KEPT.has(found.d.id);
-          if (keeps) {
-            await kept.ready;
-            const reused = kept.reuse(key, interval * MINUTE);
-            if (reused) return { items: [...reused] } as Answer;
-          }
-          const resolveWith = found.d.resolve as (
-            limit: number,
-            params: Record<string, number>,
-            context: object,
-          ) => unknown;
-          const answer = await answerOf(() =>
-            resolveWith.call(found.d, limit, params, { ...context, shelfId: childShelf }),
-          );
-          // An answer asked for another account, or for a request given up, is not kept.
-          const current = !pass.signal?.aborted && (options.account?.() ?? "") === account;
-          if (keeps && answer.items && current) kept.keep(key, answer.items);
-          return answer;
-        }),
-      ).then((answers) => {
-        if (answers.some((a) => a.state)) {
-          const kept = answers.filter((a) => a.items).map((a) => a.items as ItemId[]);
-          pass.answers.set(smart, kept.length ? { items: interleave(kept) } : { state: "error" });
-          return;
-        }
-        const groups = answers.map((a) => a.items as ItemId[]);
-        const apps =
-          smart.compositeCombine === "intersection"
-            ? (groups[0] ?? []).filter((id) => groups.every((g) => g.includes(id)))
-            : interleave(groups);
-        pass.answers.set(smart, { items: apps });
+      Promise.all(asked).then((answers) => {
+        pass.answers.set(smart, combined(smart, answers));
       }),
     );
   }
 
   // The first pass asks every provider the stored source names.
-  function ask(stored: Doc | undefined, pass: Pass, depth = 0) {
+  function ask(stored: Stored | undefined, pass: Pass, depth = 0) {
     if (!stored || typeof stored !== "object" || depth > 8) return;
-    if (stored.type === "builtin" || stored.type === "external") askSource(stored, pass);
+    if (ASKED.has(String(stored.type))) askSource(stored, pass);
     else if (stored.type === "smart") askSmart(stored, pass);
     else if (stored.type === "composite")
       for (const child of stored.sources ?? []) ask(child, pass, depth + 1);
@@ -276,7 +473,7 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
 
   // The second pass builds the Engine's source from the answers and the snapshot.
   function toSource(
-    stored: Doc | undefined,
+    stored: Stored | undefined,
     pass: Pass & { snapshot: Snapshot; definitions: Definitions },
     depth = 0,
   ): Source {
@@ -286,16 +483,11 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
     switch (stored.type) {
       case "collection": {
         const id = String(stored.collectionId ?? "").trim();
-        let decoded = id;
-        try {
-          decoded = decodeURIComponent(id);
-        } catch {}
-        const found = library.collections().find((c) => c.id === id || c.id === decoded);
         return {
           kind: "provided",
           id,
           family: "collection",
-          items: found?.appIds ?? [],
+          items: collectionOf(library, id)?.appIds ?? [],
           childFilter: read(stored.childFilter),
         };
       }
@@ -316,24 +508,13 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
           ? { kind: "provided", id, family, ...answer }
           : { kind: "provided", id, family };
       }
-      case "smart": {
-        const answer = pass.answers.get(stored);
-        const id = String(stored.mode ?? "");
-        return answer
-          ? { kind: "provided", id, family: "smart", ...answer, condition: read(stored.condition) }
-          : { kind: "provided", id, family: "smart" };
-      }
+      case "smart":
+        return smartSource(stored, pass.answers.get(stored), pass.snapshot);
       case "wishlist":
       case "store":
-        return {
-          kind: "provided",
-          id: stored.type,
-          family: "online",
-          items: [],
-          childFilter: read(stored.childFilter),
-        };
+        return onlineSource(stored, read(stored.childFilter), pass);
       case "composite": {
-        const children: CompositeChild[] = (stored.sources ?? []).map((child: Doc) => ({
+        const children: CompositeChild[] = (stored.sources ?? []).map((child: Stored) => ({
           source: toSource(child, pass, depth + 1),
           sort: sortOf(child.sort, child.sortReverse),
           limit: child.limit,
@@ -352,35 +533,38 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
     }
   }
 
-  function tabSource(
-    tab: string,
-    childFilter: Condition | undefined,
-    pass: { snapshot: Snapshot; definitions: Definitions },
-  ): Source {
-    const { snapshot, definitions } = pass;
-    const tabs = library.tabs();
-    const own =
-      tabs.find((t) => t.id === tab) ??
-      tabs.find((t) => t.name === tab) ??
-      tabs.find((t) => t.path === tab);
-    if (own) return { kind: "provided", id: tab, family: "tab", items: own.appIds, childFilter };
-    const key = slug(tab);
-    if (!(key in BUILT_IN_TABS))
-      return { kind: "provided", id: tab, family: "tab", items: [], childFilter };
-    const condition = BUILT_IN_TABS[key] ?? undefined;
+  type Gathered = { snapshot: Snapshot; definitions: Definitions };
+
+  // Apps of the library by name; the Engine keeps one of their same-name shortcuts after the
+  // shelf's sort.
+  function byName(apps: readonly ItemId[], { snapshot, definitions }: Gathered): ItemId[] {
     const clock = clockOf(environment);
-    const ctx = { snapshot, definitions, seed: 0, viewId: "", clock };
-    // A built-in tab lists its apps by name; the Engine keeps one of its same-name shortcuts after
-    // the shelf's sort.
-    const apps = sortIds(passing(condition, snapshot.items, snapshot, clock), NAME_SORT, ctx);
+    return sortIds(apps, NAME_SORT, { snapshot, definitions, seed: 0, viewId: "", clock });
+  }
+
+  // A tab the place does not list: one of the client's own, else a collection named by the tab or
+  // its last path segment, as the earlier line listed collections among the tabs.
+  function unlistedTab(tab: string, pass: Gathered): { items: ItemId[]; keepsHidden?: boolean } {
+    const key = slug(tab);
+    if (key in BUILT_IN_TABS) {
+      const condition = BUILT_IN_TABS[key] ?? undefined;
+      const passed = passing(condition, pass.snapshot.items, pass.snapshot, clockOf(environment));
+      return { items: byName(passed, pass), keepsHidden: key === "hidden" };
+    }
+    const found = collectionOf(library, tab) ?? collectionOf(library, lastSegment(tab));
+    const held = new Set(found?.appIds ?? []);
     return {
-      kind: "provided",
-      id: tab,
-      family: "tab",
-      items: apps,
-      childFilter,
-      keepsHidden: key === "hidden",
+      items: byName(
+        pass.snapshot.items.filter((id) => held.has(id)),
+        pass,
+      ),
     };
+  }
+
+  function tabSource(tab: string, childFilter: Condition | undefined, pass: Gathered): Source {
+    const own = placeTab(library.tabs(), tab);
+    const listed = own ? { items: own.appIds } : unlistedTab(tab, pass);
+    return { kind: "provided", id: tab, family: "tab", childFilter, ...listed };
   }
 
   // The orders of the sort keys that name an order provider, asked before the Engine sorts.
@@ -432,21 +616,77 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
     return orders;
   }
 
-  function sortKeys(shelf: Doc, source: Doc | undefined): string[] {
-    const out = [
-      ...keysOf(sortOf(shelf.sort, shelf.sortReverse)),
-      ...keysOf(sortOf(shelf.manualBaseSort, false)),
-    ];
-    const walk = (s: Doc | undefined, depth = 0) => {
-      if (!s || depth > 8) return;
-      out.push(...keysOf(sortOf(s.filter?.sort, false)), ...keysOf(sortOf(s.sort, false)));
-      for (const child of s.sources ?? []) walk(child, depth + 1);
+  // The snapshot the sort reads: read again when the data its fields need came for the apps that
+  // pass, taken in the library's order.
+  async function sortReady(
+    request: Request,
+    gathered: Snapshot,
+    keys: readonly string[],
+    candidates: readonly ItemId[],
+    signal: AbortSignal | undefined,
+    gathering: ReadonlySet<string>,
+  ): Promise<Snapshot> {
+    if (!options.beforeSort) return gathered;
+    const fields = fieldsRead(undefined, keys, request.definitions ?? {});
+    const passing = () => {
+      const all = { ...request, sort: undefined, limit: candidates.length };
+      const ids = new Set(resolve(all, gathered).ids);
+      return candidates.filter((id) => ids.has(id));
     };
-    walk(source);
-    return out;
+    const came = await options.beforeSort(fields, passing);
+    return came ? (await options.gather(candidates, signal, gathering)).snapshot : gathered;
   }
 
-  async function run(shelf: Doc, stored: Doc, o: ResolveOptions = {}): Promise<Result> {
+  // The shelf fails as a source that failed, and is stopped until its refresh.
+  function tooLarge(shelfId: string, limit: number, cells: number): Result {
+    options.stopped?.stop(shelfId, "size", { cells, most: MAX_CELLS });
+    const source: ProvidedSource = { kind: "provided", id: shelfId, family: "external", ...FAILED };
+    const clock = clockOf(environment);
+    return resolve({ source, limit, viewId: shelfId, seed: 0, clock }, NOTHING_GATHERED);
+  }
+
+  // The apps the source passes before the hidden list, any same-name dedupe and the limit, which
+  // name the earlier line's order: without the name role, no added app gives way to another.
+  async function earlierOf(request: Request, snapshot: Snapshot) {
+    const { earlierRecords } = options;
+    if (!earlierRecords) return undefined;
+    const all = {
+      ...request,
+      hidden: undefined,
+      dedupeByName: false,
+      limit: snapshot.items.length,
+    };
+    const unnamed = { ...snapshot, roles: { ...snapshot.roles, name: undefined } };
+    return earlierDraw(earlierRecords, request.viewId, resolve(all, unnamed).ids);
+  }
+
+  // What a shelf's draw is asked with: the earlier line's order is looked for only under a random
+  // order alone, and never for a draft.
+  function drawAsk(
+    shelf: Stored,
+    request: Request,
+    snapshot: Snapshot,
+    alone: boolean,
+    draft: boolean,
+  ): DrawAsk {
+    const earlier = alone && !draft ? () => earlierOf(request, snapshot) : undefined;
+    return { shelfId: request.viewId, holdHours: holdOf(shelf.randomHoldHours), draft, earlier };
+  }
+
+  // A shelf's random orders take its kept draw; with a hold of 0, the activation's seed. A shelf
+  // with no random order draws nothing.
+  async function drawn(request: Request, asked: DrawAsk, keys: string[]): Promise<Request> {
+    if (!options.draws || asked.holdHours === 0 || !keys.includes("random")) return request;
+    const draw = await options.draws.current(asked);
+    const seeded = { ...request, seed: draw.seed };
+    return draw.order ? keptOrder(seeded, draw.order) : seeded;
+  }
+
+  async function run(
+    shelf: Stored,
+    stored: Stored | undefined,
+    o: ResolveOptions = {},
+  ): Promise<Result> {
     const order = shelfOrder({ ...shelf, source: stored });
     const { source } = order;
     const limit = finite(shelf.limit) ? shelf.limit : 20;
@@ -464,16 +704,15 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
     const libraryApps = library.apps().map((a) => a.appId);
     const provided = [...pass.answers.values()].flatMap((a) => a.items ?? []);
     const candidates = [...new Set([...libraryApps, ...provided])];
-    const { snapshot } = await options.gather(candidates, o.signal);
     const definitions = definitionsOf(registry);
+    const keys = sortKeysOf(shelf, source);
+    const fields = gatheredFields(source, keys, definitions);
+    const cells = candidates.length * fields.size;
+    if (cells > MAX_CELLS) return tooLarge(pass.shelfId, limit, cells);
+    await options.prefetch?.(fieldsRead(source, keys, definitions), provided, libraryApps);
+    const { snapshot } = await options.gather(candidates, o.signal, fields);
     const engineSource = toSource(source, { ...pass, snapshot, definitions });
-    const orders = await ordersFor(
-      sortKeys(shelf, source),
-      candidates,
-      snapshot,
-      definitions,
-      o.signal,
-    );
+    const orders = await ordersFor(keys, candidates, snapshot, definitions, o.signal);
     const request: Request = {
       source: engineSource,
       limit,
@@ -490,7 +729,10 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
       definitions,
       nameSort: NAME_SORT,
     };
-    return resolve(request, snapshot);
+    const sorted = await sortReady(request, snapshot, keys, candidates, o.signal, fields);
+    const alone = randomAlone(order.sort, source);
+    const asked = drawAsk(shelf, request, sorted, alone, o.draft === true);
+    return resolve(await drawn(request, asked, keys), sorted);
   }
 
   return {

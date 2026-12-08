@@ -5,7 +5,7 @@ import type { Slide } from "../../home/screensaver";
 import type { AppArt, EnvironmentPort, LibraryPort } from "../../ports";
 import { useShortDescription } from "../description";
 import type { Reading } from "../facade";
-import { useReading } from "../screen";
+import { useReading, useScreen } from "../screen";
 
 type Doc = Record<string, unknown>;
 
@@ -85,19 +85,17 @@ function Chain({
 }
 
 function Description({
-  library,
   environment,
   appId,
   gap,
   above,
 }: {
-  library: LibraryPort | undefined;
   environment: EnvironmentPort | undefined;
   appId: number;
   gap: number;
   above: boolean;
 }) {
-  const text = useShortDescription(appId, library, environment?.timers);
+  const text = useShortDescription(appId, useScreen().facade.describe, environment?.timers);
   if (!text) return null;
   return (
     <div
@@ -135,13 +133,7 @@ function SlideView({
   const gap =
     typeof doc.screensaverDescriptionLogoGap === "number" ? doc.screensaverDescriptionLogoGap : 10;
   const description = (
-    <Description
-      library={library}
-      environment={environment}
-      appId={slide.appId}
-      gap={gap}
-      above={above}
-    />
+    <Description environment={environment} appId={slide.appId} gap={gap} above={above} />
   );
   return (
     <div className="ds-screensaver__slide">

@@ -5,9 +5,14 @@ import { engineType } from "../../src/broker/catalog";
 import { OFFICIAL_ALIASES } from "../../src/providers/definitions";
 import { GAME_FIELDS } from "../../src/providers/game";
 import { ROLES } from "../../src/shelves/gather";
+import {
+  type DeviceRecords,
+  folderOf,
+  storeTagsOf,
+  type World,
+  type WorldApp,
+} from "../../src/reference";
 import { fixture } from "./reference";
-
-type Neutral = Record<string, any>;
 
 const KIND: Record<string, string> = { music: "soundtrack" };
 
@@ -28,7 +33,7 @@ export const OFFICIAL: Definitions = {
 
 const time = (iso: unknown) => (typeof iso === "string" ? Date.parse(iso) : undefined);
 
-function values(a: Neutral, lib: Neutral, records: Neutral): Record<string, unknown> {
+function values(a: WorldApp, lib: World, records: DeviceRecords): Record<string, unknown> {
   const id = String(a.appId);
   const shortcut = a.kind === "shortcut";
   const price = records.storage["ds-price-cache-v1"]?.[id]?.data;
@@ -47,15 +52,17 @@ function values(a: Neutral, lib: Neutral, records: Neutral): Record<string, unkn
     "game.cloudSaves": a.cloudAvailable === true,
     "game.availableHere": a.availableOnPlatform,
     "game.friendsPlayedRecently": lib.friends.playedRecently.includes(a.appId),
-    "game.kind": KIND[a.kind] ?? a.kind ?? "game",
+    "game.kind": KIND[a.kind ?? ""] ?? a.kind ?? "game",
     "game.deckCompatibility": a.deckCompatibility ?? "unknown",
     "game.steamosCompatibility": a.steamosCompatibility ?? "unknown",
     "game.machineCompatibility": a.machineCompatibility ?? "unknown",
     "game.frameCompatibility": a.frameCompatibility ?? "unknown",
     "game.deviceCompatibility": a.deckCompatibility ?? "unknown",
     "game.controllerSupport": a.controllerSupport,
-    "game.storage": a.libraryCategory ?? "internal",
-    "game.libraryFolder": a.libraryId,
+    "game.storage": folderOf(a).storage,
+    "game.libraryFolder": folderOf(a).libraryFolder,
+    "game.streamed": lib.streamed.includes(a.appId),
+    "game.storeTags": storeTagsOf(a, lib),
     "game.playtime": a.playtimeMinutes ?? 0,
     "game.playtimeTwoWeeks": a.playtimeTwoWeeksMinutes ?? 0,
     "game.lastPlayed": time(a.lastPlayed),
@@ -74,17 +81,18 @@ function values(a: Neutral, lib: Neutral, records: Neutral): Record<string, unkn
     "game.discount": price && !price.unpriced ? (price.discount ?? 0) : undefined,
     "game.developers": a.developer ? [a.developer] : undefined,
     "game.publishers": a.publisher ? [a.publisher] : undefined,
-    "game.collections": lib.collections
-      .filter((c: Neutral) => c.appIds.includes(a.appId))
-      .map((c: Neutral) => c.id),
+    "game.collections": lib.collections.filter((c) => c.appIds.includes(a.appId)).map((c) => c.id),
     "game.storeCategories": undefined,
     "game.customTags": records.storage["ds-custom-tags-v1"]?.[id] ?? [],
     "game.launcherTags": lib.shortcutTags[id] ?? [],
   };
 }
 
-export const library = () => fixture<Neutral>("inputs/library.json");
-export const deviceRecords = () => fixture<Neutral>("inputs/device-records.json");
+export type { DeviceRecords, World, WorldApp };
+
+export const library = (): World => fixture<World>("inputs/library.json");
+export const deviceRecords = (): DeviceRecords =>
+  fixture<DeviceRecords>("inputs/device-records.json");
 
 /** The reference world's snapshot, with a case's own records over the device's (a null one
  *  removed); a value the world does not give is an unknown cell. */
@@ -111,7 +119,7 @@ export function referenceSnapshot(
         );
     }
   }
-  return { items: lib.apps.map((a: Neutral) => a.appId), fields, cells, roles: ROLES };
+  return { items: lib.apps.map((a) => a.appId), fields, cells, roles: ROLES };
 }
 
 /** 2026-10-15T15:00:00Z, the reference clock, in UTC. */

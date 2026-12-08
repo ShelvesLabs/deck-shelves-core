@@ -1,7 +1,7 @@
 // One shelf or smart shelf as a row of cards: the title that collapses it, the placeholder while it
 // loads or sits far from view, and the cards of its result, only those near the view mounted.
 import type { Result } from "@santojon/resolver";
-import { cx, ShFocusable, type ShPressButton } from "@shelveshub/ui";
+import { cx, ShFocusable, type ShPressButton } from "@shelveslabs/ui";
 import {
   type CSSProperties,
   createContext,
@@ -15,7 +15,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import type { CardAppearance, LibraryApp, LibraryPort } from "../../ports";
+import type { CardAppearance, EnvironmentPort, LibraryApp, LibraryPort } from "../../ports";
 import { type CardWindow, cardWindow, sameWindow } from "../../shelves/card-window";
 import { searchable } from "../../home/search";
 import { isOnlineSource } from "../../settings/sources";
@@ -30,21 +30,26 @@ import {
   type SelectionMark,
   statusText,
 } from "./cards";
-import { Hero, type HeroItem, type HeroPlace, heroLook, heroRoom, heroShows } from "./hero";
+import { Hero, type HeroItem, type HeroPlace, heroLook, heroShows, rowRoom } from "./hero";
 import {
   cardButtons,
   highlighted,
   highlightPatch,
-  isOnlineShelf,
   labelRoom,
+  type Measures,
   measuresOf,
   PREVIEW_MEASURES,
+  type RowLook,
   rowLook,
   showsMore,
   showsRefresh,
 } from "./look";
 import { collapsedRows } from "./collapsed";
 import { observeNear } from "./near";
+import { hookOn } from "./theme-hooks";
+import { badgeModes } from "./badge";
+import { OutsideCard } from "./outside-card";
+import type { Presentation } from "../facade";
 
 /** How the Home opens its cards' menus; none outside the Home. */
 export interface RowMenus {
@@ -133,37 +138,52 @@ function useManualOnly(shelf: Doc, smart: boolean, preview: boolean): ReadonlySe
 
 const heights = new Map<string, number>();
 
+/** The cards' measures and corner as the row's variables, for its cards and its grey ones. */
+function cardVars(measures: Measures, appearance: CardAppearance | undefined) {
+  return {
+    "--ds-card-w": `${measures.width}px`,
+    "--ds-card-h": `${measures.height}px`,
+    "--ds-card-art-h": `${Math.min(measures.artHeight, measures.height)}px`,
+    "--ds-feat-w": `${measures.featuredWidth}px`,
+    "--ds-feat-art-h": `${Math.min(measures.featuredArtHeight, measures.height)}px`,
+    "--ds-card-gap": `${measures.gap}px`,
+    ...(appearance?.radius ? { "--ds-card-radius": appearance.radius } : {}),
+  };
+}
+
 /** Grey cards in the row's place, under its title. */
 function Placeholder({
   shelf,
   count,
   hideTitle,
+  vars,
   onNear,
 }: {
   shelf: Doc;
   count: number;
   hideTitle: boolean;
+  vars: ReturnType<typeof cardVars>;
   onNear?: () => void;
 }) {
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => (onNear ? observeNear(root.current, onNear) : undefined), [onNear]);
   const id = String(shelf.id);
+  const style = { ...vars, ...(onNear ? { minHeight: heights.get(id) } : {}) } as CSSProperties;
   return (
     <div
       ref={root}
       className="ds-shelf ds-shelf--placeholder"
       data-shelfid={id}
       aria-hidden="true"
-      style={onNear ? { minHeight: heights.get(id) } : undefined}
+      style={style}
     >
       {!hideTitle && typeof shelf.title === "string" && shelf.title ? (
         <div className="ds-shelf-title">
           <span>{shelf.title}</span>
         </div>
       ) : null}
-      <div className="ds-row-scroll ds-row-scroll--placeholder">
+      <div className="ds-row-scroll ds-row-scroll--placeholder" data-ds-part="row-cards">
         {Array.from({ length: Math.max(1, count) }, (_, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: the grey cards are all alike
           <div key={i} className="ds-placeholder-card" />
         ))}
       </div>
@@ -173,6 +193,7 @@ function Placeholder({
 
 type Item =
   | { readonly kind: "game"; readonly key: string; readonly app: LibraryApp }
+  | { readonly kind: "outside"; readonly key: string; readonly appId: number }
   | { readonly kind: "refresh"; readonly key: string }
   | { readonly kind: "more"; readonly key: string }
   | {
@@ -182,6 +203,50 @@ type Item =
       readonly index: number;
     };
 
+// A library game's card; on an online shelf, a game outside the library gets one too.
+function gameItem(
+  appId: number,
+  apps: ReadonlyMap<number, LibraryApp>,
+  online: boolean,
+): Item | undefined {
+  const app = apps.get(appId);
+  if (app) return { kind: "game", key: String(appId), app };
+  return online ? { kind: "outside", key: String(appId), appId } : undefined;
+}
+
+const cardId = (item: Item) => (item.kind === "game" ? item.app.appId : Number(item.key));
+const isCard = (item: Item) => item.kind === "game" || item.kind === "outside";
+
+/** Asks the names and prices of the outside games the row draws, and draws again as they come. */
+function useOutsideGames(facade: Presentation, items: readonly Item[]): void {
+  useSyncExternalStore(facade.online.subscribe, facade.online.version, facade.online.version);
+  const outside = useMemo(
+    () => items.flatMap((item) => (item.kind === "outside" ? [item.appId] : [])),
+    [items],
+  );
+  useEffect(() => {
+    if (outside.length) facade.online.show(outside);
+  }, [facade, outside]);
+}
+
+/** Where the row draws the discount badge on every card: the preview of an online shelf. */
+function discountsOf(facade: Presentation, shelf: Doc, preview: boolean, look: RowLook) {
+  return preview && isOnlineSource(shelf.source) && !look.hideDiscountBadge
+    ? (appId: number) => facade.online.discount(appId)
+    : undefined;
+}
+
+const languageOf = (environment: EnvironmentPort | undefined) =>
+  environment?.locale?.current() ?? "en";
+
+function moreAction(shelf: Doc, preview: boolean, library: LibraryPort | undefined) {
+  if (preview) return undefined;
+  const type = (shelf.source as Doc | undefined)?.type;
+  if (type === "wishlist" || type === "store")
+    return () => library?.openStore?.(type === "wishlist" ? "wishlist" : "specials");
+  return () => library?.openSource?.(shelf.source, String(shelf.title ?? ""));
+}
+
 function itemsOf(
   shelf: Doc,
   doc: Doc,
@@ -190,10 +255,11 @@ function itemsOf(
   limit: number,
 ) {
   const id = String(shelf.id);
+  const online = isOnlineSource(shelf.source);
   const games: Item[] = [];
   for (const appId of result.ids) {
-    const app = apps.get(appId);
-    if (app) games.push({ kind: "game", key: String(appId), app });
+    const item = gameItem(appId, apps, online);
+    if (item) games.push(item);
     if (games.length === limit) break;
   }
   if (games.length === 0) return games;
@@ -300,6 +366,7 @@ export function ShelfRow({
     () => (result ? itemsOf(shelf, doc, result, apps, limit) : []),
     [shelf, doc, result, apps, limit],
   );
+  useOutsideGames(facade, items);
   const pool = useMemo(() => result?.ids ?? [], [result]);
   const featured = useMemo(
     () => highlighted(shelf, pool, look.highlightRandom),
@@ -309,10 +376,8 @@ export function ShelfRow({
     (item: Item, index: number) =>
       item.kind === "decoration"
         ? item.card.size === "featured"
-        : item.kind === "game" &&
-          (look.highlightAll ||
-            (look.highlightFirst && index === 0) ||
-            featured.has(item.app.appId)),
+        : isCard(item) &&
+          (look.highlightAll || (look.highlightFirst && index === 0) || featured.has(cardId(item))),
     [look.highlightAll, look.highlightFirst, featured],
   );
   const anyWide = look.highlightAll || look.highlightFirst || featured.size > 0;
@@ -370,7 +435,6 @@ export function ShelfRow({
       if (homeRows.reveals.get(id) === reveal) homeRows.reveals.delete(id);
     };
   }, [homeRows, preview, items, id, measures.width, measures.gap, windowAt]);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the row's box exists only once it is near, has a result and is open
   useEffect(() => {
     const el = scroller.current;
     const apply = () => {
@@ -401,8 +465,11 @@ export function ShelfRow({
 
   if (!smart && (shelf.enabled === false || shelf.hidden === true)) return null;
   const hideTitle = look.hideShelfTitle;
+  const vars = cardVars(measures, appearance);
   if (!result)
-    return <Placeholder shelf={shelf} count={Math.min(limit, 8)} hideTitle={hideTitle} />;
+    return (
+      <Placeholder shelf={shelf} count={Math.min(limit, 8)} hideTitle={hideTitle} vars={vars} />
+    );
   if (items.length === 0) {
     // A shelf set to collapse when empty shows its collapsed title, so its place stays known.
     if (shelf.autoCollapseWhenEmpty === true && title && !hideTitle)
@@ -433,6 +500,7 @@ export function ShelfRow({
         shelf={shelf}
         count={Math.min(items.length, 10)}
         hideTitle={hideTitle}
+        vars={vars}
         onNear={onNear}
       />
     );
@@ -451,6 +519,9 @@ export function ShelfRow({
     refreshable: !preview || !!onRefresh,
     move: onMove,
     library,
+    art: facade.art,
+    describe: facade.describe,
+    timers: environment?.timers,
     openMenu: menus && !preview ? (appId, index) => menus.card(id, appId, index) : undefined,
     openShelfMenu: menus && !preview && !smart ? (title) => menus.shelf(id, title) : undefined,
     family: environment?.device?.read().family,
@@ -463,6 +534,9 @@ export function ShelfRow({
     openAddress: facade.ports.hostPage?.openAddress?.bind(facade.ports.hostPage),
     usage: facade.usage,
     heard: onHome ? homeRows?.heard : undefined,
+    discount: discountsOf(facade, shelf, preview, look),
+    badgeModes: badgeModes(doc, shelf),
+    language: languageOf(environment),
     remove: (appId) => void facade.commands.removeGame(id, appId),
     toggleHidden: (appId) =>
       void facade.commands.change(id, {
@@ -473,6 +547,7 @@ export function ShelfRow({
     toggleHighlight(appId) {
       void facade.commands.change(id, highlightPatch(shelf, appId));
       // Saving draws the card again at its new width; the place's focus must stay on it.
+      homeRows?.reveals.get(id)?.(appId);
       navigation?.focusApp(id, appId);
     },
   };
@@ -505,6 +580,18 @@ export function ShelfRow({
             }
           />
         );
+      case "outside":
+        return (
+          <OutsideCard
+            key={item.key}
+            appId={item.appId}
+            name={facade.online.name(item.appId)}
+            discount={facade.online.discount(item.appId)}
+            row={row}
+            featured={isWide}
+            index={index}
+          />
+        );
       case "refresh":
         return (
           <RefreshCard
@@ -520,11 +607,7 @@ export function ShelfRow({
             key={item.key}
             row={row}
             label={t(moreLabel(shelf))}
-            onOpen={
-              isOnlineShelf(shelf) || preview
-                ? undefined
-                : () => library?.openSource?.(shelf.source, String(shelf.title ?? ""))
-            }
+            onOpen={moreAction(shelf, preview, library)}
           />
         );
       case "decoration":
@@ -565,7 +648,7 @@ export function ShelfRow({
 
   const hero = heroLook(shelf, doc, look, place === "first");
   const showsHero = !preview && heroShows(hero);
-  const room = showsHero ? heroRoom(hero) : { top: 0, bottom: 0 };
+  const room = showsHero ? rowRoom(hero, place === "first") : { top: 0, bottom: 0 };
   const heroItems: HeroItem[] = items.map((item) =>
     item.kind === "game"
       ? { kind: "game", key: item.key, app: item.app }
@@ -585,15 +668,9 @@ export function ShelfRow({
     look.friendsOverlay ? (library?.friendsIn?.(appId, look.friendsOverlayRecent).length ?? 0) : 0;
 
   const style = {
-    "--ds-card-w": `${measures.width}px`,
-    "--ds-card-h": `${measures.height}px`,
-    "--ds-card-art-h": `${Math.min(measures.artHeight, measures.height)}px`,
-    "--ds-feat-w": `${measures.featuredWidth}px`,
-    "--ds-feat-art-h": `${Math.min(measures.featuredArtHeight, measures.height)}px`,
-    "--ds-card-gap": `${measures.gap}px`,
+    ...vars,
     "--ds-desc-scale": look.descriptionScale,
     "--ds-label-room": `${labelRoom(look)}px`,
-    ...(appearance?.radius ? { "--ds-card-radius": appearance.radius } : {}),
     ...(room.top ? { paddingTop: room.top } : {}),
     ...(room.bottom ? { paddingBottom: room.bottom } : {}),
     ...(layer !== undefined && showsHero ? { zIndex: layer } : {}),
@@ -603,6 +680,8 @@ export function ShelfRow({
       ref={outer}
       className={cx("ds-shelf", dimmed && "ds-shelf--dimmed", appearance?.classes?.row)}
       data-shelfid={id}
+      data-ds-recents={hookOn(place === "first")}
+      data-ds-hide-other-badge={hookOn(look.hideNonSteamBadge)}
       data-ds-info-above={look.infoAbove ? "true" : undefined}
       data-ds-compact={look.hideStatusLine ? "true" : undefined}
       data-ds-hero={showsHero ? "true" : undefined}
@@ -655,6 +734,7 @@ export function ShelfRow({
         <ShFocusable
           elementRef={scroller}
           className="ds-row-scroll"
+          data-ds-part="row-cards"
           role="list"
           aria-label={title}
           flow="horizontal"

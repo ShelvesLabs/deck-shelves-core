@@ -1,6 +1,7 @@
 // The official smart recipes: each picks a pool of games from the library's official fields and
 // orders it, with numeric parameters the user tunes. They read one snapshot and fetch nothing.
 import { type ItemId, type Clock, type Snapshot, sortIds } from "@santojon/resolver";
+import type { FriendsActivity } from "../ports";
 
 export type Params = Readonly<Record<string, number>>;
 
@@ -18,10 +19,16 @@ export interface RecipeContext {
   readonly battery?: { readonly level?: number; readonly charging?: boolean };
   /** Per shelf, the games a cooling-down recipe showed and when; kept for the activation. */
   readonly shown: Map<string, Map<ItemId, number>>;
+  /** Friends' activity as the place gives it, the games outside the library included. */
+  readonly friends?: () => FriendsActivity | undefined;
 }
 
 export interface Recipe {
   readonly defaults: Params;
+  /** The fields it reads besides those every recipe may read. */
+  readonly reads?: readonly string[];
+  /** The device's fields it reads, which the resolve context carries. */
+  readonly deviceReads?: readonly string[];
   /** The hours its smart shelves show at when they set none. */
   readonly windows?: readonly { readonly start: number; readonly end: number }[];
   /** The pool in the recipe's order; `params` as the shelf stores them. */
@@ -49,6 +56,23 @@ const ONLINE_COOP = "38";
 const LAN_COOP = "48";
 
 type Compare = (a: ItemId, b: ItemId) => number;
+
+// Every recipe reads through the same reader, so each may read these.
+const READ_BY_ALL = [
+  "game.playtime",
+  "game.lastPlayed",
+  "game.added",
+  "game.purchaseDate",
+  "game.deviceCompatibility",
+  "game.installed",
+  "game.nonSteam",
+  "game.kind",
+  "game.sizeOnDisk",
+  "game.sortName",
+  "game.name",
+];
+const FRIENDS_FIELDS = ["game.friendsPlayingNow", "game.friendsPlayedRecently"];
+const CATEGORY_FIELDS = ["game.storeCategoryIds"];
 
 // The fields as the recipes read them: a value the snapshot lacks counts as none, 0 or false.
 function reader(ctx: RecipeContext) {
@@ -90,6 +114,7 @@ function reader(ctx: RecipeContext) {
       const v = value(app, "game.storeCategoryIds");
       return Array.isArray(v) ? v : [];
     },
+    streamed: (app: ItemId) => value(app, "game.streamed") === true,
   };
   // A game the client lists as one, or a kind it does not say.
   const typed = (app: ItemId) => {
@@ -105,6 +130,19 @@ function reader(ctx: RecipeContext) {
 }
 
 type Reader = ReturnType<typeof reader>;
+
+// The games friends play now, then, with recent play, those played recently, that the library
+// does not list: each once, in the order the place gives them.
+function friendsOutside(ctx: RecipeContext, recent: boolean): ItemId[] {
+  const activity = ctx.friends?.();
+  if (!activity) return [];
+  const now = Object.entries(activity.playingNow)
+    .filter(([, count]) => count > 0)
+    .map(([id]) => Number(id));
+  const listed = new Set(ctx.apps);
+  const ids = new Set([...now, ...(recent ? activity.playedRecently : [])]);
+  return [...ids].filter((id) => !listed.has(id));
+}
 
 const nowS = (ctx: RecipeContext) => Math.floor(ctx.clock.now / 1000);
 const desc =
@@ -189,12 +227,15 @@ const SMALL_INSTALL = (r: Reader, p: Param) => (a: ItemId) =>
   deckAtLeast(r, p)(a);
 
 function byCategories(ids: readonly string[]): Recipe {
-  return recipe(
-    { minDeckLevel: 0 },
-    (r, p) => (a) =>
-      r.candidate(a) && deckAtLeast(r, p)(a) && r.categories(a).some((c) => ids.includes(c)),
-    (r) => desc(r.lastPlayed),
-  );
+  return {
+    ...recipe(
+      { minDeckLevel: 0 },
+      (r, p) => (a) =>
+        r.candidate(a) && deckAtLeast(r, p)(a) && r.categories(a).some((c) => ids.includes(c)),
+      (r) => desc(r.lastPlayed),
+    ),
+    reads: CATEGORY_FIELDS,
+  };
 }
 
 // A window of the pool that moves every few days, at an offset of its own per shelf.
@@ -343,8 +384,15 @@ export const RECIPES: Readonly<Record<string, Recipe>> = {
     (r) => (a) => !r.nonSteam(a) && r.kind(a) === "demo",
     (r) => chain(desc(r.lastPlayed), byName(r)),
   ),
-  // Streamed games come from a launcher's own list, which no port gives yet.
-  cloud_games: { defaults: {}, pick: () => [] },
+  // The shortcuts the place streams from the cloud.
+  cloud_games: {
+    ...recipe(
+      {},
+      (r) => (a) => r.nonSteam(a) && r.streamed(a),
+      (r) => desc(r.lastPlayed),
+    ),
+    reads: ["game.streamed"],
+  },
   backlog_rescue: {
     defaults: BACKLOG,
     pick(ctx, params) {
@@ -369,24 +417,30 @@ export const RECIPES: Readonly<Record<string, Recipe>> = {
       return coolDown(ranked, `backlog_rescue:${ctx.shelfId}`, p("cooldownDays"), ctx, ctx.limit);
     },
   },
-  forgotten_gems: recipe(
-    { minMetacritic: 80, minReviewScore: 85, minDeckLevel: 0 },
-    (r, p) => (a) =>
-      r.steamGame(a) &&
-      unplayed(r)(a) &&
-      (r.review(a) >= p("minReviewScore") || r.metacritic(a) >= p("minMetacritic")) &&
-      deckAtLeast(r, p)(a),
-    (r) => chain(desc(r.review), desc(r.metacritic), desc(r.purchased)),
-  ),
-  hidden_gems: recipe(
-    { minReviewScore: 85, minDeckLevel: 0 },
-    (r, p) => (a) =>
-      r.steamGame(a) &&
-      unplayed(r)(a) &&
-      r.review(a) >= p("minReviewScore") &&
-      deckAtLeast(r, p)(a),
-    (r) => desc(r.review),
-  ),
+  forgotten_gems: {
+    ...recipe(
+      { minMetacritic: 80, minReviewScore: 85, minDeckLevel: 0 },
+      (r, p) => (a) =>
+        r.steamGame(a) &&
+        unplayed(r)(a) &&
+        (r.review(a) >= p("minReviewScore") || r.metacritic(a) >= p("minMetacritic")) &&
+        deckAtLeast(r, p)(a),
+      (r) => chain(desc(r.review), desc(r.metacritic), desc(r.purchased)),
+    ),
+    reads: ["game.reviewPercent", "game.metacritic"],
+  },
+  hidden_gems: {
+    ...recipe(
+      { minReviewScore: 85, minDeckLevel: 0 },
+      (r, p) => (a) =>
+        r.steamGame(a) &&
+        unplayed(r)(a) &&
+        r.review(a) >= p("minReviewScore") &&
+        deckAtLeast(r, p)(a),
+      (r) => desc(r.review),
+    ),
+    reads: ["game.reviewPercent"],
+  },
   weekly_rotation: {
     defaults: ROTATION,
     pick(ctx, params) {
@@ -416,29 +470,33 @@ export const RECIPES: Readonly<Record<string, Recipe>> = {
     (r) => desc(r.acquired),
   ),
   // On a low, discharging battery the smallest and shortest games come first.
-  low_battery_mode: recipe(
-    { batteryThresholdPct: 30, maxPlaytimeMinutes: 120, maxSizeMb: 4096, minDeckLevel: 2 },
-    (r, p) => (a) => SMALL_INSTALL(r, p)(a) && r.playtime(a) <= p("maxPlaytimeMinutes"),
-    (r, p, ctx) => {
-      const level = ctx.battery?.level;
-      const low =
-        level !== undefined &&
-        ctx.battery?.charging === false &&
-        level > 0 &&
-        level <= p("batteryThresholdPct");
-      return low ? chain(asc(r.sizeMiB), asc(r.playtime)) : deckThenRecent(r);
-    },
-  ),
+  low_battery_mode: {
+    ...recipe(
+      { batteryThresholdPct: 30, maxPlaytimeMinutes: 120, maxSizeMb: 4096, minDeckLevel: 2 },
+      (r, p) => (a) => SMALL_INSTALL(r, p)(a) && r.playtime(a) <= p("maxPlaytimeMinutes"),
+      (r, p, ctx) => {
+        const level = ctx.battery?.level;
+        const low =
+          level !== undefined &&
+          ctx.battery?.charging === false &&
+          level > 0 &&
+          level <= p("batteryThresholdPct");
+        return low ? chain(asc(r.sizeMiB), asc(r.playtime)) : deckThenRecent(r);
+      },
+    ),
+    deviceReads: ["device.batteryLevel", "device.charging"],
+  },
   // Games friends play now, then those they played recently; ones the user lacks come last.
   friends_playing: {
     defaults: FRIENDS,
+    reads: FRIENDS_FIELDS,
     pick(ctx, params) {
       if (!ctx.online) return [];
       const r = reader(ctx);
       const p = paramsOf(FRIENDS, params);
       const recent = p("includeRecentlyPlayed") === 1;
       const among = (a: ItemId) => r.friendsNow(a) || (recent && r.friendsRecently(a));
-      return ctx.apps
+      const owned = ctx.apps
         .filter((a) => r.friendsKnown(a) && r.steamGame(a) && among(a) && deckAtLeast(r, p)(a))
         .sort(
           chain(
@@ -446,10 +504,12 @@ export const RECIPES: Readonly<Record<string, Recipe>> = {
             desc(r.lastPlayed),
           ),
         );
+      return [...owned, ...friendsOutside(ctx, recent)];
     },
   },
   almost_finished: {
     defaults: ALMOST,
+    reads: ["game.achievementPercent"],
     pick(ctx, params) {
       const r = reader(ctx);
       const p = paramsOf(ALMOST, params);
@@ -465,3 +525,13 @@ export const RECIPES: Readonly<Record<string, Recipe>> = {
   // The whole library, for the smart shelf's own condition and sort.
   custom: { defaults: {}, pick: (ctx) => [...ctx.apps] },
 };
+
+/** The fields an official recipe reads; none for a recipe the core does not hold. */
+export function recipeReads(mode: string): readonly string[] {
+  const recipe = RECIPES[mode];
+  return recipe ? [...READ_BY_ALL, ...(recipe.reads ?? [])] : [];
+}
+
+/** The device's fields a recipe reads. */
+export const recipeDeviceReads = (mode: string): readonly string[] =>
+  RECIPES[mode]?.deviceReads ?? [];

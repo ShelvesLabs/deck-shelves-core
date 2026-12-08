@@ -10,7 +10,7 @@ import {
   ShRow,
   ShSliderRow,
   useSh,
-} from "@shelveshub/ui";
+} from "@shelveslabs/ui";
 import {
   useCallback,
   useEffect,

@@ -5,6 +5,7 @@ import type {
   AliasSortPart,
   DataCell,
   FieldDescriptor,
+  FieldOperator as ApiFieldOperator,
   FieldOperators,
   FieldType as ApiFieldType,
   FilterAlias,
@@ -24,12 +25,14 @@ import type {
   SortDefinition,
   SortPart,
   FieldCondition,
+  FieldOperator,
   FieldType,
   FieldValue,
   Operators,
   Request,
   Sort,
 } from "@santojon/resolver";
+import type { FILTERS, GameField, SORTS } from "@shelveslabs/game-criteria";
 import { describe, expectTypeOf, it } from "vitest";
 import { engineType } from "../../src/broker/catalog";
 
@@ -46,6 +49,19 @@ describe("the contract and the Engine", () => {
     expectTypeOf<FilterAlias>().toExtend<FilterDefinition>();
     expectTypeOf<AliasSortPart>().toExtend<SortPart>();
     expectTypeOf<SortAlias>().toExtend<SortDefinition>();
+  });
+
+  it("write the Engine's definitions as the contract's aliases", () => {
+    expectTypeOf<FieldOperator>().toEqualTypeOf<ApiFieldOperator>();
+    expectTypeOf<Definition>().toExtend<AliasCondition>();
+    expectTypeOf<SortPart>().toExtend<AliasSortPart>();
+  });
+
+  it("take the game criteria's definitions and fields as the contract's shapes", () => {
+    expectTypeOf<(typeof FILTERS)[string]["condition"]>().toExtend<AliasCondition>();
+    expectTypeOf<(typeof SORTS)[string]["parts"][number]>().toExtend<AliasSortPart>();
+    expectTypeOf<GameField["type"]>().toEqualTypeOf<FieldType>();
+    expectTypeOf<GameField["uses"][number]>().toExtend<FieldDescriptor["uses"][number]>();
   });
 
   it("name the same field types, with the same operators for each", () => {

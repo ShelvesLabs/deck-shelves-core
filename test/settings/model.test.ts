@@ -17,8 +17,7 @@ import {
   TABLE,
 } from "../../src/settings/model";
 import { sanitizeInBackend } from "../support/backend";
-
-type Doc = Record<string, any>;
+import type { Doc, Stored } from "../../src/settings/values";
 
 const DEVICE = "00000000000000aa";
 const OTHER = "00000000000000bb";
@@ -67,7 +66,7 @@ describe("settings model", () => {
     );
     expect(sanitizeInBackend([{}])[0]).toEqual(tableDefaults());
     expect(defaultSettings().enabled).toBe(false);
-    expect(parse({ shelves: [shelf("s")] }).shelves[0].limit).toBe(20);
+    expect((parse({ shelves: [shelf("s")] }).shelves as Doc[])[0].limit).toBe(20);
     const settings = join(import.meta.dirname, "..", "..", "src", "settings");
     for (const file of readdirSync(settings)) {
       expect(readFileSync(join(settings, file), "utf8"), file).not.toMatch(/\b20\b/);
@@ -116,17 +115,17 @@ describe("settings model", () => {
       shelves: [shelf("a"), shelf("a", { title: "again" }), shelf("b")],
       smartShelves: [smart("m"), smart("m", { title: "again" })],
     });
-    expect(doc.shelves.map((s: Doc) => [s.id, s.title])).toEqual([
+    expect((doc.shelves as Doc[]).map((s: Doc) => [s.id, s.title])).toEqual([
       ["a", "a"],
       ["b", "b"],
     ]);
-    expect(doc.smartShelves.map((s: Doc) => s.title)).toEqual(["m"]);
+    expect((doc.smartShelves as Doc[]).map((s: Doc) => s.title)).toEqual(["m"]);
   });
 
   it("backfills clock 1 and reads the same document twice", () => {
     const once = parse({ shelves: [shelf("s")], profiles: [{ id: "p", name: "P", snapshot: {} }] });
-    expect(once.shelves[0].updatedAt).toBe(1);
-    expect(once.profiles[0].updatedAt).toBe(1);
+    expect((once.shelves as Doc[])[0].updatedAt).toBe(1);
+    expect((once.profiles as Doc[])[0].updatedAt).toBe(1);
     expect(once.syncTombstones).toEqual({});
     expect(once.preferencesUpdatedAt).toBe(1);
     expect(parse(once)).toEqual(once);
@@ -150,7 +149,7 @@ describe("settings model", () => {
       ],
     };
     const stamped = stamp(previous, next, now, DEVICE) as Doc;
-    expect(stamped.shelves.map((s: Doc) => s.updatedAt)).toEqual([now, 2, now, now]);
+    expect((stamped.shelves as Doc[]).map((s: Doc) => s.updatedAt)).toEqual([now, 2, now, now]);
     expect(stamped.syncTombstones).toEqual({ gone: now });
     expect(stamped.preferencesUpdatedAt).toBe(5);
     expect(
@@ -232,8 +231,8 @@ describe("settings model", () => {
   it("turns a shelf on the recent tab into a filter source on both sides", () => {
     const raw = { shelves: [shelf("s", { source: { type: "tab", tab: "recent" } })] };
     const recent = { type: "filter", filter: { sort: "recent" } };
-    expect(parse(raw).shelves[0].source).toEqual(recent);
-    expect((sanitizeInBackend([raw])[0] as Doc).shelves[0].source).toEqual(recent);
+    expect((parse(raw).shelves as Doc[])[0].source).toEqual(recent);
+    expect(((sanitizeInBackend([raw])[0] as Doc).shelves as Doc[])[0].source).toEqual(recent);
   });
 
   it("reads 1 and 0 as flags, null as unset, and keeps unknown keys", () => {
@@ -256,20 +255,20 @@ describe("settings model", () => {
       savedSmartFilters: [{ id: "f", name: "F", mode: "m", sortReverse: 1, limit: null }],
       profiles: [{ id: "p", name: "P", snapshot: {}, trigger: null }],
     });
-    expect(doc.shelves[0]).toMatchObject({
+    expect((doc.shelves as Doc[])[0]).toMatchObject({
       enabled: false,
       extra: 2,
       visibility: { rules: [{ kind: "k", x: 3 }] },
     });
-    expect(doc.shelves[0]).not.toHaveProperty("logoSize");
-    expect(doc.smartShelves[0]).toMatchObject({
+    expect((doc.shelves as Doc[])[0]).not.toHaveProperty("logoSize");
+    expect((doc.smartShelves as Doc[])[0]).toMatchObject({
       hidden: true,
       extra: 4,
       condition: { filter: "f", negate: true },
     });
-    expect(doc.smartShelves[0]).not.toHaveProperty("limit");
-    expect(doc.savedSmartFilters[0].sortReverse).toBe(true);
-    expect(doc.profiles[0]).not.toHaveProperty("trigger");
+    expect((doc.smartShelves as Doc[])[0]).not.toHaveProperty("limit");
+    expect((doc.savedSmartFilters as Doc[])[0].sortReverse).toBe(true);
+    expect((doc.profiles as Doc[])[0]).not.toHaveProperty("trigger");
     expect(doc).toMatchObject({ nothing: null, extra: 1 });
     expect(doc).not.toHaveProperty("globalLogoSize");
     expect(parseSettings(doc).issues).toEqual([]);
@@ -314,8 +313,8 @@ describe("settings model", () => {
     const once = parse(raw);
     const again = parse(sanitizeInBackend([once])[0]);
     expect(again).toEqual(once);
-    expect(once.profiles[0]).toEqual({ ...raw.profiles[0] });
-    expect(once.savedFilters[0]).toEqual(raw.savedFilters[0]);
+    expect((once.profiles as Doc[])[0]).toEqual({ ...raw.profiles[0] });
+    expect((once.savedFilters as Doc[])[0]).toEqual(raw.savedFilters[0]);
   });
 
   it("keeps a holiday rule's date ranges on both sides, and no other record in a rule", () => {
@@ -327,7 +326,7 @@ describe("settings model", () => {
       ],
     };
     const doc = parse({ shelves: [shelf("a", { visibility: tree })] });
-    expect(doc.shelves[0].visibility.rules).toEqual([
+    expect(((doc.shelves as Doc[])[0].visibility as Doc).rules).toEqual([
       { kind: "holiday", ranges: [{ start: "12-20", end: "12-31" }] },
       { kind: "dayOfWeek", days: [1] },
     ]);
@@ -356,13 +355,49 @@ describe("settings model", () => {
       "left",
     ]);
     expect(doc.notificationsDisabledAreas).toHaveLength(16);
-    expect(doc.notificationsDisabledAreas[0]).toHaveLength(32);
-    expect(doc.shelves.map((s: Doc) => [s.title, s.limit])).toEqual([
+    expect((doc.notificationsDisabledAreas as Doc[])[0]).toHaveLength(32);
+    expect((doc.shelves as Doc[]).map((s: Doc) => [s.title, s.limit])).toEqual([
       ["Shelf", 20],
       ["Shelf", 100],
       ["T".repeat(64), 20],
     ]);
-    expect(doc.smartShelves[0].title).toBe("Shelf");
+    expect((doc.smartShelves as Doc[])[0].title).toBe("Shelf");
+    expect(parse(sanitizeInBackend([raw])[0])).toEqual(doc);
+  });
+
+  it("keeps a shelf's own discount badge modes only as one of the four, alike on both sides", () => {
+    const modes = ["percent", "price", "both", "percent_price"];
+    const raw = {
+      shelves: [
+        ...modes.map((mode) =>
+          shelf(mode, { discountBadgeMode: mode, discountBadgeFocusMode: mode }),
+        ),
+        shelf("odd", { discountBadgeMode: "half", discountBadgeFocusMode: 2 }),
+      ],
+      smartShelves: [smart("m", { discountBadgeMode: "half" })],
+    };
+    const doc = parse(raw);
+    const shelves = doc.shelves as Doc[];
+    expect(shelves.map((s) => [s.discountBadgeMode, s.discountBadgeFocusMode])).toEqual([
+      ...modes.map((mode) => [mode, mode]),
+      [undefined, undefined],
+    ]);
+    expect((doc.smartShelves as Doc[])[0].discountBadgeMode).toBe("half");
+    const sanitized = sanitizeInBackend([raw])[0] as Doc;
+    expect((sanitized.shelves as Doc[])[4]).not.toHaveProperty("discountBadgeMode");
+    expect(parse(sanitized)).toEqual(doc);
+  });
+
+  it("reads a random hold as whole hours up to a week, alike on both sides", () => {
+    const holds = [undefined, 0, 6, 500, -3, 2.5, "6"];
+    const raw = {
+      shelves: holds.map((h, i) => shelf(`s${i}`, { randomHoldHours: h })),
+      smartShelves: holds.map((h, i) => smart(`m${i}`, { randomHoldHours: h })),
+    };
+    const doc = parse(raw);
+    const expected = [undefined, 0, 6, 168, 0, 2, undefined];
+    expect((doc.shelves as Doc[]).map((s) => s.randomHoldHours)).toEqual(expected);
+    expect((doc.smartShelves as Doc[]).map((s) => s.randomHoldHours)).toEqual(expected);
     expect(parse(sanitizeInBackend([raw])[0])).toEqual(doc);
   });
 
@@ -375,7 +410,7 @@ describe("settings model", () => {
         { id: "d", name: "D", snapshot: [1] },
       ],
     });
-    expect(doc.profiles.map((p: Doc) => p.id)).toEqual(["a"]);
+    expect((doc.profiles as Doc[]).map((p: Doc) => p.id)).toEqual(["a"]);
   });
 
   it("keeps at most 20 usable rules of scalar parameters", () => {
@@ -384,20 +419,22 @@ describe("settings model", () => {
       { kind: "k", value: { nested: true } },
       { kind: "d", days: Array.from({ length: 40 }, (_, i) => i) },
     ];
-    const tree = parse({
-      shelves: [
-        shelf("s", {
-          visibility: {
-            mode: "both",
-            rules: [...rules, ...Array.from({ length: 22 }, (_, i) => ({ kind: `r${i}` }))],
-          },
-        }),
-      ],
-    }).shelves[0].visibility;
-    expect(tree.mode).toBe("any");
-    expect(tree.rules).toHaveLength(20);
-    expect(tree.rules[0]).toEqual({ kind: "k" });
-    expect(tree.rules[1].days).toHaveLength(32);
+    const tree = (
+      parse({
+        shelves: [
+          shelf("s", {
+            visibility: {
+              mode: "both",
+              rules: [...rules, ...Array.from({ length: 22 }, (_, i) => ({ kind: `r${i}` }))],
+            },
+          }),
+        ],
+      }).shelves as Doc[]
+    )[0].visibility;
+    expect((tree as Doc).mode).toBe("any");
+    expect((tree as Doc).rules).toHaveLength(20);
+    expect(((tree as Doc).rules as Doc[])[0]).toEqual({ kind: "k" });
+    expect(((tree as Doc).rules as Doc[])[1].days).toHaveLength(32);
   });
 
   it("keeps the rule values no editor writes as they are stored", () => {
@@ -409,8 +446,9 @@ describe("settings model", () => {
       { kind: "libraryAvailable", libraryId: 5 },
       { kind: "bluetoothConnected", mac: 112233 },
     ];
-    const tree = parse({ shelves: [shelf("s", { visibility: { rules } })] }).shelves[0].visibility;
-    expect(tree.rules).toEqual(rules);
+    const tree = (parse({ shelves: [shelf("s", { visibility: { rules } })] }).shelves as Doc[])[0]
+      .visibility;
+    expect((tree as Doc).rules).toEqual(rules);
   });
 
   it("keeps the per-account record by shape", () => {
@@ -425,8 +463,10 @@ describe("settings model", () => {
     }).accountSettings;
     expect(record).not.toHaveProperty("owner");
     expect(record).not.toHaveProperty("mode");
-    expect(Object.keys(record.buckets)).toHaveLength(16);
-    expect(record.buckets["0000000000000000"]).toEqual({ shelves: [] });
+    expect(Object.keys((record as Doc).buckets as Doc)).toHaveLength(16);
+    expect(((record as Doc).buckets as Record<string, Doc>)["0000000000000000"]).toEqual({
+      shelves: [],
+    });
   });
 
   it("keeps valid clocks as their whole part and backfills the others", () => {
@@ -439,12 +479,12 @@ describe("settings model", () => {
     };
     for (const list of ["shelves", "smartShelves", "pinnedGames"]) {
       expect(
-        parse(raw)[list].map((e: Doc) => e.updatedAt),
+        (parse(raw)[list] as Doc[]).map((e: Doc) => e.updatedAt),
         list,
       ).toEqual([1, 2, 1, 1]);
       const sanitized = (sanitizeInBackend([raw])[0] as Doc)[list];
       expect(
-        sanitized.map((e: Doc) => e.updatedAt),
+        (sanitized as Doc[]).map((e: Doc) => e.updatedAt),
         list,
       ).toEqual([undefined, 2, undefined, undefined]);
     }
@@ -459,7 +499,7 @@ describe("settings model", () => {
     expect(Object.keys(doc).filter((key) => key.startsWith("extra"))).toHaveLength(64);
     expect(doc).not.toHaveProperty("huge");
     expect(doc).not.toHaveProperty("k".repeat(65));
-    expect(doc.shelves[0]).not.toHaveProperty("visibility");
+    expect((doc.shelves as Doc[])[0]).not.toHaveProperty("visibility");
   });
 
   it("declares what the table holds", () => {
@@ -516,9 +556,12 @@ describe("settings model", () => {
       Object.assign(doc.shelves[2] as Doc, fields);
       Object.assign(doc.smartShelves[1] as Doc, fields);
       const read = parse(doc);
-      expect([read.shelves.length, read.smartShelves.length]).toEqual([5, 3]);
+      expect([(read.shelves as Doc[]).length, (read.smartShelves as Doc[]).length]).toEqual([5, 3]);
       const sanitized = sanitizeInBackend([doc])[0] as Doc;
-      expect([sanitized.shelves.length, sanitized.smartShelves.length]).toEqual([5, 3]);
+      expect([
+        (sanitized.shelves as Doc[]).length,
+        (sanitized.smartShelves as Doc[]).length,
+      ]).toEqual([5, 3]);
     }
   });
 
@@ -543,15 +586,22 @@ describe("settings model", () => {
       ],
     };
     const doc = parse(raw);
-    const read = doc.shelves[0].source;
-    expect(read.postFilter).toEqual(postFilter);
-    expect(read.sources.map((c: Doc) => [c.sort, c.sortReverse, c.limit, c.manualOrder])).toEqual([
+    const read = (doc.shelves as Doc[])[0].source;
+    expect((read as Doc).postFilter).toEqual(postFilter);
+    expect(
+      ((read as Doc).sources as Doc[]).map((c: Doc) => [
+        c.sort,
+        c.sortReverse,
+        c.limit,
+        c.manualOrder,
+      ]),
+    ).toEqual([
       ["recent", true, 3, undefined],
       ["manual", undefined, undefined, [7, 3]],
       [["playtime", "alphabetical"], undefined, undefined, undefined],
       [undefined, undefined, 2.5, undefined],
     ]);
-    expect(doc.shelves[1].source).toEqual({ type: "tab", tab: "x" });
+    expect((doc.shelves as Doc[])[1].source).toEqual({ type: "tab", tab: "x" });
     expect(parse(sanitizeInBackend([doc])[0])).toEqual(doc);
   });
 
@@ -559,9 +609,9 @@ describe("settings model", () => {
     const raw = {
       smartShelves: [smart("m", { mode: "plugin_recipe", limit: 7, smartParams: { a: 1 } })],
     };
-    const read = parse(raw).smartShelves[0];
+    const read = (parse(raw).smartShelves as Doc[])[0];
     expect(read).toMatchObject({ mode: "plugin_recipe", limit: 7, smartParams: { a: 1 } });
-    expect((sanitizeInBackend([raw])[0] as Doc).smartShelves[0]).toMatchObject({
+    expect(((sanitizeInBackend([raw])[0] as Doc).smartShelves as Doc[])[0]).toMatchObject({
       mode: "plugin_recipe",
       limit: 7,
     });
@@ -582,8 +632,8 @@ describe("settings model", () => {
     ]) {
       expect(doc, name).not.toHaveProperty(name);
     }
-    expect(doc.shelves[0]).not.toHaveProperty("sort");
-    expect(doc.shelves[0]).not.toHaveProperty("logoSize");
+    expect((doc.shelves as Doc[])[0]).not.toHaveProperty("sort");
+    expect((doc.shelves as Doc[])[0]).not.toHaveProperty("logoSize");
   });
 
   it("leaves out malformed game-list entries and keeps the caps", () => {
@@ -611,12 +661,12 @@ describe("settings model", () => {
         },
       ],
     });
-    expect(doc.pinnedGames.map((e: Doc) => [e.appId, e.rank])).toEqual([
+    expect((doc.pinnedGames as Doc[]).map((e: Doc) => [e.appId, e.rank])).toEqual([
       [444, 1],
       [443, 2],
     ]);
     expect(doc.gameQueue).toHaveLength(200);
-    expect(doc.gameTags[0].tags).toEqual(["Story", "Comfort", "x".repeat(40)]);
+    expect((doc.gameTags as Doc[])[0].tags).toEqual(["Story", "Comfort", "x".repeat(40)]);
   });
 
   it("stamps game-list entries past their earlier stamps, with this device's id", () => {
@@ -640,7 +690,7 @@ describe("settings model", () => {
       ],
     };
     const stamped = stamp(previous, next, now, DEVICE) as Doc;
-    expect(stamped.pinnedGames.map((e: Doc) => [e.updatedAt, e.deviceId])).toEqual([
+    expect((stamped.pinnedGames as Doc[]).map((e: Doc) => [e.updatedAt, e.deviceId])).toEqual([
       [5_001, DEVICE],
       [6_000, OTHER],
       [8_001, DEVICE],
@@ -732,11 +782,11 @@ describe("settings model", () => {
     });
     const [grouped, flat, none, child] = doc.shelves as Doc[];
     expect(grouped.updatedAt).toBe(5);
-    expect(grouped.source.filter).toEqual({
+    expect((grouped.source as Stored).filter).toEqual({
       sort: "recent",
       condition: { match: "any", conditions: [{ filter: "nonSteam", negate: true }] },
     });
-    expect(flat.source.filter.condition).toEqual({
+    expect(((flat.source as Stored).filter as Stored).condition).toEqual({
       match: "all",
       conditions: [
         { filter: "favorites" },
@@ -747,9 +797,9 @@ describe("settings model", () => {
         { filter: "updatePending", negate: true },
       ],
     });
-    expect(none.source.filter).toEqual({ sort: "alphabetical" });
-    expect(child.source.sources[0]).toEqual({ type: "tab", tab: "a" });
-    expect(child.source.childFilter).toEqual({
+    expect((none.source as Doc[]).filter).toEqual({ sort: "alphabetical" });
+    expect(((child.source as Doc).sources as Doc[])[0]).toEqual({ type: "tab", tab: "a" });
+    expect((child.source as Doc).childFilter).toEqual({
       match: "all",
       conditions: [
         { match: "all", conditions: [{ match: "any", conditions: [{ filter: "installed" }] }] },
@@ -786,7 +836,9 @@ describe("settings model", () => {
     });
     expect(migrate(doc)).toEqual(doc);
     expect(parse(sanitizeInBackend([doc])[0])).toEqual(doc);
-    expect(doc.shelves[0].source.filter.condition).toEqual(group);
+    expect((((doc.shelves as Stored[])[0].source as Stored).filter as Stored).condition).toEqual(
+      group,
+    );
   });
 
   it("turns the children of a composite filter into its own conditions, with no earlier key left", () => {
@@ -822,7 +874,7 @@ describe("settings model", () => {
         },
       ],
     });
-    expect(doc.savedFilters[0].condition).toEqual({
+    expect((doc.savedFilters as Doc[])[0].condition).toEqual({
       match: "all",
       conditions: [
         {
@@ -842,7 +894,7 @@ describe("settings model", () => {
         },
       ],
     });
-    expect(JSON.stringify(doc.savedFilters[0])).not.toMatch(
+    expect(JSON.stringify((doc.savedFilters as Doc[])[0])).not.toMatch(
       /"(type|params|inverted|children|items)"/,
     );
   });
@@ -868,7 +920,10 @@ describe("settings model", () => {
       schemaVersion: 3,
       shelves: [shelf("s", { updatedAt: 3, source: { type: "filter", filter: { condition } } })],
     });
-    expect(doc.shelves[0].source.filter.condition.conditions).toEqual([
+    expect(
+      ((((doc.shelves as Stored[])[0].source as Stored).filter as Stored).condition as Stored)
+        .conditions,
+    ).toEqual([
       { field: "acme.length", operator: "between", value: [1, 10], negate: true },
       { field: "game.name", operator: "contains", value: "Quest", matchCase: true },
       { field: "acme.big", operator: "equals" },

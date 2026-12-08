@@ -11,8 +11,7 @@ import {
   withSmartFilter,
 } from "../../src/editor/smart-draft";
 import { registrations } from "./support";
-
-type Doc = Record<string, unknown>;
+import type { Doc } from "../../src/settings/values";
 
 // The 3.4.2 editor's starting values of the official recipes.
 const REFERENCE_DEFAULTS: Readonly<Record<string, Record<string, number>>> = {
@@ -262,6 +261,7 @@ describe("the smart editor's draft", () => {
     );
     expect(patch).toMatchObject({ title: "Daily", sort: "random", mode: "daily_pick" });
     for (const key of [
+      "randomHoldHours",
       "refreshIntervalMinutes",
       "visibleHours",
       "visibleDaysOfWeek",
@@ -270,6 +270,23 @@ describe("the smart editor's draft", () => {
       "manualOrder",
     ])
       expect(patch[key]).toBeUndefined();
+  });
+
+  it("saves the random hold under a random order unless it is 24 hours", () => {
+    const { choices } = registrations();
+    const stored = shelf({ mode: "daily_pick", randomHoldHours: 3 });
+    const draft = smartDraft(stored, choices);
+    expect(draft.randomHoldHours).toBe(6);
+    const saveCtx = {
+      manual: false,
+      highlightPickerOpen: false,
+      hiddenPickerOpen: false,
+      paramKeys: [],
+    };
+    expect(smartPatch(draft, stored, saveCtx, choices).randomHoldHours).toBe(6);
+    expect(
+      smartPatch({ ...draft, sort: "recent" }, stored, saveCtx, choices).randomHoldHours,
+    ).toBeUndefined();
   });
 
   it("saves a smart filter as the save would, and applies one back with its day ranges", () => {

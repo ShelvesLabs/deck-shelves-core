@@ -4,6 +4,7 @@ import {
   BASELINE_KEY,
   profileTriggers,
   resolveTriggered,
+  type Trigger,
   type TriggerNotice,
   type TriggerRule,
   type TriggerRules,
@@ -15,8 +16,7 @@ import type { DeviceReadings } from "../../src/ports";
 import { manualEnvironment, memoryStorage } from "../support/fakes";
 import { fixture } from "../support/reference";
 import { liveRules } from "../support/rules";
-
-type Doc = Record<string, any>;
+import type { Doc } from "../../src/settings/values";
 
 // A fake of the rules over readings that are true, false, or null before they arrive; a kind
 // without one has no reading.
@@ -63,9 +63,13 @@ function readingsOf(context: Record<string, boolean | null>): DeviceReadings {
 }
 
 describe("triggers of the 3.4.2 reference", () => {
-  const inputs = fixture<{ cases: { id: string; context: Doc; profiles: Doc[] }[] }>(
-    "inputs/triggers.json",
-  );
+  const inputs = fixture<{
+    cases: {
+      id: string;
+      context: Record<string, boolean | null>;
+      profiles: { name: string; trigger: Trigger }[];
+    }[];
+  }>("inputs/triggers.json");
   const results = fixture<
     { id: string; each: Doc[]; resolved: string | null; nextClockFlip: string | null }[]
   >("results/profiles/triggers.json");
@@ -180,7 +184,7 @@ describe("the triggers at work", () => {
     expect(applied.shelves).toEqual(base.shelves);
     expect(h.saves[0]?.snapshot).toBe("profile");
     expect(h.notices).toEqual([{ kind: "switched", name: "Docked" }]);
-    expect((h.storage.entries.get(BASELINE_KEY) as Doc).settings.globalLogoSize).toBe(100);
+    expect(((h.storage.entries.get(BASELINE_KEY) as Doc).settings as Doc).globalLogoSize).toBe(100);
   });
 
   it("gives back the settings from before with the user's edit, without a snapshot", async () => {

@@ -9,7 +9,7 @@ import {
   ShTag,
   ShTextField,
   ShToggleRow,
-} from "@shelveshub/ui";
+} from "@shelveslabs/ui";
 import { type ReactNode, useId, useState } from "react";
 import { FACTORY_PROFILE_ID, FACTORY_PROFILE_NAME } from "../../profiles/profiles";
 import type { Profile } from "../../settings/model";

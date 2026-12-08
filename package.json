@@ -1,7 +1,7 @@
 {
   "name": "@deck-shelves/core",
   "version": "0.0.0",
-  "description": "Everything Deck Shelves is, apart from where it runs: its features, the ports each edition fills and the Python backend.",
+  "description": "The implementation the official Deck Shelves editions share: everything apart from where the plugin runs, the ports each edition fills and the Python backend.",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -37,12 +37,27 @@
         "default": "./dist/presentation.cjs"
       }
     },
+    "./reference": {
+      "import": {
+        "types": "./dist/reference.d.ts",
+        "default": "./dist/reference.js"
+      },
+      "require": {
+        "types": "./dist/reference.d.cts",
+        "default": "./dist/reference.cjs"
+      }
+    },
+    "./reference/fixtures/*": "./test/fixtures/reference/*",
     "./texts/*": "./texts/*",
     "./package.json": "./package.json"
   },
   "files": [
     "dist",
     "texts",
+    "test/fixtures/reference",
+    "backend/deck_shelves_backend",
+    "!**/__pycache__",
+    "!**/*.pyc",
     "README.md",
     "LICENSE",
     "THIRD_PARTY_NOTICES"
@@ -55,10 +70,12 @@
     "build": "tsdown",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
     "test:backend": "node scripts/test-backend.mjs",
     "format": "biome check --write",
-    "check": "biome check && tsc --noEmit && node scripts/check-client-globals.mjs src && node scripts/check-places.mjs src texts backend/deck_shelves_backend && vitest run && node scripts/test-backend.mjs",
-    "check:pack": "publint && attw --pack . --profile node16"
+    "check": "biome check && tsc --noEmit && node scripts/check-client-globals.mjs src && node scripts/check-places.mjs src texts backend/deck_shelves_backend && vitest run --coverage && node scripts/test-backend.mjs",
+    "check:pack": "publint && attw --pack . --profile node16 && node scripts/check-pack.mjs",
+    "version": "node scripts/backend-version.mjs"
   },
   "keywords": [
     "deck-shelves",
@@ -76,22 +93,24 @@
   },
   "homepage": "https://github.com/shelveslabs/deck-shelves-core#readme",
   "dependencies": {
-    "@santojon/resolver": "link:../resolver"
+    "@santojon/resolver": "link:../resolver",
+    "@shelveslabs/game-criteria": "link:../game-criteria"
   },
   "peerDependencies": {
     "@deck-shelves/api": "*",
-    "@shelveshub/ui": "*",
+    "@shelveslabs/ui": "*",
     "react": ">=18"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",
     "@biomejs/biome": "~2.6.7",
     "@deck-shelves/api": "link:../deck-shelves-api",
-    "@shelveshub/ui": "link:../ui",
+    "@shelveslabs/ui": "link:../ui",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@typescript/native": "npm:typescript@^7.0.2",
+    "@vitest/coverage-v8": "^5.1.2",
     "jsdom": "^31.0.1",
     "publint": "^0.3.25",
     "react": "^19.3.1",

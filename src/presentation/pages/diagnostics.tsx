@@ -1,8 +1,9 @@
 // The Diagnostics section: the hardware, the software, the edition's blocks and the configuration,
 // copied as text; and the problem report built from the same lines.
-import { ShButton, ShFocusable, ShKeyValue, ShTag, ShValueRow } from "@shelveshub/ui";
-import { ShMeter } from "@shelveshub/ui/charts";
+import { ShButton, ShFocusable, ShKeyValue, ShTag, ShValueRow } from "@shelveslabs/ui";
+import { ShMeter } from "@shelveslabs/ui/charts";
 import { useEffect, useState } from "react";
+import { copyLines } from "../../diagnostics/copies";
 import type { MeasuresSnapshot } from "../../diagnostics/measures";
 import {
   type ReportKind,
@@ -22,6 +23,7 @@ import {
   systemLine,
 } from "../../diagnostics/system";
 import { copyText } from "../clipboard";
+import type { Presentation } from "../facade";
 import { confirmAction } from "../dialogs";
 import {
   CopyIcon,
@@ -58,11 +60,12 @@ function hardwareLabels(t: Translate) {
 const ms = (v: number | undefined) => (v === undefined ? DASH : `${v.toFixed(0)}ms`);
 
 /** The performance lines of the copied text, with the section's labels. */
-export function performanceLines(m: MeasuresSnapshot, t: Translate): string[] {
+export function performanceLines(m: MeasuresSnapshot, t: Translate, stopped = 0): string[] {
   return [
     `${t("perf_title")}:`,
     `  ${t("perf_boot_critical")} / ${t("perf_mount")}: ${ms(m.startMs)} / ${ms(m.mountMs)}`,
     `  ${t("perf_active_subscriptions")}: ${m.subscriptions}`,
+    ...(stopped > 0 ? [`  ${t("perf_stopped_shelves")}: ${stopped}`] : []),
   ];
 }
 
@@ -75,8 +78,9 @@ async function diagnosticLines(screen: Screen, hw: HardwareInfo | undefined, sys
     ...(hw ? hardwareLines(hw, hardwareLabels(t)) : []),
     `${t("diag_version")}: ${facade.pluginVersion}`,
     `${t("diag_os")}: ${systemLine(sys)}`,
+    ...copyLines(facade.copies.others()),
     ...extra,
-    ...performanceLines(facade.measures.snapshot(), t),
+    ...performanceLines(facade.measures.snapshot(), t, facade.stoppedShelves().length),
     `${t("diag_config")}:`,
     ...configSummary(doc, facade.accounts.switchSeen()).map((line) => `  ${line}`),
   ];
@@ -104,11 +108,13 @@ async function reportLines(screen: Screen, hardware: boolean) {
   const lines = [
     `Version: ${facade.pluginVersion}`,
     `OS: ${systemLine(sys)}`,
+    ...copyLines(facade.copies.others()),
     ...(hw ? hardwareLines(hw, english) : []),
     "Performance:",
     `  Start / Home mount: ${ms(m.startMs)} / ${ms(m.mountMs)}`,
     `  Subscriptions: ${m.subscriptions}`,
     `  Resolutions/renders per min: ${m.resolutionsPerMinute}/${m.rendersPerMinute}`,
+    `  Shelves that stopped updating: ${facade.stoppedShelves().length}`,
     ...extra,
     // A count above 0 means the settings file was unreadable at some point (copies kept aside).
     `Unreadable settings copies kept: ${quarantined}`,
@@ -153,6 +159,21 @@ export function askReport(screen: Screen, error: string): void {
     toggleDesc: t("report_issue_hardware_desc"),
     onConfirm: (hardware) => void openReport(screen, "bug", { hardware, error }),
   });
+}
+
+/** The other running copies of the plugin, one line each; nothing for a copy alone. */
+function OtherCopies({ facade }: { facade: Presentation }) {
+  const [others, setOthers] = useState(() => facade.copies.others());
+  useEffect(() => facade.copies.subscribe(() => setOthers(facade.copies.others())), [facade]);
+  const lines = copyLines(others);
+  if (lines.length === 0) return null;
+  return (
+    <div className="ds-diag-config">
+      {lines.map((line) => (
+        <span key={line}>{line}</span>
+      ))}
+    </div>
+  );
 }
 
 function Hardware({ hw }: { hw: HardwareInfo }) {
@@ -219,7 +240,6 @@ export function DiagnosticsSection() {
   const [tick, setTick] = useState(0);
   const [sys, setSys] = useState<SystemInfo>();
   const [hw, setHw] = useState<HardwareInfo>();
-  // biome-ignore lint/correctness/useExhaustiveDependencies: refresh reads everything again
   useEffect(() => {
     let alive = true;
     void facade.system.info().then((found) => alive && setSys(found));
@@ -274,8 +294,10 @@ export function DiagnosticsSection() {
           {t("diag_software")}
         </div>
         <ShValueRow label={t("diag_os")} value={systemLine(sys)} focusable />
+        {places.diagnosticsSoftware?.(facade, tick)}
+        <OtherCopies facade={facade} />
       </div>
-      {places.diagnostics?.(facade)}
+      {places.diagnostics?.(facade, tick)}
       <div className="ds-diag-card">
         <div className="ds-diag-card__title">
           <SlidersIcon size={13} />

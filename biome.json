@@ -24,12 +24,223 @@
     "lineEnding": "lf"
   },
   "linter": {
-    "enabled": true
+    "enabled": true,
+    "rules": {
+      "complexity": {
+        "noExcessiveCognitiveComplexity": {
+          "level": "error",
+          "options": {
+            "maxAllowedComplexity": 5
+          }
+        }
+      },
+      "suspicious": {
+        "noExplicitAny": "error",
+        "noImportCycles": "error"
+      }
+    }
   },
   "overrides": [
     {
-      "includes": ["test/**"],
-      "linter": { "rules": { "suspicious": { "noExplicitAny": "off" } } }
+      "includes": [
+        "scripts/check-client-globals.mjs",
+        "scripts/check-places.mjs",
+        "src/accounts/accounts.ts",
+        "src/accounts/buckets.ts",
+        "src/backups/files.ts",
+        "src/bindings/bindings.ts",
+        "src/bindings/input.ts",
+        "src/broker/broker.ts",
+        "src/broker/catalog.ts",
+        "src/diagnostics/report.ts",
+        "src/diagnostics/system.ts",
+        "src/editor/choices.ts",
+        "src/editor/conditions.ts",
+        "src/editor/decorations.ts",
+        "src/editor/packs.ts",
+        "src/editor/preview.ts",
+        "src/editor/shelf-draft.ts",
+        "src/editor/shelf-save.ts",
+        "src/editor/smart-draft.ts",
+        "src/editor/tabs.ts",
+        "src/editor/templates.ts",
+        "src/game-lists/lists.ts",
+        "src/game-lists/merge.ts",
+        "src/home/boots.ts",
+        "src/home/screensaver.ts",
+        "src/home/search.ts",
+        "src/home/showcase.ts",
+        "src/port-set.ts",
+        "src/presentation/announcements.tsx",
+        "src/presentation/column/general.tsx",
+        "src/presentation/description.ts",
+        "src/presentation/editor/condition-fields.tsx",
+        "src/presentation/editor/conditions.tsx",
+        "src/presentation/editor/decoration.tsx",
+        "src/presentation/editor/fields.tsx",
+        "src/presentation/editor/frame.tsx",
+        "src/presentation/editor/look-tabs.tsx",
+        "src/presentation/editor/preview.tsx",
+        "src/presentation/editor/rules.tsx",
+        "src/presentation/editor/shelf-editor.tsx",
+        "src/presentation/editor/smart-editor.tsx",
+        "src/presentation/files.tsx",
+        "src/presentation/home/area.tsx",
+        "src/presentation/home/debug.tsx",
+        "src/presentation/home/menu.tsx",
+        "src/presentation/home/mount.tsx",
+        "src/presentation/images.ts",
+        "src/presentation/overlays/overlays.tsx",
+        "src/presentation/overlays/screensaver.tsx",
+        "src/presentation/overlays/search.tsx",
+        "src/presentation/overlays/shelf-nav.tsx",
+        "src/presentation/pages/assistant.tsx",
+        "src/presentation/pages/backup.tsx",
+        "src/presentation/pages/bindings.tsx",
+        "src/presentation/pages/developer.tsx",
+        "src/presentation/pages/docs.tsx",
+        "src/presentation/pages/integrations.tsx",
+        "src/presentation/pages/profiles.tsx",
+        "src/presentation/pages/settings.tsx",
+        "src/presentation/pages/shelves.tsx",
+        "src/presentation/pages/statistics.tsx",
+        "src/presentation/pages/suggestions.tsx",
+        "src/presentation/panel/lists.tsx",
+        "src/presentation/panel/panel.tsx",
+        "src/presentation/panel/profiles.tsx",
+        "src/presentation/panel/rows.tsx",
+        "src/presentation/panel/sections.tsx",
+        "src/presentation/panel/visual.tsx",
+        "src/presentation/screens.tsx",
+        "src/presentation/shelf/cards.tsx",
+        "src/presentation/shelf/hero.tsx",
+        "src/presentation/shelf/look.ts",
+        "src/presentation/shelf/near.ts",
+        "src/presentation/shelf/row.tsx",
+        "src/presentation/texts.ts",
+        "src/profiles/profiles.ts",
+        "src/profiles/triggers.ts",
+        "src/providers/device.ts",
+        "src/providers/game.ts",
+        "src/providers/official.ts",
+        "src/providers/recipes.ts",
+        "src/public-api/api.ts",
+        "src/public-api/range.ts",
+        "src/public-api/runtime.ts",
+        "src/recents/controller.ts",
+        "src/registry/registry.ts",
+        "src/settings/conditions.ts",
+        "src/settings/convert.ts",
+        "src/settings/document.ts",
+        "src/settings/entities.ts",
+        "src/settings/game-lists.ts",
+        "src/settings/migrate.ts",
+        "src/settings/preferences.ts",
+        "src/settings/retired.ts",
+        "src/settings/shelves.ts",
+        "src/settings/sorting.ts",
+        "src/settings/sources.ts",
+        "src/settings/stamp.ts",
+        "src/settings/store.ts",
+        "src/settings/values.ts",
+        "src/settings/visibility.ts",
+        "src/shelves/aliases.ts",
+        "src/shelves/answers.ts",
+        "src/shelves/card-window.ts",
+        "src/shelves/commands.ts",
+        "src/shelves/live.ts",
+        "src/shelves/reads.ts",
+        "src/shelves/resolve.ts",
+        "src/start.ts",
+        "src/sync/merge.ts",
+        "src/sync/sync.ts",
+        "src/usage/statistics.ts",
+        "src/usage/usage.ts",
+        "src/visibility/home.ts",
+        "src/visibility/judge.ts",
+        "src/visibility/visibility.ts",
+        "test/accounts/accounts.test.ts",
+        "test/accounts/reference.test.ts",
+        "test/broker/broker.test.ts",
+        "test/editor/conditions.test.ts",
+        "test/engine/reference.test.ts",
+        "test/entries.test.ts",
+        "test/presentation/base.test.tsx",
+        "test/presentation/home.test.tsx",
+        "test/presentation/row.test.tsx",
+        "test/presentation/rules.test.tsx",
+        "test/profiles/reference.test.ts",
+        "test/profiles/triggers.test.ts",
+        "test/public-api/runtime.test.ts",
+        "test/recents/controller.test.ts",
+        "test/registry/registry.test.ts",
+        "test/settings/model.test.ts",
+        "test/settings/reference.test.ts",
+        "test/shelves/one-path.test.ts",
+        "test/shelves/reference.test.ts",
+        "test/support/fakes.ts",
+        "test/support/reference.ts",
+        "test/support/rows.tsx",
+        "test/support/screens.tsx",
+        "test/support/snapshot.ts",
+        "test/support/sources.ts",
+        "test/visibility/reference.test.ts"
+      ],
+      "linter": {
+        "rules": {
+          "complexity": {
+            "noExcessiveCognitiveComplexity": {
+              "level": "warn",
+              "options": {
+                "maxAllowedComplexity": 5
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/**", "!src/providers/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@shelveslabs/game-criteria": "The game criteria are read through the providers, which wrap them for the core."
+                },
+                "patterns": [
+                  {
+                    "group": ["@shelveslabs/game-criteria/**"],
+                    "message": "The game criteria are read through their entry; the contract fixture is for the tests."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/providers/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@shelveslabs/game-criteria/**"],
+                    "message": "The game criteria are read through their entry; the contract fixture is for the tests."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
     }
   ],
   "assist": {

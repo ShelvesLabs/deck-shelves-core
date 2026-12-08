@@ -1,6 +1,6 @@
 // The Integrations tab: every registration of the public registry by group, the core's own marked
 // built in, each with the switch `integrationsEnabled` keeps.
-import { ShTag, ShToggleRow } from "@shelveshub/ui";
+import { ShTag, ShToggleRow } from "@shelveslabs/ui";
 import { useSyncExternalStore } from "react";
 import { BUILT_IN_LISTS, SORT_KEYS } from "../../editor/choices";
 import { TYPE_TEXTS } from "../../editor/conditions";

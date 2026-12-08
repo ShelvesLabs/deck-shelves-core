@@ -16,8 +16,7 @@ import {
   templateById,
 } from "../../src/editor/templates";
 import { convertTrees } from "../../src/settings/convert";
-
-type Doc = Record<string, unknown>;
+import type { Doc } from "../../src/settings/values";
 
 const item = (type: string, params: Doc = {}) => ({ type, inverted: false, params });
 const group = (...items: Doc[]) => ({ mode: "and", items });

@@ -303,4 +303,59 @@ describe("the API runtime", () => {
     });
     expect(record?.message).toHaveLength(200);
   });
+
+  it("installs the global only while this copy holds it, ending its mounts when it loses it", async () => {
+    const host = fakeHost();
+    const env = manualEnvironment();
+    const one = integration("one");
+    const two = integration("two");
+    host[QUEUE] = [{ integration: one.value }, { integration: two.value }];
+    let holds = false;
+    const heard = new Set<() => void>();
+    const change = async (next: boolean) => {
+      holds = next;
+      for (const listener of heard) listener();
+      await env.advance(0);
+    };
+    const held = {
+      current: () => holds,
+      subscribe(listener: () => void) {
+        heard.add(listener);
+        return () => heard.delete(listener);
+      },
+    };
+    const journal = { records: [], next: 1 };
+    const core = activate({
+      host,
+      environment: env,
+      library: fakeLibrary([]),
+      journal,
+      publicApi: held,
+    });
+    const kept = core.runtime.global;
+    expect(host.deckShelves).toBeUndefined();
+    expect([one.log, two.log]).toEqual([[], []]);
+    await change(true);
+    expect(host.deckShelves).toBe(kept);
+    expect([one.log, two.log]).toEqual([["mount"], ["mount"]]);
+    expect(host.heard).toEqual(["deck-shelves:ready"]);
+    await change(false);
+    expect(host.deckShelves).toBeUndefined();
+    expect([one.log, two.log]).toEqual([
+      ["mount", "unmount"],
+      ["mount", "unmount"],
+    ]);
+    expect(host.heard).toEqual(["deck-shelves:ready", "deck-shelves:teardown"]);
+    const three = integration("three");
+    kept.register(three.value);
+    expect(three.log).toEqual([]);
+    expect(host[QUEUE].map((e) => e.integration.name)).toEqual(["one", "two", "three"]);
+    // Every entry waits for the next drain.
+    expect(host[QUEUE].every((e) => e.unsub === undefined)).toBe(true);
+    await change(true);
+    expect(three.log).toEqual(["mount"]);
+    expect(one.log).toEqual(["mount", "unmount", "mount"]);
+    await core.teardown();
+    expect(host.deckShelves).toBeUndefined();
+  });
 });

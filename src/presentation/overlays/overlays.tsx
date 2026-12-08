@@ -8,7 +8,7 @@ import type {
   SideMenuEntry,
   SideMenuProviderDescriptor,
 } from "@deck-shelves/api";
-import type { ShPressButton } from "@shelveshub/ui";
+import type { ShPressButton } from "@shelveslabs/ui";
 import type { ReactNode } from "react";
 import { listenBindings } from "../../bindings/input";
 import {
@@ -21,6 +21,7 @@ import {
 import { showcase } from "../../home/showcase";
 import { documentRows, firstShown, RECENTS_ROW, type NavRow } from "../../home/shelf-nav";
 import type {
+  ClientSettingsPort,
   ControllerButton,
   HomeOverlay,
   HomePort,
@@ -50,6 +51,8 @@ const HITS = 30;
 const IDLE_CHECK_MS = 1_000;
 const SCREENSAVER_INPUT = ["mousemove", "mousedown", "keydown", "wheel"] as const;
 const SHOWCASE_INPUT = ["keydown", "pointerdown", "wheel"] as const;
+
+const CLOSING: ReadonlySet<string> = new Set(["L1", "R1", "B"]);
 
 const NAME_OF: Partial<Record<ShPressButton, ControllerButton>> = {
   OK: "A",
@@ -138,6 +141,7 @@ export function homeOverlays(
     nav: Number.NEGATIVE_INFINITY,
   };
   let remembered: Card | undefined;
+  let openedBy: InputEvent | undefined;
   let query = "";
   let kept = { query: "", at: Number.NEGATIVE_INFINITY };
   let searching = 0;
@@ -208,12 +212,19 @@ export function homeOverlays(
     return true;
   }
 
+  // Back to the remembered card, which its row draws first.
+  function refocus(prior: Card) {
+    if (!navigation) return;
+    area.reveal(prior.shelfId, prior.appId);
+    navigation.focusApp(prior.shelfId, prior.appId);
+  }
+
   function restore(later = false) {
     const prior = remembered;
     remembered = undefined;
-    if (!prior || !navigation) return;
-    if (later) timers.set(RESTORE_AFTER_MS, () => navigation.focusApp(prior.shelfId, prior.appId));
-    else navigation.focusApp(prior.shelfId, prior.appId);
+    if (!prior) return;
+    if (later) timers.set(RESTORE_AFTER_MS, () => refocus(prior));
+    else refocus(prior);
   }
 
   // The search.
@@ -297,6 +308,7 @@ export function homeOverlays(
     ));
     if (!overlay) return;
     remembered = focused;
+    openedBy = hearing;
     facade.usage.featureUsed("search");
     if (d.contextSearchKeyboardEnabled !== false)
       timers.set(KEYBOARD_AFTER_MS, () => {
@@ -419,6 +431,8 @@ export function homeOverlays(
   let lastInput = clock.now();
   let broken = 0;
   let building = false;
+  // The place opened nothing, or there was nothing to show: no pool again before the next input.
+  let refused = false;
   let stopDwell: (() => void) | undefined;
 
   function saverOpen() {
@@ -456,6 +470,7 @@ export function homeOverlays(
 
   function wake() {
     lastInput = clock.now();
+    refused = false;
     closeScreensaver();
   }
 
@@ -466,19 +481,23 @@ export function homeOverlays(
     view.set({ ...view.current(), index: slides.length > 1 ? (index + 1) % slides.length : index });
   }
 
-  function openScreensaver(slides: Slide[]) {
+  function nextSlide() {
+    broken = 0;
+    const now = view.current();
+    view.set({ ...now, index: (now.index + 1) % now.slides.length });
+    stopDwell = timers.set(dwellSeconds(doc()) * 1000, nextSlide);
+  }
+
+  /** Whether the place opened the screensaver's overlay. */
+  function openScreensaver(slides: Slide[]): boolean {
     broken = 0;
     view.set({ shown: true, slides, index: view.current().index % slides.length, covered: false });
-    if (!showSaver()) return view.set({ ...view.current(), shown: false });
-    if (slides.length < 2) return;
-    const every = dwellSeconds(doc()) * 1000;
-    const next = () => {
-      broken = 0;
-      const now = view.current();
-      view.set({ ...now, index: (now.index + 1) % now.slides.length });
-      stopDwell = timers.set(every, next);
-    };
-    stopDwell = timers.set(every, next);
+    if (!showSaver()) {
+      view.set({ ...view.current(), shown: false });
+      return false;
+    }
+    if (slides.length > 1) stopDwell = timers.set(dwellSeconds(doc()) * 1000, nextSlide);
+    return true;
   }
 
   const saverWanted = () => screensaverOn(doc()) && !!clientSettings && !!home.overlay;
@@ -501,40 +520,54 @@ export function homeOverlays(
     stopIdle = undefined;
     if (stopped || !saverWanted() || !clientSettings) return checkIdle();
     stopIdle = timers.set(IDLE_CHECK_MS, tick);
-    const d = doc();
+    second(clientSettings);
+  }
+
+  function second(settings: ClientSettingsPort) {
     if (gameRunning()) {
       lastInput = clock.now();
       return;
     }
-    if (clientSettings.screensaverShown?.() === true) return closeScreensaver();
-    const menus = navigation?.menusOpen?.() === true;
-    if (saverOpen()) {
-      if (view.current().covered !== menus) view.set({ ...view.current(), covered: menus });
-      return;
-    }
-    if (clock.now() - lastInput < startAfterSeconds(d) * 1000) return;
-    if (menus) {
-      navigation?.closeMenus();
-      return;
-    }
-    if (building) return;
+    if (settings.screensaverShown?.() === true) return closeScreensaver();
+    idle(navigation?.menusOpen?.() === true);
+  }
+
+  // A shown screensaver follows the menus; else it starts once the wait is over.
+  function idle(menus: boolean) {
+    if (saverOpen()) return cover(menus);
+    if (clock.now() - lastInput < startAfterSeconds(doc()) * 1000) return;
+    begin(menus);
+  }
+
+  function cover(menus: boolean) {
+    if (view.current().covered !== menus) view.set({ ...view.current(), covered: menus });
+  }
+
+  function begin(menus: boolean) {
+    if (menus) return navigation?.closeMenus();
+    if (!building && !refused) buildPool();
+  }
+
+  function buildPool() {
     building = true;
     void screensaverPool({
-      document: d,
+      document: doc(),
       resolve: (shelf) =>
         facade.preview(shelf, { smart: shelf.smart === true }).then((result) => result.ids),
       recent: library?.recent?.bind(library),
       recentsShelf: () => facade.recents.wouldShow(),
       screenshots: library?.screenshots?.bind(library),
-    })
-      .then((slides) => {
-        building = false;
-        if (stopped || saverOpen() || slides.length === 0) return;
-        openScreensaver(slides);
-      })
-      .catch(() => {
-        building = false;
-      });
+      storeScreenshots: facade.online.screenshots,
+      screenshotsAllowed: library?.screenshotsAllowed?.bind(library),
+    }).then(pooled, () => {
+      building = false;
+    });
+  }
+
+  function pooled(slides: Slide[]) {
+    building = false;
+    if (stopped || saverOpen()) return;
+    refused = slides.length === 0 || !openScreensaver(slides);
   }
   checkIdle();
   stops.push(facade.document.subscribe(checkIdle));
@@ -549,11 +582,16 @@ export function homeOverlays(
         wake();
       }),
     );
+  // The press a combination is heard on, so the search it opens does not close on that press too.
+  let hearing: InputEvent | undefined;
   const unspent = (source: InputPort): InputPort => ({
     ...source,
     subscribe: (listener) =>
       source.subscribe((event) => {
-        if (event !== woke) listener(event);
+        if (event === woke) return;
+        hearing = event;
+        listener(event);
+        hearing = undefined;
       }),
   });
   if (appEvents)
@@ -582,13 +620,15 @@ export function homeOverlays(
         typing: () => open?.kind === "search",
       }),
     );
-  // L1, R1 and B close the search wherever the focus is.
+  // L1, R1 and B close the search wherever the focus is, but for the press that opened it.
+  function closesSearch(event: InputEvent): boolean {
+    if (open?.kind !== "search" || event === openedBy || !event.pressed) return false;
+    return event.device === "controller" && CLOSING.has(event.name ?? "");
+  }
   if (input)
     stops.push(
       input.subscribe((event) => {
-        if (open?.kind !== "search" || event.device !== "controller" || !event.pressed) return;
-        if (event.name === "L1" || event.name === "R1" || event.name === "B")
-          closeSearch({ restore: true });
+        if (closesSearch(event)) closeSearch({ restore: true });
       }),
     );
 

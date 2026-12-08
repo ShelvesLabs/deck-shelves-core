@@ -9,8 +9,8 @@ import { ShelfRow } from "../../src/presentation/shelf/row";
 import { liveTexts } from "../../src/presentation/texts";
 import { byName, drawHome, focusProps, games } from "../support/rows";
 import { settled } from "../support/settle";
+import type { Doc } from "../../src/settings/values";
 
-type Doc = Record<string, any>;
 const t = (key: string) => (english as Record<string, string>)[key] ?? key;
 const DAY = 86_400_000;
 const NOW = Date.parse("2026-10-15T15:00:00Z");
@@ -229,6 +229,30 @@ describe("the row", () => {
   });
 });
 
+describe("the row still loading", () => {
+  it("gives its grey cards the measures and the corner of the row's cards", async () => {
+    const appearance = { measures: { width: 150, height: 225, gap: 14 }, radius: "6px" };
+    const h = await draw({ ...home(byName("a")), globalMatchNativeSize: true }, { appearance });
+    const facade = presentation(h.start, h.bindings);
+    if (!facade) throw new Error("no facade");
+    const screen = screenOf(facade, liveTexts(undefined), h.bindings.ui.components);
+    const box = document.body.appendChild(document.createElement("div"));
+    const root = createRoot(box);
+    await act(async () =>
+      root.render(
+        <Surface screen={screen} surface="modal">
+          <ShelfRow shelf={byName("b")} smart={false} result={undefined} />
+        </Surface>,
+      ),
+    );
+    const style = box.querySelector(".ds-shelf--placeholder")?.getAttribute("style") ?? "";
+    expect(style).toContain("--ds-card-w: 150px");
+    expect(style).toContain("--ds-card-radius: 6px");
+    await act(async () => root.unmount());
+    box.remove();
+  });
+});
+
 describe("the game card", () => {
   it("shows the status line, the new badge, the rating and the friends as 3.4.2 does", async () => {
     const apps = games(
@@ -305,6 +329,31 @@ describe("the game card", () => {
     expect(h.card("a", 101).classList.contains("ds-card--featured")).toBe(true);
   });
 
+  it("asks a mounted card's art again at each library change, and starts over only on new addresses", async () => {
+    let revision = 1;
+    let asked = 0;
+    const h = await draw(home(byName("a")), {
+      art: async (appId) => {
+        asked += 1;
+        const portrait = [`art:${appId}/portrait?${revision}`];
+        return { portrait, header: [], hero: [], logo: [], icon: [] };
+      },
+    });
+    const img = () => h.card("a", 101).querySelector("img");
+    expect(img()?.getAttribute("src")).toBe("art:101/portrait?1");
+    await act(async () => img()?.dispatchEvent(new Event("load")));
+    const before = asked;
+    await act(async () => h.library.change([]));
+    await h.flush();
+    expect(asked).toBeGreaterThan(before);
+    expect(img()?.getAttribute("data-ds-loaded")).toBe("true");
+    revision = 2;
+    await act(async () => h.library.change([]));
+    await h.flush();
+    expect(img()?.getAttribute("src")).toBe("art:101/portrait?2");
+    expect(img()?.getAttribute("data-ds-loaded")).toBeNull();
+  });
+
   it("opens the game once, its menu, hides, toggles the highlight and runs the quick action", async () => {
     const h = await draw(home(byName("a", { highlightedAppIds: [103] })), {
       quick: { 101: "resume" },
@@ -321,9 +370,9 @@ describe("the game card", () => {
       onMenuActionDescription: t("card_options"),
     });
     await h.press(card, "SECONDARY");
-    expect(h.saved().shelves[0].hiddenAppIds).toEqual([101]);
+    expect((h.saved().shelves as Doc[])[0].hiddenAppIds).toEqual([101]);
     await h.press(h.card("a", 103), "OPTIONS");
-    expect(h.saved().shelves[0].highlightedAppIds).toEqual([]);
+    expect((h.saved().shelves as Doc[])[0].highlightedAppIds).toEqual([]);
     expect(h.calls.at(-1)).toBe("focus a 103");
   });
 
@@ -335,7 +384,7 @@ describe("the game card", () => {
     const added = h.card("a", 999);
     expect(focusProps(added).onSecondaryActionDescription).toBe(t("card_remove"));
     await h.press(added, "SECONDARY");
-    expect(h.saved().shelves[0].manualOrder).toEqual([102]);
+    expect((h.saved().shelves as Doc[])[0].manualOrder).toEqual([102]);
   });
 
   it("leaves the card buttons off with card shortcuts off, and follows a rebound one", async () => {
@@ -344,7 +393,7 @@ describe("the game card", () => {
     expect(off.written).toHaveLength(0);
     const bound = await draw({ ...home(byName("a")), buttonBindings: { cardHideRemove: "R1" } });
     await bound.press(bound.card("a", 101), "BUMPER_RIGHT");
-    expect(bound.saved().shelves[0].hiddenAppIds).toEqual([101]);
+    expect((bound.saved().shelves as Doc[])[0].hiddenAppIds).toEqual([101]);
   });
 });
 
@@ -371,15 +420,17 @@ describe("the end and decoration cards", () => {
     const deco = h.shelfOf("a").querySelector(".ds-card--decoration") as HTMLElement;
     await h.press(deco, "OK");
     expect(h.calls).toEqual(["open 105"]);
-    focusProps(deco).onOptionsButton();
+    focusProps(deco).onOptionsButton?.();
     await h.flush();
-    expect(h.saved().shelves[0].syntheticCards[0].size).toBe("featured");
+    expect(((h.saved().shelves as Doc[])[0].syntheticCards as Doc[])[0].size).toBe("featured");
     focusProps(
       h.shelfOf("a").querySelector(".ds-card--decoration") as HTMLElement,
-    ).onSecondaryButton();
+    ).onSecondaryButton?.();
     await h.flush();
-    expect(h.saved().shelves[0].syntheticCards).toMatchObject([{ position: 5, text: "Plain" }]);
-    expect(h.saved().shelves[0].syntheticCards).toHaveLength(1);
+    expect((h.saved().shelves as Doc[])[0].syntheticCards).toMatchObject([
+      { position: 5, text: "Plain" },
+    ]);
+    expect((h.saved().shelves as Doc[])[0].syntheticCards).toHaveLength(1);
   });
 });
 
@@ -411,9 +462,9 @@ describe("the editor's preview", () => {
     const cards = [...box.querySelectorAll<HTMLElement>(".ds-card[data-appid]")];
     expect(cards.map((c) => c.getAttribute("data-appid"))).toEqual(["101", "102", "103", "104"]);
     expect(cards[1]?.querySelector(".ds-card-selection--hidden")).not.toBeNull();
-    await act(async () => focusProps(cards[0] as HTMLElement).onActivate());
+    await act(async () => focusProps(cards[0] as HTMLElement).onActivate?.());
     await act(async () =>
-      focusProps(cards[0] as HTMLElement).onButtonDown({ detail: { button: 2 } }),
+      focusProps(cards[0] as HTMLElement).onButtonDown?.({ detail: { button: 2 } }),
     );
     expect(toggled).toEqual([101]);
     expect(h.calls).toEqual([]);
