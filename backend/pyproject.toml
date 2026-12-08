@@ -21,4 +21,15 @@ target-version = "py311"
 extend-select = ["C901"]
 
 [tool.ruff.lint.mccabe]
-max-complexity = 10
+max-complexity = 5
+
+# Files with a function still above the limit; the list only shrinks.
+[tool.ruff.lint.per-file-ignores]
+"deck_shelves_backend/sanitizer/conditions.py" = ["C901"]
+"deck_shelves_backend/sanitizer/entities.py" = ["C901"]
+"deck_shelves_backend/sanitizer/shelves.py" = ["C901"]
+"deck_shelves_backend/sanitizer/sources.py" = ["C901"]
+"deck_shelves_backend/sanitizer/values.py" = ["C901"]
+"deck_shelves_backend/sanitizer/visibility.py" = ["C901"]
+"deck_shelves_backend/store/settings_store.py" = ["C901"]
+"deck_shelves_backend/system.py" = ["C901"]

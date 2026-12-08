@@ -4,17 +4,20 @@ import {
   ShActionMenu,
   ShButton,
   ShButtonSet,
+  ShContextBridge,
+  type ShContextValue,
   type ShMenuAction,
   ShReorderList,
   type ShReorderTexts,
   ShSliderRow,
-} from "@shelveshub/ui";
-import type { ReactNode } from "react";
+  useSh,
+} from "@shelveslabs/ui";
+import { type ReactNode, useContext, useMemo } from "react";
 import { unifiedShelfIds } from "../../shelves/commands";
 import type { SavedFilterList } from "../../shelves/saved-filters";
 import { confirmAction, confirmDelete, openImportChoices, openRename } from "../dialogs";
 import type { ImportChoice, ResetScope } from "../dialogs";
-import { openExport, openImport } from "../files";
+import { type HandlerEntry, openExport, openImport, openSnapshotPreview } from "../files";
 import { confirmReset } from "../dialogs";
 import {
   AddIcon,
@@ -35,7 +38,7 @@ import { toast } from "../toast";
 import { openCreate, openEditor } from "../editor/open";
 import { SmartFirstRunNotice } from "./notices";
 import { isOnlineSource } from "../../settings/sources";
-import { Note, Section, Toggle, usePanelView } from "./rows";
+import { Note, PanelContext, Section, Toggle, usePanelView } from "./rows";
 
 type Doc = Record<string, unknown>;
 type Row = Doc & { readonly id: string; readonly title?: string; readonly hidden?: boolean };
@@ -81,16 +84,33 @@ export function Nameplate(p: {
 }
 
 /** The ⋯ button at the end of a row, opening its menu. */
+// The client's menu opens behind the column beside the panel, so the column closes first.
+function closingFirst(sh: ShContextValue, close: (() => void) | undefined): ShContextValue {
+  const choice = sh.ui.choice;
+  const openMenu = choice?.openMenu;
+  if (!close || !openMenu) return sh;
+  const opening = (menu: unknown, target?: unknown) => {
+    close();
+    return openMenu(menu, target);
+  };
+  return { ...sh, ui: { ...sh.ui, choice: { ...choice, openMenu: opening } } };
+}
+
 export function RowMenu(p: { title: string; actions: readonly ShMenuAction[] }) {
   const { t } = usePanelView();
+  const sh = useSh();
+  const column = useContext(PanelContext).column;
+  const context = useMemo(() => closingFirst(sh, column?.close), [sh, column]);
   return (
-    <ShActionMenu
-      label={t("actions")}
-      icon={<MoreDotsIcon />}
-      menuTitle={p.title}
-      actions={p.actions}
-      closeLabel={t("cancel")}
-    />
+    <ShContextBridge value={context}>
+      <ShActionMenu
+        label={t("actions")}
+        icon={<MoreDotsIcon />}
+        menuTitle={p.title}
+        actions={p.actions}
+        closeLabel={t("cancel")}
+      />
+    </ShContextBridge>
   );
 }
 
@@ -288,18 +308,44 @@ function ToolButton(p: { icon: ReactNode; label: string; onActivate?: () => void
 }
 
 /** The import types plugins registered for a list: one shows as itself, more as one button. */
+interface ImportType {
+  readonly id: string;
+  readonly displayName?: string;
+  readonly label?: string;
+  readonly target?: string;
+  readonly icon?: unknown;
+  readonly importer?: () => unknown;
+  readonly runImport?: () => unknown;
+}
+
+// The importer's text through the handler of the same id, as a snapshot to preview.
+async function importedText(screen: Screen, type: ImportType, handler: HandlerEntry) {
+  const text = await Promise.resolve()
+    .then(() => type.importer?.())
+    .catch(() => undefined);
+  return typeof text === "string" ? screen.facade.files.previewThrough(handler, text) : undefined;
+}
+
+/** An import type with an importer, beside an import handler of its id, previews that handler's
+ *  snapshot of the importer's text; any other runs its own import. */
+function runImportType(screen: Screen, type: ImportType): void {
+  const handler = type.importer
+    ? screen.facade.registrations.find<HandlerEntry>("importHandler", type.id)?.descriptor
+    : undefined;
+  if (!handler) {
+    void Promise.resolve(type.runImport?.()).catch(() => {});
+    return;
+  }
+  void importedText(screen, type, handler).then((found) =>
+    openSnapshotPreview(screen, handler.displayName, found),
+  );
+}
+
 function ImportTypes({ target }: { target: "shelves" | "smart_shelves" }) {
   const screen = useScreen();
   const { facade, t } = usePanelView();
   const types = facade.registrations
-    .list<{
-      id: string;
-      displayName?: string;
-      label?: string;
-      target?: string;
-      icon?: unknown;
-      runImport?: () => unknown;
-    }>("importType")
+    .list<ImportType>("importType")
     .filter((d) => (d.target ?? "shelves") === target);
   const choices: ImportChoice[] = types.map((d) => {
     const key = `integration_${d.id}`;
@@ -308,7 +354,7 @@ function ImportTypes({ target }: { target: "shelves" | "smart_shelves" }) {
       id: d.id,
       label: named !== key ? named : d.displayName || d.label || d.id,
       icon: (d.icon as ReactNode) ?? <ImportIcon />,
-      run: () => void Promise.resolve(d.runImport?.()).catch(() => {}),
+      run: () => runImportType(screen, d),
     };
   });
   if (choices.length === 0) return null;
@@ -325,7 +371,7 @@ function ImportTypes({ target }: { target: "shelves" | "smart_shelves" }) {
   );
 }
 
-function ListToolbar(p: { smart?: boolean; categories: readonly string[]; scope: ResetScope }) {
+function ListToolbar(p: { smart?: boolean; scope: ResetScope }) {
   const screen = useScreen();
   const { t } = usePanelView();
   const [add, imp, exp, reset] = p.smart
@@ -352,7 +398,7 @@ function ListToolbar(p: { smart?: boolean; categories: readonly string[]; scope:
       <ToolButton
         icon={<ResetIcon />}
         label={t(reset as string)}
-        onActivate={() => confirmReset(screen, p.scope, p.categories)}
+        onActivate={() => confirmReset(screen, p.scope)}
       />
     </ShButtonSet>
   );
@@ -369,7 +415,7 @@ export function Shelves() {
       count={shown}
       initialOpen
     >
-      <ListToolbar categories={["shelves"]} scope="shelves" />
+      <ListToolbar scope="shelves" />
       <ShelfList kind={doc.unifiedListEnabled === true ? "unified" : "shelf"} />
     </Section>
   );
@@ -421,7 +467,7 @@ export function SmartShelves() {
       ) : null}
       {enabled && !surprise && smart.length > 0 ? (
         <>
-          <ListToolbar smart categories={["smart"]} scope="smart" />
+          <ListToolbar smart scope="smart" />
           <ShelfList kind="smart" />
         </>
       ) : null}
@@ -486,7 +532,7 @@ export function SavedFilters({ list }: { list: SavedFilterList }) {
 }
 
 /** Import, export and reset of everything, under the sections. */
-export function BottomToolbar({ categories }: { categories: readonly string[] }) {
+export function BottomToolbar() {
   const screen = useScreen();
   const { t } = usePanelView();
   return (
@@ -504,7 +550,7 @@ export function BottomToolbar({ categories }: { categories: readonly string[] })
       <ToolButton
         icon={<ResetIcon />}
         label={t("reset_all_button")}
-        onActivate={() => confirmReset(screen, "all", categories)}
+        onActivate={() => confirmReset(screen, "all")}
       />
     </ShButtonSet>
   );

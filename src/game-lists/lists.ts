@@ -14,6 +14,8 @@ import { TABLE } from "../settings/table";
 
 export const DEVICE_ID_KEY = "device-id-v1";
 export const HISTORY_KEY = "play-history-v1";
+/** The account keys a play history was written under. */
+export const HISTORY_KEYS_KEY = "play-history-keys-v1";
 const HISTORY_MAX = 100;
 const DEVICE_ID = /^[0-9a-f]{16}$/;
 
@@ -41,9 +43,9 @@ export interface GameListsOptions {
   readonly storage?: StoragePort;
   readonly environment: EnvironmentPort;
   readonly appEvents?: AppEventsPort;
+  /** The key the history is kept under: undefined while the account is being read, "" when none
+   *  is known; the subscription hears each change. Every history is under "" without it. */
   readonly account?: AccountPort;
-  /** The key the account's device records are kept under; the account's id when left out. */
-  readonly accountKey?: () => string;
   /** The history is read once this settles: the account known, the earlier records copied. */
   readonly historyAfter?: PromiseLike<unknown>;
 }
@@ -64,6 +66,8 @@ export interface GameLists {
   move(list: "pinned" | "queue", appId: number, place: number): Promise<Outcome>;
   setTags(appId: number, tags: readonly string[]): Promise<Outcome>;
   noteLaunch(appId: number): Promise<void>;
+  /** Empties the history and removes every account's history record. */
+  forgetHistory(): Promise<void>;
   /** A list source's apps in the order the source gives them. */
   list(id: string): readonly number[] | undefined;
   tagsOf(appId: number): readonly string[];
@@ -80,6 +84,37 @@ const LIST_OF: Readonly<Record<Ranked, ListId>> = {
   gameQueue: "temporary_queue_source",
 };
 
+async function historyKeys(storage: StoragePort): Promise<string[]> {
+  const stored = await storage.read(HISTORY_KEYS_KEY).catch(() => undefined);
+  return Array.isArray(stored)
+    ? stored.filter((key): key is string => typeof key === "string")
+    : [];
+}
+
+/** Lists an account key a history is kept under, so forgetting the history finds it. */
+export async function listHistoryKey(storage: StoragePort, key: string): Promise<void> {
+  const keys = await historyKeys(storage);
+  if (!keys.includes(key)) await storage.write(HISTORY_KEYS_KEY, [...keys, key]).catch(() => {});
+}
+
+async function removeHistories(storage: StoragePort, also: readonly string[]): Promise<void> {
+  for (const key of new Set([...(await historyKeys(storage)), ...also]))
+    await storage.remove(`${HISTORY_KEY}:${key}`).catch(() => {});
+  await storage.remove(HISTORY_KEYS_KEY).catch(() => {});
+}
+
+async function storedHistory(storage: StoragePort | undefined, key: string): Promise<number[]> {
+  try {
+    const stored = await storage?.read(`${HISTORY_KEY}:${key}`);
+    return Array.isArray(stored) ? [...new Set(stored.filter(isAppId))] : [];
+  } catch {
+    return [];
+  }
+}
+
+const sameIds = (a: readonly number[], b: readonly number[]) =>
+  a.length === b.length && a.every((id, i) => id === b[i]);
+
 function hex16(random: () => number): string {
   let out = "";
   for (let i = 0; i < 16; i++) out += Math.floor(random() * 16).toString(16);
@@ -89,13 +124,32 @@ function hex16(random: () => number): string {
 export function gameLists(o: GameListsOptions): GameLists {
   const listeners = new Set<(lists: readonly ListId[]) => void>();
   const random = o.environment.random ?? Math.random;
-  const keyOf = () => o.accountKey?.() ?? o.account?.current() ?? "";
+  const keyNow = () => (o.account ? o.account.current() : "");
   let device = "";
   let history: number[] = [];
-  let historyKey = "";
+  // The key the shown history was read under, and the keys this activation listed.
+  let historyKey: string | undefined;
+  const listed = new Set<string>();
   let session: number[] = [];
   let ended = false;
+  let firstRead = false;
+  // Launches wait at the gate while the history of the account they belong to is not read.
+  let opened: Promise<void> = Promise.resolve();
+  let openGate: (() => void) | undefined;
   const stops: (() => void)[] = [];
+
+  function closeGate() {
+    if (openGate) return;
+    opened = new Promise((resolve) => {
+      openGate = resolve;
+    });
+  }
+
+  function open() {
+    const release = openGate;
+    openGate = undefined;
+    release?.();
+  }
 
   const doc = () => (o.store.current() ?? {}) as Doc;
   const ranked = (list: Ranked, from: Doc = doc()) =>
@@ -113,14 +167,31 @@ export function gameLists(o: GameListsOptions): GameLists {
     }
   }
 
-  async function readHistory() {
-    historyKey = `${HISTORY_KEY}:${keyOf()}`;
-    try {
-      const stored = await o.storage?.read(historyKey);
-      history = Array.isArray(stored) ? [...new Set(stored.filter(isAppId))] : [];
-    } catch {
-      history = [];
-    }
+  // The key the history can be read under now: none before the first read, after the teardown
+  // or while the account is being read.
+  const readable = () => (firstRead && !ended ? keyNow() : undefined);
+
+  function show(key: string, read: number[]) {
+    const moved = !sameIds(read, history);
+    history = read;
+    historyKey = key;
+    open();
+    if (moved) tell(["history_source"]);
+  }
+
+  // The history of the account the key names, once it is known; then the launches waiting go in.
+  async function follow() {
+    const key = readable();
+    if (key === undefined) return;
+    const read = await storedHistory(o.storage, key);
+    if (readable() === key) show(key, read);
+  }
+
+  async function keepHistory(key: string) {
+    await o.storage?.write(`${HISTORY_KEY}:${key}`, history).catch(() => {});
+    if (!o.storage || listed.has(key)) return;
+    listed.add(key);
+    await listHistoryKey(o.storage, key);
   }
 
   const idRead = (async () => {
@@ -135,12 +206,13 @@ export function gameLists(o: GameListsOptions): GameLists {
       await o.storage?.write(DEVICE_ID_KEY, device).catch(() => {});
     }
   })();
+  closeGate();
   const ready = (async () => {
     await idRead;
     await o.historyAfter;
-    if (ended) return;
-    await readHistory();
-    if (history.length > 0) tell(["history_source"]);
+    firstRead = true;
+    await follow();
+    await opened;
   })();
 
   // The store shows the saved document at once, and its listener below tells what moved.
@@ -232,20 +304,42 @@ export function gameLists(o: GameListsOptions): GameLists {
     return "changed";
   }
 
-  async function noteLaunch(appId: number) {
-    await ready;
-    if (ended || !isAppId(appId)) return;
+  async function launchFirst(appId: number) {
     history = [appId, ...history.filter((id) => id !== appId)].slice(0, HISTORY_MAX);
-    await o.storage?.write(historyKey, history).catch(() => {});
-    const changed: ListId[] = ["history_source"];
+    if (historyKey !== undefined) await keepHistory(historyKey);
+  }
+
+  // A launched game leaves the session queue and the temporary one.
+  async function leaveQueues(appId: number): Promise<ListId[]> {
+    const changed: ListId[] = [];
     if (session.includes(appId)) {
       session = session.filter((id) => id !== appId);
       changed.push("session_queue_source");
     }
-    if (ranked("gameQueue").some((e) => e.appId === appId)) {
-      await remove("gameQueue", appId);
-    }
-    tell(changed);
+    if (ranked("gameQueue").some((e) => e.appId === appId)) await remove("gameQueue", appId);
+    return changed;
+  }
+
+  async function noteLaunch(appId: number) {
+    await opened;
+    if (ended || !isAppId(appId)) return;
+    await launchFirst(appId);
+    tell(["history_source", ...(await leaveQueues(appId))]);
+  }
+
+  async function forgetHistory() {
+    history = [];
+    if (o.storage) await removeHistories(o.storage, historyKey === undefined ? [] : [historyKey]);
+    listed.clear();
+    tell(["history_source"]);
+  }
+
+  // Another account: the session queue empties, and the history waits until the account is known.
+  function accountChanged() {
+    session = [];
+    closeGate();
+    tell(["session_queue_source", "pinned_games", "temporary_queue_source"]);
+    void follow();
   }
 
   // A document from another device or a profile: tell which lists it moved.
@@ -269,20 +363,7 @@ export function gameLists(o: GameListsOptions): GameLists {
         if (event.kind === "start" && event.appId !== undefined) void noteLaunch(event.appId);
       }),
     );
-  if (o.account)
-    stops.push(
-      o.account.subscribe(() => {
-        session = [];
-        void readHistory().then(() =>
-          tell([
-            "history_source",
-            "session_queue_source",
-            "pinned_games",
-            "temporary_queue_source",
-          ]),
-        );
-      }),
-    );
+  if (o.account) stops.push(o.account.subscribe(accountChanged));
 
   return {
     idRead,
@@ -298,6 +379,7 @@ export function gameLists(o: GameListsOptions): GameLists {
     move,
     setTags,
     noteLaunch,
+    forgetHistory,
     list(id) {
       switch (id) {
         case "pinned_games":
@@ -325,6 +407,7 @@ export function gameLists(o: GameListsOptions): GameLists {
       session = [];
       for (const stop of stops) stop();
       listeners.clear();
+      open();
     },
   };
 }

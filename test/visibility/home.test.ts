@@ -2,8 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { SettingsDocument } from "../../src/settings/model";
 import { homeVisibility } from "../../src/visibility/home";
 import { liveRules } from "../support/rules";
-
-type Doc = Record<string, any>;
+import type { Doc } from "../../src/settings/values";
 
 const THURSDAY_3PM = Date.parse("2026-10-15T15:00:00Z");
 const docked = { mode: "any", rules: [{ kind: "externalDisplay" }] };

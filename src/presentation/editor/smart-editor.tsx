@@ -10,7 +10,7 @@ import {
   ShSliderRow,
   ShTextField,
   ShToggleRow,
-} from "@shelveshub/ui";
+} from "@shelveslabs/ui";
 import { type ReactNode, useId, useMemo, useRef, useState } from "react";
 import type { Condition } from "../../conditions";
 import {
@@ -34,7 +34,7 @@ import { EyeIcon, FunnelIcon, SparkleIcon } from "../icons";
 import { type Screen, useReading, useScreen, useTexts } from "../screen";
 import { toast } from "../toast";
 import { ConditionEditor } from "./conditions";
-import { Hint, nameOf, SavedFilterBar, SortField } from "./fields";
+import { Hint, HoldField, nameOf, SavedFilterBar, SortField } from "./fields";
 import { AutoTab, RuleListEditor } from "./rules";
 import { EditorFrame, type EditorTab } from "./frame";
 import { DisplayTab, type Update, VisualTab } from "./look-tabs";
@@ -109,7 +109,6 @@ function Ranges(p: { ranges: readonly HourRange[]; onChange: (ranges: HourRange[
     <>
       {p.ranges.map((range, i) => (
         <Hours
-          // biome-ignore lint/suspicious/noArrayIndexKey: a range is its place in the list
           key={i}
           range={range}
           canRemove={p.ranges.length > 1}
@@ -356,6 +355,11 @@ function SmartEditor({
         onSort={(next) => update((d) => ({ ...d, sort: next }))}
         onReverse={(next) => update((d) => ({ ...d, sortReverse: next }))}
         chain
+      />
+      <HoldField
+        sort={draft.sort}
+        hours={draft.randomHoldHours}
+        onChange={(hours) => update((d) => ({ ...d, randomHoldHours: hours }))}
       />
       {manual ? (
         <SortField

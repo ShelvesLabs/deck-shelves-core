@@ -13,11 +13,10 @@ import type {
 } from "../ports";
 import type { DocumentSource } from "../public-api/reads";
 import { isOnlineSource } from "../settings/sources";
+import type { FieldsInUse } from "../shelves/fields-in-use";
 import type { ShelfResolver } from "../shelves/resolve";
 import type { Visibility } from "../visibility/visibility";
-
-// biome-ignore lint/suspicious/noExplicitAny: the document's shapes are validated by its reader
-type Doc = Record<string, any>;
+import type { Stored } from "../settings/values";
 
 const RETRIES = 2;
 const RETRY_MS = 1_200;
@@ -27,6 +26,8 @@ const RESUME_MS = 2_000;
 const START_TRIES_MS = [300, 1_000, 2_500, 5_000, 10_000, 20_000, 40_000, 80_000];
 const LATER_TRIES_MS = 90_000;
 const SHOWN_KINDS = new Set(["game", "software", "shortcut"]);
+// The row's place among the shelves on show, apart from the shelves' own ids.
+const ON_SHOW = "\u0000recents";
 
 export interface RecentsFailures {
   report(failed: boolean, detail?: string): void;
@@ -45,6 +46,8 @@ export interface RecentsOptions {
   readonly failures: RecentsFailures;
   /** Hears a shelf's refresh, by its id. */
   readonly refreshes?: (listener: (shelfId: string) => void) => () => void;
+  /** Hears what the shelf the row shows reads, as a shelf on show. */
+  readonly fieldsInUse?: Pick<FieldsInUse, "show" | "hide">;
 }
 
 export interface Recents {
@@ -71,7 +74,7 @@ const primary = (sort: unknown) => (Array.isArray(sort) ? sort[0] : sort);
 
 /** The row's own request: a manual shelf stands on its base, a reverse needs a sort, and no shelf
  *  option removes same-name games. */
-export function rowRequest(shelf: Doc): { draft: Doc; manual: boolean } {
+export function rowRequest(shelf: Stored): { draft: Stored; manual: boolean } {
   const manual = primary(shelf.sort) === "manual";
   const limit = typeof shelf.limit === "number" ? shelf.limit : 20;
   const order = Array.isArray(shelf.manualOrder) ? shelf.manualOrder.length : 0;
@@ -82,7 +85,7 @@ export function rowRequest(shelf: Doc): { draft: Doc; manual: boolean } {
       : shelf.source;
   const sort = manual ? base : shelf.sort;
   const reverse = manual ? shelf.manualBaseSortReverse : shelf.sortReverse;
-  const draft: Doc = {
+  const draft: Stored = {
     ...shelf,
     source,
     sort,
@@ -114,7 +117,7 @@ export function withManualOrder(ids: readonly number[], order: unknown, hidden: 
 }
 
 // What a change to the promoted shelf must resolve again for.
-function keyOf(shelf: Doc): string {
+function keyOf(shelf: Stored): string {
   const order = Array.isArray(shelf.manualOrder) ? shelf.manualOrder : [];
   return JSON.stringify([
     shelf.id,
@@ -154,7 +157,7 @@ export function recentsController(o: RecentsOptions): Recents {
   let appChanges: (() => void) | undefined;
   let told = "";
 
-  const doc = () => o.document.current() as Doc;
+  const doc = () => o.document.current() as Stored;
   const tell = () => {
     const now = `${inUse()}:${gamesShelf ?? ""}:${title}:${blocked()}`;
     if (now === told) return;
@@ -174,9 +177,9 @@ export function recentsController(o: RecentsOptions): Recents {
   const wantsRow = () =>
     wantsSlot() && doc().recentsReplaceSource === true && !o.failures.failed() && !unavailable;
 
-  function eligible(): Doc[] {
+  function eligible(): Stored[] {
     const d = doc();
-    const shelves = ((d.shelves ?? []) as Doc[]).filter(
+    const shelves = ((d.shelves ?? []) as Stored[]).filter(
       (s) =>
         s.enabled !== false &&
         s.hidden !== true &&
@@ -185,13 +188,13 @@ export function recentsController(o: RecentsOptions): Recents {
     );
     const smart =
       d.smartShelvesEnabled === true
-        ? ((d.smartShelves ?? []) as Doc[]).filter(
+        ? ((d.smartShelves ?? []) as Stored[]).filter(
             (s) => s.enabled !== false && s.hidden !== true && o.rules.shows(s as never, false),
           )
         : [];
     return [...shelves, ...smart.map((s) => ({ ...s, smart: true }))];
   }
-  const promoted = (): Doc | undefined => (wantsRow() ? eligible()[0] : undefined);
+  const promoted = (): Stored | undefined => (wantsRow() ? eligible()[0] : undefined);
   const blocked = () =>
     !stopped &&
     wantsSlot() &&
@@ -233,7 +236,8 @@ export function recentsController(o: RecentsOptions): Recents {
     if (had) tell();
   }
 
-  async function resolveShelf(shelf: Doc): Promise<number[]> {
+  async function resolveShelf(shelf: Stored): Promise<number[]> {
+    o.fieldsInUse?.show(ON_SHOW, shelf, shelf.smart === true);
     const { draft, manual } = rowRequest(shelf);
     const result: Result = shelf.smart
       ? await o.resolver.resolveSmartShelf(draft)
@@ -367,6 +371,7 @@ export function recentsController(o: RecentsOptions): Recents {
 
   function endRow() {
     const end = endProvision;
+    o.fieldsInUse?.hide(ON_SHOW);
     endProvision = undefined;
     applied = false;
     renderWait?.();

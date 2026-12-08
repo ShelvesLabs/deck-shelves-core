@@ -34,7 +34,7 @@ import {
   useVisualActions,
   visualCount,
 } from "../panel/visual";
-import { ShButton, ShButtonSet } from "@shelveshub/ui";
+import { ShButton, ShButtonSet } from "@shelveslabs/ui";
 
 const counted = (...flags: unknown[]) => flags.filter(Boolean).length;
 

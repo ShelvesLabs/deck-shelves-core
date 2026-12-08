@@ -3,20 +3,26 @@
 // facade per activation; it goes with the teardown.
 import type { Result } from "@santojon/resolver";
 import type { Activation } from "../activation";
+import type { FieldsInUse } from "../shelves/fields-in-use";
 import type { Accounts } from "../accounts/accounts";
 import type { Backups } from "../backups/backups";
+import type { CopiesRead } from "../coexistence/copies";
 import type { SettingsFiles } from "../backups/files";
+import type { EarlierSettings } from "../earlier-line/records";
 import type { CatalogField } from "../broker/broker";
 import { type EditorChoices, editorChoices } from "../editor/choices";
 import type { GameLists } from "../game-lists/lists";
+import type { FocusedCard } from "../home/focused-card";
 import type { ShelfSearch } from "../home/search";
 import type { UpdateChecks } from "../panel/notice";
 import type { Profiles } from "../profiles/profiles";
+import type { PluginTexts } from "../public-api/translations";
 import type { Preferences } from "../settings/preferences";
 import type { SavedFilters } from "../shelves/saved-filters";
 import { CORE } from "../registry/official";
 import type { Descriptor, Entry, Kind } from "../registry/registry";
 import type { SettingsDocument } from "../settings/model";
+import type { ArtBook } from "../shelves/art";
 import type { ShelfCommands } from "../shelves/commands";
 import type {
   CoreBindings,
@@ -41,7 +47,10 @@ import type { PackCommands } from "../editor/packs";
 import type { SeenSuggestions } from "../usage/seen";
 import type { StatisticsEntry } from "../usage/statistics";
 import type { UsageCounts } from "../usage/usage";
+import { describer } from "../online/describe";
+import type { AppDescriptions } from "../ports";
 import { type LocalImages, localImages } from "./images";
+import type { Discounted } from "./shelf/badge";
 
 type Doc = Record<string, unknown>;
 
@@ -72,6 +81,11 @@ export interface Presentation {
     draft: Doc,
     options?: { readonly smart?: boolean; readonly signal?: AbortSignal },
   ): Promise<Result>;
+  /** An open preview counts as a shelf on show for the fields the place loads, and hears a
+   *  change of the data its draft reads. */
+  readonly previewing: Pick<FieldsInUse, "show" | "hide"> & {
+    follow(draft: Doc, smart: boolean, listener: () => void): () => void;
+  };
   /** The Home's rows in order, and what the rules say of each shelf. */
   readonly home: Reading<readonly HomeRow[]> &
     Pick<HomeVisibility, "pinned" | "collapsed" | "smartShown">;
@@ -97,6 +111,8 @@ export interface Presentation {
   >;
   readonly backups: Backups;
   readonly files: SettingsFiles;
+  /** Where the settings came from in the earlier line, and its import again. */
+  readonly earlier: EarlierSettings;
   resetAll(): Promise<boolean>;
   exportAndReset(path: string): Promise<boolean>;
   resetCategories(categories: readonly string[]): Promise<boolean>;
@@ -112,6 +128,12 @@ export interface Presentation {
   readonly recents: CoreFeatures["recents"];
   /** The core's search provider: the games the rows publish, and where its hits land. */
   readonly search: Pick<ShelfSearch, "publish" | "unpublish" | "landingOf" | "subscribe">;
+  /** Where the Home's area tells the card that holds the focus, for the public API. */
+  readonly focusedCard: Pick<FocusedCard, "set">;
+  /** The apps' art the cards draw, asked once per app and again after a Library change. */
+  readonly art: ArtBook;
+  /** The texts plugins gave, looked up after the screens' own. */
+  readonly texts: PluginTexts;
   readonly updates: UpdateChecks;
   /** What the features tell the user, for the screens to word and show. */
   subscribeNotices(listener: (notice: CoreNotice) => void): () => void;
@@ -128,6 +150,8 @@ export interface Presentation {
   /** The user's own images, for the decoration cards. */
   readonly images: LocalImages;
   diagnostics(): CoreDiagnostics;
+  /** Which effects this copy holds while other copies of the plugin run. */
+  readonly copies: CopiesRead;
   /** The packs the assistant applies, and the default shelves. */
   readonly packs: PackCommands;
   /** What the plugin counts of its own use. */
@@ -137,6 +161,19 @@ export interface Presentation {
   statistics(): Promise<readonly StatisticsGroup[]>;
   /** The cache groups whose records are the core's own. */
   readonly caches: Partial<Record<CacheGroupId, CacheGroup>>;
+  /** A game's descriptions for the hero, the cards and the screensaver: the place's, else the
+   *  store's short one. */
+  describe(appId: number): Promise<AppDescriptions>;
+  /** What the cards of an online shelf read: a game's discount and kept name, and the asking of
+   *  both for the outside games shown; and the store's screenshots for the screensaver. */
+  readonly online: {
+    discount(appId: number): Discounted | undefined;
+    name(appId: number): string | undefined;
+    show(appIds: readonly number[]): void;
+    screenshots(appIds: readonly number[]): Promise<ReadonlyMap<number, readonly string[]>>;
+    version(): number;
+    subscribe(listener: () => void): () => void;
+  };
   /** The operating system and the hardware, through the backend. */
   readonly system: {
     info(): Promise<SystemInfo | undefined>;
@@ -144,6 +181,8 @@ export interface Presentation {
   };
   readonly log: LogBook;
   readonly measures: Measures;
+  /** The shelves the core stopped so they could not hold the client. */
+  stoppedShelves(): readonly string[];
   /** How often the smart recipes found their answer kept. */
   recipeReuses(): { readonly hits: number; readonly misses: number };
   /** Readings simulated over the device's, for this activation only. */
@@ -240,9 +279,19 @@ export function presentation(start: CoreStart, ports: CoreBindings): Presentatio
       },
     }),
     refreshShelf: (id) => features.refreshShelf(id),
+    previewing: {
+      show: activation.fieldsInUse.show,
+      hide: activation.fieldsInUse.hide,
+      follow(draft, smart, listener) {
+        const fields = activation.fieldsInUse.readBy(draft, smart);
+        if (fields.length === 0) return () => {};
+        const entities = (ports.library?.apps() ?? []).map((a) => String(a.appId));
+        return broker.subscribe({ scope: "game", entities, fields }, () => listener());
+      },
+    },
     preview(draft, options = {}) {
       const globalDedupe = (store.current() as Doc | undefined)?.globalDedupeByName === true;
-      const asked = { signal: options.signal, globalDedupe };
+      const asked = { signal: options.signal, globalDedupe, draft: true };
       return options.smart
         ? shelves.resolveSmartShelf(draft, asked)
         : shelves.resolveShelf(draft, asked);
@@ -263,6 +312,7 @@ export function presentation(start: CoreStart, ports: CoreBindings): Presentatio
     profiles: counting(features.profiles, { apply: "profile", applyFactory: "profile" }, usage),
     accounts: features.accounts,
     backups: features.backups,
+    earlier: features.earlier,
     files: counting(
       features.files,
       {
@@ -277,6 +327,7 @@ export function presentation(start: CoreStart, ports: CoreBindings): Presentatio
         importSmartShelves: "import",
         importBundle: "import",
         importThrough: "import",
+        importPreview: "import",
       },
       usage,
     ),
@@ -289,6 +340,9 @@ export function presentation(start: CoreStart, ports: CoreBindings): Presentatio
     safeMode: features.safeMode,
     recents: features.recents,
     search: activation.search,
+    focusedCard: activation.focusedCard,
+    art: activation.art,
+    texts: activation.texts,
     updates: features.updates,
     subscribeNotices: (listener) => features.subscribeNotices(listener),
     registrations: {
@@ -300,6 +354,7 @@ export function presentation(start: CoreStart, ports: CoreBindings): Presentatio
     choices: editorChoices(registry),
     images,
     diagnostics: () => start.diagnostics(),
+    copies: start.copies,
     packs: counting(features.packs, { apply: "setup_pack" }, usage),
     usage,
     suggestionsSeen: features.suggestionsSeen,
@@ -323,6 +378,21 @@ export function presentation(start: CoreStart, ports: CoreBindings): Presentatio
         size: () => activation.answers.size(),
         clear: () => activation.answers.clear(),
       },
+      ...features.online.groups,
+    },
+    describe: describer(
+      ports.library,
+      features.online,
+      () => ports.environment?.clock.now() ?? Date.now(),
+      features.descriptions,
+    ),
+    online: {
+      discount: (appId) => features.online.discount(appId),
+      name: (appId) => features.online.names.get(appId, Date.now(), true),
+      show: (appIds) => void features.online.show(appIds),
+      screenshots: (appIds) => features.online.screenshots(appIds),
+      version: () => features.online.version(),
+      subscribe: (listener) => features.online.subscribe(() => listener()),
     },
     system: {
       info: () => readSystem(ports.backend),
@@ -330,6 +400,7 @@ export function presentation(start: CoreStart, ports: CoreBindings): Presentatio
     },
     log: start.log,
     measures: start.measures,
+    stoppedShelves: () => activation.stopped.list(),
     recipeReuses: () => activation.answers.reuses(),
     simulation: activation.simulation,
     ports,

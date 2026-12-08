@@ -1,12 +1,15 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import * as integrations from "../src/integrations";
 import { kitPassed, runPortKit } from "../src/port-kit";
 import { incomplete, PORTS, PORTS_VERSION, unavailable } from "../src/port-set";
-import type { InputEvent } from "../src/ports";
+import { type InputEvent, NETWORK_HOSTS, NetworkError } from "../src/ports";
 import { startCore } from "../src/start";
+import { backendHosts } from "./support/backend";
 import { manualEnvironment, memoryStorage } from "./support/fakes";
 import { fakeHost } from "./support/host";
 import { fakeLibrary } from "./support/library";
+import { fakeCoexistence, fakeNetwork } from "./support/network";
 
 function bindings() {
   const roaming = new Map<string, string>();
@@ -50,6 +53,37 @@ function bindings() {
       closeMenus: () => {},
       focusRecents: () => {},
     },
+    ...screenPorts(),
+  };
+}
+
+// The ports the screens draw and act through, keeping what each one holds.
+function screenPorts() {
+  const panels = new Set<unknown>();
+  const routes = new Map<string, unknown>();
+  const log = { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} };
+  return {
+    panels,
+    routes,
+    ui: { components: {}, react: { createElement: () => null } },
+    quickAccess: {
+      panel(panel: unknown) {
+        panels.add(panel);
+        return () => panels.delete(panel);
+      },
+      subscribeShown: () => () => {},
+      mark: () => {},
+    },
+    pages: {
+      register(path: string, page: unknown) {
+        routes.set(path, page);
+        return () => routes.delete(path);
+      },
+      open: () => {},
+      back: () => {},
+    },
+    notifications: { toast: () => {}, log },
+    hostPage: { open: () => {}, pages: ["updates" as const] },
   };
 }
 
@@ -64,11 +98,29 @@ describe("the port set", () => {
 
   it("lists what an edition left out, apart from what it must fill", () => {
     const b = bindings();
-    expect(unavailable(b)).toContain("ui");
+    expect(unavailable(b)).toContain("network");
+    expect(unavailable({ ...b, ui: undefined })).toContain("ui");
     expect(unavailable(b)).toContain("library.openApp");
     expect(incomplete(b)).toEqual([]);
     expect(incomplete({ ...b, lifecycle: undefined })).toEqual(["lifecycle"]);
     expect(unavailable(b)).toEqual(expect.arrayContaining(["sidecar.open", "sidecar.close"]));
+  });
+
+  it("leaves the backend's events optional and declares no members that nothing reads", () => {
+    const b = { ...bindings(), backend: { call: async () => undefined } };
+    expect(unavailable(b)).toContain("backend.on");
+    expect(incomplete(b)).toEqual([]);
+    const declared = Object.values(PORTS).flatMap((rule) => [...rule.members]);
+    expect(declared).not.toContain("storageCard");
+    expect(declared).not.toContain("query");
+    expect(PORTS.appEvents.members).toEqual(["subscribe"]);
+  });
+
+  it("gives an edition the one host the online features ask, the backend's own", () => {
+    expect(NETWORK_HOSTS).toEqual(["store.steampowered.com"]);
+    expect(backendHosts()).toEqual(NETWORK_HOSTS);
+    expect(integrations.NETWORK_HOSTS).toBe(NETWORK_HOSTS);
+    expect(PORTS.network.optional).toEqual(["wishlist", "country"]);
   });
 
   it("takes a Host page without the address opener and a press without a name", () => {
@@ -127,7 +179,7 @@ describe("the port kit", () => {
       (await runPortKit({ ...b, ...over }, { statedVersion, again }))
         .filter((r) => !r.ok)
         .map((r) => r.check);
-    expect(await failed({}, "2.0.0")).toEqual(["ports version"]);
+    expect(await failed({}, "1.8.0")).toEqual(["ports version"]);
     expect(await failed({ lifecycle: undefined })).toEqual(["required ports and members"]);
     expect(
       await failed({ earlierRecords: { read: async () => undefined, write: async () => {} } }),
@@ -194,12 +246,101 @@ describe("the port kit", () => {
     };
     expect(kitPassed(await run(good))).toBe(true);
     const bad = await run({
-      folders: async () => [{ id: 0, name: "Card", kind: "sd", mounted: "yes" }],
+      folders: async () => [{ id: 0, name: "Card", kind: "card", mounted: "yes" }],
       featureNames: () => ({ "2": 2 }),
     });
     expect(bad.filter((r) => !r.ok).map((r) => r.check)).toEqual([
       "library folders are named",
       "library feature names are texts",
+    ]);
+  });
+
+  it("checks friends, a quick action, descriptions and the fields in use, never running the action", async () => {
+    const b = bindings();
+    let ran = 0;
+    const run = (more: object) =>
+      runPortKit(
+        { ...b, library: Object.assign(fakeLibrary([{ appId: 7, name: "Seven" }]), more) },
+        { statedVersion: PORTS_VERSION },
+      );
+    const good = await run({
+      friends: () => ({ playingNow: { "7": 2 }, playedRecently: [7] }),
+      friendsIn: () => [{ avatar: "a" }, {}],
+      quickAction: () => ({ kind: "install", run: () => ran++ }),
+      descriptions: async () => ({ short: "A game." }),
+      fieldsInUse: () => {},
+    });
+    expect(kitPassed(good)).toBe(true);
+    expect(good.map((r) => r.check)).toEqual(
+      expect.arrayContaining([
+        "library friends count by app",
+        "library friends in an app are a list",
+        "library quick action has a kind and a run",
+        "library descriptions are texts",
+        "library takes the fields in use",
+      ]),
+    );
+    expect(ran).toBe(0);
+    const bad = await run({
+      friends: () => ({ playingNow: { "7": "two" }, playedRecently: [7] }),
+      friendsIn: () => "none",
+      quickAction: () => ({ kind: "launch", run: () => ran++ }),
+      descriptions: async () => ({ short: 1 }),
+      fieldsInUse: () => {
+        throw new Error("deaf");
+      },
+    });
+    expect(bad.filter((r) => !r.ok).map((r) => r.check)).toEqual([
+      "library friends count by app",
+      "library friends in an app are a list",
+      "library quick action has a kind and a run",
+      "library descriptions are texts",
+      "library takes the fields in use",
+    ]);
+    const noRun = await run({ quickAction: () => ({ kind: "play" }) });
+    expect(noRun.filter((r) => !r.ok).map((r) => r.check)).toEqual([
+      "library quick action has a kind and a run",
+    ]);
+  });
+
+  it("checks the device's fields in use and that the column gives its tabs back", async () => {
+    const b = bindings();
+    const run = (device: object, tabs: () => unknown) =>
+      runPortKit(
+        {
+          ...b,
+          environment: {
+            ...b.environment,
+            device: { read: () => ({}), subscribe: () => () => {}, ...device },
+          },
+          sidecar: { tabs, subscribeOpen: () => () => {} },
+        },
+        { statedVersion: PORTS_VERSION },
+      );
+    const asked: unknown[] = [];
+    const good = await run(
+      { fieldsInUse: (fields: unknown) => asked.push(fields) },
+      () => () => {},
+    );
+    expect(kitPassed(good)).toBe(true);
+    expect(good.map((r) => r.check)).toEqual(
+      expect.arrayContaining([
+        "environment device takes the fields in use",
+        "sidecar takes its tabs back",
+      ]),
+    );
+    expect(asked).toEqual([[]]);
+    const bad = await run(
+      {
+        fieldsInUse: () => {
+          throw new Error("deaf");
+        },
+      },
+      () => undefined,
+    );
+    expect(bad.filter((r) => !r.ok).map((r) => r.check)).toEqual([
+      "environment device takes the fields in use",
+      "sidecar takes its tabs back",
     ]);
   });
 
@@ -238,5 +379,156 @@ describe("the port kit", () => {
       "home recents row lists app ids",
       "input keyboard shows and hides",
     ]);
+  });
+});
+
+describe("the port kit on the screens' ports", () => {
+  const failed = async (over: object) =>
+    (await runPortKit({ ...bindings(), ...over }, { statedVersion: PORTS_VERSION }))
+      .filter((r) => !r.ok)
+      .map((r) => r.check);
+
+  it("passes ports that give back what they take, and leaves nothing put", async () => {
+    const b = bindings();
+    const results = await runPortKit(b, { statedVersion: PORTS_VERSION });
+    expect(results.filter((r) => !r.ok)).toEqual([]);
+    expect(results.map((r) => r.check)).toEqual(
+      expect.arrayContaining([
+        "ui gives its components and React",
+        "quick access takes its panel back",
+        "quickAccess subscription stops",
+        "pages take a registration back",
+        "notifications log at each level",
+        "host page lists only its own pages",
+      ]),
+    );
+    expect(b.panels.size).toBe(0);
+    expect(b.routes.size).toBe(0);
+  });
+
+  it("fails each port that does not", async () => {
+    const ports = screenPorts();
+    expect(await failed({ ui: { components: {}, react: {} } })).toEqual([
+      "ui gives its components and React",
+    ]);
+    expect(await failed({ quickAccess: { ...ports.quickAccess, panel: () => undefined } })).toEqual(
+      ["quick access takes its panel back"],
+    );
+    expect(await failed({ pages: { ...ports.pages, register: () => "removed" } })).toEqual([
+      "pages take a registration back",
+    ]);
+    const log = { ...ports.notifications.log, warn: undefined };
+    expect(await failed({ notifications: { toast: () => {}, log } })).toEqual([
+      "notifications log at each level",
+    ]);
+    expect(await failed({ hostPage: { open: () => {}, pages: ["settings"] } })).toEqual([
+      "host page lists only its own pages",
+    ]);
+  });
+});
+
+describe("the Network and Coexistence fakes", () => {
+  const store = "https://store.steampowered.com/api/appdetails?appids=10";
+
+  it("answer a request whatever its status, and tell each failure apart", async () => {
+    const moved = "https://store.steampowered.com/moved";
+    const network = fakeNetwork({
+      [store]: { status: 429, headers: { "retry-after": "60" }, body: "" },
+      [moved]: { status: 302, headers: {}, body: "" },
+      "https://store.steampowered.com/offline": "offline",
+      "https://store.steampowered.com/slow": "timed-out",
+    });
+    expect(await network.request({ address: store })).toMatchObject({ status: 429 });
+    expect(await network.request({ address: moved })).toMatchObject({ status: 302 });
+    const reasons = await Promise.all(
+      ["offline", "slow", "broken"].map((path) =>
+        network
+          .request({ address: `https://store.steampowered.com/${path}` })
+          .catch((error: NetworkError) => error.reason),
+      ),
+    );
+    expect(reasons).toEqual(["offline", "timed-out", "failed"]);
+  });
+
+  it("refuse another host and plain HTTP without sending them", async () => {
+    const network = fakeNetwork();
+    for (const address of ["https://example.invalid/", "http://store.steampowered.com/"])
+      await expect(network.request({ address })).rejects.toMatchObject({ reason: "refused" });
+    expect(network.sent).toEqual([]);
+  });
+
+  it("give the wishlist in its order, or fail as a request does", async () => {
+    expect(await fakeNetwork({}, [30, 10, 20]).wishlist?.()).toEqual([30, 10, 20]);
+    await expect(fakeNetwork({}, "offline").wishlist?.()).rejects.toBeInstanceOf(NetworkError);
+    expect(fakeNetwork().wishlist).toBeUndefined();
+  });
+
+  it("publish this copy in place of the one before, never among the others", () => {
+    const copies = fakeCoexistence();
+    const heard: number[] = [];
+    copies.subscribe(() => heard.push(copies.others().length));
+    copies.publish({ edition: "one", version: "3.5.0", acts: false });
+    const withdraw = copies.publish({ edition: "one", version: "3.5.0", acts: true });
+    expect(copies.own()).toMatchObject({ acts: true });
+    const leave = copies.arrive({ edition: "two", version: "3.4.2", acts: true });
+    expect(copies.others()).toEqual([{ edition: "two", version: "3.4.2", acts: true }]);
+    leave();
+    withdraw();
+    expect(copies.own()).toBeUndefined();
+    expect(heard).toEqual([1, 0]);
+  });
+});
+
+describe("the port kit on the Network, Coexistence and Backend", () => {
+  const kitFor = (over: object) =>
+    runPortKit({ ...bindings(), ...over }, { statedVersion: PORTS_VERSION });
+  const failedOf = async (over: object) =>
+    (await kitFor(over)).filter((r) => !r.ok).map((r) => r.check);
+
+  it("passes a Network that refuses a host off its list and a Coexistence of others only", async () => {
+    const results = await kitFor({
+      network: fakeNetwork({}, [10, 20]),
+      coexistence: fakeCoexistence(),
+      backend: { call: async () => undefined },
+    });
+    expect(results.filter((r) => !r.ok)).toEqual([]);
+    expect(results.map((r) => r.check)).toEqual(
+      expect.arrayContaining([
+        "network refuses a host off its list",
+        "network wishlist gives app ids",
+        "coexistence never lists this copy among the others",
+        "coexistence subscription stops",
+      ]),
+    );
+  });
+
+  it("fails a Network that sends anything, a wishlist of names and a copy among the others", async () => {
+    const copies = fakeCoexistence();
+    const listing = {
+      ...copies,
+      others: () => [...copies.others(), ...(copies.own() ? [copies.own()] : [])],
+    };
+    expect(
+      await failedOf({
+        network: {
+          request: async () => ({ status: 200, headers: {}, body: "" }),
+          wishlist: async () => ["Alpha"],
+        },
+        coexistence: listing,
+      }),
+    ).toEqual([
+      "network refuses a host off its list",
+      "network wishlist gives app ids",
+      "coexistence never lists this copy among the others",
+    ]);
+  });
+
+  it("fails a refusal that is not told as one, and a backend event that never stops", async () => {
+    expect(
+      await failedOf({
+        network: { request: async () => Promise.reject(new NetworkError("offline")) },
+        backend: { call: async () => undefined, on: () => undefined },
+      }),
+    ).toEqual(["backend event subscription stops", "network refuses a host off its list"]);
   });
 });

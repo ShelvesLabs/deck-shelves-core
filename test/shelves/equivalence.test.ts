@@ -4,6 +4,7 @@ import type { DataProviderDescriptor } from "@deck-shelves/api";
 import { describe, expect, it } from "vitest";
 import { activate } from "../../src/activation";
 import type { LibraryApp } from "../../src/ports";
+import type { Stored } from "../../src/settings/values";
 import { manualEnvironment } from "../support/fakes";
 import { fakeHost } from "../support/host";
 import { fakeLibrary } from "../support/library";
@@ -63,7 +64,7 @@ function start() {
   return { core, env, resolve };
 }
 
-const shelf = (source: unknown, more = {}) => ({ id: "s", title: "S", limit: 10, source, ...more });
+const shelf = (source: Stored, more = {}) => ({ id: "s", title: "S", limit: 10, source, ...more });
 const same = (r: { ids: readonly number[]; state: string; total?: number; revision: string }) => ({
   ids: r.ids,
   state: r.state,

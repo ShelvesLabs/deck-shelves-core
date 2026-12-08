@@ -2,7 +2,7 @@
 // leave out. A port or member left unfilled is unavailable, and the features that need it stay off.
 
 /** Raised in its major when a member goes or narrows, in its minor when an optional one arrives. */
-export const PORTS_VERSION = "1.8.0";
+export const PORTS_VERSION = "2.2.0";
 
 interface PortRule {
   /** Every port but Lifecycle and Environment is optional. */
@@ -22,7 +22,7 @@ export const PORTS = {
   quickAccess: { members: ["panel", "subscribeShown", "mark"], optional: ["mark"] },
   pages: { members: ["register", "open", "back"] },
   notifications: { members: ["toast", "log"] },
-  backend: { members: ["call", "on"] },
+  backend: { members: ["call", "on"], optional: ["on"] },
   storage: { members: ["read", "write", "remove"] },
   library: {
     members: [
@@ -35,33 +35,35 @@ export const PORTS = {
       "openSource",
       "friends",
       "friendsIn",
+      "fieldsInUse",
       "art",
       "descriptions",
       "quickAction",
-      "storageCard",
       "folders",
       "featureNames",
-      "query",
       "recent",
       "screenshots",
+      "screenshotsAllowed",
+      "openStore",
     ],
     optional: [
       "openApp",
       "openSource",
       "friends",
       "friendsIn",
+      "fieldsInUse",
       "art",
       "descriptions",
       "quickAction",
-      "storageCard",
       "folders",
       "featureNames",
-      "query",
       "recent",
       "screenshots",
+      "screenshotsAllowed",
+      "openStore",
     ],
   },
-  appEvents: { members: ["subscribe", "running"], optional: ["running"] },
+  appEvents: { members: ["subscribe"] },
   home: {
     members: ["mount", "hideNative", "overlay", "subscribeRebuilt", "cardAppearance", "recentsRow"],
     optional: ["hideNative", "overlay", "subscribeRebuilt", "cardAppearance", "recentsRow"],
@@ -82,8 +84,8 @@ export const PORTS = {
   roamingStorage: { members: ["read", "write", "ceiling"], optional: ["ceiling"] },
   account: { members: ["current", "subscribe"] },
   earlierRecords: { members: ["read"] },
-  network: { members: ["request"] },
-  hostPage: { members: ["open", "openAddress"], optional: ["openAddress"] },
+  network: { members: ["request", "wishlist", "country"], optional: ["wishlist", "country"] },
+  hostPage: { members: ["open", "openAddress", "pages"], optional: ["openAddress", "pages"] },
   coexistence: { members: ["publish", "others", "subscribe"] },
   environment: {
     required: true,

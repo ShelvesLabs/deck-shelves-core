@@ -1,0 +1,162 @@
+[
+  {
+    "id": "wishlist",
+    "ids": [
+      2005,
+      1002,
+      2006,
+      2001
+    ]
+  },
+  {
+    "id": "store",
+    "ids": [
+      2001,
+      2002,
+      1001,
+      2003,
+      2004
+    ]
+  },
+  {
+    "id": "wishlist-exclude-owned",
+    "ids": [
+      2005,
+      2006,
+      2001
+    ]
+  },
+  {
+    "id": "store-exclude-owned",
+    "ids": [
+      2001,
+      2002,
+      2003,
+      2004
+    ]
+  },
+  {
+    "id": "wishlist-hide-owned-setting",
+    "ids": [
+      2005,
+      2006,
+      2001
+    ]
+  },
+  {
+    "id": "wishlist-discount",
+    "ids": [
+      2005,
+      2001
+    ]
+  },
+  {
+    "id": "wishlist-installed-and-discount",
+    "ids": [
+      2005,
+      2001
+    ]
+  },
+  {
+    "id": "wishlist-installed-or-discount",
+    "ids": [
+      2005,
+      1002,
+      2001
+    ]
+  },
+  {
+    "id": "wishlist-installed-only",
+    "ids": [
+      2005,
+      1002,
+      2006,
+      2001
+    ]
+  },
+  {
+    "id": "wishlist-genres",
+    "ids": [
+      2005
+    ]
+  },
+  {
+    "id": "store-discount-sort",
+    "ids": [
+      2001,
+      1001,
+      2002,
+      2003,
+      2004
+    ]
+  },
+  {
+    "id": "friends-playing",
+    "ids": [
+      1015,
+      1001,
+      1002,
+      9001,
+      9003,
+      9002,
+      9004
+    ]
+  },
+  {
+    "id": "friends-playing-now",
+    "ids": [
+      1015,
+      1001,
+      9001,
+      9003
+    ]
+  },
+  {
+    "id": "friends-playing-limit",
+    "ids": [
+      1015,
+      1001,
+      1002
+    ]
+  },
+  {
+    "id": "friends-playing-condition",
+    "ids": [
+      1015,
+      1001,
+      1002
+    ]
+  },
+  {
+    "id": "friends-playing-empty-group",
+    "ids": [
+      1015,
+      1001,
+      1002,
+      9001,
+      9003,
+      9002,
+      9004
+    ]
+  },
+  {
+    "id": "online-off",
+    "ids": []
+  },
+  {
+    "id": "wishlist-off",
+    "ids": []
+  },
+  {
+    "id": "offline-mode",
+    "ids": []
+  },
+  {
+    "id": "wishlist-down",
+    "ids": []
+  },
+  {
+    "id": "store-down",
+    "ids": []
+  }
+]

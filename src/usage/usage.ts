@@ -123,6 +123,14 @@ function joined(stored: UsageRecord, early: UsageRecord): UsageRecord {
 export interface UsageOptions {
   readonly storage?: StoragePort;
   readonly environment: Pick<EnvironmentPort, "clock" | "timers">;
+  /** Settles when the stored record may be read: after the earlier line's copy reached it. */
+  readonly readAfter?: Promise<void>;
+}
+
+async function readStored(storage: StoragePort, after?: Promise<void>) {
+  await after;
+  const stored = await storage.read(USAGE_KEY).catch(() => undefined);
+  return isRecord(stored) ? stored : undefined;
 }
 
 export function usageCounts(options: UsageOptions) {
@@ -134,24 +142,27 @@ export function usageCounts(options: UsageOptions) {
   const now = () => environment.clock.now();
   const today = () => dayKey(now(), environment.clock.offsetMinutes?.() ?? 0);
 
+  const tell = () => {
+    for (const listener of Array.from(listeners)) listener();
+  };
+  const loaded = storage
+    ? readStored(storage, options.readAfter).then((stored) => {
+        if (!stored) return;
+        record = prune(joined(stored, record));
+        tell();
+      })
+    : Promise.resolve();
+  // Nothing is written before the stored record is read, so an early count never replaces it.
   const write = () => {
     cancelWrite?.();
     cancelWrite = undefined;
-    if (storage) void storage.write(USAGE_KEY, record).catch(() => {});
+    if (storage) void loaded.then(() => storage.write(USAGE_KEY, record)).catch(() => {});
   };
   const count = (bucket: Bucket, key: string) => {
     record = prune(bump(record, today(), bucket, key));
     if (!cancelWrite) cancelWrite = environment.timers.set(WRITE_MS, write);
-    for (const listener of Array.from(listeners)) listener();
+    tell();
   };
-  const loaded = storage
-    ? storage.read(USAGE_KEY).then(
-        (stored) => {
-          if (isRecord(stored)) record = prune(joined(stored, record));
-        },
-        () => {},
-      )
-    : Promise.resolve();
 
   return {
     loaded,
@@ -170,12 +181,13 @@ export function usageCounts(options: UsageOptions) {
     daily: (days: number) =>
       dailyTotals(record, now(), days, environment.clock.offsetMinutes?.() ?? 0),
     async clear() {
+      await loaded;
       record = emptyUsage();
       cancelWrite?.();
       cancelWrite = undefined;
       lastShelfUse.clear();
       await storage?.remove(USAGE_KEY).catch(() => {});
-      for (const listener of Array.from(listeners)) listener();
+      tell();
     },
     /** Writes what is waiting at once. */
     flush: () => {

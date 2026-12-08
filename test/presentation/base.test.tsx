@@ -9,8 +9,10 @@ import type { Presentation } from "../../src/presentation/facade";
 import { CheckIcon, GearIcon } from "../../src/presentation/icons";
 import { screenOf, Surface } from "../../src/presentation/screen";
 import { LANGUAGES, languageOf, liveTexts, translator } from "../../src/presentation/texts";
+import { pluginTexts } from "../../src/public-api/translations";
+import { themeCss } from "../../src/presentation/theme";
 import { toast } from "../../src/presentation/toast";
-import type { Toast } from "../../src/ports";
+import { NETWORK_HOSTS, type Toast } from "../../src/ports";
 import english from "../../texts/en-US.json";
 
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
@@ -162,6 +164,15 @@ describe("the screens' texts", () => {
     }
   });
 
+  it("keeps in every catalog the texts an edition reads through the core's lookup", () => {
+    const download = ["downloading", "downloaded", "download_failed", "verify_failed"];
+    for (const language of LANGUAGES) {
+      const texts = catalog(language);
+      const missing = download.filter((key) => !texts[`update_${key}`]);
+      expect([language, missing]).toEqual([language, []]);
+    }
+  });
+
   it("has every English key in the traditional catalog, in the same order", () => {
     expect(Object.keys(catalog("zh-TW"))).toEqual(Object.keys(catalog("en-US")));
   });
@@ -179,6 +190,24 @@ describe("the screens' texts", () => {
     expect(t("hello", { name: "Ana" })).toBe("Olá, Ana");
     expect(t("hello", {})).toBe("Olá, ");
     expect([t("n", { count: 1 }), t("n", { count: 3 })]).toEqual(["1 jogo", "3 jogos"]);
+  });
+
+  it("reads the plugins' texts after the language's catalog and before English", () => {
+    const texts = pluginTexts();
+    texts.add("pt", { "acme.a": "pt a", "acme.b": "pt b", loading: "Carregando do plugin" });
+    texts.add("pt-BR", { "acme.a": "pt-BR a" });
+    texts.add("en", { "acme.a": "en a", "acme.c": "en c" });
+    const brazil = translator("pt-BR", { loading: "Carregando…" }, texts);
+    expect(brazil("loading")).toBe("Carregando…");
+    expect([brazil("acme.a"), brazil("acme.b"), brazil("acme.c")]).toEqual([
+      "pt-BR a",
+      "pt b",
+      "en c",
+    ]);
+    const portugal = translator("pt-PT", {}, texts);
+    expect(portugal("acme.b")).toBe("pt b");
+    const japan = translator("ja-JP", {}, texts);
+    expect([japan("acme.a"), japan("acme.d")]).toEqual(["en a", "acme.d"]);
   });
 
   it("follows the locale and tells the screens when the language changes", async () => {
@@ -232,6 +261,25 @@ describe("the screens' texts", () => {
       expect(Object.keys(catalog(language.replace(".json", ""))).every((k) => k in english)).toBe(
         true,
       );
+  });
+
+  it("says in every language what the online features send and to which hosts", () => {
+    const hosts = (text: string) => text.match(/[a-z0-9-]+(?:\.[a-z0-9-]+)*\.com(?![\w.-])/g) ?? [];
+    expect(hosts(catalog("en-US").docs_online_privacy_note)).toEqual([
+      ...NETWORK_HOSTS,
+      "api.steampowered.com",
+      "api.github.com",
+    ]);
+    for (const language of LANGUAGES) {
+      const texts = catalog(language);
+      const items = Object.keys(texts).filter((key) => key.startsWith("online_privacy_item_"));
+      const named = new Set(Object.values(texts).flatMap(hosts));
+      expect([language, items, [...named].sort()]).toEqual([
+        language,
+        ["online_privacy_item_store", "online_privacy_item_price", "online_privacy_item_wishlist"],
+        ["api.github.com", "api.steampowered.com", "store.steampowered.com"],
+      ]);
+    }
   });
 
   it("names the group filter in the documentation by its label, in every language", () => {
@@ -316,6 +364,10 @@ describe("a surface", () => {
       close = own.open(() => <div>in the layer</div>);
     });
     expect(d.container.querySelector(".ds-dialog-layer")?.textContent).toBe("in the layer");
+    const layer = themeCss.slice(themeCss.indexOf(".ds-dialog-layer {"));
+    expect(layer.slice(0, layer.indexOf("}"))).toMatch(
+      /inset: var\(--ds-status-bar-height, 40px\) 0 var\(--ds-footer-bar-height, 42px\);\s*container-type: size;/,
+    );
     await act(async () => close());
     expect(d.container.querySelector(".ds-dialog-layer")).toBeNull();
     await d.close();

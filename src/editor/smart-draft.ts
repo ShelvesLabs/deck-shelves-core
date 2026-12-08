@@ -2,7 +2,7 @@
 // can save and apply.
 import type { Condition } from "../conditions";
 import { DEFAULT_REFRESH_MINUTES, type EditorChoices } from "./choices";
-import { hasConditions, type Reverse, type Sort } from "./shelf-draft";
+import { hasConditions, type Reverse, savedHold, shownHold, type Sort } from "./shelf-draft";
 
 type Doc = Record<string, unknown>;
 type Position = "left" | "center" | "right";
@@ -20,6 +20,8 @@ export interface SmartDraft {
   readonly limit: number;
   readonly sort: Sort;
   readonly sortReverse: Reverse;
+  /** How long a random order's draw holds, in hours; 0 is each start. */
+  readonly randomHoldHours: number;
   readonly manualBaseSort: string;
   readonly manualBaseSortReverse: boolean;
   readonly manualOrder: readonly number[];
@@ -123,6 +125,7 @@ export function smartDraft(shelf: Doc, choices: EditorChoices): SmartDraft {
     limit: (shelf.limit as number | undefined) ?? 20,
     sort: (shelf.sort as Sort | undefined) ?? choices.recipeSort(mode),
     sortReverse: (shelf.sortReverse as Reverse | undefined) ?? false,
+    randomHoldHours: shownHold(shelf.randomHoldHours),
     manualBaseSort: (shelf.manualBaseSort as string | undefined) ?? "alphabetical",
     manualBaseSortReverse: (shelf.manualBaseSortReverse as boolean | undefined) ?? false,
     manualOrder: (shelf.manualOrder as number[] | undefined) ?? [],
@@ -249,6 +252,7 @@ export function smartPatch(
     limit: draft.limit,
     sort: draft.sort || undefined,
     sortReverse: draft.sortReverse || undefined,
+    randomHoldHours: savedHold(draft.sort, draft.randomHoldHours),
     condition: draft.condition,
     manualBaseSort:
       ctx.manual && draft.manualBaseSort !== "alphabetical" ? draft.manualBaseSort : undefined,

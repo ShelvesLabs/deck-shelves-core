@@ -1,21 +1,37 @@
 import { describe, expect, it } from "vitest";
 import { profiles } from "../../src/profiles/profiles";
-import { parseSettings, type SettingsDocument } from "../../src/settings/model";
+import { parseSettings, type Profile, type SettingsDocument } from "../../src/settings/model";
 import { fixture } from "../support/reference";
+import type { Doc } from "../../src/settings/values";
 
-type Doc = Record<string, any>;
 type Step = { action: string; args?: unknown[]; fields?: Doc; path?: string; content?: unknown };
+
+interface ProfileDoc extends Doc {
+  id: string;
+  snapshot?: Doc;
+}
+interface SettingsView extends Doc {
+  profiles?: ProfileDoc[];
+  shelves?: unknown[];
+}
+interface StepResult {
+  result?: unknown;
+  saves?: number;
+  safetySnapshot?: string | null;
+  backendSnapshots?: string[];
+  state?: Doc;
+}
 
 const idOf = (s: unknown) => (typeof s === "string" ? s : (s as Doc).id);
 
 const inputs = fixture<{ document: Doc; steps: Step[] }>("inputs/profiles.json");
-const results = fixture<{ steps: Doc[]; exports: Record<string, Doc> }>(
+const results = fixture<{ steps: StepResult[]; exports: Record<string, SettingsView> }>(
   "results/profiles/actions.json",
 );
 const NOW = Date.parse("2026-10-15T15:00:00Z");
 
 // The fields the script changes, as the reference records them; ids are random on both sides.
-const profileView = (p: Doc, withFields = false) => ({
+const profileView = (p: Profile | ProfileDoc, withFields = false) => ({
   name: p.name,
   createdAt: p.createdAt,
   ...(p.linkShelves ? { linkShelves: true } : {}),
@@ -25,12 +41,12 @@ const profileView = (p: Doc, withFields = false) => ({
   snapshot: {
     globalLogoSize: p.snapshot?.globalLogoSize,
     hideRecents: p.snapshot?.hideRecents,
-    shelves: (p.snapshot?.shelves ?? []).map(idOf),
+    shelves: ((p.snapshot?.shelves ?? []) as unknown[]).map(idOf),
   },
 });
 
-const view = (d: Doc) => ({
-  profiles: (d.profiles ?? []).map((p: Doc) => profileView(p)),
+const view = (d: SettingsDocument) => ({
+  profiles: (d.profiles ?? []).map((p) => profileView(p)),
   activeProfileName: d.activeProfileName ?? null,
   factoryProfileTrigger: d.factoryProfileTrigger ?? null,
   enabled: d.enabled,
@@ -46,7 +62,7 @@ const view = (d: Doc) => ({
 
 const expectedResult = (result: unknown) =>
   result && typeof result === "object"
-    ? { ...profileView(result as Doc, true), idShape: true }
+    ? { ...profileView(result as ProfileDoc, true), idShape: true }
     : (result ?? undefined);
 
 function run() {
@@ -88,7 +104,8 @@ function run() {
     }
     return arg;
   };
-  const call: Record<string, (...args: any[]) => Promise<unknown>> = {
+  // The arguments come from the fixture, so each action is called with them as unknown.
+  const call = {
     createProfile: actions.create,
     applyProfile: actions.apply,
     setProfileLinkShelves: actions.setLinkShelves,
@@ -103,8 +120,8 @@ function run() {
     importProfiles: actions.importFrom,
     applyFactoryProfile: actions.applyFactory,
     deleteProfile: actions.remove,
-  };
-  const steps: Doc[] = [];
+  } as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>;
+  const steps: StepResult[] = [];
   return (async () => {
     for (const step of inputs.steps) {
       saves = 0;
@@ -152,14 +169,16 @@ describe("the profiles of the 3.4.2 reference", async () => {
   it.each(inputs.steps.map((step, i) => [i, step.action] as const))(
     "step %i (%s) does what the release does",
     (i, action) => {
-      const expected = results.steps[i] as Doc;
-      const actual = steps[i] as Doc;
-      if ("state" in expected)
+      const expected = results.steps[i] as StepResult;
+      const actual = steps[i] as StepResult;
+      if ("state" in expected) {
+        const state = expected.state as SettingsView;
         expect(actual.state).toEqual({
-          ...expected.state,
-          ...(action === "applyProfile" ? kept(i, expected.state) : {}),
-          profiles: expected.state.profiles.map((p: Doc) => profileView(p)),
+          ...state,
+          ...(action === "applyProfile" ? kept(i, state) : {}),
+          profiles: (state.profiles ?? []).map((p) => profileView(p)),
         });
+      }
       if ("saves" in expected) {
         expect(actual.result).toEqual(expectedResult(expected.result));
         expect(actual.saves).toBe(expected.saves);
@@ -172,9 +191,12 @@ describe("the profiles of the 3.4.2 reference", async () => {
   it("exports the files the release exports", () => {
     for (const [path, expected] of Object.entries(results.exports)) {
       const written = JSON.parse(files.get(path) ?? "null");
-      expect({ ...written, profiles: written.profiles.map((p: Doc) => profileView(p)) }).toEqual({
+      expect({
+        ...written,
+        profiles: written.profiles.map((p: ProfileDoc) => profileView(p)),
+      }).toEqual({
         ...expected,
-        profiles: expected.profiles.map((p: Doc) => profileView(p)),
+        profiles: (expected.profiles ?? []).map((p) => profileView(p)),
       });
     }
   });

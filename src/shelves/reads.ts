@@ -1,9 +1,8 @@
 // What a stored shelf reads, so a change resolves only the shelves it can move, and the inputs
 // whose change makes it a different request.
+import { recipeReads } from "../providers/recipes";
 import { OFFICIAL_LISTS } from "../registry/official";
-
-// biome-ignore lint/suspicious/noExplicitAny: the document's shapes are validated by its reader
-type Doc = Record<string, any>;
+import type { Stored } from "../settings/values";
 
 export interface ShelfReads {
   /** Data no declaration names, so any change may move it. */
@@ -33,7 +32,7 @@ function keysOf(keys: unknown): string[] {
 
 function readCondition(c: unknown, r: ShelfReads, depth = 0) {
   if (!c || typeof c !== "object" || depth > MAX_DEPTH) return;
-  const node = c as Doc;
+  const node = c as Stored;
   if (Array.isArray(node.conditions)) {
     for (const child of node.conditions) readCondition(child, r, depth + 1);
   }
@@ -63,9 +62,24 @@ function readSort(keys: unknown, r: ShelfReads) {
   }
 }
 
+/** The recipes a smart source names. */
+export const recipeModes = (source: Stored): string[] =>
+  [source.mode, ...(source.compositeModes ?? [])].filter(
+    (mode): mode is string => typeof mode === "string",
+  );
+
+// A recipe is named for the registry, and reads the fields it declares, whose changes the broker
+// tells.
+function readRecipes(source: Stored, r: ShelfReads) {
+  for (const mode of recipeModes(source)) {
+    r.named.add(mode);
+    for (const field of recipeReads(mode)) r.fields.add(field);
+  }
+}
+
 function readSource(s: unknown, r: ShelfReads, depth = 0) {
   if (!s || typeof s !== "object" || depth > MAX_DEPTH) return;
-  const source = s as Doc;
+  const source = s as Stored;
   readCondition(source.childFilter, r);
   readCondition(source.postFilter, r);
   readSort(source.sort, r);
@@ -94,8 +108,7 @@ function readSource(s: unknown, r: ShelfReads, depth = 0) {
       break;
     }
     case "smart":
-      for (const mode of [source.mode, ...(source.compositeModes ?? [])])
-        if (typeof mode === "string") r.named.add(mode);
+      readRecipes(source, r);
       readCondition(source.condition, r);
       // A recipe declares no data, so it may read any of it.
       r.everything = true;
@@ -107,7 +120,7 @@ function readSource(s: unknown, r: ShelfReads, depth = 0) {
 }
 
 /** What a stored shelf, or a smart shelf as its source, reads. */
-export function readsOf(shelf: Doc, source: Doc | undefined): ShelfReads {
+export function readsOf(shelf: Stored, source: Stored | undefined): ShelfReads {
   const r: ShelfReads = {
     everything: false,
     library: false,
@@ -141,6 +154,7 @@ const REQUEST_KEYS = [
   "compositeModes",
   "compositeCombine",
   "refreshIntervalMinutes",
+  "randomHoldHours",
 ] as const;
 
 // Key order does not make two requests differ.
@@ -150,12 +164,12 @@ function canonical(value: unknown): unknown {
   return Object.fromEntries(
     Object.keys(value)
       .sort()
-      .map((k) => [k, canonical((value as Doc)[k])]),
+      .map((k) => [k, canonical((value as Stored)[k])]),
   );
 }
 
 /** Equal for two requests only when every input of the result is equal. */
-export function requestKey(shelf: Doc, globalDedupe: boolean, account: string): string {
+export function requestKey(shelf: Stored, globalDedupe: boolean, account: string): string {
   const inputs = Object.fromEntries(REQUEST_KEYS.map((k) => [k, shelf[k]]));
   return JSON.stringify(canonical({ ...inputs, id: shelf.id, globalDedupe, account }));
 }

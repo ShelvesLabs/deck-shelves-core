@@ -7,7 +7,7 @@ import {
   ShRow,
   ShSliderRow,
   ShToggleRow,
-} from "@shelveshub/ui";
+} from "@shelveslabs/ui";
 import {
   type ReactNode,
   useCallback,
@@ -54,7 +54,7 @@ import { JOINED_TYPES } from "../../editor/conditions";
 import { withNewCard } from "../../editor/decorations";
 import { reordered } from "../../editor/preview";
 import { patchSourceOrder, shelfPatch } from "../../editor/shelf-save";
-import { DEFAULT_TABS, isUnsupportedTab, nativeTabText } from "../../editor/tabs";
+import { isUnsupportedTab, nativeTabText, offeredTabs } from "../../editor/tabs";
 import type { LibraryList } from "../../ports";
 import { confirmAction } from "../dialogs";
 import { BoltIcon, EyeIcon, FunnelIcon, OnlineIcon, SteamIcon } from "../icons";
@@ -63,7 +63,7 @@ import type { Translate } from "../texts";
 import { toast } from "../toast";
 import { ConditionEditor } from "./conditions";
 import { DecorationTab } from "./decoration";
-import { Hint, nameOf, SavedFilterBar, SortField, withUnavailable } from "./fields";
+import { Hint, HoldField, nameOf, SavedFilterBar, SortField, withUnavailable } from "./fields";
 import { EditorFrame, type EditorTab } from "./frame";
 import { DisplayTab, type Update, VisualTab } from "./look-tabs";
 import { EditorPreview, SourceOrderPreview, useDraftResult, useSourceOrdering } from "./preview";
@@ -137,7 +137,7 @@ function ShelfEditor({
     shelfDraft(shelf, {
       mode: opening.mode,
       collections,
-      tabs: listed.length ? listed : DEFAULT_TABS,
+      tabs: offeredTabs(listed),
       externalSources: externals,
     }),
   );
@@ -163,7 +163,7 @@ function ShelfEditor({
   const newShelf = t("new_shelf");
 
   // The lists as the pickers show them.
-  const tabs = (listed.length ? listed : DEFAULT_TABS).filter((item) => !isUnsupportedTab(item));
+  const tabs = offeredTabs(listed).filter((item) => !isUnsupportedTab(item));
   const tabName = (item: { id: string; name: string }) => {
     const key = nativeTabText(item);
     return key ? t(key) : item.name;
@@ -495,7 +495,6 @@ function ShelfEditor({
           });
         };
         return (
-          // biome-ignore lint/suspicious/noArrayIndexKey: a source row is its place in the list
           <div key={row} className="ds-editor-source">
             <ShDropdownRow
               label={`${t("composite_source_label")} ${row + 2}`}
@@ -679,6 +678,11 @@ function ShelfEditor({
           )
         }
         chain
+      />
+      <HoldField
+        sort={shownSort(draft)}
+        hours={draft.randomHoldHours}
+        onChange={(hours) => update((d) => ({ ...d, randomHoldHours: hours }))}
       />
       {manualShown ? (
         <SortField

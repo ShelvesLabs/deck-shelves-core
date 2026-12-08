@@ -8,7 +8,7 @@ import {
   ShReorderList,
   ShSection,
   ShTag,
-} from "@shelveshub/ui";
+} from "@shelveslabs/ui";
 import { unifiedShelfIds } from "../../shelves/commands";
 import type { SettingsDocument } from "../../settings/model";
 import { confirmDelete } from "../dialogs";

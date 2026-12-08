@@ -26,6 +26,12 @@ describe("the panel's notice", () => {
     expect(iconMarked({ ...none, update })).toBe(true);
   });
 
+  it("has no notice in a copy that stands by", () => {
+    const all = { ...none, failed: true, safeMode: true, update, standingBy: true };
+    expect(panelNotice(all)).toBeUndefined();
+    expect(iconMarked(all)).toBe(false);
+  });
+
   it("offers an update only with notices on and that version not dismissed", () => {
     expect(isUpdatePending(update, {})).toBe(true);
     expect(isUpdatePending(update, { updateNotifyEnabled: false })).toBe(false);

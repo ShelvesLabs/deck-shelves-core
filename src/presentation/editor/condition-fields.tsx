@@ -9,7 +9,7 @@ import {
   ShSliderRow,
   ShTextField,
   ShToggleRow,
-} from "@shelveshub/ui";
+} from "@shelveslabs/ui";
 import {
   Component,
   createContext,
@@ -35,7 +35,7 @@ import {
   VR_LEVELS,
   withBounds,
 } from "../../editor/conditions";
-import { STATUS_GROUPS } from "../../providers/status";
+import { STATUS_GROUPS } from "../../providers/game";
 import type { LibraryFolder, LibraryList } from "../../ports";
 import { InternalDriveIcon, NetworkDriveIcon, SdCardIcon } from "../icons";
 import { useScreen } from "../screen";

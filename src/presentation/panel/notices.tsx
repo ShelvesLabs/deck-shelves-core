@@ -1,9 +1,11 @@
-// The boxes on top of the panel: an update waiting, the first run, the Home's failure, Safe Mode,
-// the recents replacement's failure, the first smart shelf and the sync waiting for the account.
-import { ShBanner, ShButton, ShButtonSet } from "@shelveshub/ui";
+// The boxes on top of the panel: another copy sending the saves, an update waiting, the first run,
+// the Home's failure, Safe Mode, the recents replacement's failure, the first smart shelf and the
+// sync waiting for the account.
+import { ShBanner, ShButton, ShButtonSet } from "@shelveslabs/ui";
 import { isUpdatePending } from "../../panel/notice";
 import { confirmAction } from "../dialogs";
 import { openExportAndReset } from "../files";
+import { hostPageOpener } from "../host-page";
 import { askReport, canReport } from "../pages/diagnostics";
 import { useReading, useScreen } from "../screen";
 import { openRestore, openSnapshotPicker, useSnapshots } from "../snapshots";
@@ -11,26 +13,39 @@ import { usePanelView } from "./rows";
 
 const ERROR_LENGTH = 140;
 
+/** Whether this copy sends its saves; one that stands by shows them without writing them. */
+function useSaving(): boolean {
+  const { copies } = usePanelView().facade;
+  return useReading({ current: () => copies.holds("settings"), subscribe: copies.subscribe });
+}
+
+/** In place of the notices while another copy sends the saves. */
+export function StandingByNotice() {
+  const { t } = usePanelView();
+  return useSaving() ? null : <ShBanner state="info" title={t("copy_standing_by")} />;
+}
+
 export function UpdateNotice() {
   const { facade, t, doc } = usePanelView();
   const last = useReading({ current: facade.updates.last, subscribe: facade.updates.subscribe });
-  if (!last || !isUpdatePending(last, doc) || !last.latestVersion) return null;
+  const saving = useSaving();
+  if (!saving || !last?.latestVersion || !isUpdatePending(last, doc)) return null;
   const version = last.latestVersion;
-  const hostPage = facade.ports.hostPage;
+  const download = hostPageOpener(facade.ports.hostPage, "updates");
   return (
     <ShBanner
       state="update"
       title={t("update_available", { version })}
       action={
-        hostPage
-          ? { label: t("download_update_short"), onActivate: () => hostPage.open("updates") }
+        download
+          ? { label: t("download_update_short"), onActivate: download }
           : {
               label: t("dismiss"),
               onActivate: () => void facade.preferences.dismissUpdate(version),
             }
       }
       more={
-        hostPage
+        download
           ? [
               {
                 label: t("dismiss"),
@@ -69,6 +84,7 @@ export function FirstRunNotice() {
 export function MountFailureNotice({ error }: { error: string }) {
   const screen = useScreen();
   const { facade, t } = usePanelView();
+  if (!useSaving()) return null;
   return (
     <ShBanner
       state="danger"
@@ -95,7 +111,8 @@ export function SafeModeNotice() {
   const { facade, t } = usePanelView();
   const { safeMode } = facade;
   const on = useReading({ current: safeMode.current, subscribe: safeMode.subscribe });
-  if (!on) return null;
+  const saving = useSaving();
+  if (!on || !saving) return null;
   return (
     <ShBanner
       state="warning"
@@ -113,6 +130,8 @@ export function SafeModeNotice() {
 
 export function RecentsFailureNotice({ error }: { error: string }) {
   const { facade, t } = usePanelView();
+  const saving = useSaving();
+  if (!saving) return null;
   const clear = () => facade.mounts.report("recents", false);
   return (
     <ShBanner

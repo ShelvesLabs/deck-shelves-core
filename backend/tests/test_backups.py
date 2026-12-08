@@ -5,11 +5,21 @@ import re
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from deck_shelves_backend.host import LocalDisk
 from deck_shelves_backend.methods import SettingsMethods
 from deck_shelves_backend.store import SettingsStore
-from deck_shelves_backend.store.files import UserFiles
+from deck_shelves_backend.store.files import UserFiles, read_at_most
+
+MIB = 1024 * 1024
+
+
+def document(size: int, letter: str = "x") -> str:
+    """A JSON document of `size` characters."""
+    head, tail = '{"shelves": [], "pad": "', '"}'
+    return head + letter * (size - len(head) - len(tail)) + tail
+
 
 from .test_store import NOW, Host, put, record
 
@@ -172,21 +182,73 @@ class Files(BackupsCase):
             self.call("read_json_file", str(self.home / "Downloads" / "none.json")), {"ok": False}
         )
 
+    def test_reads_writes_and_imports_files_of_up_to_16_mib(self):
+        folder = self.home / "Downloads"
+        fits, over = document(16 * MIB), document(16 * MIB + 1)
+        self.assertTrue(self.call("write_json_file", str(folder / "fits.json"), fits))
+        self.assertFalse(self.call("write_json_file", str(folder / "over.json"), over))
+        wide = document(8 * MIB + 16, "é")
+        self.assertFalse(self.call("write_json_file", str(folder / "wide.json"), wide))
+        self.assertEqual(sorted(p.name for p in folder.iterdir()), ["fits.json"])
+        put(folder / "over.json", over)
+        read = self.call("read_json_file", str(folder / "fits.json"))
+        self.assertEqual(read, {"ok": True, "content": fits})
+        self.assertEqual(self.call("read_json_file", str(folder / "over.json")), {"ok": False})
+        self.assertTrue(self.call("import_backup", str(folder / "fits.json"))["ok"])
+        self.assertFalse(self.call("import_backup", str(folder / "over.json"))["ok"])
+        self.assertEqual(len([n for n in self.names() if n.endswith("-import.json")]), 1)
+
+    def test_a_file_is_never_read_through_a_link_swapped_in_after_the_check(self):
+        folder = self.home / "Downloads"
+        put(folder / "real.json", "{}")
+        (folder / "swapped.json").symlink_to(folder / "real.json")
+        with self.assertRaises(OSError):
+            read_at_most(str(folder / "swapped.json"), MIB)
+
     def test_an_export_sweeps_only_earlier_temporaries_of_its_folder(self):
         folder = self.home / "Downloads"
         put(folder / "done.json", "{}")
-        put(folder / "done.json.tmp", "x")
-        os.utime(folder / "done.json.tmp", (NOW - 40, NOW - 40))
-        put(folder / "young.json.tmp", "x")
-        os.utime(folder / "young.json.tmp", (NOW - 5, NOW - 5))
-        put(folder / "old.json.tmp", "x")
-        os.utime(folder / "old.json.tmp", (NOW - 660, NOW - 660))
+        aged = {
+            "done.json.tmp": 40,
+            "young.json.tmp": 5,
+            "old.json.tmp": 660,
+            "old.json.0a1b2c3d.tmp": 660,
+            "young.json.4e5f6a7b.tmp": 5,
+            "notes.json.mine.tmp": 660,
+        }
+        for name, age in aged.items():
+            put(folder / name, "x")
+            os.utime(folder / name, (NOW - age, NOW - age))
         put(self.home / "Desktop" / "old.json.tmp", "x")
         os.utime(self.home / "Desktop" / "old.json.tmp", (NOW - 660, NOW - 660))
         self.assertTrue(self.call("write_json_file", str(folder / "new.json"), "{}"))
         left = sorted(p.name for p in folder.iterdir())
-        self.assertEqual(left, ["done.json", "new.json", "young.json.tmp"])
+        self.assertEqual(
+            left,
+            [
+                "done.json",
+                "new.json",
+                "notes.json.mine.tmp",
+                "young.json.4e5f6a7b.tmp",
+                "young.json.tmp",
+            ],
+        )
         self.assertTrue((self.home / "Desktop" / "old.json.tmp").exists())
+
+    def test_an_export_writes_a_new_temporary_and_never_through_a_link(self):
+        folder = self.home / "Downloads"
+        outside = self.root / "outside.json"
+        outside.write_text("{}")
+        (folder / "new.json.00000000.tmp").symlink_to(outside)
+        with mock.patch("secrets.token_hex", return_value="00000000"):
+            self.assertFalse(self.call("write_json_file", str(folder / "new.json"), '{"a": 1}'))
+        self.assertEqual(outside.read_text(), "{}")
+        self.assertFalse((folder / "new.json").exists())
+        with mock.patch("secrets.token_hex", side_effect=["11111111", "22222222"]) as drawn:
+            self.assertTrue(self.call("write_json_file", str(folder / "new.json"), '{"a": 1}'))
+            self.assertTrue(self.call("write_json_file", str(folder / "new.json"), '{"a": 2}'))
+        self.assertEqual(drawn.call_count, 2)
+        self.assertEqual(json.loads((folder / "new.json").read_text()), {"a": 2})
 
     def test_the_full_export_leaves_the_account_record_out(self):
         self.store.write({"enabled": True, "accountSettings": {"owner": "0123456789abcdef"}})
@@ -226,7 +288,17 @@ class Images(BackupsCase):
         (self.home / "Pictures").mkdir()
         self.assertEqual(self.call("pictures_folder"), str(self.home / "Pictures"))
 
-    def test_reads_an_image_of_the_home_as_a_data_address(self):
+    def test_reads_images_only_from_pictures_and_the_folders_of_the_file_dialogs(self):
+        store = self.home / ".local" / "share" / "deck-shelves"
+        files = UserFiles(self.host, [str(store)])
+        for folder in ("Pictures", "Downloads", "Documents", ".local/share/deck-shelves"):
+            put(self.home / folder / "card.png", b"\x89PNG")
+            self.assertTrue(files.read_image(str(self.home / folder / "card.png"))["ok"])
+        for folder in ("Videos", ".local/share/Steam/userdata", ""):
+            put(self.home / folder / "card.png", b"\x89PNG")
+            self.assertEqual(files.read_image(str(self.home / folder / "card.png")), {"ok": False})
+
+    def test_reads_an_image_of_pictures_as_a_data_address(self):
         image = self.home / "Pictures" / "card.png"
         image.parent.mkdir()
         image.write_bytes(b"\x89PNG")

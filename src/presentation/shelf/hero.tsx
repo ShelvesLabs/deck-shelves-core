@@ -1,7 +1,7 @@
 // The art behind a shelf, the chosen game's logo and description, and its label above the cards.
 // The chosen card is the focused one, else the last chosen, else the first game; the art loads in
 // the hidden of two art places and crossfades in once it has loaded.
-import { cx } from "@shelveshub/ui";
+import { cx } from "@shelveslabs/ui";
 import { type CSSProperties, type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import type { LibraryApp, LibraryPort } from "../../ports";
 import { useShortDescription } from "../description";
@@ -15,6 +15,7 @@ const LATER_CHANGE_MS = 30;
 const ASK_AGAIN_MS = 500;
 const LOGO_HEIGHT = 130;
 const LABEL_ROOM = 50;
+const FIRST_BAND = 128;
 const DECORATION_ART = /^(https?:|blob:|file:|data:image\/)/i;
 
 /** What a shelf's hero chooses from: its items in order. */
@@ -75,6 +76,16 @@ export function heroLook(shelf: Doc, doc: Doc, look: RowLook, first: boolean): H
 }
 
 export const heroShows = (h: HeroLook) => h.art || h.label || h.logo || h.descriptionInColumn;
+
+/** The room a row makes for its hero: under plain hiding the first row with art opens a band above
+ *  its cards, where its art shows as the Home's top art; a label's or a logo's room takes its place. */
+export function rowRoom(
+  h: HeroLook,
+  first: boolean,
+): { readonly top: number; readonly bottom: number } {
+  const room = heroRoom(h);
+  return first && h.art && room.top === 0 ? { ...room, top: FIRST_BAND } : room;
+}
 
 /** The room a shelf makes above and under its cards for its hero. */
 export function heroRoom(h: HeroLook): { readonly top: number; readonly bottom: number } {
@@ -154,7 +165,6 @@ function useArt(
     setLoading(next.addresses[0] ? { src: next.addresses[0], tried: 0 } : undefined);
   };
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new choice asks once
   useEffect(() => {
     if (!target) return;
     shownOnce.current = false;
@@ -219,7 +229,6 @@ function useLogo(
 ) {
   const [addresses, setAddresses] = useState<readonly string[]>([]);
   const [tried, setTried] = useState(0);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a Home built again asks anew
   useEffect(() => {
     setTried(0);
     setAddresses([]);
@@ -251,6 +260,7 @@ function ArtPlace({
     <div className={cx("ds-hero-art", front && "ds-hero-art--front")}>
       <img
         className="ds-hero-img"
+        data-ds-part="hero-art"
         data-ds-loaded={shown ? "true" : undefined}
         src={src}
         alt=""
@@ -334,14 +344,13 @@ export function Hero(p: HeroProps) {
   const logo = useLogo(logoApp, library, p.hero.logo, rebuilt);
   const description = useShortDescription(
     p.hero.descriptionInColumn ? logoApp : undefined,
-    library,
+    facade.describe,
     environment?.timers,
   );
 
   const label = game && p.hero.label ? p.labelOf(game) : undefined;
   const labelRef = useRef<HTMLDivElement>(null);
   const [left, setLeft] = useState<number>();
-  // biome-ignore lint/correctness/useExhaustiveDependencies: measured again when the card or its texts change
   useEffect(() => {
     const shelf = p.outer.current;
     const scroller = p.scroller.current;
@@ -385,6 +394,7 @@ export function Hero(p: HeroProps) {
       {p.hero.art ? (
         <div
           className={cx("ds-hero-box", p.place === "first" && "ds-hero-box--first")}
+          data-ds-part="hero"
           data-ds-hero-shown={art.front.src && !gone ? "true" : undefined}
           style={box}
           aria-hidden="true"
@@ -410,6 +420,7 @@ export function Hero(p: HeroProps) {
         <div
           ref={labelRef}
           className="ds-hero-label"
+          data-ds-part="hero-label"
           data-ds-shown={label && !gone ? "true" : undefined}
           data-ds-placed={left === undefined ? undefined : "true"}
           style={left === undefined ? undefined : { left }}
@@ -429,7 +440,7 @@ export function Hero(p: HeroProps) {
           aria-hidden="true"
         >
           {p.hero.logo ? (
-            <div className="ds-hero-logo" style={{ height: logoHeight }}>
+            <div className="ds-hero-logo" data-ds-part="hero-logo" style={{ height: logoHeight }}>
               {logo.src ? <img key={logo.src} src={logo.src} alt="" onError={logo.failed} /> : null}
             </div>
           ) : null}

@@ -88,6 +88,7 @@ function commonFields(rules: Rules): Record<string, Read> {
     enabled: readFlag,
     hidden: readFlag,
     limit: whole(rules.limit),
+    randomHoldHours: whole(rules.randomHoldHours),
     sort: (value, at, issues) => readSortKeys(value, at, issues),
     sortReverse: readReverse,
     manualOrder: readAppIds,
@@ -225,6 +226,8 @@ function shelfFields(trees: Trees): Record<string, Read> {
     ...commonFields(TABLE.shelf),
     source: (value, at, issues) => readSource(value, at, issues, trees),
     syntheticCards: readCards,
+    discountBadgeMode: oneOf(TABLE.shelf.discountBadgeMode),
+    discountBadgeFocusMode: oneOf(TABLE.shelf.discountBadgeFocusMode),
   };
 }
 

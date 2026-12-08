@@ -4,6 +4,7 @@ import {
   CORE,
   OFFICIAL_DATA_PROVIDERS,
   OFFICIAL_LISTS,
+  OFFICIAL_ONLINE,
   OFFICIAL_RECIPES,
   OFFICIAL_SORTS,
 } from "./official";
@@ -67,7 +68,7 @@ const NAMESPACE: Partial<Record<Kind, string>> = { contextSource: "source" };
 const namespaceOf = (kind: Kind) => NAMESPACE[kind] ?? kind;
 
 const OFFICIAL: Readonly<Record<string, ReadonlySet<string>>> = {
-  source: new Set(OFFICIAL_LISTS),
+  source: new Set([...OFFICIAL_LISTS, ...OFFICIAL_ONLINE]),
   smartSource: new Set(OFFICIAL_RECIPES),
   orderProvider: OFFICIAL_SORTS,
   dataProvider: new Set(OFFICIAL_DATA_PROVIDERS),

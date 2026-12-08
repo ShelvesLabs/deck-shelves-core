@@ -9,8 +9,7 @@ import {
 import type { AccountPort } from "../../src/ports";
 import { parseSettings, type SettingsDocument } from "../../src/settings/model";
 import { manualEnvironment, memoryStorage, recordingLog, scriptedBackend } from "../support/fakes";
-
-type Doc = Record<string, any>;
+import type { Doc } from "../../src/settings/values";
 
 const SALT = "0123456789abcdef0123456789abcdef";
 const OTHER_SALT = "fedcba9876543210fedcba9876543210";
@@ -280,6 +279,43 @@ describe("switches", () => {
     expect(h.told.size).toBe(0);
   });
 
+  it("tells no round from a change notice until the rounds it starts settle", async () => {
+    const quiet = harness({ noAccount: true });
+    await quiet.run();
+    expect(quiet.feature.round()).toBe(0);
+    const h = harness({ record: { salt: SALT, last: keyOf(A) } });
+    await h.run();
+    expect(h.feature.round()).toBe(1);
+    h.signIn(B, B);
+    h.signIn(B, B);
+    expect(h.feature.round()).toBeUndefined();
+    await h.environment.advance(5_000);
+    expect(h.feature.round()).toBeUndefined();
+    await h.environment.advance(60_000);
+    expect(h.feature.round()).toBe(3);
+  });
+
+  it("gives no key from a change notice until its round settles, and tells both", async () => {
+    const h = harness({ record: { salt: SALT, last: keyOf(A) } });
+    await h.run();
+    let heard = 0;
+    h.feature.subscribeRounds(() => {
+      heard += 1;
+    });
+    h.signIn(B, B);
+    expect([heard, h.feature.currentKey(), h.feature.round()]).toEqual([1, undefined, undefined]);
+    await h.environment.advance(60_000);
+    expect([heard, h.feature.currentKey(), h.feature.round()]).toEqual([2, keyOf(B), 2]);
+  });
+
+  it("keeps no key after a change notice whose round finds no account", async () => {
+    const h = harness({ record: { salt: SALT, last: keyOf(A) } });
+    await h.run();
+    h.signIn("", "", "", "");
+    await h.environment.advance(60_000);
+    expect([h.feature.currentKey(), h.feature.round()]).toEqual([undefined, 2]);
+  });
+
   it("sees no switch for the same key", async () => {
     const h = harness({ record: { salt: SALT, last: keyOf(A) } });
     await h.run();
@@ -343,7 +379,7 @@ describe("settings per account", () => {
     await h.run();
     const saved = h.saves[h.saves.length - 1] as { doc: Doc; snapshot?: string };
     expect(saved.snapshot).toBe("account");
-    expect(saved.doc.shelves.map((s: Doc) => s.id)).toEqual(["a"]);
+    expect((saved.doc.shelves as Doc[]).map((s: Doc) => s.id)).toEqual(["a"]);
     expect(saved.doc.pinnedGames).toEqual([]);
     expect(saved.doc.accountSettings).toEqual({
       owner: keyA,
@@ -370,16 +406,17 @@ describe("settings per account", () => {
       const saved = h.saves[h.saves.length - 1] as { doc: Doc; snapshot?: string };
       const record = saved.doc.accountSettings;
       expect(saved.snapshot).toBe("account");
-      expect(record.owner).toBe(keyA);
-      const ids = saved.doc.shelves.map((s: Doc) => s.id);
+      expect((record as Doc).owner).toBe(keyA);
+      const ids = (saved.doc.shelves as Doc[]).map((s: Doc) => s.id);
       const holder = "accountSettings" in fields ? keyB : "legacy";
       if (choice === "fresh") {
         expect(ids).toEqual([]);
-        expect(record.buckets[holder].shelves).toHaveLength(1);
+        expect(((record as Doc).buckets as Record<string, Doc>)[holder].shelves).toHaveLength(1);
       } else {
         expect(ids).toHaveLength(1);
-        if (holder === keyB) expect(record.buckets[keyB].shelves).toHaveLength(1);
-        else expect(record.buckets).toEqual({});
+        if (holder === keyB)
+          expect(((record as Doc).buckets as Record<string, Doc>)[keyB].shelves).toHaveLength(1);
+        else expect((record as Doc).buckets).toEqual({});
       }
       expect(h.feature.question()).toBeUndefined();
       expect(h.feature.syncHeld()).toBe(false);

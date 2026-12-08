@@ -146,6 +146,26 @@ class Sanitizer(unittest.TestCase):
             "Shelf",
         )
 
+    def test_a_shelf_keeps_its_own_discount_badge_modes_only_when_known(self):
+        modes = ["percent", "price", "both", "percent_price"]
+        shelves = [shelf(m, discountBadgeMode=m, discountBadgeFocusMode=m) for m in modes]
+        shelves.append(shelf("odd", discountBadgeMode="half", discountBadgeFocusMode=2))
+        out = sanitize({"shelves": shelves, "smartShelves": [smart("m", discountBadgeMode="half")]})
+        read = [
+            (s.get("discountBadgeMode"), s.get("discountBadgeFocusMode")) for s in out["shelves"]
+        ]
+        self.assertEqual(read, [(m, m) for m in modes] + [(None, None)])
+        self.assertEqual(out["smartShelves"][0]["discountBadgeMode"], "half")
+
+    def test_a_random_hold_is_a_whole_number_of_hours_up_to_a_week(self):
+        holds = [None, 0, 6, 500, -3, 2.5, "6"]
+        shelves = [shelf(f"s{i}", randomHoldHours=h) for i, h in enumerate(holds)]
+        smarts = [smart(f"m{i}", randomHoldHours=h) for i, h in enumerate(holds)]
+        out = sanitize({"shelves": shelves, "smartShelves": smarts})
+        expected = [None, 0, 6, 168, 0, 2, None]
+        for kind in ("shelves", "smartShelves"):
+            self.assertEqual([s.get("randomHoldHours") for s in out[kind]], expected)
+
     def test_profiles_without_what_they_need_are_dropped(self):
         doc = sanitize(reference_documents()["profiles-and-filters"])
         self.assertEqual([p["name"] for p in doc["profiles"]], ["Full", "Plain"])

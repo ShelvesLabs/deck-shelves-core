@@ -8,10 +8,10 @@ import {
   ShRow,
   ShTextField,
   type ShChoiceOption,
-} from "@shelveshub/ui";
+} from "@shelveslabs/ui";
 import { type ReactNode, useId, useState } from "react";
 import { FOLLOW_SHELF, type Named, SINGLE_KEYS } from "../../editor/choices";
-import type { Reverse, Sort } from "../../editor/shelf-draft";
+import { primarySortKey, RANDOM_HOLDS, type Reverse, type Sort } from "../../editor/shelf-draft";
 import type { SavedFilterList } from "../../shelves/saved-filters";
 import { SaveIcon, SortDownIcon, SortUpIcon, XIcon } from "../icons";
 import { useReading, useScreen, useTexts } from "../screen";
@@ -154,6 +154,22 @@ function Direction(p: { sort: string; reverse: boolean; onChange: (next: boolean
       ariaLabel={label}
       okLabel={label}
       onActivate={() => p.onChange(!p.reverse)}
+    />
+  );
+}
+
+/** "Shuffle again" under a random order: how long its draw holds. */
+export function HoldField(p: { sort: Sort; hours: number; onChange: (hours: number) => void }) {
+  const t = useTexts();
+  if (primarySortKey(p.sort) !== "random") return null;
+  return (
+    <ShDropdownRow
+      label={t("sort_random_hold")}
+      description={t("sort_random_hold_desc")}
+      menuTitle={t("sort_random_hold")}
+      options={RANDOM_HOLDS.map((h) => ({ value: String(h), label: t(`sort_random_hold_${h}`) }))}
+      value={String(p.hours)}
+      onChange={(next) => p.onChange(Number(next))}
     />
   );
 }

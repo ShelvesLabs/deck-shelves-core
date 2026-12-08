@@ -3,13 +3,20 @@ import type { DataChange, DataProviderDescriptor } from "@deck-shelves/api";
 import type { Result } from "@santojon/resolver";
 import { describe, expect, it } from "vitest";
 import { activate } from "../../src/activation";
-import type { AppEvent, DeviceReadings, LibraryApp, LibraryList } from "../../src/ports";
+import type {
+  AppEvent,
+  DeviceReadings,
+  LibraryApp,
+  LibraryList,
+  StoragePort,
+} from "../../src/ports";
 import type { DocumentSource } from "../../src/public-api/reads";
 import { defaultSettings, migrate } from "../../src/settings/model";
 import { ANSWERS_KEY, recipeAnswers } from "../../src/shelves/answers";
 import { manualEnvironment, memoryStorage } from "../support/fakes";
 import { fakeHost } from "../support/host";
 import { fakeLibrary } from "../support/library";
+import type { Doc, Stored } from "../../src/settings/values";
 
 const APPS: LibraryApp[] = [
   { appId: 1, name: "Amber Coast", playtimeMinutes: 30, lastPlayed: 1_000 },
@@ -17,8 +24,6 @@ const APPS: LibraryApp[] = [
   { appId: 3, name: "Copper Tide", playtimeMinutes: 0 },
   { appId: 4, name: "Dawn Relay", playtimeMinutes: 90, lastPlayed: 2_000 },
 ];
-
-type Doc = Record<string, any>;
 
 function documentOf(extra: Doc): DocumentSource & { set(next: Doc): void } {
   let doc = { ...migrate(defaultSettings()), ...extra } as Doc;
@@ -97,12 +102,12 @@ function start(extra: Doc = {}, storage = memoryStorage()) {
   const { resolveShelf, resolveSmartShelf } = core.shelves;
   // The live shelves call the activation's resolver, so counting its calls counts resolutions.
   Object.assign(core.shelves, {
-    resolveShelf: (s: Doc, o: object) => {
-      calls.push(s.id);
+    resolveShelf: (s: Stored, o: object) => {
+      calls.push(s.id as string);
       return resolveShelf(s, o);
     },
-    resolveSmartShelf: (s: Doc, o: object) => {
-      calls.push(s.id);
+    resolveSmartShelf: (s: Stored, o: object) => {
+      calls.push(s.id as string);
       return resolveSmartShelf(s, o);
     },
   });
@@ -215,6 +220,36 @@ describe("live shelves", () => {
     await t.settle();
     expect(new Set(t.calls)).toEqual(new Set(["battery"]));
     expect(t.heard.battery?.at(-1)?.ids).toEqual([1, 2, 3, 4]);
+  });
+
+  it("stops a shelf that resolves more than 20 times in 10 s, until its refresh", async () => {
+    const base = shelf("s1", byPlaytime);
+    const t = start({ shelves: [base] });
+    t.show("s1");
+    await t.settle();
+    for (let limit = 1; limit <= 25; limit++) {
+      t.document.set({ shelves: [{ ...base, limit }] });
+      await t.settle();
+    }
+    expect(t.count("s1")).toBe(20);
+    expect(t.core.stopped.list()).toEqual(["s1"]);
+    expect(t.live.current("s1")?.ids).toEqual([2, 4, 1, 3]);
+    t.live.refresh("s1");
+    await t.settle();
+    expect(t.count("s1")).toBe(21);
+    expect(t.core.stopped.list()).toEqual([]);
+  });
+
+  it("counts a shelf's runs over the last 10 s only", async () => {
+    const base = shelf("s1", byPlaytime);
+    const t = start({ shelves: [base] });
+    t.show("s1");
+    for (let limit = 1; limit <= 30; limit++) {
+      t.document.set({ shelves: [{ ...base, limit }] });
+      await t.env.advance(1_000);
+    }
+    expect(t.count("s1")).toBe(30);
+    expect(t.core.stopped.list()).toEqual([]);
   });
 
   it("joins the triggers of one turn into one resolution", async () => {
@@ -406,6 +441,56 @@ describe("kept recipe answers", () => {
     expect(again.asked()).toBe(1);
   });
 
+  it("asks a recipe again for another limit or other parameters", async () => {
+    const recipe = counting();
+    const t = start({ smartShelves: [smart()] });
+    t.core.runtime.global.api.registerSmartShelfSource(recipe.descriptor);
+    t.show("picks");
+    await t.settle();
+    t.document.set({ smartShelves: [smart({ limit: 20 })] });
+    await t.settle();
+    t.document.set({ smartShelves: [smart({ limit: 20, smartParams: { days: 7 } })] });
+    await t.settle();
+    expect(recipe.asked()).toBe(3);
+  });
+
+  it("shows a failing recipe as an error and asks it again, never keeping it", async () => {
+    let asked = 0;
+    const t = start({ smartShelves: [smart()] });
+    t.core.runtime.global.api.registerSmartShelfSource({
+      id: "acme.picks",
+      resolve: () => {
+        asked += 1;
+        if (asked === 1) throw new Error("offline");
+        return [3, 1];
+      },
+    });
+    t.show("picks");
+    await t.settle();
+    t.library.change();
+    await t.settle();
+    t.library.change();
+    await t.settle();
+    expect(asked).toBe(2);
+    expect(t.heard.picks?.map((r) => [r.state, r.ids])).toEqual([
+      ["error", []],
+      ["ready", [3, 1]],
+    ]);
+  });
+
+  it("shows a source that throws as an error, not as an empty shelf", async () => {
+    const t = start({ shelves: [shelf("plugin", { type: "external", sourceId: "acme.broken" })] });
+    t.core.runtime.global.api.registerShelfSource({
+      id: "acme.broken",
+      resolve: () => {
+        throw new Error("broken");
+      },
+    });
+    t.show("plugin");
+    await t.settle();
+    expect(t.heard.plugin?.map((r) => r.state)).toEqual(["error"]);
+  });
+
   it("never keeps the answer of the friends recipe", async () => {
     const storage = memoryStorage();
     const t = start({ smartShelves: [smart({ mode: "friends_playing" })] }, storage);
@@ -413,6 +498,93 @@ describe("kept recipe answers", () => {
     await t.settle();
     await t.core.teardown();
     expect(storage.entries.get(ANSWERS_KEY)).toBeUndefined();
+  });
+
+  const keyOf = (shelfId: string) => ({ account: "", shelfId, mode: "m", limit: 1, params: {} });
+
+  /** A storage whose read answers only when told to. */
+  function slowRead(stored: unknown): StoragePort & { answer(): void } {
+    let answer = () => {};
+    return {
+      read: () => new Promise((resolve) => (answer = () => resolve(stored))),
+      write: async () => {},
+      remove: async () => {},
+      answer: () => answer(),
+    };
+  }
+
+  it("lets a drop or a forget made before the stored answers come back win", async () => {
+    const env = manualEnvironment(0);
+    const filled = memoryStorage();
+    const first = recipeAnswers({ storage: filled, environment: env });
+    first.keep(keyOf("s1"), [1]);
+    first.keep(keyOf("s2"), [2]);
+    await env.advance(0);
+    const stored = filled.entries.get(ANSWERS_KEY);
+
+    const dropping = slowRead(stored);
+    const dropped = recipeAnswers({ storage: dropping, environment: env });
+    dropped.drop("s1");
+    dropping.answer();
+    await dropped.ready;
+    expect(dropped.reuse(keyOf("s1"), 60_000)).toBeUndefined();
+    expect(dropped.reuse(keyOf("s2"), 60_000)).toEqual([2]);
+
+    const forgetting = slowRead(stored);
+    const forgot = recipeAnswers({ storage: forgetting, environment: env });
+    forgot.clear();
+    forgetting.answer();
+    await forgot.ready;
+    expect(forgot.size()).toBe(0);
+  });
+
+  it("lands the writes and removals of the stored answers in the order they were made", async () => {
+    const env = manualEnvironment(0);
+    const pending: (() => void)[] = [];
+    let stored: unknown;
+    const later = (change: () => void) =>
+      new Promise<void>((resolve) =>
+        pending.push(() => {
+          change();
+          resolve();
+        }),
+      );
+    const storage: StoragePort = {
+      read: async () => undefined,
+      write: (_key, value) =>
+        later(() => {
+          stored = value;
+        }),
+      remove: () =>
+        later(() => {
+          stored = undefined;
+        }),
+    };
+    const answers = recipeAnswers({ storage, environment: env });
+    await answers.ready;
+    answers.keep(keyOf("old"), [1]);
+    await env.advance(0);
+    answers.clear();
+    answers.keep(keyOf("new"), [2]);
+    await env.advance(0);
+    // The newest change finishes first whenever several are on their way.
+    while (pending.length > 0) {
+      pending.pop()?.();
+      await env.advance(0);
+    }
+    expect((stored as [string, number, number[]][]).map((entry) => entry[2])).toEqual([[2]]);
+  });
+
+  it("drops the answers of the earlier record without reusing them", async () => {
+    const env = manualEnvironment(0);
+    const key = { account: "", shelfId: "s", mode: "m", limit: 1, params: {} };
+    const text = JSON.stringify(["", "s", "m", 1, []]);
+    const storage = memoryStorage({ "smart-answers-v1": [[text, 0, [7]]] });
+    const answers = recipeAnswers({ storage, environment: env });
+    await answers.ready;
+    await env.advance(0);
+    expect(answers.reuse(key, 60_000)).toBeUndefined();
+    expect(storage.entries.has("smart-answers-v1")).toBe(false);
   });
 
   it("stores at most 200 answers, the most recent kept", async () => {

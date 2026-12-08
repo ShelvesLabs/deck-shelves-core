@@ -7,11 +7,11 @@ import type { DocumentSource } from "../public-api/reads";
 import type { Registry } from "../registry/registry";
 import { SURPRISE_MODES, SURPRISE_PREFIX } from "../visibility/home";
 import type { RecipeAnswers } from "./answers";
+import type { FieldsInUse } from "./fields-in-use";
 import { readsOf, requestKey, type ShelfReads } from "./reads";
 import type { ShelfResolver } from "./resolve";
-
-// biome-ignore lint/suspicious/noExplicitAny: the document's shapes are validated by its reader
-type Doc = Record<string, any>;
+import type { StoppedShelves } from "./stopped";
+import type { Stored } from "../settings/values";
 
 export interface LiveShelvesOptions {
   readonly resolver: ShelfResolver;
@@ -27,6 +27,10 @@ export interface LiveShelvesOptions {
   /** Names the shelf a command changed; the document's other changes come through `document`. */
   readonly shelfChanges?: (listener: (shelfId: string) => void) => () => void;
   readonly answers?: RecipeAnswers;
+  /** Hears what each shelf on show reads. */
+  readonly fieldsInUse?: FieldsInUse;
+  /** Where a shelf that resolves too often is stopped, and brought back by its refresh. */
+  readonly stopped?: StoppedShelves;
 }
 
 export interface LiveShelves {
@@ -54,11 +58,22 @@ interface Live {
   result?: Result;
   generation: number;
   controller?: AbortController;
+  /** When it last resolved, within the window below. */
+  runs: number[];
 }
 
 const DAY = 86_400_000;
+// A shelf that keeps resolving, from data that changes with every answer or a cost that grows,
+// stops following its changes past this many runs in this long, keeping its last result.
+const MAX_RUNS = 20;
+const RUNS_MS = 10_000;
 
-function smartSource(smart: Doc): Doc {
+function countRun(live: Live, now: number): number {
+  live.runs = [...live.runs.filter((at) => at > now - RUNS_MS), now];
+  return live.runs.length;
+}
+
+function smartSource(smart: Stored): Stored {
   return {
     type: "smart",
     mode: smart.mode,
@@ -79,11 +94,11 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
   let ended = false;
   const accountOf = () => o.account?.current() ?? "";
 
-  function find(id: string): { shelf: Doc; smart: boolean } | undefined {
-    const doc = o.document.current() as Doc;
-    const shelf = (doc.shelves ?? []).find((s: Doc) => s?.id === id);
+  function find(id: string): { shelf: Stored; smart: boolean } | undefined {
+    const doc = o.document.current() as Stored;
+    const shelf = (doc.shelves ?? []).find((s: Stored) => s?.id === id);
     if (shelf) return { shelf, smart: false };
-    const smart = (doc.smartShelves ?? []).find((s: Doc) => s?.id === id);
+    const smart = (doc.smartShelves ?? []).find((s: Stored) => s?.id === id);
     if (smart) return { shelf: smart, smart: true };
     // A Surprise Me row: its recipe with the recipe's defaults.
     const mode = id.startsWith(SURPRISE_PREFIX) ? id.slice(SURPRISE_PREFIX.length) : "";
@@ -95,7 +110,7 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
   function keyOf(id: string): string | undefined {
     const found = find(id);
     if (!found) return undefined;
-    const doc = o.document.current() as Doc;
+    const doc = o.document.current() as Stored;
     return requestKey(found.shelf, doc.globalDedupeByName === true, accountOf());
   }
 
@@ -144,11 +159,12 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
   async function run(live: Live) {
     const found = find(live.id);
     if (!found) return;
-    const doc = o.document.current() as Doc;
+    const doc = o.document.current() as Stored;
     const account = accountOf();
     live.key = requestKey(found.shelf, doc.globalDedupeByName === true, account);
     live.reads = readsOf(found.shelf, found.smart ? smartSource(found.shelf) : found.shelf.source);
     live.lists = listsOf(live.reads);
+    o.fieldsInUse?.show(live.id, found.shelf, found.smart);
     followFields(live);
     armDay();
     const generation = ++live.generation;
@@ -174,18 +190,31 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
     }
   }
 
+  function release(live: Live) {
+    live.controller?.abort();
+    live.stopFields?.();
+    o.fieldsInUse?.hide(live.id);
+  }
+
+  // Past the limit the shelf lets go of what it follows, as when no one shows it.
+  function admitted(live: Live): boolean {
+    const runs = countRun(live, o.environment.clock.now());
+    if (runs <= MAX_RUNS) return true;
+    release(live);
+    live.fields = undefined;
+    o.stopped?.stop(live.id, "runs", { runs, seconds: RUNS_MS / 1000 });
+    return false;
+  }
+
   function flush() {
     flushTimer = undefined;
     const ids = [...pending];
     pending.clear();
-    for (const id of ids) {
-      const live = lives.get(id);
-      if (live) void run(live);
-    }
+    for (const live of ids.flatMap((id) => lives.get(id) ?? [])) if (admitted(live)) void run(live);
   }
 
   function schedule(id: string) {
-    if (ended || !lives.has(id)) return;
+    if (ended || !lives.has(id) || o.stopped?.has(id)) return;
     pending.add(id);
     flushTimer ??= o.environment.timers.set(0, flush);
   }
@@ -252,21 +281,24 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
         if (event.kind === "resume") scheduleWhere((r) => r.time || r.device);
       }),
     );
-  if (o.account)
-    stops.push(
-      o.account.subscribe(() => {
-        for (const live of lives.values()) {
-          live.result = undefined;
-          schedule(live.id);
-        }
-      }),
-    );
+  // A result made for another account goes at once; one made while no account was known stays
+  // on screen until the shelf resolves again.
+  let lastAccount = accountOf();
+  const accountChanged = () => {
+    const known = lastAccount !== "";
+    lastAccount = accountOf();
+    for (const live of lives.values()) {
+      if (known) live.result = undefined;
+      schedule(live.id);
+    }
+  };
+  if (o.account) stops.push(o.account.subscribe(accountChanged));
 
   return {
     subscribe(shelfId, listener) {
       let live = lives.get(shelfId);
       if (!live) {
-        live = { id: shelfId, listeners: new Set(), generation: 0 };
+        live = { id: shelfId, listeners: new Set(), generation: 0, runs: [] };
         lives.set(shelfId, live);
         schedule(shelfId);
       }
@@ -276,14 +308,16 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
       return () => {
         own.listeners.delete(wrapped);
         if (own.listeners.size || lives.get(shelfId) !== own) return;
-        own.controller?.abort();
-        own.stopFields?.();
+        release(own);
         lives.delete(shelfId);
       };
     },
     current: (shelfId) => lives.get(shelfId)?.result,
     refresh(shelfId) {
       o.answers?.drop(shelfId);
+      o.stopped?.resume(shelfId);
+      const live = lives.get(shelfId);
+      if (live) live.runs = [];
       schedule(shelfId);
     },
     turnHour(shelfIds) {
@@ -296,10 +330,7 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
       flushTimer?.();
       dayTimer?.();
       for (const stop of stops) stop();
-      for (const live of lives.values()) {
-        live.controller?.abort();
-        live.stopFields?.();
-      }
+      for (const live of lives.values()) release(live);
       lives.clear();
       pending.clear();
     },

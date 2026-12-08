@@ -1,10 +1,20 @@
 // The cards of a row: a game's, with its art, badges and the text under it; the Refresh and View
 // more cards at the end; and the shelf's decoration cards.
-import { cx, ShFocusable, type ShHints, type ShPress, type ShPressButton } from "@shelveshub/ui";
-import { type ReactNode, useContext, useEffect, useRef, useState } from "react";
+import { cx, ShFocusable, type ShHints, type ShPress, type ShPressButton } from "@shelveslabs/ui";
+import {
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import type {
   AppArt,
+  AppDescriptions,
   CardClasses,
+  EnvironmentPort,
   LibraryApp,
   LibraryPort,
   QuickActionKind,
@@ -23,11 +33,15 @@ import {
   RestoreIcon,
   XIcon,
 } from "../icons";
+import type { ArtBook } from "../../shelves/art";
 import type { UsageCounts } from "../../usage/usage";
+import { useShortDescription } from "../description";
 import { useImage } from "../screen";
 import { CardActionsContext } from "./actions";
 import type { Translate } from "../texts";
+import { type BadgeModes, CardBadge, type Discounted } from "./badge";
 import { type CardAction, formatPlaytime, isNewToLibrary, ratingHere, type RowLook } from "./look";
+import { hookOn } from "./theme-hooks";
 
 /** How the editor's preview marks a card it changed. */
 export type SelectionMark = "highlight" | "hidden" | "grabbed" | "added";
@@ -44,6 +58,11 @@ export interface CardRow {
   /** Moves a grabbed card one place in the preview. */
   readonly move?: (appId: number, step: -1 | 1) => boolean;
   readonly library?: LibraryPort;
+  /** The apps' art, asked once per app. */
+  readonly art?: ArtBook;
+  /** A game's descriptions, the place's or the store's. */
+  readonly describe?: (appId: number) => Promise<AppDescriptions>;
+  readonly timers?: EnvironmentPort["timers"];
   /** Opens a game card's menu; none in the editor's preview. */
   readonly openMenu?: (appId: number, index: number) => void;
   /** Opens the shelf's menu from a decoration card, titled by its text. */
@@ -66,6 +85,11 @@ export interface CardRow {
   readonly usage?: Pick<UsageCounts, "cardLaunched" | "featureUsed">;
   /** Hears every press on the row's cards, for the Home's combinations. */
   readonly heard?: (button: ShPressButton) => void;
+  /** A game's discount, where the row draws the discount badge. */
+  readonly discount?: (appId: number) => Discounted | undefined;
+  readonly badgeModes: BadgeModes;
+  /** The user's language, for the badge's own percent format. */
+  readonly language: string;
 }
 
 // Two presses within this time are one: the place can deliver A both as a press and an activation.
@@ -92,7 +116,7 @@ const HINT_OF: Partial<Record<ShPressButton, keyof ShHints>> = {
 };
 
 /** The footer texts for the card's buttons: X and Y by their own props, the rest as hints. */
-function footer(labels: Partial<Record<ShPressButton, string>>) {
+export function footer(labels: Partial<Record<ShPressButton, string>>) {
   const hints: ShHints = {};
   for (const [button, text] of Object.entries(labels) as [ShPressButton, string][]) {
     const hint = HINT_OF[button];
@@ -105,61 +129,43 @@ function footer(labels: Partial<Record<ShPressButton, string>>) {
   };
 }
 
-const artCache = new WeakMap<LibraryPort, Map<number, Promise<AppArt>>>();
-
-function artOf(library: LibraryPort | undefined, appId: number): Promise<AppArt> | undefined {
-  if (!library?.art) return undefined;
-  let kept = artCache.get(library);
-  if (!kept) {
-    kept = new Map();
-    artCache.set(library, kept);
-    // A change can bring new art, so it is asked for again.
-    library.subscribe(() => kept?.clear());
-  }
-  let art = kept.get(appId);
-  if (!art) {
-    art = library
-      .art(appId)
-      .catch(() => ({ portrait: [], header: [], hero: [], logo: [], icon: [] }));
-    kept.set(appId, art);
-  }
-  return art;
+/** The app's art as the activation holds it, asked for again after each change the Library tells. */
+function useArt(art: ArtBook | undefined, appId: number) {
+  const subscribe = useCallback(
+    (listener: () => void) => art?.subscribe(listener) ?? (() => {}),
+    [art],
+  );
+  const read = () => art?.ask(appId);
+  return useSyncExternalStore(subscribe, read, read);
 }
 
 const chainOf = (art: AppArt, featured: boolean) => [
   ...new Set(featured ? [...art.header, ...art.hero] : [...art.portrait, ...art.hero]),
 ];
 
+// The chain the card has stays while the addresses are the same, so the art does not blink.
+const keptChain = (was: readonly string[] | undefined, next: readonly string[]) =>
+  was && was.join("\n") === next.join("\n") ? was : next;
+
 /** The addresses to try for the card's art, `undefined` while they are asked for. */
-function useArtChain(library: LibraryPort | undefined, appId: number, featured: boolean) {
+export function useArtChain(art: ArtBook | undefined, appId: number, featured: boolean) {
   const [chain, setChain] = useState<readonly string[] | undefined>();
+  const asked = useArt(art, appId);
   useEffect(() => {
     let live = true;
-    const asked = artOf(library, appId);
     if (!asked) setChain([]);
-    else void asked.then((art) => live && setChain(chainOf(art, featured)));
+    else
+      void asked.then((art) => live && setChain((was) => keptChain(was, chainOf(art, featured))));
     return () => {
       live = false;
     };
-  }, [library, appId, featured]);
+  }, [asked, featured]);
   return chain;
 }
 
 function useDescription(row: CardRow, appId: number): string | undefined {
-  const [text, setText] = useState<string>();
   const wanted = row.look.enableDescription && !row.preview;
-  useEffect(() => {
-    if (!wanted || !row.library?.descriptions) return setText(undefined);
-    let live = true;
-    row.library.descriptions(appId).then(
-      (d) => live && setText(d.short),
-      () => {},
-    );
-    return () => {
-      live = false;
-    };
-  }, [wanted, row.library, appId]);
-  return text;
+  return useShortDescription(wanted ? appId : undefined, row.describe, row.timers);
 }
 
 function HandheldMark() {
@@ -193,7 +199,7 @@ function CompatMark({ app, row }: { app: LibraryApp; row: CardRow }) {
   if (row.system !== undefined && row.system !== "steamos") {
     const full = app.controllerSupport === "partial" || app.controllerSupport === "full";
     return (
-      <div className="ds-compat ds-compat--controller">
+      <div className="ds-compat ds-compat--controller" data-ds-part="compat">
         {full ? <GamepadIcon size={18} /> : <KeyboardIcon size={18} />}
       </div>
     );
@@ -201,7 +207,7 @@ function CompatMark({ app, row }: { app: LibraryApp; row: CardRow }) {
   const verdict = VERDICTS[ratingHere(app, row.family) ?? ""];
   if (!verdict) return null;
   return (
-    <div className={`ds-compat ds-compat-${verdict.tone}`}>
+    <div className={`ds-compat ds-compat-${verdict.tone}`} data-ds-part="compat">
       <span className="ds-compat-device">
         <HandheldMark />
       </span>
@@ -209,6 +215,12 @@ function CompatMark({ app, row }: { app: LibraryApp; row: CardRow }) {
     </div>
   );
 }
+
+// A library game's card marks an installed game, and a card without art.
+const libraryHooks = (app: LibraryApp, failed: boolean) => ({
+  "data-ds-installed": hookOn(app.installed === true),
+  "data-ds-no-art": hookOn(failed),
+});
 
 /** The status line's words: the friends playing, or the playtime, "not installed" or "not played". */
 export function statusText(
@@ -341,14 +353,14 @@ export function GameCard({
 }: GameCardProps) {
   const { look, t, library, buttons, preview } = row;
   const appId = app.appId;
-  const chain = useArtChain(library, appId, featured);
+  const chain = useArtChain(row.art, appId, featured);
+  const art = useArt(row.art, appId);
   const [tried, setTried] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const [iconTried, setIconTried] = useState(0);
   const [icons, setIcons] = useState<readonly string[]>([]);
   const description = useDescription(row, appId);
   const lastPress = useRef(0);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new chain starts again from its first address
   useEffect(() => {
     setTried(0);
     setLoaded(false);
@@ -356,11 +368,11 @@ export function GameCard({
   useEffect(() => {
     if (!look.enableIcon) return setIcons([]);
     let live = true;
-    void artOf(library, appId)?.then((art) => live && setIcons(art.icon));
+    void art?.then((found) => live && setIcons(found.icon));
     return () => {
       live = false;
     };
-  }, [look.enableIcon, library, appId]);
+  }, [look.enableIcon, art]);
 
   const friends =
     look.friendsOverlay && !preview
@@ -452,6 +464,8 @@ export function GameCard({
       aria-label={app.name}
       data-appid={appId}
       data-ds-card-index={index}
+      data-ds-card="game"
+      {...libraryHooks(app, failed)}
       onActivate={activate}
       onPress={press}
       onContextMenu={(e) => {
@@ -461,15 +475,19 @@ export function GameCard({
       menuLabel={!preview && row.openMenu ? t("card_options") : undefined}
       {...footer(labels)}
     >
-      {showNew ? (
-        <div className="ds-new-badge-band" aria-hidden="true">
-          <div className="ds-new-badge">{t("badge_new")}</div>
-        </div>
-      ) : null}
+      <CardBadge
+        discount={row.discount?.(appId)}
+        modes={row.badgeModes}
+        showNew={showNew}
+        t={t}
+        language={row.language}
+      />
       <div className="ds-card-frame">
-        <div className={cx("ds-card-art", row.classes?.art)}>
+        <div className={cx("ds-card-art", row.classes?.art)} data-ds-part="card-art">
           {failed ? (
-            <span className="ds-card-text">{app.name}</span>
+            <span className="ds-card-text" data-ds-part="card-text">
+              {app.name}
+            </span>
           ) : src ? (
             <img
               key={src}
@@ -490,6 +508,7 @@ export function GameCard({
       </div>
       <div
         className={cx("ds-card-label", look.hideStatusLine && "ds-card-label--compact")}
+        data-ds-part="card-label"
         data-ds-align={look.iconVerticalAlign}
       >
         {showIcon ? (
@@ -528,11 +547,13 @@ export function CardSlot({ featured }: { featured: boolean }) {
 }
 
 function EndCard({
+  kind,
   label,
   onActivate,
   row,
   children,
 }: {
+  kind: "refresh" | "more";
   label: string;
   onActivate?: () => void;
   row: CardRow;
@@ -541,6 +562,7 @@ function EndCard({
   return (
     <ShFocusable
       className={cx("ds-card", "ds-card--end", row.classes?.card)}
+      data-ds-card={kind}
       role="listitem"
       aria-label={label}
       onActivate={onActivate}
@@ -581,7 +603,12 @@ export function RefreshCard({
     onRefresh();
   };
   return (
-    <EndCard label={label} onActivate={row.refreshable ? press : undefined} row={row}>
+    <EndCard
+      kind="refresh"
+      label={label}
+      onActivate={row.refreshable ? press : undefined}
+      row={row}
+    >
       <span ref={icon} className="ds-refresh-icon">
         <RefreshIcon size={44} />
       </span>
@@ -601,6 +628,7 @@ export function MoreCard({
 }) {
   return (
     <EndCard
+      kind="more"
       label={label}
       onActivate={
         row.preview || !onOpen
@@ -674,7 +702,12 @@ export function DecorationCard({
   );
   if (!focusable)
     return (
-      <div className={className} style={{ opacity }} data-ds-gap={hasContent ? undefined : "true"}>
+      <div
+        className={className}
+        style={{ opacity }}
+        data-ds-card="decoration"
+        data-ds-gap={hasContent ? undefined : "true"}
+      >
         {art}
       </div>
     );
@@ -691,6 +724,7 @@ export function DecorationCard({
     <ShFocusable
       className={className}
       style={{ opacity }}
+      data-ds-card="decoration"
       role="listitem"
       aria-label={typeof card.text === "string" ? card.text : undefined}
       onActivate={open}

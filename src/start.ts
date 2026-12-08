@@ -2,19 +2,32 @@
 // Environment nothing starts; any other port left out keeps only the features that need it off.
 // With a backend the user's state starts too, each part after the ones it reads: the store, the
 // earlier line's records, the account, the game lists, the sync, the domain over them, the rules,
-// the profiles and their triggers. The teardown stops them in the reverse order.
+// the profiles and their triggers. The teardown stops them in the reverse order. With other copies
+// of the plugin running, each effect waits until this copy holds it.
 import { type Activation, type ActivationOptions, activate } from "./activation";
 import { type Accounts, accounts } from "./accounts/accounts";
 import { type Backups, backups } from "./backups/backups";
+import {
+  type Copies,
+  type CopiesRead,
+  copiesOf,
+  type Effect,
+  onGain,
+  whileHeld,
+} from "./coexistence/copies";
 import { type SettingsFiles, settingsFiles } from "./backups/files";
 import {
   EARLIER_SYNC_KEY,
+  type EarlierRecord,
+  type EarlierSettings,
+  earlierImport,
   earlierImportNotice,
-  importEarlierLists,
-  importEarlierRecords,
+  earlierSettings,
 } from "./earlier-line/records";
-import { type GameLists, gameLists, HISTORY_KEY, LIST_IDS } from "./game-lists/lists";
+import { type GameLists, gameLists, LIST_IDS } from "./game-lists/lists";
 import { type Boots, boots } from "./home/boots";
+import { type KeptDescriptions, keptDescriptions } from "./online/kept-descriptions";
+import { createOnline, type Online, type OnlineSwitches, onlineOn } from "./online/online";
 import { type PanelNotice, panelNoticeOf, type UpdateChecks, updateChecks } from "./panel/notice";
 import { type PortBindings, PORTS_VERSION, unavailable } from "./port-set";
 import type {
@@ -23,6 +36,8 @@ import type {
   AppMenuPort,
   BackendPort,
   ClientSettingsPort,
+  CoexistencePort,
+  CopyState,
   EarlierRecordsPort,
   EnvironmentPort,
   FilePickerPort,
@@ -32,6 +47,7 @@ import type {
   LibraryPort,
   Logger,
   NavigationPort,
+  NetworkPort,
   NotificationsPort,
   PagesPort,
   QuickAccessPort,
@@ -67,6 +83,8 @@ import {
   type SettingsStore,
 } from "./settings/store";
 import { ANSWERS_KEY } from "./shelves/answers";
+import { isOnlineSource } from "./settings/sources";
+import type { Stored } from "./settings/values";
 import { type ShelfCommands, shelfCommands } from "./shelves/commands";
 import { type SavedFilters, savedFilters } from "./shelves/saved-filters";
 import { type Recents, recentsController } from "./recents/controller";
@@ -110,6 +128,8 @@ export interface CoreBindings extends PortBindings {
   readonly appMenu?: AppMenuPort;
   readonly navigation?: NavigationPort;
   readonly recents?: RecentsPort;
+  readonly network?: NetworkPort;
+  readonly coexistence?: CoexistencePort;
 }
 
 export interface CoreDiagnostics {
@@ -119,6 +139,8 @@ export interface CoreDiagnostics {
   readonly unavailable: readonly string[];
   /** Every registration judged since the page loaded, in the order received. */
   readonly registrations: readonly RegistrationRecord[];
+  /** This copy's state and the other running copies'. */
+  readonly copies: { readonly self: CopyState; readonly others: readonly CopyState[] };
 }
 
 /** What the features tell the user, for the screens to word and show. */
@@ -128,7 +150,7 @@ export type CoreNotice =
   | { readonly area: "sync"; readonly notice: SyncNotice }
   | {
       readonly area: "earlier";
-      readonly notice: { readonly rev?: number; readonly updatedAt?: number };
+      readonly notice: EarlierRecord;
     };
 
 export type MountArea = "home" | "recents";
@@ -166,8 +188,13 @@ export interface CoreFeatures {
   };
   /** The recents row filled with a shelf; quiet until the controller starts. */
   readonly recents: Omit<Recents, "stop">;
-  /** Drops a shelf's kept answers and resolves it again, as its Refresh does. */
+  /** Drops a shelf's kept answers and random draw and resolves it again, as its Refresh does; on
+   *  an online shelf, the online records go first. */
   refreshShelf(shelfId: string): void;
+  /** The online feature: its records' cache groups and the cards of outside games. */
+  readonly online: Online;
+  /** The short descriptions the screens got, kept between starts. */
+  readonly descriptions: KeptDescriptions;
   readonly notice: {
     current(): PanelNotice | undefined;
     marked(): boolean;
@@ -187,13 +214,17 @@ export interface CoreFeatures {
   readonly usage: UsageCounts;
   readonly packs: PackCommands;
   readonly suggestionsSeen: SeenSuggestions;
+  /** The earlier line's settings on the Backup screen: where these came from, and its import. */
+  readonly earlier: EarlierSettings;
 }
 
 export interface CoreStart {
   readonly pluginVersion: string;
   readonly activation?: Activation;
-  /** The user's state, when the edition gave a backend and a library. */
+  /** The user's state, when the edition gave a backend. */
   readonly features?: CoreFeatures;
+  /** Which effects this copy holds while other copies run, for the edition's own tab. */
+  readonly copies: CopiesRead;
   diagnostics(): CoreDiagnostics;
   /** The last entries the core logged. */
   readonly log: LogBook;
@@ -216,7 +247,11 @@ export type StartOptions = Omit<
   | "listChanges"
   | "shelfDocument"
   | "shelfChanges"
+  | "online"
+  | "publicApi"
 > & {
+  /** The edition's name, as the other copies list this one. */
+  readonly edition?: string;
   readonly log?: Logger;
   /** A development build on fixture data: nothing it stores reaches the user's records. */
   readonly fixtureBuild?: boolean;
@@ -248,6 +283,12 @@ function listeners<T>() {
   };
 }
 
+// A shelf or smart shelf of the document, by id.
+function shelfOf(doc: SettingsDocument | undefined, id: string): Stored | undefined {
+  const { shelves = [], smartShelves = [] } = (doc ?? {}) as Stored;
+  return [...shelves, ...smartShelves].find((s) => s.id === id);
+}
+
 function mountFailures(): MountFailures {
   const failed = new Map<MountArea, string>();
   const heard = listeners<void>();
@@ -268,12 +309,52 @@ interface Parts {
   readonly bindings: CoreBindings & { environment: EnvironmentPort; library: LibraryPort };
   readonly options: StartOptions;
   readonly backend: BackendPort;
+  readonly copies: Copies;
 }
 
+/** The account by its key, never by the port's id; none while a round reads it. */
+const byKey = (people: Accounts): AccountPort => ({
+  current: () => people.currentKey(),
+  subscribe: (listener) => people.subscribeRounds(listener),
+});
+
+/** The key the play history is kept under: none while a round runs, "" once one settles unknown. */
+const historyAccount = (people: Accounts): AccountPort => ({
+  current: () => (people.round() === undefined ? undefined : (people.currentKey() ?? "")),
+  subscribe: (listener) => people.subscribeRounds(listener),
+});
+
+/** Each data provider's own value for the account: the first 16 hex characters of the digest of
+ *  the key followed by the provider's id; none without a key or a digest. */
+function providerAccounts(people: Accounts, environment: EnvironmentPort) {
+  const made = new Map<string, Promise<string | null>>();
+  return (provider: string): Promise<string | null> => {
+    const key = people.currentKey();
+    if (!key || !environment.digest) return Promise.resolve(null);
+    const text = key + provider;
+    const value =
+      made.get(text) ??
+      environment.digest(text).then(
+        (digest) => digest.slice(0, 16),
+        () => null,
+      );
+    made.set(text, value);
+    return value;
+  };
+}
+
+/** Whether this copy holds the effect, and its changes, as one reading. */
+const heldOf = (copies: CopiesRead, effect: Effect) => ({
+  current: () => copies.holds(effect),
+  subscribe: copies.subscribe,
+});
+
 // The user's state over one store, with the domain's activation over the same document.
-function compose({ bindings, options, backend }: Parts) {
+function compose({ bindings, options, backend, copies }: Parts) {
   const { environment, library, storage, account, appEvents } = bindings;
   const fixtureBuild = options.fixtureBuild === true;
+  // What a fixture build stores never reaches the user's records.
+  const userStorage = fixtureBuild ? undefined : storage;
   const notices = listeners<CoreNotice>();
   const stops: (() => void)[] = [];
   let lists: GameLists | undefined;
@@ -283,7 +364,7 @@ function compose({ bindings, options, backend }: Parts) {
     storage,
     environment,
     log: options.log,
-    isActingCopy: () => true,
+    isActingCopy: () => copies.holds("settings"),
     deviceId: () => lists?.deviceId() ?? "",
     fixtureBuild,
   });
@@ -317,15 +398,37 @@ function compose({ bindings, options, backend }: Parts) {
     environment,
     snapshot: () => saved.create(),
   });
+  const people = accounts({
+    account,
+    storage,
+    backend,
+    environment,
+    store,
+    snapshot: (kind) => saved.safety(kind),
+    log: options.log,
+  });
   const listChanges = listeners<readonly string[]>();
   const refreshed = listeners<string>();
+  const online = createOnline({
+    network: bindings.network,
+    storage: userStorage,
+    library,
+    environment,
+    document: () => document.current() as OnlineSwitches,
+    log: options.log,
+  });
   const activation = activate({
     ...options,
+    onlineData: online,
+    // The friends recipe follows the online switches; the friends fields do not.
+    online: () => onlineOn(document.current() as OnlineSwitches),
     environment,
     library,
-    account,
+    account: byKey(people),
+    providerAccount: providerAccounts(people, environment),
     appEvents,
     storage,
+    earlierRecords: fixtureBuild ? undefined : bindings.earlierRecords,
     document,
     shelfDocument,
     shelfChanges: (listener) =>
@@ -338,6 +441,7 @@ function compose({ bindings, options, backend }: Parts) {
     refreshShelf: (id) => refreshed.tell(id),
     recentsRow: bindings.home?.recentsRow?.bind(bindings.home),
     recentsShelf: () => ({ title: recents.title(), games: recents.games() }),
+    publicApi: heldOf(copies, "publicApi"),
   });
 
   const saved = backups({
@@ -356,21 +460,13 @@ function compose({ bindings, options, backend }: Parts) {
     now: () => environment.clock.now(),
     pluginVersion: options.pluginVersion,
   });
-  const people = accounts({
-    account,
-    storage,
-    backend,
-    environment,
-    store,
-    snapshot: (kind) => saved.safety(kind),
-    log: options.log,
-  });
   const sync = cloudSync({
     roaming: bindings.roamingStorage,
     store,
     account: people,
     environment,
-    isActingCopy: () => true,
+    isActingCopy: () => copies.holds("sync"),
+    gained: (listener) => onGain(copies, "sync", listener),
     earlierCopy: async () => bindings.roamingStorage?.read(EARLIER_SYNC_KEY),
     notify: (notice) => notices.tell({ area: "sync", notice }),
     log: options.log,
@@ -419,10 +515,14 @@ function compose({ bindings, options, backend }: Parts) {
   });
   const updates = updateChecks();
   const mounts = mountFailures();
-  const usage = usageCounts({ storage: fixtureBuild ? undefined : storage, environment });
+  // The earlier line's device records, once: the counts read after their copy.
+  const earlier = earlierImport({ earlier: bindings.earlierRecords, storage, fixtureBuild });
+  const usage = usageCounts({ storage: userStorage, environment, readAfter: earlier.ledgers });
   stops.push(() => usage.stop());
+  const descriptions = keptDescriptions(userStorage, environment);
+  stops.push(() => descriptions.stop());
   const boot = boots({
-    storage: fixtureBuild ? undefined : storage,
+    storage: userStorage,
     newSession: bindings.lifecycle?.newSession,
     placeAsks: bindings.lifecycle?.safeMode === true,
   });
@@ -432,12 +532,14 @@ function compose({ bindings, options, backend }: Parts) {
       safeMode: boot.safeMode(),
       update: updates.last(),
       document: store.current(),
+      standingBy: !copies.holds("settings"),
     }),
     subscribers: [
       mounts.subscribe,
       updates.subscribe,
       boot.subscribe,
       (l) => store.subscribe(() => l()),
+      copies.subscribe,
     ],
   });
 
@@ -446,6 +548,8 @@ function compose({ bindings, options, backend }: Parts) {
   // history waits, for the account to settle on the record the earlier line left and for the
   // history copied under it. The sync waits for the account itself.
   const storeStarted = store.start();
+  // A copy that comes to act reads the file the copy before it wrote.
+  stops.push(onGain(copies, "settings", () => void store.refresh()));
   let accountsStarted = false;
   const startAccounts = () => {
     if (accountsStarted || ended) return;
@@ -454,15 +558,10 @@ function compose({ bindings, options, backend }: Parts) {
   };
   const accountKnown = (async () => {
     await storeStarted;
-    await importEarlierRecords({
-      earlier: bindings.earlierRecords,
-      storage,
-      fixtureBuild,
-      historyKey: async () => {
-        startAccounts();
-        await people.settled();
-        return people.currentKey() ?? "";
-      },
+    await earlier.records(async () => {
+      startAccounts();
+      await people.settled();
+      return people.currentKey() ?? "";
     });
     startAccounts();
     await people.settled();
@@ -474,8 +573,7 @@ function compose({ bindings, options, backend }: Parts) {
       storage,
       environment,
       appEvents,
-      account,
-      accountKey: () => people.currentKey() ?? "",
+      account: historyAccount(people),
       historyAfter: accountKnown,
     });
     lists = made;
@@ -487,29 +585,13 @@ function compose({ bindings, options, backend }: Parts) {
     // The shelves on the lists resolved before the lists were there.
     listChanges.tell(LIST_IDS);
     // After the file read, so this line's own lists are known and kept.
-    const lastLists = () =>
-      void importEarlierLists({
-        earlier: bindings.earlierRecords,
-        store,
-        deviceId: made.deviceId,
-        fixtureBuild,
-      });
-    if (store.fileRead())
-      await importEarlierLists({
-        earlier: bindings.earlierRecords,
-        store,
-        deviceId: made.deviceId,
-        fixtureBuild,
-      });
-    else stops.push(store.onFileRead(lastLists));
+    const earlierLists = () => earlier.lists(store, made.deviceId);
+    if (store.fileRead()) await earlierLists();
+    else stops.push(store.onFileRead(() => void earlierLists()));
     return made;
   })();
-  // The recents row needs only the document and the library, so it starts beside the lists.
-  const rowStarted = (async () => {
-    await storeStarted;
-    await boot.ready;
-    // Safe Mode keeps the recents row the client's own.
-    if (ended || boot.safeMode()) return;
+  // The recents row, while this copy holds it.
+  const startRow = () => {
     const made = recentsController({
       port: bindings.recents,
       document,
@@ -524,37 +606,64 @@ function compose({ bindings, options, backend }: Parts) {
         subscribe: mounts.subscribe,
       },
       refreshes: (listener) => refreshed.add(listener),
+      fieldsInUse: activation.fieldsInUse,
     });
     row = made;
-    stops.push(
-      made.subscribe(() => rowHeard.tell()),
-      () => {
-        made.stop();
-        row = undefined;
-      },
-    );
+    const unheard = made.subscribe(() => rowHeard.tell());
+    return () => {
+      unheard();
+      made.stop();
+      row = undefined;
+      rowHeard.tell();
+    };
+  };
+  // The recents row needs only the document and the library, so it starts beside the lists.
+  const rowStarted = (async () => {
+    await storeStarted;
+    await boot.ready;
+    // Safe Mode keeps the recents row the client's own.
+    if (ended || boot.safeMode()) return;
+    stops.push(whileHeld(copies, "recents", startRow));
   })();
+  // Triggers switch profiles, so they run on the copy that saves.
+  async function startTriggers() {
+    if (copies.holds("settings")) await triggers.start();
+    stops.push(
+      whileHeld(copies, "settings", () => {
+        void triggers.start();
+        return () => triggers.stop();
+      }),
+    );
+  }
+  // The backend's import of the earlier line's settings, told once.
+  async function tellEarlierImport() {
+    const imported = await earlierImportNotice({ backend, storage });
+    if (imported) notices.tell({ area: "earlier", notice: imported });
+  }
   const started = (async () => {
     const made = await listsReady;
     if (ended) return;
     stops.push(sync.start());
     await rules.ready;
     if (ended) return;
-    await triggers.start();
-    stops.push(() => triggers.stop());
-    const earlier = await earlierImportNotice({ backend, storage });
-    if (earlier) notices.tell({ area: "earlier", notice: earlier });
+    await startTriggers();
+    await tellEarlierImport();
     await made.ready;
   })();
 
-  // The device id stays: it names this device's game-list entries to the others.
+  // This line's renderer records, every account's play history among them. The device id stays:
+  // it names this device's game-list entries to the others.
+  async function clearRecords() {
+    for (const key of [CACHE_KEY, LAST_SAVE_KEY, ANSWERS_KEY, BASELINE_KEY])
+      await storage?.remove(key).catch(() => {});
+    await (await listsReady).forgetHistory();
+  }
+
   async function resetEverything(): Promise<boolean> {
     const live = store.current();
     if (!live) return false;
-    const records = [CACHE_KEY, LAST_SAVE_KEY, ANSWERS_KEY, BASELINE_KEY];
-    records.push(`${HISTORY_KEY}:${people.currentKey() ?? ""}`);
-    if (storage && !fixtureBuild)
-      for (const key of records) await storage.remove(key).catch(() => {});
+    if (storage && !fixtureBuild) await clearRecords();
+    await descriptions.clear();
     mounts.report("home", false);
     mounts.report("recents", false);
     // The 3.x reset wrote the showcase's panning off where the defaults have it on.
@@ -587,9 +696,17 @@ function compose({ bindings, options, backend }: Parts) {
     },
     recents,
     refreshShelf(shelfId) {
-      activation.live.refresh(shelfId);
-      refreshed.tell(shelfId);
+      activation.draws.drop(shelfId);
+      const again = () => {
+        activation.live.refresh(shelfId);
+        refreshed.tell(shelfId);
+      };
+      if (isOnlineSource(shelfOf(store.current(), shelfId)?.source))
+        void online.refresh().then(again);
+      else again();
     },
+    online,
+    descriptions,
     notice,
     started: Promise.all([started, rowStarted]).then(
       () => {},
@@ -606,7 +723,8 @@ function compose({ bindings, options, backend }: Parts) {
     },
     subscribeNotices: (listener) => notices.add(listener),
     usage,
-    suggestionsSeen: seenSuggestions(fixtureBuild ? undefined : storage),
+    suggestionsSeen: seenSuggestions(userStorage, earlier.ledgers),
+    earlier: earlierSettings({ backend, show: (doc) => store.show(doc), fixtureBuild }),
     packs: packCommands(store, environment.random ?? Math.random, () => environment.clock.now()),
   };
 
@@ -621,6 +739,25 @@ function compose({ bindings, options, backend }: Parts) {
   return { activation, features, teardown };
 }
 
+// Stands in for a Library port the edition does not give: the panel draws, no shelf gives a game.
+const NO_LIBRARY: LibraryPort = {
+  loaded: true,
+  apps: () => [],
+  collections: () => [],
+  tabs: () => [],
+  subscribe: () => () => {},
+};
+
+// A start that started nothing holds every effect and publishes nothing.
+const NOTHING_STARTED: CopiesRead = {
+  holds: () => true,
+  self: () => ({ edition: "", version: "", acts: true }),
+  others: () => [],
+  subscribe: () => () => {},
+};
+
+const copiesRead = (copies: CopiesRead) => ({ self: copies.self(), others: copies.others() });
+
 export function startCore(bindings: CoreBindings, options: StartOptions): CoreStart {
   const missing = unavailable(bindings);
   const { lifecycle, environment, library, backend } = bindings;
@@ -633,31 +770,47 @@ export function startCore(bindings: CoreBindings, options: StartOptions): CoreSt
       pluginVersion,
       log: book,
       measures: measured,
-      diagnostics: () => ({ portsVersion: PORTS_VERSION, unavailable: missing, registrations: [] }),
+      copies: NOTHING_STARTED,
+      diagnostics: () => ({
+        portsVersion: PORTS_VERSION,
+        unavailable: missing,
+        registrations: [],
+        copies: copiesRead(NOTHING_STARTED),
+      }),
       teardown: async () => {},
     };
   }
   const began = now();
   const logged: StartOptions = { ...options, log: book.logger(options.log) };
+  // Before any effect starts, so the copy knows which ones it holds.
+  const copies = copiesOf({
+    port: bindings.coexistence,
+    edition: options.edition,
+    version: pluginVersion,
+    environment,
+    log: logged.log,
+  });
   let activation: Activation | undefined;
   let features: CoreFeatures | undefined;
   let stop: () => Promise<void> = async () => {};
-  if (library && backend) {
+  if (backend) {
     const composed = compose({
-      bindings: { ...bindings, environment, library },
+      bindings: { ...bindings, environment, library: library ?? NO_LIBRARY },
       options: logged,
       backend,
+      copies,
     });
     ({ activation, features } = composed);
     stop = composed.teardown;
   } else if (library) {
+    // Without a backend there is no salt, so no account reaches the shelves or the providers.
     const only = activate({
       ...logged,
       environment,
       library,
-      account: bindings.account,
       appEvents: bindings.appEvents,
       storage: bindings.storage,
+      publicApi: heldOf(copies, "publicApi"),
     });
     activation = only;
     stop = () => only.teardown();
@@ -669,6 +822,7 @@ export function startCore(bindings: CoreBindings, options: StartOptions): CoreSt
     pluginVersion,
     activation,
     features,
+    copies,
     log: book,
     measures: measured,
     diagnostics: () => ({
@@ -676,11 +830,15 @@ export function startCore(bindings: CoreBindings, options: StartOptions): CoreSt
       activationId: lifecycle.activationId,
       unavailable: missing,
       registrations: activation?.runtime.diagnostics() ?? [],
+      copies: copiesRead(copies),
     }),
     teardown() {
+      // The others read the copy as releasing until every effect has stopped.
       ended ??= (async () => {
+        copies.release();
         removeScreens();
         await stop();
+        copies.withdraw();
       })();
       return ended;
     },

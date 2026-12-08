@@ -25,7 +25,79 @@ export interface BackendPort {
   /** Calls a method with named arguments; rejects with a `BackendError`. */
   call(method: string, args?: Readonly<Record<string, unknown>>): Promise<unknown>;
   /** Listens to a backend event; the result stops listening. */
-  on(event: string, listener: (payload: unknown) => void): () => void;
+  on?(event: string, listener: (payload: unknown) => void): () => void;
+}
+
+/** The hosts the online features ask; a Network binding refuses every other. */
+export const NETWORK_HOSTS: readonly string[] = ["store.steampowered.com"];
+
+/** No network, no answer in time, a request the binding refuses (another host, not HTTPS, or a
+ *  time-out it does not take), or anything else. */
+export type NetworkFailure = "offline" | "timed-out" | "refused" | "failed";
+
+export class NetworkError extends Error {
+  constructor(
+    readonly reason: NetworkFailure,
+    message: string = reason,
+  ) {
+    super(message);
+    this.name = "NetworkError";
+  }
+}
+
+/** A GET, the only request the core sends. */
+export interface NetworkRequest {
+  readonly address: string;
+  readonly timeoutMs?: number;
+}
+
+/** The answer, whatever its status; a redirect is an answer too, never followed. */
+export interface NetworkResponse {
+  readonly status: number;
+  /** `Content-Type` when the answer has one, the only header the core reads. */
+  readonly headers: Readonly<Record<string, string>>;
+  readonly body: string;
+}
+
+export interface NetworkPort {
+  /** Sends an HTTPS GET with verified TLS to one of `NETWORK_HOSTS`; rejects with a
+   *  `NetworkError`, unsent for any other address. */
+  request(request: NetworkRequest): Promise<NetworkResponse>;
+  /** The app ids on the user's wishlist, in its order, read with the user's own session; rejects
+   *  with a `NetworkError`. */
+  wishlist?(): Promise<readonly number[]>;
+  /** The store country of the user's session, as two letters. */
+  country?(): Promise<string | undefined>;
+}
+
+/** A copy of the core's line, or a running copy of the earlier line. */
+export type CopyLine = "core" | "earlier";
+
+export type CopyStanding = "active" | "standing-by" | "releasing";
+
+/** Why a copy stands by: another acts, another is releasing, or that one never confirmed. */
+export type StandByReason = "another-acts" | "teardown-pending" | "teardown-unconfirmed";
+
+/** What one running copy of the plugin says of itself. */
+export interface CopyState {
+  readonly edition: string;
+  readonly version: string;
+  /** Whether the copy acts, rather than standing by. */
+  readonly acts: boolean;
+  /** `core` when left out. */
+  readonly line?: CopyLine;
+  readonly state?: CopyStanding;
+  /** When it began to act, in milliseconds since the epoch. */
+  readonly since?: number;
+  readonly reason?: StandByReason;
+}
+
+export interface CoexistencePort {
+  /** Publishes this copy's state, in place of the one before; the answer withdraws it. */
+  publish(state: CopyState): () => void;
+  /** The states the other running copies publish, never this copy's own. */
+  others(): readonly CopyState[];
+  subscribe(listener: () => void): () => void;
 }
 
 /** Key-value storage private to the plugin, holding JSON values. */
@@ -102,6 +174,9 @@ export interface EnvironmentPort {
   readonly device?: {
     read(): DeviceReadings;
     subscribe(listener: () => void): () => void;
+    /** The official `device` fields the core's rules and shown shelves read, sorted, each time
+     *  that set changes; the place may measure only these. */
+    fieldsInUse?(fields: readonly string[]): void;
   };
 }
 
@@ -122,6 +197,8 @@ export interface LibraryApp {
   readonly hidden?: boolean;
   readonly updatePending?: boolean;
   readonly cloudSaves?: boolean;
+  /** A shortcut the place streams from the cloud. */
+  readonly streamed?: boolean;
   readonly availableHere?: boolean;
   readonly familyShared?: boolean;
   /** Owned by the account rather than borrowed or added. */
@@ -134,7 +211,7 @@ export interface LibraryApp {
   readonly frameCompatibility?: string;
   readonly controllerSupport?: string;
   readonly libraryFolder?: string;
-  /** `internal`, `sd` or `external`. */
+  /** The folder's kind: `internal`, `external` or `network`; a memory card is `external`. */
   readonly storage?: string;
   readonly playtimeMinutes?: number;
   readonly playtimeTwoWeeksMinutes?: number;
@@ -245,6 +322,9 @@ export interface LibraryPort {
   friends?(): FriendsActivity;
   /** The friends in an app now, or now and recently. */
   friendsIn?(appId: number, recently: boolean): readonly FriendInApp[];
+  /** Hears the official `game` fields the shelves on show read, sorted, each time they change; the
+   *  place loads what they need and tells it through `subscribe`. */
+  fieldsInUse?(fields: readonly string[]): void;
   art?(appId: number): Promise<AppArt>;
   descriptions?(appId: number): Promise<AppDescriptions>;
   quickAction?(appId: number): QuickAction | undefined;
@@ -256,7 +336,13 @@ export interface LibraryPort {
   recent?(): Promise<readonly number[]>;
   /** The user's screenshots, at most 30, as many as the client's own screensaver settings allow. */
   screenshots?(): Promise<readonly Screenshot[]>;
-  /** Hears the library load and change; `apps` names the apps that changed, all when left out. */
+  /** Of these apps, in their order, those the client's own screensaver settings let it show
+   *  screenshots of; every one without the member. */
+  screenshotsAllowed?(appIds: readonly number[]): readonly number[];
+  /** Opens the store at an app's page, at the user's wishlist or at its specials. */
+  openStore?(at: number | "wishlist" | "specials"): void;
+  /** Hears the library load and change, friends' activity included; `apps` names the apps that
+   *  changed, all when left out. */
   subscribe(listener: (change: { readonly apps?: readonly number[] }) => void): () => void;
 }
 
@@ -367,10 +453,15 @@ export interface PagesPort {
   back(): void;
 }
 
+/** The place's own pages for the plugin. */
+export type HostPage = "plugin" | "logs" | "updates";
+
 export interface HostPagePort {
-  open(page: "plugin" | "logs" | "updates"): void;
+  open(page: HostPage): void;
   /** Opens an address in the system's browser. */
   openAddress?(address: string): void;
+  /** The pages this place opens; every one without the member. */
+  readonly pages?: readonly HostPage[];
 }
 
 /** The client's idle timeouts, in seconds; one the client does not set is left out. */
@@ -393,10 +484,16 @@ export interface SidecarTab {
   readonly content: () => unknown;
 }
 
+/** What the plugin gives the column itself. */
+export interface SidecarColumn {
+  /** The label of the column's back control, in the user's language. */
+  readonly backLabel?: string;
+}
+
 export interface SidecarPort {
   /** Puts the plugin's tabs in the column, in place of the ones it put before; the answer takes
    *  them out. */
-  tabs(tabs: readonly SidecarTab[]): () => void;
+  tabs(tabs: readonly SidecarTab[], column?: SidecarColumn): () => void;
   /** Opens the column on a tab, or the first, right after the user's press in the panel. */
   open?(tab?: string): void;
   close?(): void;
@@ -548,8 +645,9 @@ export interface HomePort {
   hideNative?(block: HomeBlock): () => void;
   /** Hears the client build its Home again, as when it comes back to it. */
   subscribeRebuilt?(listener: () => void): () => void;
-  /** Opens the one overlay over the whole Home, holding the focus while open, in place of an
-   *  earlier one; none while the Home is not in front. */
+  /** Opens the one overlay, holding the focus while open, in place of an earlier one: over the
+   *  whole Home, or, for one that any input closes, over whichever page of the gamepad interface is
+   *  in front while no game runs; none where it cannot. */
   overlay?(options: HomeOverlayOptions): HomeOverlay | undefined;
   /** The apps the client's own recents row shows now, in its order. */
   recentsRow?(): readonly number[];
@@ -577,8 +675,9 @@ export interface AppMenuContext {
 export interface AppMenuPort {
   /** Gives the place the plugin's entries for each app's menu; the answer takes them back. */
   entries?(provider: (context: AppMenuContext) => readonly AppMenuEntry[]): () => void;
-  /** Opens the place's app menu for one of the plugin's own cards. */
-  openForCard?(appId: number, shelfId: string, index?: number): void;
+  /** Opens the place's app menu for one of the plugin's own cards. An answer of `false` says it
+   *  opened nothing, and the core opens its own; any other answer, none included, that it did. */
+  openForCard?(appId: number, shelfId: string, index?: number): unknown;
 }
 
 export type RecentsDenial = "unavailable" | "not-declared" | "taken";

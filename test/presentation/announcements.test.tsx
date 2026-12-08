@@ -13,10 +13,10 @@ import { FACTORY_PROFILE_NAME } from "../../src/profiles/profiles";
 import type { CoreNotice } from "../../src/start";
 import english from "../../texts/en-US.json";
 import { manualEnvironment } from "../support/fakes";
+import type { Doc } from "../../src/settings/values";
 
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
 
-type Doc = Record<string, any>;
 const t = (key: string, values: Doc = {}) =>
   ((english as Record<string, string>)[key] ?? key).replace(/\{\{(\w+)\}\}/g, (_, n) =>
     String(values[n] ?? ""),
@@ -43,12 +43,13 @@ async function announced(
   const accounts = listeners<AccountEvent>();
   const notices = listeners<CoreNotice>();
   const updates = listeners<void>();
+  const documents = listeners<void>();
   let last: UpdateCheck | undefined;
   const doc: Doc = { updateNotifyEnabled: true };
   const answer = vi.fn(async () => true);
   const opened: string[] = [];
   const facade = {
-    document: { current: () => doc, subscribe: () => () => {} },
+    document: { current: () => doc, subscribe: (l: () => void) => documents.add(l) },
     settingsRecovered: async () => options.recovered === true,
     accounts: {
       question: () => options.question,
@@ -105,6 +106,10 @@ async function announced(
     },
     dismiss: (version: string) => {
       doc.updateNotifyDismissedVersion = version;
+    },
+    notices: (on: boolean) => {
+      doc.updateNotifyEnabled = on;
+      return act(async () => documents.tell());
     },
     press: (text: string) =>
       act(async () => {
@@ -190,13 +195,32 @@ describe("the toasts the features ask for", () => {
     await a.close();
   });
 
+  it("tells each version once, and again after the notices were turned off and on", async () => {
+    const a = await announced();
+    await a.update({ latestVersion: "1.1.0" });
+    await a.update({ latestVersion: "1.1.0" });
+    await a.update({ latestVersion: "1.1.0" });
+    await a.update({ latestVersion: "1.2.0" });
+    await a.update({ latestVersion: "1.2.0" });
+    await a.notices(false);
+    await a.update({ latestVersion: "1.2.0" });
+    await a.notices(true);
+    await a.update({ latestVersion: "1.2.0" });
+    expect(a.toasts.map((x) => x.body)).toEqual([
+      t("update_available", { version: "1.1.0" }),
+      t("update_available", { version: "1.2.0" }),
+      t("update_available", { version: "1.2.0" }),
+    ]);
+    await a.close();
+  });
+
   it("tells the triggers, the sync and the earlier line's import in their areas", async () => {
     const a = await announced();
     await a.notice({ area: "triggers", notice: { kind: "switched", name: FACTORY_PROFILE_NAME } });
     await a.notice({ area: "triggers", notice: { kind: "deactivated", name: "Travel" } });
     await a.notice({ area: "sync", notice: "applied" });
     await a.notice({ area: "sync", notice: "tooLarge" });
-    await a.notice({ area: "earlier", notice: { rev: 3 } });
+    await a.notice({ area: "earlier", notice: { rev: 3, updatedAt: 1_791_600_000_000 } });
     expect(a.toasts.map((x) => [x.kind, x.body])).toEqual([
       ["profile", t("profile_trigger_toast", { name: t("profile_factory_name") })],
       ["profile", t("profile_trigger_deactivated", { name: "Travel" })],

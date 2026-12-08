@@ -1,14 +1,40 @@
-// The `game` data provider: the official fields of each game, from the Library port, the game lists
-// and the online prices. A value the place does not give is unknown, never zero or false.
+// The `game` data provider: the game criteria's fields and the core's own, read from the Library
+// port, the game lists and the online feature. A value the place does not give is unknown, never
+// zero or false. A game the library does not list has only what the online feature gives.
 import type {
   DataCell,
   DataEnvelope,
   DataProviderDescriptor,
   FieldDescriptor,
 } from "@deck-shelves/api";
+import {
+  addedTime,
+  deviceRating,
+  discountOf,
+  FIELDS,
+  friendOwners,
+  friendsOwning,
+  friendsPlayedRecently,
+  friendsPlayingNow,
+  friendsTrend,
+  type GameField,
+  installedOf,
+  isShortcut,
+  kindOf,
+  knownTime,
+  playModesOf,
+  ratingOf,
+  sizeInMiB,
+  statusGroupsOf,
+} from "@shelveslabs/game-criteria";
+import type { CatalogEntry } from "../online/catalog";
+import type { StoreDetails } from "../online/details";
+import { type OnlineChange, OUTSIDE_FIELDS } from "../online/online";
 import type { LibraryApp, LibraryPort } from "../ports";
 import { OFFICIAL_ALIASES } from "./definitions";
-import { groupsOf } from "./status";
+
+// For the editor, which offers the groups the `appStatus` type reads.
+export { STATUS_GROUPS } from "@shelveslabs/game-criteria";
 
 /** Online prices of one game, in whole currency units. */
 export interface Price {
@@ -22,6 +48,20 @@ export interface GameSources {
   /** The game lists' custom tags of a game. */
   readonly tags?: (appId: number) => readonly string[] | undefined;
   readonly prices?: (appId: number) => Price | undefined;
+  /** Whether any price is kept at all; `prices` given stands for true without it. */
+  readonly pricesKnown?: () => boolean;
+  /** The store's catalog of a game. */
+  readonly catalog?: (appId: number) => CatalogEntry | undefined;
+  /** The kept name of a game outside the library. */
+  readonly outsideName?: (appId: number) => string | undefined;
+  /** The store details of a library game, for the values its sorts read. */
+  readonly storeScores?: (app: LibraryApp) => StoreDetails | undefined;
+  /** Whether the store lists this device's platform for a library game. */
+  readonly availableByStore?: (app: LibraryApp) => boolean | undefined;
+  /** Reads what the online records keep before the first answer. */
+  readonly ready?: () => Promise<void>;
+  /** Hears the online records that arrived. */
+  readonly onlineChanges?: (listener: (change: OnlineChange) => void) => () => void;
   /** Whether friends' activity may be read: it follows the online features. */
   readonly friendsAllowed?: () => boolean;
   /** The compatibility rating for this device's family; the Deck rating without one. */
@@ -30,376 +70,189 @@ export interface GameSources {
 
 type Value = boolean | number | string | readonly string[];
 type Read = (app: LibraryApp, s: GameSources) => Value | undefined;
-type Declared<F> = F extends unknown ? Omit<F, "id" | "scope" | "displayName"> : never;
-type Spec = Declared<FieldDescriptor> & { read: Read };
+type Field = Omit<GameField, "family">;
 
-const RATING = {
-  type: "enum",
-  values: ["unknown", "unsupported", "playable", "verified"],
-} as const;
-const both = ["filter", "sort"] as const;
-const KIND: Readonly<Record<string, string>> = { music: "soundtrack", application: "software" };
-
-const flag =
-  (pick: (a: LibraryApp) => boolean | undefined): Read =>
-  (a) =>
-    pick(a);
-const positive = (n: number | undefined) => (typeof n === "number" && n > 0 ? n : undefined);
-const shortcut = (a: LibraryApp) => a.kind === "shortcut";
 const friends = (s: GameSources) =>
   s.friendsAllowed?.() === false ? undefined : s.library.friends?.();
+// The place's value, else the store details'.
+const orStore =
+  (own: (a: LibraryApp) => Value | undefined, kept: (d: StoreDetails) => Value | undefined): Read =>
+  (a, s) => {
+    const value = own(a);
+    if (value !== undefined) return value;
+    const details = s.storeScores?.(a);
+    return details ? kept(details) : undefined;
+  };
+// The place's value, else the store catalog's.
+const orCatalog =
+  (own: (a: LibraryApp) => Value | undefined, kept: (c: CatalogEntry) => Value): Read =>
+  (a, s) => {
+    const entry = own(a) === undefined ? s.catalog?.(a.appId) : undefined;
+    return entry ? kept(entry) : own(a);
+  };
+const installed = (a: LibraryApp) => installedOf(a.kind, a.installed, a.sizeOnDiskBytes);
 
-const SPECS: Readonly<Record<string, Spec>> = {
-  appId: { type: "number", uses: both, dependsOnAccount: false, read: (a) => a.appId },
-  name: { type: "string", uses: ["filter"], dependsOnAccount: false, read: (a) => a.name },
-  sortName: {
-    type: "string",
-    uses: ["sort"],
-    dependsOnAccount: false,
-    read: (a) => a.sortAs ?? a.name,
-  },
-  // A shortcut is installed when it takes space on the disk.
-  installed: {
-    type: "boolean",
-    uses: both,
-    dependsOnAccount: false,
-    read: (a) =>
-      shortcut(a) && a.installed === undefined
-        ? (a.sizeOnDiskBytes ?? 0) > 0
-        : a.installed === true,
-  },
-  installedElsewhere: {
-    type: "boolean",
-    uses: both,
-    dependsOnAccount: false,
-    read: flag((a) => a.installedElsewhere),
-  },
-  favorite: {
-    type: "boolean",
-    uses: both,
-    dependsOnAccount: false,
-    read: (a) => a.favorite === true,
-  },
-  hidden: { type: "boolean", uses: both, dependsOnAccount: false, read: (a) => a.hidden === true },
-  nonSteam: { type: "boolean", uses: both, dependsOnAccount: false, read: shortcut },
-  updatePending: {
-    type: "boolean",
-    uses: both,
-    dependsOnAccount: false,
-    read: (a) => a.updatePending === true,
-  },
-  cloudSaves: {
-    type: "boolean",
-    uses: both,
-    dependsOnAccount: false,
-    read: (a) => a.cloudSaves === true,
-  },
-  familyShared: {
-    type: "boolean",
-    uses: both,
-    dependsOnAccount: false,
-    read: flag((a) => a.familyShared),
-  },
-  owned: { type: "boolean", uses: both, dependsOnAccount: false, read: flag((a) => a.owned) },
-  availableHere: {
-    type: "boolean",
-    uses: both,
-    dependsOnAccount: false,
-    read: flag((a) => a.availableHere),
-  },
-  friendsPlayedRecently: {
-    type: "boolean",
-    uses: both,
-    dependsOnAccount: true,
-    read: (a, s) => friends(s)?.playedRecently.includes(a.appId),
-  },
-  kind: {
-    type: "enum",
-    values: [
-      "game",
-      "software",
-      "tool",
-      "demo",
-      "dlc",
-      "video",
-      "soundtrack",
-      "config",
-      "beta",
-      "other",
-      "shortcut",
-    ],
-    uses: both,
-    dependsOnAccount: false,
-    read: (a) => (a.kind === undefined ? undefined : (KIND[a.kind] ?? a.kind)),
-  },
-  // The client rates every app, its unknown category included.
-  deckCompatibility: {
-    ...RATING,
-    uses: both,
-    dependsOnAccount: false,
-    read: (a) => a.deckCompatibility ?? "unknown",
-  },
-  steamosCompatibility: {
-    ...RATING,
-    uses: both,
-    dependsOnAccount: false,
-    read: (a) => a.steamosCompatibility ?? "unknown",
-  },
-  machineCompatibility: {
-    ...RATING,
-    uses: both,
-    dependsOnAccount: false,
-    read: (a) => a.machineCompatibility ?? "unknown",
-  },
-  frameCompatibility: {
-    ...RATING,
-    uses: both,
-    dependsOnAccount: false,
-    read: (a) => a.frameCompatibility ?? "unknown",
-  },
-  deviceCompatibility: {
-    ...RATING,
-    uses: both,
-    dependsOnAccount: false,
-    read: (a, s) => (s.ratingHere ? s.ratingHere(a) : a.deckCompatibility) ?? "unknown",
-  },
-  controllerSupport: {
-    type: "enum",
-    values: ["none", "partial", "full"],
-    uses: both,
-    dependsOnAccount: false,
-    read: (a) => a.controllerSupport,
-  },
-  vr: {
-    type: "enum",
-    values: ["none", "supported", "only"],
-    uses: both,
-    dependsOnAccount: false,
-    read: (a) => a.vr,
-  },
-  storage: {
-    type: "enum",
-    values: ["internal", "sd", "external"],
-    uses: both,
-    dependsOnAccount: false,
-    read: (a) => a.storage,
-  },
-  libraryFolder: {
-    type: "string",
-    uses: both,
-    dependsOnAccount: false,
-    read: (a) => a.libraryFolder,
-  },
-  playtime: {
-    type: "duration",
-    unit: "minutes",
-    uses: both,
-    dependsOnAccount: false,
-    read: (a) => a.playtimeMinutes,
-  },
-  playtimeTwoWeeks: {
-    type: "duration",
-    unit: "minutes",
-    uses: both,
-    dependsOnAccount: false,
-    read: (a) => a.playtimeTwoWeeksMinutes,
-  },
-  // A time of 0 is the client's way of saying it has none.
-  lastPlayed: {
-    type: "datetime",
-    uses: both,
-    dependsOnAccount: false,
-    read: (a) => positive(a.lastPlayed),
-  },
-  purchaseDate: {
-    type: "datetime",
-    uses: both,
-    dependsOnAccount: false,
-    read: (a) => positive(a.purchased),
-  },
-  recentActivity: {
-    type: "datetime",
-    uses: ["filter"],
-    dependsOnAccount: false,
-    read: (a) => positive(a.recentActivity),
-  },
-  added: {
-    type: "datetime",
-    uses: both,
-    dependsOnAccount: false,
-    read: (a) => positive(a.purchased) ?? positive(a.added),
-  },
-  releaseDate: {
-    type: "datetime",
-    uses: both,
-    dependsOnAccount: false,
-    read: (a) => positive(a.released),
-  },
-  // A size of 0 on an app not installed is no size.
-  sizeOnDisk: {
-    type: "number",
-    unit: "MiB",
-    uses: both,
-    dependsOnAccount: false,
-    read: (a) => {
-      const bytes = a.sizeOnDiskBytes;
-      if (bytes === undefined || (bytes === 0 && a.installed !== true)) return undefined;
-      return bytes / 1_048_576;
-    },
-  },
-  metacritic: { type: "number", uses: both, dependsOnAccount: false, read: (a) => a.metacritic },
-  reviewPercent: {
-    type: "percentage",
-    uses: both,
-    dependsOnAccount: false,
-    read: (a) => a.reviewPercent,
-  },
-  achievementPercent: {
-    type: "percentage",
-    uses: both,
-    dependsOnAccount: false,
-    read: (a) => a.achievementPercent,
-  },
-  achievementsUnlocked: {
-    type: "number",
-    uses: both,
-    dependsOnAccount: false,
-    read: (a) => a.achievementsUnlocked,
-  },
-  friendsPlayingNow: {
-    type: "number",
-    uses: both,
-    dependsOnAccount: true,
-    read: (a, s) => {
-      const known = friends(s);
-      return known ? (known.playingNow[String(a.appId)] ?? 0) : undefined;
-    },
-  },
-  friendsOwning: {
-    type: "number",
-    uses: both,
-    dependsOnAccount: true,
-    read: (a, s) => {
-      const owners = friends(s)?.owners;
-      return owners ? (owners[String(a.appId)]?.length ?? 0) : undefined;
-    },
-  },
-  // Ten for each friend playing it now, one for each friend who owns it.
-  friendsTrend: {
-    type: "number",
-    uses: ["sort"],
-    dependsOnAccount: true,
-    read: (a, s) => {
-      const known = friends(s);
-      if (!known) return undefined;
-      const id = String(a.appId);
-      return (known.playingNow[id] ?? 0) * 10 + (known.owners?.[id]?.length ?? 0);
-    },
-  },
+const READ: Readonly<Partial<Record<string, Read>>> = {
+  appId: (a) => a.appId,
+  inLibrary: () => true,
+  name: (a) => a.name,
+  sortName: (a) => a.sortAs ?? a.name,
+  installed,
+  installedElsewhere: (a) => a.installedElsewhere,
+  favorite: (a) => a.favorite === true,
+  hidden: (a) => a.hidden === true,
+  nonSteam: (a) => isShortcut(a.kind),
+  updatePending: (a) => a.updatePending === true,
+  cloudSaves: (a) => a.cloudSaves === true,
+  familyShared: (a) => a.familyShared,
+  owned: (a) => a.owned,
+  availableHere: (a, s) => a.availableHere ?? s.availableByStore?.(a),
+  streamed: (a) => a.streamed === true,
+  friendsPlayedRecently: (a, s) => friendsPlayedRecently(friends(s), a.appId),
+  kind: (a) => kindOf(a.kind),
+  deckCompatibility: (a) => ratingOf(a.deckCompatibility),
+  steamosCompatibility: (a) => ratingOf(a.steamosCompatibility),
+  machineCompatibility: (a) => ratingOf(a.machineCompatibility),
+  frameCompatibility: (a) => ratingOf(a.frameCompatibility),
+  deviceCompatibility: (a, s) =>
+    deviceRating(s.ratingHere !== undefined, s.ratingHere?.(a), a.deckCompatibility),
+  controllerSupport: (a) => a.controllerSupport,
+  vr: orCatalog(
+    (a) => a.vr,
+    (c) => (c.vrSupported ? "supported" : "none"),
+  ),
+  storage: (a) => a.storage,
+  libraryFolder: (a) => a.libraryFolder,
+  playtime: (a) => a.playtimeMinutes,
+  playtimeTwoWeeks: (a) => a.playtimeTwoWeeksMinutes,
+  lastPlayed: (a) => knownTime(a.lastPlayed),
+  purchaseDate: (a) => knownTime(a.purchased),
+  recentActivity: (a) => knownTime(a.recentActivity),
+  added: (a) => addedTime(a.purchased, a.added),
+  releaseDate: orStore(
+    (a) => knownTime(a.released),
+    (d) => d.released,
+  ),
+  sizeOnDisk: (a) => sizeInMiB(a.sizeOnDiskBytes, a.installed),
+  metacritic: orStore(
+    (a) => a.metacritic,
+    (d) => d.metacritic,
+  ),
+  reviewPercent: orStore(
+    (a) => a.reviewPercent,
+    (d) => d.reviewPercent,
+  ),
+  achievementPercent: (a) => a.achievementPercent,
+  achievementsUnlocked: (a) => a.achievementsUnlocked,
+  friendsPlayingNow: (a, s) => friendsPlayingNow(friends(s), a.appId),
+  friendsOwning: (a, s) => friendsOwning(friends(s), a.appId),
+  friendsTrend: (a, s) => friendsTrend(friends(s), a.appId),
   // True while the place has price data at all; unknown without it.
-  pricesKnown: {
-    type: "boolean",
-    uses: ["filter"],
-    dependsOnAccount: true,
-    read: (_a, s) => (s.prices ? true : undefined),
-  },
-  price: {
-    type: "number",
-    uses: both,
-    dependsOnAccount: true,
-    read: (a, s) => s.prices?.(a.appId)?.price,
-  },
-  originalPrice: {
-    type: "number",
-    uses: both,
-    dependsOnAccount: true,
-    read: (a, s) => s.prices?.(a.appId)?.originalPrice,
-  },
-  discount: {
-    type: "percentage",
-    uses: both,
-    dependsOnAccount: true,
-    read: (a, s) => {
-      const price = s.prices?.(a.appId);
-      return price ? (price.discount ?? 0) : undefined;
-    },
-  },
-  genres: { type: "set", uses: both, dependsOnAccount: false, read: (a) => a.genres },
-  storeCategories: {
-    type: "set",
-    uses: both,
-    dependsOnAccount: false,
-    read: (a) => a.storeCategories,
-  },
-  storeCategoryIds: {
-    type: "set",
-    uses: both,
-    dependsOnAccount: false,
-    read: (a) => a.storeCategoryIds,
-  },
-  storeTags: { type: "set", uses: both, dependsOnAccount: false, read: (a) => a.storeTags },
-  playModes: { type: "set", uses: both, dependsOnAccount: false, read: (a) => a.playModes },
-  franchise: { type: "string", uses: both, dependsOnAccount: false, read: (a) => a.franchise },
-  launcher: { type: "string", uses: both, dependsOnAccount: false, read: (a) => a.launcher },
-  developers: { type: "set", uses: both, dependsOnAccount: false, read: (a) => a.developers },
-  publishers: { type: "set", uses: both, dependsOnAccount: false, read: (a) => a.publishers },
-  collections: {
-    type: "set",
-    uses: both,
-    dependsOnAccount: false,
-    read: (a, s) =>
-      s.library
-        .collections()
-        .filter((c) => c.appIds.includes(a.appId))
-        .map((c) => c.id),
-  },
-  statusGroups: {
-    type: "set",
-    uses: both,
-    dependsOnAccount: false,
-    // A shortcut the client gives no status for is idle once installed.
-    read: (a, s) => {
-      if (a.displayStatus !== undefined) return groupsOf(a.displayStatus);
-      if (!shortcut(a)) return undefined;
-      return SPECS.installed?.read(a, s) === true ? ["installed_idle"] : ["not_installed"];
-    },
-  },
-  displayStatus: {
-    type: "number",
-    uses: ["sort"],
-    dependsOnAccount: false,
-    read: (a) => a.displayStatus,
-  },
-  friendOwners: {
-    type: "set",
-    uses: ["filter"],
-    dependsOnAccount: true,
-    read: (a, s) => {
-      const owners = friends(s)?.owners;
-      return owners ? [...new Set(owners[String(a.appId)] ?? [])] : undefined;
-    },
-  },
-  customTags: {
-    type: "set",
-    uses: both,
-    dependsOnAccount: true,
-    read: (a, s) => (s.tags ? [...(s.tags(a.appId) ?? [])] : undefined),
-  },
-  launcherTags: { type: "set", uses: both, dependsOnAccount: false, read: (a) => a.launcherTags },
+  pricesKnown: (_a, s) => ((s.pricesKnown?.() ?? s.prices !== undefined) ? true : undefined),
+  price: (a, s) => s.prices?.(a.appId)?.price,
+  originalPrice: (a, s) => s.prices?.(a.appId)?.originalPrice,
+  discount: (a, s) => discountOf(s.prices?.(a.appId)),
+  genres: orCatalog(
+    (a) => a.genres,
+    (c) => c.genres,
+  ),
+  storeCategories: orCatalog(
+    (a) => a.storeCategories,
+    (c) => c.categories,
+  ),
+  storeCategoryIds: orCatalog(
+    (a) => a.storeCategoryIds,
+    (c) => (c.categoryIds ?? []).map(String),
+  ),
+  storeTags: (a) => a.storeTags,
+  playModes: orCatalog((a) => a.playModes, playModesOf),
+  franchise: (a) => a.franchise,
+  launcher: (a) => a.launcher,
+  developers: (a) => a.developers,
+  publishers: (a) => a.publishers,
+  collections: (a, s) =>
+    s.library
+      .collections()
+      .filter((c) => c.appIds.includes(a.appId))
+      .map((c) => c.id),
+  statusGroups: (a) => statusGroupsOf(a.displayStatus, a.kind, installed(a)),
+  displayStatus: (a) => a.displayStatus,
+  friendOwners: (a, s) => friendOwners(friends(s), a.appId),
+  customTags: (a, s) => (s.tags ? [...(s.tags(a.appId) ?? [])] : undefined),
+  launcherTags: (a) => a.launcherTags,
 };
+
+// The core's own fields: whether the price records hold any price, and the game lists' tags. Each
+// sits where the 3.x line listed it.
+const OWN_AFTER: Readonly<Record<string, Field>> = {
+  "game.friendsTrend": {
+    id: "game.pricesKnown",
+    type: { kind: "boolean" },
+    uses: ["filter"],
+    dependsOnAccount: true,
+  },
+  "game.friendOwners": {
+    id: "game.customTags",
+    type: { kind: "set" },
+    uses: ["filter", "sort"],
+    dependsOnAccount: true,
+  },
+};
+
+// The contract's field type, member by member: the Engine's kind with its values or unit.
+type ValueType<F> = F extends unknown ? Omit<F, Exclude<keyof FieldDescriptor, "type">> : never;
+
+function valueType({ type, unit }: Field): ValueType<FieldDescriptor> {
+  switch (type.kind) {
+    case "enum":
+      return { type: "enum", values: type.values };
+    case "set":
+      return type.values ? { type: "set", values: type.values } : { type: "set" };
+    case "duration":
+      // The catalog keeps its durations in minutes.
+      return { type: "duration", unit: "minutes" };
+    case "number":
+      return unit ? { type: "number", unit } : { type: "number" };
+    default:
+      return { type: type.kind };
+  }
+}
 
 const displayName = (name: string) =>
   name.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase());
 
-export const GAME_FIELDS: readonly FieldDescriptor[] = Object.entries(SPECS).map(
-  ([name, { read: _read, ...field }]) =>
-    ({
-      ...field,
-      id: `game.${name}`,
-      scope: "game",
-      displayName: displayName(name),
-    }) as FieldDescriptor,
-);
+function descriptor(field: Field): FieldDescriptor {
+  const { id, uses, dependsOnAccount } = field;
+  const name = id.slice("game.".length);
+  return {
+    ...valueType(field),
+    uses,
+    dependsOnAccount,
+    id,
+    scope: "game",
+    displayName: displayName(name),
+  };
+}
+
+export const GAME_FIELDS: readonly FieldDescriptor[] = FIELDS.flatMap((field) => {
+  const own = OWN_AFTER[field.id];
+  return own ? [field, own] : [field];
+}).map(descriptor);
+
+// A game the library does not list: its id, its kept name, and what the online feature gives.
+function outsideValue(field: string, id: number, s: GameSources): Value | undefined {
+  if (field === "game.inLibrary") return false;
+  if (field === "game.name" || field === "game.sortName") return s.outsideName?.(id);
+  const read = READ[field.slice("game.".length)];
+  return read && OUTSIDE_FIELDS.has(field) ? read({ appId: id, name: "" }, s) : undefined;
+}
+
+function cellValue(field: string, entity: string, app: LibraryApp | undefined, s: GameSources) {
+  // The id is known for any app asked, the ones the library does not list included.
+  if (field === "game.appId") return Number(entity);
+  if (!app) return outsideValue(field, Number(entity), s);
+  return READ[field.slice("game.".length)]?.(app, s);
+}
 
 export function gameProvider(sources: GameSources): DataProviderDescriptor {
   return {
@@ -408,20 +261,13 @@ export function gameProvider(sources: GameSources): DataProviderDescriptor {
     fields: GAME_FIELDS,
     aliases: OFFICIAL_ALIASES,
     async resolve(query): Promise<DataEnvelope> {
+      await sources.ready?.();
       const apps = new Map(sources.library.apps().map((a) => [String(a.appId), a] as const));
       const cells: Record<string, Record<string, DataCell>> = {};
       for (const entity of query.entities) {
-        const app = apps.get(entity);
         const row: Record<string, DataCell> = {};
         for (const field of query.fields) {
-          const spec = SPECS[field.slice("game.".length)];
-          // The id is known for any app asked, the ones the library does not list included.
-          const value =
-            field === "game.appId"
-              ? Number(entity)
-              : app && spec
-                ? spec.read(app, sources)
-                : undefined;
+          const value = cellValue(field, entity, apps.get(entity), sources);
           row[field] = value === undefined ? { known: false } : { known: true, value };
         }
         cells[entity] = row;
@@ -429,9 +275,20 @@ export function gameProvider(sources: GameSources): DataProviderDescriptor {
       return { cells, complete: true };
     },
     subscribe(onChange) {
-      return sources.library.subscribe((change) =>
-        onChange(change.apps ? { entities: change.apps.map(String) } : {}),
-      );
+      const stops = [
+        sources.library.subscribe((change) =>
+          onChange(change.apps ? { entities: change.apps.map(String) } : {}),
+        ),
+        sources.onlineChanges?.((change) =>
+          onChange({
+            fields: change.fields,
+            ...(change.ids ? { entities: change.ids.map(String) } : {}),
+          }),
+        ),
+      ];
+      return () => {
+        for (const stop of stops) stop?.();
+      };
     },
   };
 }

@@ -18,6 +18,7 @@ export default defineConfig({
     index: "src/index.ts",
     integrations: "src/integrations.ts",
     presentation: "src/presentation/index.ts",
+    reference: "src/reference.ts",
   },
   format: ["esm", "cjs"],
   platform: "neutral",

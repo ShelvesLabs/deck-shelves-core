@@ -8,9 +8,19 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { extname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// The scope of the organization's packages is not a place.
 const NAMED = /\bshelves[-_ ]?hub\b|\bhub\b/gi;
-const PACKAGE_SCOPE = /@shelveshub\//gi;
+
+// The package scopes the places may cite; any other scope is refused.
+export const ALLOWED_SCOPES = new Set([
+  "@biomejs",
+  "@deck-shelves",
+  "@open-gaming-tools",
+  "@santojon",
+  "@shelveslabs",
+  "@types",
+  "@vitest",
+]);
+const PACKAGE_SCOPE = /@[a-z0-9][a-z0-9._-]*\//gi;
 
 // Compared word by word, camelCase and snake_case split.
 export const DIGESTS = new Set([
@@ -34,20 +44,33 @@ const SKIP_DIRS = new Set(["node_modules", "dist", "coverage", "__pycache__", ".
 
 const digest = (word) => createHash("sha256").update(word.toLowerCase()).digest("hex");
 
+const unlistedScopes = (raw) =>
+  [...raw.matchAll(PACKAGE_SCOPE)]
+    .filter((m) => !ALLOWED_SCOPES.has(m[0].slice(0, -1).toLowerCase()))
+    .map((m) => ({ column: m.index + 1, match: m[0] }));
+
+const namedWords = (line) =>
+  [...line.matchAll(NAMED)].map((m) => ({ column: m.index + 1, match: m[0] }));
+
+const listedParts = (word) =>
+  word.split(/(?<=[a-z])(?=[A-Z])/).filter((part) => DIGESTS.has(digest(part)));
+
+const digestWords = (line) =>
+  [...line.matchAll(/[A-Za-z]+/g)].flatMap((m) =>
+    listedParts(m[0]).map((part) => ({ column: m.index + m[0].indexOf(part) + 1, match: part })),
+  );
+
+function scanLine(raw, line) {
+  const blanked = raw.replace(PACKAGE_SCOPE, (s) => " ".repeat(s.length));
+  return [...unlistedScopes(raw), ...namedWords(blanked), ...digestWords(blanked)].map((h) => ({
+    line,
+    ...h,
+    text: raw.trim(),
+  }));
+}
+
 export function scanText(text) {
-  const hits = [];
-  text.split(/\r?\n/).forEach((raw, i) => {
-    const line = raw.replace(PACKAGE_SCOPE, (s) => " ".repeat(s.length));
-    const hit = (index, match) =>
-      hits.push({ line: i + 1, column: index + 1, match, text: raw.trim() });
-    for (const m of line.matchAll(NAMED)) hit(m.index, m[0]);
-    for (const m of line.matchAll(/[A-Za-z]+/g)) {
-      for (const part of m[0].split(/(?<=[a-z])(?=[A-Z])/)) {
-        if (DIGESTS.has(digest(part))) hit(m.index + m[0].indexOf(part), part);
-      }
-    }
-  });
-  return hits;
+  return text.split(/\r?\n/).flatMap((raw, i) => scanLine(raw, i + 1));
 }
 
 function walk(dir, out) {

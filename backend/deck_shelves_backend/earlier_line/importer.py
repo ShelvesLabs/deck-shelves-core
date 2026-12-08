@@ -9,13 +9,15 @@ from ..sanitizer import fields_of, sanitize
 from ..store.account_salt import FILE as SALT_FILE
 from ..store.account_salt import AccountSalt, is_salt
 from ..store.folders import canonical_folder
-from ..store.records import FILE, PREVIOUS, parse_record
+from ..store.records import FILE, PREVIOUS, Record, parse_record
 from ..store.settings_store import SettingsStore
 from ..store.snapshots import BACKUPS, CORRUPT, MAX_SNAPSHOTS
 
 MARKER = "earlier-import.json"
 # The earlier place's own configuration, which no place of this line reads.
 PLACE_CONFIG = "hubConfig"
+# The earlier document and where it came from.
+Chosen = tuple[dict[str, Any], dict[str, Any]]
 
 
 class EarlierImport:
@@ -49,50 +51,53 @@ class EarlierImport:
         ]
         return sorted(kept, key=lambda item: item[1], reverse=True)
 
-    def _chosen(self) -> tuple[dict[str, Any], dict[str, Any]] | None:
-        """The earlier document and where it came from: the highest revision among the records,
-        then the newest previous copy, then the newest snapshot with a state."""
+    @staticmethod
+    def _origin(source: str, folder: str, record: Record) -> Chosen:
+        # The earlier line writes its record's time in seconds; this line counts milliseconds.
+        return record.state, {
+            "source": source,
+            "folder": folder,
+            "rev": record.rev,
+            "updatedAt": record.updated_at * 1000,
+        }
+
+    def _from_records(self) -> Chosen | None:
         records = []
         for folder in self._folders():
             record = self._read(self._disk.join(folder, FILE))
             if record is not None:
                 records.append((folder, record))
-        if records:
-            folder, record = max(records, key=lambda item: item[1].rev)
-            return record.state, {
-                "source": "record",
-                "folder": folder,
-                "rev": record.rev,
-                "updatedAt": record.updated_at,
-            }
+        if not records:
+            return None
+        folder, record = max(records, key=lambda item: item[1].rev)
+        return self._origin("record", folder, record)
+
+    def _from_previous(self) -> Chosen | None:
         previous = []
         for folder in self._folders():
-            path = self._disk.join(folder, PREVIOUS)
-            record = self._read(path)
+            record = self._read(self._disk.join(folder, PREVIOUS))
             times = dict(self._disk.listing(folder))
             if record is not None:
                 previous.append((times.get(PREVIOUS, 0.0), folder, record))
-        if previous:
-            _, folder, record = max(previous, key=lambda item: item[0])
-            return record.state, {
-                "source": "previous",
-                "folder": folder,
-                "rev": record.rev,
-                "updatedAt": record.updated_at,
-            }
+        if not previous:
+            return None
+        _, folder, record = max(previous, key=lambda item: item[0])
+        return self._origin("previous", folder, record)
+
+    def _from_snapshots(self) -> Chosen | None:
         snapshots = [
             (at, folder, name) for folder in self._folders() for name, at in self._snapshots(folder)
         ]
         for _, folder, name in sorted(snapshots, reverse=True):
             record = self._read(self._disk.join(folder, BACKUPS, name))
             if record is not None and record.state:
-                return record.state, {
-                    "source": "snapshot",
-                    "folder": folder,
-                    "rev": record.rev,
-                    "updatedAt": record.updated_at,
-                }
+                return self._origin("snapshot", folder, record)
         return None
+
+    def _chosen(self) -> Chosen | None:
+        """The earlier document and where it came from: the highest revision among the records,
+        then the newest previous copy, then the newest snapshot with a state."""
+        return self._from_records() or self._from_previous() or self._from_snapshots()
 
     def _earlier_salt(self) -> str | None:
         for folder in self._folders():

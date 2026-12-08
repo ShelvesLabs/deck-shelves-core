@@ -2,7 +2,14 @@ import { describe, expect, it } from "vitest";
 import { activate } from "../../src/activation";
 import { dataProviderReason } from "../../src/broker/catalog";
 import type { DataProviderDescriptor, FilterAlias, RuleAlias, SortAlias } from "@deck-shelves/api";
-import { OFFICIAL_FILTER_TYPES, OFFICIAL_SORT_KEYS, ORDERS } from "../../src/providers/definitions";
+import { FIELDS, FILTERS, SORTS } from "@shelveslabs/game-criteria";
+import {
+  OFFICIAL_ALIASES,
+  OFFICIAL_FILTER_TYPES,
+  OFFICIAL_SORT_KEYS,
+  ORDERS,
+} from "../../src/providers/definitions";
+import { GAME_FIELDS } from "../../src/providers/game";
 import { OFFICIAL_RULE_KINDS } from "../../src/providers/rules";
 import { OFFICIAL_LISTS, OFFICIAL_RECIPES } from "../../src/registry/official";
 import { createRegistry } from "../../src/registry/registry";
@@ -176,6 +183,34 @@ describe("the official providers", () => {
     expect(core.registry.owned("core")).toEqual([]);
   });
 
+  it("take the game criteria as they are, beside the core's own filter types", () => {
+    const conditions = new Map(
+      OFFICIAL_ALIASES.flatMap((a) => ("filterType" in a ? [[a.filterType, a.condition]] : [])),
+    );
+    const parts = new Map(
+      OFFICIAL_ALIASES.flatMap((a) => ("sortKey" in a ? [[a.sortKey, a.parts]] : [])),
+    );
+    expect(OFFICIAL_FILTER_TYPES.filter((id) => !(id in FILTERS))).toEqual([
+      "customTags",
+      "weightedFilter",
+      "priorityFilter",
+      "exclusionGroup",
+    ]);
+    expect(OFFICIAL_SORT_KEYS.filter((key) => !(key in SORTS))).toEqual([...ORDERS]);
+    expect(Object.keys(FILTERS).filter((id) => !OFFICIAL_FILTER_TYPES.includes(id))).toEqual([]);
+    expect(Object.keys(SORTS).filter((key) => !OFFICIAL_SORT_KEYS.includes(key))).toEqual([]);
+    expect(Object.entries(FILTERS).filter(([id, d]) => conditions.get(id) !== d.condition)).toEqual(
+      [],
+    );
+    expect(Object.entries(SORTS).filter(([key, d]) => parts.get(key) !== d.parts)).toEqual([]);
+    const common = new Set(FIELDS.map((f) => f.id));
+    expect(GAME_FIELDS.filter((f) => !common.has(f.id)).map((f) => f.id)).toEqual([
+      "game.pricesKnown",
+      "game.customTags",
+    ]);
+    expect(GAME_FIELDS.filter((f) => common.has(f.id)).map((f) => f.id)).toEqual([...common]);
+  });
+
   it("declare every official field with its type and uses, the account ones marked", () => {
     const core = activate({
       host: fakeHost(),
@@ -185,14 +220,20 @@ describe("the official providers", () => {
     });
     const fields = core.broker.fields();
     const of = (id: string) => fields.get(id)?.descriptor;
-    expect(fields.size).toBe(80);
+    expect(fields.size).toBe(82);
     expect(of("game.name")?.uses).toEqual(["filter"]);
+    expect(of("game.inLibrary")).toMatchObject({ type: "boolean", uses: ["filter"] });
     expect(of("game.sortName")?.uses).toEqual(["sort"]);
     expect(of("game.displayStatus")?.uses).toEqual(["sort"]);
     expect(of("game.friendsTrend")?.uses).toEqual(["sort"]);
     expect(of("game.appId")).toMatchObject({ type: "number", uses: ["filter", "sort"] });
     expect(of("game.playtime")).toMatchObject({ type: "duration", unit: "minutes" });
     expect(of("game.kind")).toMatchObject({ type: "enum" });
+    expect(of("game.storage")).toMatchObject({
+      type: "enum",
+      values: ["internal", "external", "network"],
+    });
+    expect(of("game.streamed")).toMatchObject({ type: "boolean", uses: ["filter", "sort"] });
     expect(of("device.batteryLevel")).toMatchObject({ type: "percentage", uses: ["filter"] });
     const account = [...fields.values()]
       .filter((f) => f.descriptor.dependsOnAccount)

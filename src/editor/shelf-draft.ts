@@ -1,6 +1,7 @@
 // A shelf as the editor holds it while open: read from the stored shelf, changed one field at a
 // time, and written back by `shelf-save`. Trees are conditions as the document stores them.
 import type { Condition } from "../conditions";
+import { DEFAULT_HOLD_HOURS, holdOf } from "../shelves/draws";
 import { BUILT_IN_LISTS, type EditorChoices, type SourceType } from "./choices";
 
 type Doc = Record<string, unknown>;
@@ -45,6 +46,8 @@ export interface ShelfDraft {
   readonly primaryOrder?: SourceOrder;
   readonly manualBaseSort: Sort;
   readonly manualBaseSortReverse: Reverse;
+  /** How long a random order's draw holds, in hours; 0 is each start. */
+  readonly randomHoldHours: number;
   readonly limit: number;
   readonly matchNativeSize: boolean;
   readonly highlightFirst: boolean;
@@ -112,6 +115,20 @@ export function hasConditions(tree: unknown): tree is Condition {
 export function primarySortKey(sort: unknown): string | undefined {
   if (Array.isArray(sort)) return typeof sort[0] === "string" ? sort[0] : undefined;
   return typeof sort === "string" ? sort : undefined;
+}
+
+/** The times a random order's draw can hold, in hours; 0 is each start. */
+export const RANDOM_HOLDS = [0, 1, 6, 12, 24, 72, 168] as const;
+
+/** A stored hold as one of the offered times: the next one up, 24 hours when unset. */
+export function shownHold(value: unknown): number {
+  const hours = holdOf(value);
+  return RANDOM_HOLDS.find((h) => h >= hours) ?? RANDOM_HOLDS[RANDOM_HOLDS.length - 1];
+}
+
+/** The hold a save writes: only under a random order, and never the default. */
+export function savedHold(sort: unknown, hours: number): number | undefined {
+  return primarySortKey(sort) === "random" && hours !== DEFAULT_HOLD_HOURS ? hours : undefined;
 }
 
 export function isManualDraft(draft: Pick<ShelfDraft, "sort" | "filter">): boolean {
@@ -230,6 +247,7 @@ export function shelfDraft(shelf: Doc, ctx: DraftContext): ShelfDraft {
     primaryOrder,
     manualBaseSort: (shelf.manualBaseSort as Sort | undefined) ?? "alphabetical",
     manualBaseSortReverse: (shelf.manualBaseSortReverse as Reverse | undefined) ?? false,
+    randomHoldHours: shownHold(shelf.randomHoldHours),
     limit: shelf.limit as number,
     matchNativeSize: shelf.matchNativeSize === true,
     highlightFirst: shelf.highlightFirst === true,

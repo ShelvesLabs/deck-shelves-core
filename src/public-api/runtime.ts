@@ -1,6 +1,7 @@
 // The runtime global: judges each integration a plugin registers, mounts the accepted ones with an
 // API of their own, and ends them at their cancel or at the teardown. Registrations live in the
-// shared queue, which outlives every activation, so each new one judges them again.
+// shared queue, which outlives every activation, so each new one judges them again. Only the copy
+// that holds the global installs it; one that loses it ends its mounts as at teardown.
 import type { DeckShelvesGlobal, DeckShelvesIntegration } from "@deck-shelves/api";
 import type { EnvironmentPort } from "../ports";
 import type { Registry } from "../registry/registry";
@@ -49,6 +50,9 @@ export interface Journal {
 }
 
 const pageJournal: Journal = { records: [], next: 1 };
+
+/** The journal a runtime keeps: the one given, else the page's. */
+export const journalOf = (journal?: Journal): Journal => journal ?? pageJournal;
 // The current activation's way to end each entry's mount, so a cancel kept from an earlier one
 // still reaches it.
 const live = new WeakMap<Entry, () => void>();
@@ -61,6 +65,10 @@ export interface RuntimeOptions {
   readonly contractVersion: string;
   readonly journal?: Journal;
   readonly log?: (message: string, fields: Record<string, unknown>) => void;
+  /** Whether this copy holds the global now, and its changes; held throughout without it. */
+  readonly held?: { current(): boolean; subscribe(listener: () => void): () => void };
+  /** Hears a registration judged or changing state. */
+  readonly changed?: () => void;
 }
 
 export interface Runtime {
@@ -78,6 +86,17 @@ const messageOf = (error: unknown) => {
   }
 };
 
+// The integration's standing entry in the queue, or a new one put there.
+function entryOf(queue: Entry[], integration: DeckShelvesIntegration): Entry {
+  const standing = queue.find((e) => e.integration === integration && !e.canceled);
+  if (standing) return standing;
+  const entry: Entry = { integration };
+  queue.push(entry);
+  return entry;
+}
+
+const drainable = (entry: Entry) => !entry.canceled && !entry.unsub;
+
 function dispatch(host: Host, type: string) {
   try {
     host.dispatchEvent?.(new Event(type));
@@ -86,12 +105,13 @@ function dispatch(host: Host, type: string) {
 
 export function startRuntime(options: RuntimeOptions): Runtime {
   const { host, registry, reads, environment, contractVersion } = options;
-  const journal = options.journal ?? pageJournal;
+  const journal = journalOf(options.journal);
   const timers = environment.timers;
   const judged = new Set<Entry>();
   const mounts = new Map<Entry, Mount>();
   const ownApi = ownedApi("activation", registry, reads);
   let ended = false;
+  let installed = false;
 
   interface Mount {
     record: Mutable<RegistrationRecord>;
@@ -130,7 +150,13 @@ export function startRuntime(options: RuntimeOptions): Runtime {
       ...extra,
     };
     journal.records.push(r);
+    options.changed?.();
     return r;
+  }
+
+  function moved(r: Mutable<RegistrationRecord>, state: RegistrationState) {
+    r.state = state;
+    options.changed?.();
   }
 
   function reasonFor(i: DeckShelvesIntegration): Refusal | undefined {
@@ -211,17 +237,29 @@ export function startRuntime(options: RuntimeOptions): Runtime {
     });
     const m: Mount = { record: r, owned, settled };
     mounts.set(entry, m);
-    settled.then((ok) => {
-      if (m.end) return;
-      if (ok) {
-        r.state = "mounted";
-        return;
-      }
-      release(m);
-      r.state = "failed";
-      r.message = failure ?? "";
-      options.log?.("integration failed", { name: r.name, message: r.message });
-    });
+    settled.then((ok) => settle(m, ok, failure));
+  }
+
+  function settle(m: Mount, ok: boolean, failure: string | undefined) {
+    if (m.end) return;
+    if (ok) return moved(m.record, "mounted");
+    release(m);
+    m.record.message = failure ?? "";
+    moved(m.record, "failed");
+    options.log?.("integration failed", { name: m.record.name, message: m.record.message });
+  }
+
+  // The unmount callback runs only for a mount that completed.
+  async function unmountOf(entry: Entry, m: Mount, ok: boolean) {
+    if (!ok || m.record.state === "failed") return;
+    const unmount = entry.integration.onUnmount;
+    if (typeof unmount === "function") await bounded(() => unmount.call(entry.integration), WAIT);
+  }
+
+  async function finish(entry: Entry, m: Mount, ok: boolean) {
+    await unmountOf(entry, m, ok);
+    release(m);
+    if (m.record.state !== "failed") moved(m.record, "unmounted");
   }
 
   // Ends a mount once: its unmount callback, then the release of what it registered.
@@ -230,15 +268,7 @@ export function startRuntime(options: RuntimeOptions): Runtime {
     if (!m) return Promise.resolve();
     if (m.end) return m.end;
     m.owned.invalidate();
-    m.end = m.settled.then(async (ok) => {
-      if (ok && m.record.state !== "failed") {
-        const unmount = entry.integration.onUnmount;
-        if (typeof unmount === "function")
-          await bounded(() => unmount.call(entry.integration), WAIT);
-      }
-      release(m);
-      if (m.record.state !== "failed") m.record.state = "unmounted";
-    });
+    m.end = m.settled.then((ok) => finish(entry, m, ok));
     return m.end;
   }
 
@@ -271,26 +301,76 @@ export function startRuntime(options: RuntimeOptions): Runtime {
     return cancel;
   }
 
+  // A registration through this global while another copy holds it waits in the queue.
+  function queued(integration: DeckShelvesIntegration): () => void {
+    const entry = entryOf(queue(), integration);
+    return entry.unsub ?? cancelFor(entry);
+  }
+
   const global: DeckShelvesGlobal = {
     version: Number.parseInt(contractVersion, 10),
     contractVersion,
     api: ownApi.api,
     register(integration) {
       if (ended) return () => {};
-      const standing = queue().find((e) => e.integration === integration && !e.canceled);
-      if (standing?.unsub && judged.has(standing)) return standing.unsub;
-      const entry = standing ?? { integration };
-      if (!standing) queue().push(entry);
-      return judge(entry);
+      return installed ? judgedNow(integration) : queued(integration);
     },
   };
 
-  host.deckShelves = global;
-  for (const entry of [...queue()]) {
-    if (entry.canceled || entry.unsub) continue;
-    judge(entry);
+  function judgedNow(integration: DeckShelvesIntegration): () => void {
+    const entry = entryOf(queue(), integration);
+    return entry.unsub && judged.has(entry) ? entry.unsub : judge(entry);
   }
-  dispatch(host, READY);
+
+  function install() {
+    installed = true;
+    host.deckShelves = global;
+    for (const entry of [...queue()]) if (drainable(entry)) judge(entry);
+    dispatch(host, READY);
+  }
+
+  function forgetUnsubscribes() {
+    for (const entry of judged) {
+      live.delete(entry);
+      entry.unsub = undefined;
+    }
+    judged.clear();
+  }
+
+  // Ends every mount and clears each entry's live unsubscribe, so the next drain judges it again.
+  async function endMounts() {
+    await bounded(() => Promise.all([...mounts.keys()].map(end)), WAIT);
+    for (const m of mounts.values()) release(m);
+    mounts.clear();
+    forgetUnsubscribes();
+  }
+
+  function takeAway() {
+    if (host.deckShelves === global) delete host.deckShelves;
+    dispatch(host, TEARDOWN);
+  }
+
+  async function lose() {
+    installed = false;
+    await endMounts();
+    takeAway();
+  }
+
+  const holdsGlobal = () => !ended && options.held?.current() !== false;
+
+  async function follow() {
+    const wanted = holdsGlobal();
+    if (wanted === installed) return;
+    if (wanted) install();
+    else await lose();
+  }
+
+  // Each change waits for the one before, so a global lost and held again ends its mounts first.
+  let turn = Promise.resolve();
+  const stopHeld = options.held?.subscribe(() => {
+    turn = turn.then(follow).catch(() => {});
+  });
+  if (options.held?.current() !== false) install();
 
   return {
     global,
@@ -301,16 +381,13 @@ export function startRuntime(options: RuntimeOptions): Runtime {
     async teardown() {
       if (ended) return;
       ended = true;
-      await bounded(() => Promise.all([...mounts.keys()].map(end)), WAIT);
-      for (const m of mounts.values()) release(m);
-      for (const entry of judged) {
-        if (entry.unsub && live.has(entry)) live.delete(entry);
-        entry.unsub = undefined;
-      }
+      stopHeld?.();
+      const held = installed;
+      installed = false;
+      await endMounts();
       ownApi.invalidate();
       ownApi.release();
-      if (host.deckShelves === global) delete host.deckShelves;
-      dispatch(host, TEARDOWN);
+      if (held) takeAway();
     },
   };
 }

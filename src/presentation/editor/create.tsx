@@ -9,7 +9,7 @@ import {
   ShTile,
   ShTileGrid,
   ShToggleRow,
-} from "@shelveshub/ui";
+} from "@shelveslabs/ui";
 import { useState } from "react";
 import {
   blankShelfDraft,

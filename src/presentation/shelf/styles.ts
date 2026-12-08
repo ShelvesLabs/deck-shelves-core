@@ -174,6 +174,18 @@ button.ds-shelf-title {
   box-shadow: rgb(37, 53, 83) 0 1px 8px 0;
 }
 
+.ds-discount-badge { background: var(--ds-discount-badge-bg, #2a7f2a); }
+.ds-new-badge.ds-new-badge--split { display: flex; padding: 0; letter-spacing: 0; overflow: hidden; }
+.ds-new-badge--split > span { padding: 2px 6px; }
+.ds-new-badge--split > .ds-new-badge__price { background: rgba(0, 0, 0, 0.3); }
+.ds-badge-when-focused { display: none; }
+.ds-card:focus .ds-badge-when-focused,
+.ds-card.sh-focus .ds-badge-when-focused { display: block; }
+.ds-card:focus .ds-badge-when-focused ~ .ds-badge-when-resting,
+.ds-card.sh-focus .ds-badge-when-focused ~ .ds-badge-when-resting { display: none; }
+.ds-editor-preview .ds-new-badge.ds-new-badge--split { white-space: nowrap; }
+.ds-editor-preview .ds-new-badge--split > span { padding: 1px 3px; }
+
 .ds-compat {
   position: absolute;
   right: 4px;
@@ -412,7 +424,6 @@ button.ds-shelf-title {
   mask-composite: intersect;
 }
 .ds-hero-box--first {
-  top: calc(-1 * var(--ds-hero-rise) - 128px);
   -webkit-mask-image: linear-gradient(to top, transparent 16px, rgba(0, 0, 0, 0.45) 64px, #000 100px);
 }
 .ds-hero-box[data-ds-hero-shown="true"] { opacity: 1; }

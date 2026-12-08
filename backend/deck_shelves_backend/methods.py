@@ -1,20 +1,27 @@
 """The method set an edition's runner exposes to the renderer."""
 
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
+from . import __version__
 from .earlier_line import EarlierImport
 from .host import Host, LocalDisk
+from .network import LONGEST_MS, Network
 from .store import SettingsStore
 from .store.account_salt import AccountSalt
 from .store.backups import Backups
 from .store.files import UserFiles
 from .system import System
 
+# The store search sends seven requests at once.
+REQUESTS_AT_ONCE = 8
+
 
 class SettingsMethods:
     """The settings methods. Each runs off the event loop, so that a slow disk or a large document
-    never holds the backend's other calls."""
+    never holds the backend's other calls; requests on threads of their own, so that a slow network
+    never holds a settings call."""
 
     def __init__(
         self,
@@ -23,19 +30,28 @@ class SettingsMethods:
         files: UserFiles | None = None,
         earlier: EarlierImport | None = None,
         system: System | None = None,
+        network: Network | None = None,
     ) -> None:
         self._store = store
+        self._network = network
+        self._requests = ThreadPoolExecutor(REQUESTS_AT_ONCE, thread_name_prefix="request")
         self._system = system
         self._salt = salt
         self._files = files
         self._earlier = earlier
         self._backups = Backups(store, files) if files else None
 
+    async def core_version(self) -> str:
+        """The core this backend is, so an edition can check it embeds the bundle's own."""
+        return __version__
+
     async def get_settings(self) -> dict[str, Any]:
         return await asyncio.to_thread(self._store.read)
 
-    async def set_settings(self, settings: Any, snapshot: str | None = None) -> bool:
-        return await asyncio.to_thread(self._store.write, settings, snapshot)
+    async def set_settings(
+        self, settings: Any, snapshot: str | None = None, origin: Any = None
+    ) -> bool:
+        return await asyncio.to_thread(self._store.write, settings, snapshot, origin)
 
     async def was_settings_recovered(self) -> bool:
         return await asyncio.to_thread(self._store.was_recovered)
@@ -104,6 +120,21 @@ class SettingsMethods:
             return {"supported": False}
         return await asyncio.to_thread(self._system.hardware_info)
 
+    async def request(
+        self,
+        address: Any = "",
+        method: Any = "GET",
+        headers: Any = None,
+        body: Any = None,
+        timeout_ms: Any = LONGEST_MS,
+    ) -> dict[str, Any]:
+        """An HTTPS GET to one of the online features' hosts: the answer, or the failure."""
+        if self._network is None:
+            return {"failure": "offline", "message": "no network"}
+        return await asyncio.get_running_loop().run_in_executor(
+            self._requests, self._network.request, address, method, headers, body, timeout_ms
+        )
+
     async def earlier_import_marker(self) -> dict[str, Any] | None:
         """When and from which earlier record the settings were imported; None before."""
         return await asyncio.to_thread(self._earlier.marker) if self._earlier else None
@@ -140,4 +171,5 @@ def settings_methods(
     salt = AccountSalt(host, disk, store.folders)
     earlier = None if fixture_build else EarlierImport(host, disk, store, salt)
     files = UserFiles(host, [*store.all_folders(), host.settings_folder()])
-    return SettingsMethods(store, salt, files, earlier, System(host.home())), store
+    methods = SettingsMethods(store, salt, files, earlier, System(host.home()), Network())
+    return methods, store

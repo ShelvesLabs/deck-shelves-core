@@ -2,10 +2,13 @@
 import type { ItemId } from "@santojon/resolver";
 import type { EnvironmentPort, StoragePort } from "../ports";
 
-export const ANSWERS_KEY = "smart-answers-v1";
+export const ANSWERS_KEY = "smart-answers-v2";
+// The earlier record named the account by the port's id: its answers are dropped, never moved.
+const EARLIER_KEY = "smart-answers-v1";
 const MAX_KEPT = 200;
 
 export interface AnswerKey {
+  /** The account's key, "" while none is known. */
   readonly account: string;
   /** The shelf, or `<shelf>:<mode>` for one recipe of a shelf with several. */
   readonly shelfId: string;
@@ -39,6 +42,31 @@ const textOf = (k: AnswerKey) => {
   return JSON.stringify([k.account, k.shelfId, k.mode, k.limit, params]);
 };
 const shelfOf = (text: string) => (JSON.parse(text) as [string, string])[1];
+const belongsTo = (text: string, shelfId: string) => {
+  const shelf = shelfOf(text);
+  return shelf === shelfId || shelf.startsWith(`${shelfId}:`);
+};
+
+// A stored entry, taken unless a newer answer or a drop made before the read already decided it.
+function takeStored(kept: Map<string, Kept>, entry: unknown, drops: readonly string[]): void {
+  if (!Array.isArray(entry) || typeof entry[0] !== "string") return;
+  const [text, at, apps] = entry;
+  const dropped = drops.some((id) => belongsTo(text, id));
+  if (typeof at === "number" && Array.isArray(apps) && !kept.has(text) && !dropped)
+    kept.set(text, { at, apps: apps.filter(Number.isFinite) });
+}
+
+function loadStored(kept: Map<string, Kept>, stored: unknown, drops: readonly string[]): void {
+  if (!Array.isArray(stored)) return;
+  for (const entry of stored) takeStored(kept, entry, drops);
+}
+
+/** Removes a shelf's answers, its recipes' included; true when there were some. */
+function dropShelf(kept: Map<string, Kept>, shelfId: string): boolean {
+  const gone = [...kept.keys()].filter((text) => belongsTo(text, shelfId));
+  for (const text of gone) kept.delete(text);
+  return gone.length > 0;
+}
 
 export function recipeAnswers(o: {
   readonly storage?: StoragePort;
@@ -49,21 +77,28 @@ export function recipeAnswers(o: {
   let hits = 0;
   let misses = 0;
   let cancelWrite: (() => void) | undefined;
+  // Drops and a forget made before the stored answers come back win over them.
+  let drops: Set<string> | undefined = new Set();
+  let forgotten = false;
+  // Writes and removals land one after another, so a forget is never undone by an earlier write.
+  let storing: Promise<unknown> = Promise.resolve();
+  const inOrder = (change: () => Promise<unknown> | undefined) => {
+    storing = storing.then(change).catch(() => {});
+  };
+
+  function load(stored: unknown): void {
+    if (!ended && !forgotten) loadStored(kept, stored, [...(drops ?? [])]);
+  }
 
   const ready = (async () => {
     try {
-      const stored = await o.storage?.read(ANSWERS_KEY);
-      if (ended || !Array.isArray(stored)) return;
-      for (const entry of stored) {
-        if (!Array.isArray(entry) || typeof entry[0] !== "string") continue;
-        const [text, at, apps] = entry;
-        if (typeof at === "number" && Array.isArray(apps) && !kept.has(text))
-          kept.set(text, { at, apps: apps.filter(Number.isFinite) });
-      }
+      load(await o.storage?.read(ANSWERS_KEY));
     } catch {
       // A record that cannot be read starts empty.
     }
+    drops = undefined;
   })();
+  inOrder(() => o.storage?.remove(EARLIER_KEY));
 
   // The most recent answers only, written once per turn.
   function trimmed(): [string, number, ItemId[]][] {
@@ -77,7 +112,7 @@ export function recipeAnswers(o: {
     const entries = trimmed();
     kept.clear();
     for (const [text, at, apps] of entries) kept.set(text, { at, apps });
-    o.storage?.write(ANSWERS_KEY, entries).catch(() => {});
+    inOrder(() => o.storage?.write(ANSWERS_KEY, entries));
   }
   function persist() {
     if (!o.storage) {
@@ -103,20 +138,16 @@ export function recipeAnswers(o: {
       persist();
     },
     drop(shelfId) {
-      let dropped = false;
-      for (const text of [...kept.keys()]) {
-        const shelf = shelfOf(text);
-        if (shelf === shelfId || shelf.startsWith(`${shelfId}:`))
-          dropped = kept.delete(text) || dropped;
-      }
-      if (dropped) persist();
+      drops?.add(shelfId);
+      if (dropShelf(kept, shelfId)) persist();
     },
     size: () => (kept.size ? JSON.stringify(trimmed()).length : 0),
     clear() {
+      forgotten = true;
       kept.clear();
       cancelWrite?.();
       cancelWrite = undefined;
-      o.storage?.remove(ANSWERS_KEY).catch(() => {});
+      inOrder(() => o.storage?.remove(ANSWERS_KEY));
     },
     teardown() {
       if (ended) return;

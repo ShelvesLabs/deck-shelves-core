@@ -1,7 +1,6 @@
 // The plugin's panel in the Quick Access menu, in 3.4.2's order, and its title row.
-import { ShButton, ShNavRow } from "@shelveshub/ui";
+import { ShButton, ShNavRow } from "@shelveslabs/ui";
 import { useContext, useEffect, useState } from "react";
-import { CATEGORIES } from "../../settings/categories";
 import { isVisibleShelf } from "../../settings/preferences";
 import { DocsIcon, GearIcon, WandIcon } from "../icons";
 import { openAssistant, useFirstRunTour } from "../pages/assistant";
@@ -12,6 +11,7 @@ import {
   MountFailureNotice,
   RecentsFailureNotice,
   SafeModeNotice,
+  StandingByNotice,
   UpdateNotice,
 } from "./notices";
 import { Profiles } from "./profiles";
@@ -88,6 +88,7 @@ export function Panel() {
     Array.isArray(doc[field]) && (doc[field] as unknown[]).length > 0;
   return (
     <ViewProvider value={view}>
+      <StandingByNotice />
       <UpdateNotice />
       {shelves.length === 0 && !on ? <FirstRunNotice /> : null}
       <Toggle
@@ -117,7 +118,7 @@ export function Panel() {
       {on && listed("savedSmartFilters") && !hidden("saved_smart_filters") ? (
         <SavedFilters list="savedSmartFilters" />
       ) : null}
-      <BottomToolbar categories={CATEGORIES} />
+      <BottomToolbar />
       <div className="ds-footer">
         Deck Shelves · {t("about_version")} {facade.pluginVersion}
       </div>

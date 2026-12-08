@@ -12,8 +12,7 @@ import {
 } from "../../src/editor/packs";
 import { templateById } from "../../src/editor/templates";
 import type { SettingsDocument } from "../../src/settings/model";
-
-type Doc = Record<string, any>;
+import type { Doc } from "../../src/settings/values";
 
 const titles = {
   template: (tpl: { title: string }) => `T:${tpl.title}`,
@@ -64,9 +63,12 @@ describe("the packs", () => {
     ]);
     const next = applyPack(doc, pack, titles, random, 1234) as Doc;
     expect(next.enabled).toBe(true);
-    expect(next.shelves.map((s: Doc) => s.title)).toEqual(["T:template_recent", undefined]);
-    expect(next.shelves[0].source).toEqual(templateById("recent")?.source);
-    expect(next.smartShelves.map((s: Doc) => [s.mode, s.title])).toEqual([
+    expect((next.shelves as Doc[]).map((s: Doc) => s.title)).toEqual([
+      "T:template_recent",
+      undefined,
+    ]);
+    expect((next.shelves as Doc[])[0].source).toEqual(templateById("recent")?.source);
+    expect((next.smartShelves as Doc[]).map((s: Doc) => [s.mode, s.title])).toEqual([
       ["long_session", "R:long_session"],
       ["deck_picks", "R:deck_picks"],
     ]);

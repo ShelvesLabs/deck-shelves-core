@@ -9,8 +9,7 @@ import { fakeLibrary } from "../support/library";
 import { scriptedBackend } from "../support/fakes";
 import { games } from "../support/rows";
 import { BASE, drawPanel, type PanelOptions } from "../support/screens";
-
-type Doc = Record<string, any>;
+import type { Doc, Stored } from "../../src/settings/values";
 
 const t = (key: string, values: Doc = {}) =>
   ((english as Record<string, string>)[key] ?? key).replace(/\{\{(\w+)\}\}/g, (_, k) =>
@@ -86,7 +85,7 @@ async function decorations(fields: Doc = {}, options: PanelOptions = {}) {
   };
   const save = async () => {
     await p.click(p.button(t("save"), p.dialog()));
-    return p.saved().shelves[0];
+    return p.saved().shelves?.[0] as Stored;
   };
   return { ...p, close, add, cards, open, choose, save };
 }
@@ -122,7 +121,7 @@ describe("the decoration cards", () => {
     const saved = await p.save();
     expect(saved.syntheticCards).toHaveLength(1);
     expect(saved.sort).toBeUndefined();
-    expect(saved.source.filter.sort).toBe("manual");
+    expect(saved.source?.filter?.sort).toBe("manual");
     expect(saved.manualOrder).toEqual([101, 102, 103, 104]);
     await p.close();
   });
@@ -154,9 +153,9 @@ describe("the decoration cards", () => {
     await p.click(p.button(t("decoration_card_done"), p.dialog()));
     expect(p.open()).toBeNull();
     const saved = await p.save();
-    expect(saved.syntheticCards[0]).toMatchObject({ position: 0, size: "featured" });
-    expect(saved.syntheticCards[0].shadowMode).toBeUndefined();
-    expect(saved.syntheticCards[0].link).toBeUndefined();
+    expect((saved.syntheticCards as Doc[])[0]).toMatchObject({ position: 0, size: "featured" });
+    expect((saved.syntheticCards as Doc[])[0].shadowMode).toBeUndefined();
+    expect((saved.syntheticCards as Doc[])[0].link).toBeUndefined();
     await p.close();
   });
 
@@ -180,7 +179,7 @@ describe("the decoration cards", () => {
     await p.click(p.cards()[1] as HTMLElement);
     await p.click(p.button(t("remove"), p.open() as HTMLElement));
     const saved = await p.save();
-    expect(saved.syntheticCards.map((c: Doc) => c.text)).toEqual(["A"]);
+    expect((saved.syntheticCards as Doc[]).map((c: Doc) => c.text)).toEqual(["A"]);
     await p.close();
   });
 
@@ -202,7 +201,9 @@ describe("the decoration cards", () => {
     await p.flush();
     const img = p.open()?.querySelector<HTMLImageElement>("img");
     expect(img?.getAttribute("src")).toBe(PNG);
-    expect((await p.save()).syntheticCards[0].image).toBe("/home/user/Pictures/card.png");
+    expect(((await p.save()).syntheticCards as Doc[])[0].image).toBe(
+      "/home/user/Pictures/card.png",
+    );
     await p.close();
   });
 

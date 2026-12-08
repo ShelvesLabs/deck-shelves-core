@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
 import { act } from "react";
+import { createRoot } from "react-dom/client";
 import { describe, expect, it } from "vitest";
 import english from "../../texts/en-US.json";
+import { sharedCoexistence } from "../../src/coexistence/shared";
+import { SCREEN_CSS } from "../../src/presentation/screen";
 import { BASE, drawPanel } from "../support/screens";
+import type { Doc } from "../../src/settings/values";
 
-type Doc = Record<string, any>;
 const t = (key: string) => (english as Record<string, string>)[key] ?? key;
 
 const shelf = (id: string, fields: Doc = {}) => ({
@@ -230,6 +233,8 @@ describe("the panel", () => {
     await p.openAll();
     await p.click(p.row(t("online_features")));
     expect(p.written).toHaveLength(0);
+    for (const key of ["body", "item_wishlist", "item_price", "item_store"])
+      expect(p.dialog().textContent).toContain(t(`online_privacy_${key}`));
     await p.click(p.button(t("close"), p.dialog()));
     expect(p.written).toHaveLength(0);
     await p.click(p.row(t("online_features")));
@@ -303,10 +308,18 @@ describe("the panel", () => {
     await p.click(header());
     expect(header().getAttribute("aria-expanded")).toBe("false");
     expect(header().textContent).toContain("2");
-    expect((await p.start.features?.store) && (p as any)).toBeTruthy();
+    expect((await p.start.features?.store) && p).toBeTruthy();
     await p.close();
   });
 });
+
+const UPDATE = {
+  hasUpdate: true,
+  currentVersion: "3.5.0",
+  latestVersion: "3.5.1",
+  releaseUrl: null,
+  checkedAt: 0,
+};
 
 describe("the panel's notices", () => {
   it("offers the update the last check found until that version is dismissed", async () => {
@@ -327,6 +340,40 @@ describe("the panel's notices", () => {
     await p.close();
   });
 
+  it("hides the download where the place does not open its updates page", async () => {
+    const pages = ["plugin", "logs"] as const;
+    for (const hostPage of [{ open: () => {} }, { open: () => {}, pages }]) {
+      const p = await drawPanel(BASE, { ports: { hostPage } });
+      p.start.features?.updates.remember({
+        hasUpdate: true,
+        currentVersion: "3.5.0",
+        latestVersion: "3.5.1",
+        releaseUrl: null,
+        checkedAt: 0,
+      });
+      await p.flush();
+      expect(p.text()).toContain("Update available — v3.5.1");
+      expect(p.text().includes(t("download_update_short"))).toBe(!("pages" in hostPage));
+      await p.close();
+    }
+  });
+
+  it("draws the icon with the plugin's rules in a document of its own", async () => {
+    const p = await drawPanel(BASE);
+    p.start.features?.mounts.report("home", true);
+    await p.flush();
+    const elsewhere = document.implementation.createHTMLDocument("list");
+    const root = createRoot(elsewhere.body.appendChild(elsewhere.createElement("div")));
+    await act(async () => root.render(<>{p.panels[0]?.icon()}</>));
+    const held = () => elsewhere.head.querySelectorAll("style").length;
+    expect(held()).toBe(1);
+    expect(elsewhere.head.querySelector("style")?.textContent).toBe(SCREEN_CSS);
+    expect(elsewhere.body.querySelector(".sh-marked-icon__mark")).not.toBeNull();
+    await act(async () => root.unmount());
+    expect(held()).toBe(0);
+    await p.close();
+  });
+
   it("greets a first run without shelves", async () => {
     const p = await drawPanel({ enabled: false, shelves: [] });
     expect(p.text()).toContain(t("first_run_title"));
@@ -343,6 +390,33 @@ describe("the panel's notices", () => {
     await p.click(p.button(t("recents_replace_error_disable")));
     expect(p.saved().recentsReplaceSource).toBe(false);
     expect(p.start.features?.mounts.failure("recents")).toBeUndefined();
+    await p.close();
+  });
+
+  it("shows a copy standing by its line in place of the notices, until it saves", async () => {
+    const registry = {};
+    const acting = { edition: "other", version: "3.5.0", acts: true, state: "active" } as const;
+    const leave = sharedCoexistence(registry).publish({ ...acting, since: 0 });
+    const coexistence = sharedCoexistence(registry);
+    const p = await drawPanel(BASE, { markMember: true, ports: { coexistence } });
+    p.start.features?.updates.remember(UPDATE);
+    p.start.features?.mounts.report("home", true);
+    await p.flush();
+    expect(p.text()).toContain(t("copy_standing_by"));
+    expect(p.text()).not.toContain("Update available");
+    expect(p.text()).not.toContain(t("mount_crash_title"));
+    expect(p.marks.at(-1)).toBeUndefined();
+    leave();
+    sharedCoexistence(registry).publish({
+      edition: "",
+      version: "3.4.2",
+      acts: true,
+      line: "earlier",
+    });
+    await p.flush();
+    expect(p.text()).not.toContain(t("copy_standing_by"));
+    expect(p.text()).toContain("Update available — v3.5.1");
+    expect(p.marks.at(-1)).toEqual({ state: "danger", label: t("mount_crash_title") });
     await p.close();
   });
 
@@ -366,7 +440,7 @@ describe("the panel's lists and dialogs", () => {
     expect(p.written).toHaveLength(0);
     expect(p.text()).toContain("A");
     await p.click(p.button(t("delete_shelf"), p.dialog()));
-    expect(p.saved().shelves.map((s: Doc) => s.id)).toEqual(["b"]);
+    expect((p.saved().shelves as Doc[]).map((s: Doc) => s.id)).toEqual(["b"]);
     expect(p.toasts.at(-1)).toMatchObject({
       title: "Deck Shelves",
       body: t("toast_shelf_deleted"),
@@ -385,6 +459,25 @@ describe("the panel's lists and dialogs", () => {
     expect(p.saved().hideHomeTabs).toBe(false);
     expect(p.start.features?.mounts.failed()).toBe(false);
     expect(p.toasts.at(-1)?.body).toBe(t("toast_settings_reset"));
+    await p.close();
+  });
+
+  it("resets only the shelves, or only the smart shelves, from each list's toolbar", async () => {
+    const p = await drawPanel({
+      ...BASE,
+      shelves: [shelf("a")],
+      smartShelvesEnabled: true,
+      smartShelves: [{ id: "m", title: "M", mode: "quick_play" }],
+    });
+    await p.click(p.button(t("reset_shelves")));
+    await p.click(p.button(t("reset_shelves_confirm_ok"), p.dialog()));
+    expect(p.saved().shelves).toEqual([]);
+    expect((p.saved().smartShelves as Doc[]).map((s: Doc) => s.id)).toEqual(["m"]);
+    expect(p.toasts.at(-1)?.body).toBe(t("toast_shelves_reset"));
+    await p.click(p.button(t("reset_smart_shelves")));
+    await p.click(p.button(t("reset_smart_shelves_confirm_ok"), p.dialog()));
+    expect(p.saved().smartShelves).toEqual([]);
+    expect(p.toasts.at(-1)?.body).toBe(t("toast_smart_shelves_reset"));
     await p.close();
   });
 
@@ -444,7 +537,7 @@ describe("the panel's lists and dialogs", () => {
     await type("Home");
     await p.click(p.button(t("profile_save_action"), p.dialog()));
     expect(p.text()).not.toContain(t("profile_save_description"));
-    expect(p.saved().profiles.map((x: Doc) => x.name)).toEqual(["Travel", "Home"]);
+    expect((p.saved().profiles as Doc[]).map((x: Doc) => x.name)).toEqual(["Travel", "Home"]);
     expect(p.toasts.at(-1)?.body).toBe(t("toast_profile_created"));
     await p.close();
   });

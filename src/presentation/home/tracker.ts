@@ -28,6 +28,8 @@ export function homeTracker(hooks: {
   readonly completed: () => void;
   readonly askFirstFocus: (plain: boolean, first: string | undefined) => void;
   readonly rooted?: () => void;
+  /** Hears the card that holds the focus, and none once the focus leaves the area. */
+  readonly holding?: (card: HomeView["lastFocus"]) => void;
 }): HomeTracker & { view(): HomeView; root(): HTMLElement | undefined } {
   let view: HomeView = { shows: false, games: false, drawn: new Set(), holding: false };
   let said = "";
@@ -51,9 +53,11 @@ export function homeTracker(hooks: {
     askFirstFocus: (plain, first) => hooks.askFirstFocus(plain, first),
     focused(shelfId, appId) {
       view = { ...view, lastFocus: { shelfId, appId }, holding: true };
+      hooks.holding?.(view.lastFocus);
     },
     left() {
       view = { ...view, holding: false };
+      hooks.holding?.(undefined);
     },
   };
 }

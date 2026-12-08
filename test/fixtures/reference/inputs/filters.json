@@ -476,6 +476,57 @@
       }
     },
     {
+      "id": "storeTag-marks",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "storeTag",
+            "params": {
+              "tags": [
+                "shoot em up",
+                "ACAO"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "storeTag-all-ids",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "storeTag",
+            "params": {
+              "tags": [
+                "1716",
+                "19"
+              ],
+              "mode": "all"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "storeTag-hyphen",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "storeTag",
+            "params": {
+              "tags": [
+                "rogue-like"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
       "id": "achievements",
       "group": {
         "mode": "and",
@@ -712,6 +763,34 @@
             "type": "libraryLocation",
             "params": {
               "category": "sd"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "library-external-category",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "libraryLocation",
+            "params": {
+              "category": "external"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "library-network-category",
+      "group": {
+        "mode": "and",
+        "items": [
+          {
+            "type": "libraryLocation",
+            "params": {
+              "category": "network"
             }
           }
         ]

@@ -10,7 +10,7 @@ import {
   ShModal,
   ShRow,
   ShToggleRow,
-} from "@shelveshub/ui";
+} from "@shelveslabs/ui";
 import { type ReactNode, useState, useSyncExternalStore } from "react";
 import {
   addRule,
@@ -197,7 +197,6 @@ function Holiday({ rule, update, t }: { rule: Rule; update: Update; t: Translate
         const [sm, sd] = part(r, "start");
         const [em, ed] = part(r, "end");
         return (
-          // biome-ignore lint/suspicious/noArrayIndexKey: ranges have no id; the place is the key
           <Line key={i}>
             <Pick
               label={t("visibility_rule_holiday")}
@@ -571,7 +570,6 @@ export function RuleListEditor(p: {
       ) : null}
       {list.rules.map((rule, i) => (
         <RuleRow
-          // biome-ignore lint/suspicious/noArrayIndexKey: stored rules have no id
           key={i}
           rule={rule}
           t={t}

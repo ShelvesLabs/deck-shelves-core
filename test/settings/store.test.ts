@@ -8,8 +8,7 @@ import {
   FIXTURE_TAG,
   LAST_SAVE_KEY,
 } from "../../src/settings/store";
-
-type Doc = Record<string, any>;
+import type { Doc } from "../../src/settings/values";
 
 const DEVICE = "00000000000000aa";
 const doc = (fields: Doc): Doc => parseSettings(fields).document as Doc;
@@ -225,9 +224,9 @@ describe("settings store", () => {
       { ...(h.store.current() as Doc), shelves: [shelf] },
       { fromAnotherDevice: true },
     );
-    expect(h.written[0]?.shelves[0].updatedAt).toBe(3);
+    expect((h.written[0].shelves as Doc[])[0].updatedAt).toBe(3);
     await h.store.save({ ...(h.store.current() as Doc), shelves: [{ ...shelf, title: "T" }] });
-    expect(h.written[1]?.shelves[0].updatedAt).toBe(h.environment.clock.now());
+    expect((h.written[1].shelves as Doc[])[0].updatedAt).toBe(h.environment.clock.now());
   });
 
   it("settles false when the backend fails or takes 8 s, and keeps that", async () => {
@@ -238,6 +237,24 @@ describe("settings store", () => {
     await h.environment.advance(8_000);
     expect(await slow).toBe(false);
     expect(h.storage.entries.get(LAST_SAVE_KEY)).toBe(false);
+  });
+
+  it("numbers its writes, so the backend can refuse one it gave up on", async () => {
+    const h = harness();
+    await h.store.start();
+    const release = h.backend.hold();
+    const first = h.store.save({ ...(h.store.current() as Doc), hideRecents: true });
+    await h.environment.advance(8_000);
+    expect(await first).toBe(false);
+    const second = h.store.save({ ...(h.store.current() as Doc), hideRecents: false });
+    release();
+    expect(await second).toBe(true);
+    const [early, late] = h.calls("set_settings").map((call) => call.args.origin as Doc);
+    expect([early?.order, late?.order]).toEqual([1, 2]);
+    expect(late?.session).toBe(early?.session);
+    expect(String(early?.session)).not.toBe("");
+    expect(h.store.current()?.hideRecents).toBe(false);
+    expect(h.storage.entries.get(LAST_SAVE_KEY)).toBe(true);
   });
 
   it("saves the cache again at start after a failed last save", async () => {

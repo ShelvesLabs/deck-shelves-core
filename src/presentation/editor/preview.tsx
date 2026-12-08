@@ -1,7 +1,7 @@
 // The editors' preview: the draft resolved as a save would write it, a moment after each change,
 // and drawn as the Home's row with small cards and the editor's marks.
 import type { Result } from "@santojon/resolver";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   addedGames,
   cappedGames,
@@ -95,6 +95,7 @@ export function useDraftResult(asked: DraftAsked): DraftResult {
       cancel?.();
     };
   }, [facade, request]);
+  usePreviewReads(id, asked, () => setDraw((n) => n + 1));
   return {
     count,
     resolved,
@@ -104,6 +105,21 @@ export function useDraftResult(asked: DraftAsked): DraftResult {
       setDraw((n) => n + 1);
     },
   };
+}
+
+// While open, the preview counts as a shelf on show for the fields the place loads, and a change
+// of the data its draft reads, what the place loaded for it included, resolves it again.
+function usePreviewReads(id: string, asked: DraftAsked, again: () => void) {
+  const { facade } = useScreen();
+  const reads = JSON.stringify([asked.saved, asked.smart]);
+  const heard = useRef(again);
+  heard.current = again;
+  useEffect(() => {
+    const [saved, smart] = JSON.parse(reads) as [Doc, boolean];
+    facade.previewing.show(id, saved, smart);
+    return facade.previewing.follow(saved, smart, () => heard.current());
+  }, [facade, id, reads]);
+  useEffect(() => () => facade.previewing.hide(id), [facade, id]);
 }
 
 export interface PreviewMarks {

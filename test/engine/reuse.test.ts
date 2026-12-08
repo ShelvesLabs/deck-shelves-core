@@ -7,8 +7,7 @@ import { migrate } from "../../src/settings/model";
 import { NAME_SORT } from "../../src/providers/definitions";
 import { OFFICIAL, REFERENCE_CLOCK, referenceSnapshot } from "../support/snapshot";
 import { engineRequest } from "../support/sources";
-
-type Doc = Record<string, any>;
+import type { Doc } from "../../src/settings/values";
 
 const CONSUMER = `
 import { resolve } from "@santojon/resolver";
@@ -45,7 +44,7 @@ describe("the Engine as a package", () => {
         },
       ],
     };
-    const shelf = (migrate(stored) as Doc).shelves[0];
+    const shelf = ((migrate(stored) as Doc).shelves as Parameters<typeof engineRequest>[0][])[0];
     const request = engineRequest(shelf, {
       seed: 5,
       clock: REFERENCE_CLOCK,

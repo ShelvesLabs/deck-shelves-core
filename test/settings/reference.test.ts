@@ -12,13 +12,12 @@ import {
 } from "../../src/settings/model";
 import { sanitizeInBackend } from "../support/backend";
 import { diffPaths, fixture, REFERENCE, settingsInputs } from "../support/reference";
-
-type Doc = Record<string, any>;
+import type { Doc } from "../../src/settings/values";
 
 const parse = (raw: unknown): Doc => parseSettings(raw).document as Doc;
 // The reference stores the earlier line's trees; the same document converted is what the core reads.
 const converted = (doc: Doc): Doc =>
-  migrate({ ...doc, schemaVersion: Math.min(doc.schemaVersion ?? 0, 2) });
+  migrate({ ...doc, schemaVersion: Math.min((doc.schemaVersion as number | undefined) ?? 0, 2) });
 
 // Where this line reads every reference document differently, on purpose: the bindings default
 // from the one table, the game lists that now live in the document, and each field the reference read as
@@ -65,8 +64,14 @@ function representative(): Doc {
   return {
     ...byAccount,
     ...(documents["unknown-fields"] as Doc),
-    shelves: [...byAccount.shelves, ...(documents["sanitizer-ranges"] as Doc).shelves],
-    profiles: [...byAccount.profiles, ...(documents["profiles-and-filters"] as Doc).profiles],
+    shelves: [
+      ...(byAccount.shelves as Doc[]),
+      ...((documents["sanitizer-ranges"] as Doc).shelves as Doc[]),
+    ],
+    profiles: [
+      ...(byAccount.profiles as Doc[]),
+      ...((documents["profiles-and-filters"] as Doc).profiles as Doc[]),
+    ],
     savedFilters: (documents["profiles-and-filters"] as Doc).savedFilters,
     pinnedGames: [1, 2, 3].map((appId) => ({
       id: `pin:${appId}`,
@@ -105,7 +110,7 @@ describe("the 3.x reference", () => {
       for (const list of ["shelves", "smartShelves", "savedFilters"]) {
         // Ids are cut at 64 characters.
         const ids = (doc: Doc) =>
-          (doc[list] ?? []).map((entity: Doc) => String(entity.id).slice(0, 64));
+          ((doc[list] ?? []) as Doc[]).map((entity) => String(entity.id).slice(0, 64));
         expect(ids(ours), `${name} ${list}`).toEqual(ids(theirs.parsed));
       }
     }

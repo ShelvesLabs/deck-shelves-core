@@ -1,0 +1,237 @@
+{
+  "about": "The store details of library games: each app's details (metacritic, release, platforms, short description, screenshots) and review summary, and the app a store search finds for a shortcut's name. Library games are those of library.json, an app the store lacks answers without success, and the online features are on. Each case resolves a shelf; then the short descriptions and the screenshots of some games are asked.",
+  "world": {
+    "apps": {
+      "1001": {
+        "platforms": {
+          "windows": true,
+          "linux": true
+        },
+        "screenshots": [
+          "https://shots.example/1001/a.jpg",
+          "https://shots.example/1001/b.jpg",
+          "https://shots.example/1001/c.jpg"
+        ]
+      },
+      "1005": {
+        "metacritic": 95,
+        "released": "Aug 8, 2023",
+        "platforms": {
+          "windows": true,
+          "mac": false,
+          "linux": false
+        },
+        "short": "Turn-based &amp; tactical",
+        "reviews": {
+          "total": 400,
+          "positive": 380
+        },
+        "screenshots": [
+          "https://shots.example/1005/a.jpg"
+        ]
+      },
+      "1007": {
+        "metacritic": 40,
+        "released": "Apr 1, 2022",
+        "platforms": {
+          "windows": true,
+          "linux": true
+        },
+        "reviews": {
+          "total": 10,
+          "positive": 3
+        },
+        "screenshots": []
+      },
+      "1009": {
+        "platforms": {
+          "windows": true,
+          "mac": true,
+          "linux": false
+        },
+        "reviews": {
+          "total": 0,
+          "positive": 0
+        },
+        "metacritic": 77
+      },
+      "1017": {
+        "released": "Jun 6, 2012",
+        "platforms": {
+          "windows": true,
+          "linux": true
+        },
+        "reviews": {
+          "total": 50,
+          "positive": 45
+        }
+      },
+      "2101": {
+        "metacritic": 89,
+        "released": "Nov 11, 2011",
+        "platforms": {
+          "windows": true,
+          "linux": true
+        },
+        "short": "A castle of pixels",
+        "reviews": {
+          "total": 100,
+          "positive": 99
+        }
+      }
+    },
+    "found": {
+      "Pixel Bastion": 2101
+    }
+  },
+  "cases": [
+    {
+      "id": "metacritic-sort",
+      "source": {
+        "type": "filter",
+        "filter": {
+          "filterGroup": {
+            "mode": "and",
+            "items": [
+              {
+                "type": "installed"
+              }
+            ]
+          },
+          "sort": "metacritic"
+        }
+      },
+      "limit": 20,
+      "settings": {
+        "advancedModeEnabled": true,
+        "onlineMetadataEnabled": true
+      }
+    },
+    {
+      "id": "review-sort",
+      "source": {
+        "type": "filter",
+        "filter": {
+          "filterGroup": {
+            "mode": "and",
+            "items": [
+              {
+                "type": "installed"
+              }
+            ]
+          },
+          "sort": "review_score"
+        }
+      },
+      "limit": 20,
+      "settings": {
+        "advancedModeEnabled": true,
+        "onlineMetadataEnabled": true
+      }
+    },
+    {
+      "id": "release-sort",
+      "source": {
+        "type": "filter",
+        "filter": {
+          "filterGroup": {
+            "mode": "and",
+            "items": [
+              {
+                "type": "installed"
+              }
+            ]
+          },
+          "sort": "release_date"
+        }
+      },
+      "limit": 30,
+      "settings": {
+        "advancedModeEnabled": true,
+        "onlineMetadataEnabled": true
+      }
+    },
+    {
+      "id": "metacritic-sort-metadata-off",
+      "source": {
+        "type": "filter",
+        "filter": {
+          "filterGroup": {
+            "mode": "and",
+            "items": [
+              {
+                "type": "installed"
+              }
+            ]
+          },
+          "sort": "metacritic"
+        }
+      },
+      "limit": 20,
+      "settings": {
+        "advancedModeEnabled": true
+      }
+    },
+    {
+      "id": "collection-metacritic",
+      "source": {
+        "type": "collection",
+        "collectionId": "uc-backlog"
+      },
+      "sort": "metacritic",
+      "limit": 20,
+      "settings": {
+        "advancedModeEnabled": true,
+        "onlineMetadataEnabled": true
+      }
+    },
+    {
+      "id": "system-compatibility",
+      "source": {
+        "type": "filter",
+        "filter": {
+          "filterGroup": {
+            "mode": "and",
+            "items": [
+              {
+                "type": "systemCompatibility"
+              }
+            ]
+          }
+        }
+      },
+      "limit": 40
+    },
+    {
+      "id": "system-compatibility-offline-mode",
+      "source": {
+        "type": "filter",
+        "filter": {
+          "filterGroup": {
+            "mode": "and",
+            "items": [
+              {
+                "type": "systemCompatibility"
+              }
+            ]
+          }
+        }
+      },
+      "limit": 40,
+      "settings": {
+        "offlineModeEnabled": true
+      }
+    }
+  ],
+  "descriptions": [
+    1005,
+    1007,
+    2101
+  ],
+  "screenshots": [
+    1001,
+    1005,
+    1007,
+    2001
+  ]
+}

@@ -7,7 +7,9 @@ import {
   isManualDraft,
   primarySortKey,
   type Reverse,
+  savedHold,
   type ShelfDraft,
+  shownSort,
   type Sort,
   type SourceOrder,
 } from "./shelf-draft";
@@ -266,5 +268,6 @@ export function shelfPatch(draft: ShelfDraft, ctx: SaveContext): Doc {
     autoCollapseWhenEmpty: draft.autoCollapseWhenEmpty ? true : undefined,
     source: savedSource(draft),
     sort: shelfSort(draft),
+    randomHoldHours: savedHold(shownSort(draft), draft.randomHoldHours),
   };
 }

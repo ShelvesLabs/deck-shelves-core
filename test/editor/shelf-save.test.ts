@@ -1,6 +1,6 @@
 // What a shelf editor's save writes, against the cases the 3.4.2 editor's save covered.
 import { describe, expect, it } from "vitest";
-import { isManualDraft, primarySortKey } from "../../src/editor/shelf-draft";
+import { isManualDraft, primarySortKey, shelfDraft, shownHold } from "../../src/editor/shelf-draft";
 import {
   baseOrderFields,
   cleanDecoration,
@@ -13,7 +13,7 @@ import {
   shelfSort,
   withSourceOrder,
 } from "../../src/editor/shelf-save";
-import { draftOf } from "./support";
+import { ctx, draftOf, shelfOf } from "./support";
 
 const discount = {
   match: "all",
@@ -337,5 +337,30 @@ describe("the other fields a save writes", () => {
       patch.autoPin,
     ]).toEqual([undefined, undefined, undefined, undefined]);
     expect(patch.source).toEqual({ type: "filter", filter: { sort: "alphabetical" } });
+  });
+});
+
+describe("the random hold", () => {
+  const saveCtx = { highlightPickerOpen: false, hiddenPickerOpen: false, newShelf: "New shelf" };
+  const tab = { type: "tab", tab: "all" };
+
+  it("reads unset as 24 hours, and a time between two as the next one up", () => {
+    expect(shownHold(undefined)).toBe(24);
+    expect(shownHold(0)).toBe(0);
+    expect(shownHold(3)).toBe(6);
+    expect(shownHold(48)).toBe(72);
+    expect(shownHold(500)).toBe(168);
+    expect(
+      shelfDraft(shelfOf(tab, { sort: "random", randomHoldHours: 6 }), ctx).randomHoldHours,
+    ).toBe(6);
+  });
+
+  it("is saved under a random order unless it is 24 hours, and never under another", () => {
+    const random = draftOf({ sourceType: "tab", sort: "random", randomHoldHours: 6 });
+    expect(shelfPatch(random, saveCtx).randomHoldHours).toBe(6);
+    expect(shelfPatch({ ...random, randomHoldHours: 24 }, saveCtx).randomHoldHours).toBeUndefined();
+    expect(shelfPatch({ ...random, sort: "recent" }, saveCtx).randomHoldHours).toBeUndefined();
+    const filter = draftOf({ filter: { sort: "random" }, randomHoldHours: 0 });
+    expect(shelfPatch(filter, saveCtx).randomHoldHours).toBe(0);
   });
 });

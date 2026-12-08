@@ -1,5 +1,5 @@
 // The Global visual section: the options every shelf takes unless it sets its own.
-import { ShButton, ShButtonSet, type ShChoiceOption, ShDropdownRow } from "@shelveshub/ui";
+import { ShButton, ShButtonSet, type ShChoiceOption, ShDropdownRow } from "@shelveslabs/ui";
 import { useContext } from "react";
 import { confirmAction } from "../dialogs";
 import { WandIcon } from "../icons";

@@ -1,11 +1,13 @@
 // The dialogs that write and read settings files: export and import of one list or of everything,
 // the full export and import by category, reset by category, and export and reset.
-import { ShButton, ShButtonSet, ShModal, ShTextField, ShToggleRow } from "@shelveshub/ui";
+import { ShButton, ShButtonSet, ShModal, ShTextField, ShToggleRow } from "@shelveslabs/ui";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import {
   type FileHandler,
   type FileScope,
   type ImportRead,
+  type PreviewItem,
+  type SnapshotPreview,
   scopeCategories,
 } from "../backups/files";
 import { CATEGORIES } from "../settings/categories";
@@ -425,6 +427,60 @@ export function openHandlerExport(screen: Screen, handler: HandlerEntry): void {
   );
 }
 
+const STATE_TEXTS: Readonly<Record<PreviewItem["state"], string>> = {
+  shown: "import_preview_shown",
+  hidden: "import_preview_hidden",
+  off: "import_preview_off",
+};
+
+function Lines({ lines }: { lines: readonly string[] }) {
+  return (
+    <>
+      {lines.map((line, at) => (
+        <span key={`${at}:${line}`} className="ds-preview-line">
+          {line}
+        </span>
+      ))}
+    </>
+  );
+}
+
+function previewChoice(t: Translate, item: PreviewItem): ChoosableItem {
+  const lines = [t(STATE_TEXTS[item.state])];
+  if (item.sameTitle) lines.push(t("import_preview_same_title"));
+  return {
+    id: item.key,
+    label: item.title || "—",
+    hint: <Lines lines={[...lines, ...item.notes]} />,
+  };
+}
+
+/** Shows what a handler's snapshot would create; only the shelves left on are imported. Without
+ *  a snapshot, the failure names `source`: the file, or the handler without one. */
+export function openSnapshotPreview(
+  screen: Screen,
+  title: string,
+  found: SnapshotPreview | undefined,
+  source = title,
+): void {
+  const t = screen.texts.current();
+  if (!found) {
+    toast(screen, "error", t("import_error_failed", { path: source }));
+    return;
+  }
+  openChooseItems(screen, {
+    title,
+    items: found.items.map((item) => previewChoice(t, item)),
+    header: found.notes.length ? <Lines lines={found.notes} /> : undefined,
+    confirmLabel: t("settings_backup_import"),
+    act: async (chosen, close) => {
+      const done = await screen.facade.files.importPreview(found, chosen);
+      toast(screen, done ? "import" : "error", t(done ? "toast_imported" : "toast_failed_save"));
+      close();
+    },
+  });
+}
+
 function HandlerImportDialog(p: { handler: HandlerEntry; start: string; close: () => void }) {
   const screen = useScreen();
   const t = useTexts();
@@ -432,14 +488,8 @@ function HandlerImportDialog(p: { handler: HandlerEntry; start: string; close: (
   const go = () => {
     p.close();
     void screen.facade.files
-      .importThrough(p.handler, file.path)
-      .then((done) =>
-        toast(
-          screen,
-          done ? "import" : "error",
-          done ? `${t("toast_imported")}: ${file.path}` : t("toast_failed_save"),
-        ),
-      );
+      .previewFile(p.handler, file.path)
+      .then((found) => openSnapshotPreview(screen, p.handler.displayName, found, file.path));
   };
   return (
     <ShModal
@@ -507,7 +557,7 @@ export function openExportAndReset(screen: Screen): void {
 export interface ChoosableItem {
   readonly id: string;
   readonly label: string;
-  readonly hint?: string;
+  readonly hint?: ReactNode;
   readonly hidden?: boolean;
   /** Ticked when the dialog opens; true unless false. */
   readonly checked?: boolean;

@@ -1,17 +1,26 @@
-// What the public API reads from the settings document: shelves, smart shelves, saved filters,
-// profiles and the settings snapshot, as plain data. Members whose feature has not started read
-// empty.
+// What the public API reads: the settings document's shelves, smart shelves, saved filters,
+// profiles and snapshot, the catalogs, the focused card, the art the cards hold, the integrations,
+// the plugins' texts and the environment, as plain data. Nothing here runs before a plugin asks.
 import type {
+  AssetType,
   EnvironmentInfo,
+  IntegrationInfo,
   PublicSavedFilter,
   PublicSavedSmartFilter,
   PublicSettingsSnapshot,
   PublicShelf,
   PublicSmartShelf,
 } from "@deck-shelves/api";
+import type { FocusedCard } from "../home/focused-card";
+import { ENGLISH, languageOf } from "../languages";
+import type { AppArt, EnvironmentPort, SystemName } from "../ports";
 import type { Registry } from "../registry/registry";
 import type { SettingsDocument } from "../settings/model";
+import type { ArtBook } from "../shelves/art";
 import type { Reads } from "./api";
+import { keyboardShortcuts, shelfTemplates, shortcuts, triggerCatalog } from "./catalogs";
+import type { RegistrationRecord } from "./runtime";
+import type { PluginTexts } from "./translations";
 
 type Doc = Readonly<Record<string, unknown>>;
 
@@ -68,8 +77,19 @@ const savedSmartOf = (f: Doc): PublicSavedSmartFilter => ({
   ...optional("visibleDaysOfWeek", f.visibleDaysOfWeek),
 });
 
+const flagMap = (v: unknown) => (v && typeof v === "object" ? (v as Record<string, boolean>) : {});
+
+// What the core holds of the app's art, the cards' own. The ask reaches the port only when no ask
+// stands since the Library's last change, so a later read answers what came.
+function assetUrls(art: ArtBook, appid: number, type: AssetType): string[] {
+  const kind = ART_KINDS.get(type);
+  if (!kind) return [];
+  void art.ask(appid);
+  return [...(art.known(appid)?.[kind] ?? [])];
+}
+
 function settingsOf(doc: SettingsDocument): PublicSettingsSnapshot {
-  const map = (v: unknown) => (v && typeof v === "object" ? (v as Record<string, boolean>) : {});
+  const map = flagMap;
   return {
     enabled: flag(doc.enabled),
     hideRecents: flag(doc.hideRecents),
@@ -89,26 +109,120 @@ function settingsOf(doc: SettingsDocument): PublicSettingsSnapshot {
   };
 }
 
+const SYSTEMS: Readonly<Record<SystemName, string>> = {
+  steamos: "SteamOS",
+  linux: "Linux",
+  windows: "Windows",
+  macos: "macOS",
+};
+
+/** The environment a plugin reads: the edition's version, the contract, and the port's locale and
+ *  system. */
+export function environmentOf(
+  port: EnvironmentPort,
+  given: { readonly pluginVersion?: string; readonly locale?: string; contractVersion: string },
+): EnvironmentInfo {
+  const os = port.system && SYSTEMS[port.system];
+  return {
+    pluginVersion: given.pluginVersion ?? "",
+    apiVersion: Number.parseInt(given.contractVersion, 10),
+    contractVersion: given.contractVersion,
+    locale: port.locale?.current() || given.locale || ENGLISH,
+    // No port says which interface the client shows, and every surface the core draws is the
+    // gamepad one's.
+    isGamepadUi: true,
+    ...(os ? { os } : {}),
+  };
+}
+
+// The art kinds the Library port gives, by the name a plugin asks with.
+const ART_KINDS = new Map<string, keyof AppArt>([
+  ["hero", "hero"],
+  ["portrait", "portrait"],
+  ["landscape", "header"],
+  ["logo", "logo"],
+  ["icon", "icon"],
+]);
+
+function tell<T>(listener: (value: T) => void, value: T) {
+  try {
+    listener(value);
+  } catch {
+    // A plugin's listener that throws stops only itself.
+  }
+}
+
+/** Hears `listen`'s notices and passes on only an answer that differs from the last one passed. */
+function changesOf<T>(read: () => T, listen: (heard: () => void) => () => void) {
+  return (listener: (value: T) => void) => {
+    let last = JSON.stringify(read());
+    return listen(() => {
+      const value = read();
+      const key = JSON.stringify(value);
+      if (key === last) return;
+      last = key;
+      tell(listener, value);
+    });
+  };
+}
+
+/** The registrations the runtime judged, and its notice of each change. */
+export interface IntegrationsSource {
+  records(): readonly RegistrationRecord[];
+  subscribe(listener: () => void): () => void;
+}
+
+const standing = (r: RegistrationRecord) => r.state === "mounting" || r.state === "mounted";
+
+// One entry per name, in the order first received, installed while any of them stands.
+function integrationsOf(
+  records: readonly RegistrationRecord[],
+  enabled: Readonly<Record<string, unknown>>,
+  nameOf: (name: string) => string,
+): IntegrationInfo[] {
+  const byName = new Map<string, IntegrationInfo>();
+  for (const r of records.filter((record) => record.name)) {
+    const installed = byName.get(r.name)?.installed === true || standing(r);
+    const entry = { id: r.name, displayName: nameOf(r.name), enabled: enabled[r.name] !== false };
+    byName.set(r.name, { ...entry, installed });
+  }
+  return [...byName.values()];
+}
+
 export interface DocumentReadsOptions {
   readonly document: DocumentSource;
   readonly registry: Registry;
   readonly environment: () => EnvironmentInfo;
   /** Resolves a shelf again now. */
   readonly refreshShelf?: (id: string) => void;
+  readonly focusedCard: FocusedCard;
+  readonly art: ArtBook;
+  readonly texts: PluginTexts;
+  readonly integrations: IntegrationsSource;
 }
 
 export function documentReads(o: DocumentReadsOptions): Reads {
   const doc = () => o.document.current();
-  const subscribeTo =
-    <T>(read: () => T) =>
-    (listener: (value: T) => void) =>
-      o.document.subscribe(() => listener(read()));
+  const subscribeTo = <T>(read: () => T) => changesOf(read, o.document.subscribe);
   const shelves = () => list(doc(), "shelves").map(shelfOf);
   const smartShelves = () => list(doc(), "smartShelves").map(smartOf);
   const savedFilters = () => [
     ...list(doc(), "savedFilters").map(savedOf),
     ...o.registry.list<PublicSavedFilter & Doc>("savedFilter").map(savedOf),
   ];
+  const nameOf = (name: string) => {
+    const key = `integration_${name}`;
+    const language = languageOf(o.environment().locale);
+    return o.texts.find(language, key) ?? o.texts.find(ENGLISH, key) ?? name;
+  };
+  const integrations = () =>
+    integrationsOf(o.integrations.records(), flagMap(doc().integrationsEnabled), nameOf);
+  const integrationChanges = (heard: () => void) => {
+    const stops = [o.integrations.subscribe(heard), o.document.subscribe(heard)];
+    return () => {
+      for (const stop of stops) stop();
+    };
+  };
   const profiles = () =>
     list(doc(), "profiles").map((p) => ({
       id: String(p.id),
@@ -126,21 +240,24 @@ export function documentReads(o: DocumentReadsOptions): Reads {
     getSavedFilters: savedFilters,
     getSavedSmartFilters: () => list(doc(), "savedSmartFilters").map(savedSmartOf),
     subscribeSavedFilters: subscribeTo(savedFilters),
-    listTriggerCatalog: () => [],
-    listShelfTemplates: () => [],
-    listShortcuts: () => [],
-    listKeyboardShortcuts: () => [],
-    getFocusedCard: () => null,
-    subscribeFocusedCard: () => () => {},
-    getAssetUrls: () => [],
+    listTriggerCatalog: triggerCatalog,
+    listShelfTemplates: shelfTemplates,
+    listShortcuts: () => shortcuts(doc()),
+    listKeyboardShortcuts: () => keyboardShortcuts(doc()),
+    getFocusedCard: () => o.focusedCard.current(),
+    subscribeFocusedCard(listener) {
+      tell(listener, o.focusedCard.current());
+      return o.focusedCard.subscribe(listener);
+    },
+    getAssetUrls: (appid, type) => assetUrls(o.art, appid, type),
     getProfiles: profiles,
     getActiveProfile: () => profiles().find((p) => p.active) ?? null,
     subscribeProfiles: subscribeTo(profiles),
-    getIntegrations: () => [],
-    subscribeIntegrations: () => () => {},
+    getIntegrations: integrations,
+    subscribeIntegrations: changesOf(integrations, integrationChanges),
     getSettingsSnapshot: () => settingsOf(doc()),
     subscribeSettingsSnapshot: subscribeTo(() => settingsOf(doc())),
     getEnvironment: o.environment,
-    registerTranslations: () => {},
+    registerTranslations: (locale, dict) => o.texts.add(locale, dict),
   };
 }

@@ -21,8 +21,11 @@ import { worldLibrary, worldSources } from "../support/library";
 import { fixture } from "../support/reference";
 import { liveRules } from "../support/rules";
 import { settled } from "../support/settle";
+import type { Doc } from "../../src/settings/values";
 
-type Doc = Record<string, any>;
+interface RuleTree {
+  rules?: { kind: string }[];
+}
 
 const OFFICIAL_TYPES = new Set(OFFICIAL_FILTER_TYPES);
 const DEFINED_SORTS = OFFICIAL_SORT_KEYS.filter((k) => !(ORDERS as readonly string[]).includes(k));
@@ -108,7 +111,7 @@ describe("one path for the official ids and a plugin's aliases", () => {
         schemaVersion: 2,
         savedFilters: [{ id: "f", name: "F", group }],
       }) as Doc;
-      const condition = doc.savedFilters[0]?.condition as Condition | undefined;
+      const condition = (doc.savedFilters as Doc[])[0]?.condition as Condition | undefined;
       return condition ? [condition] : [];
     });
     const covered = new Set<string>();
@@ -151,7 +154,7 @@ describe("one path for the official ids and a plugin's aliases", () => {
   it("judges every official rule kind and the mirror's alike, as a shelf's rules and a trigger", async () => {
     const inputs = fixture<{
       now: string;
-      cases: { readings?: Doc; at?: string[]; trees?: { tree: Doc }[] }[];
+      cases: { readings?: Doc; at?: string[]; trees?: { tree: RuleTree }[] }[];
     }>("inputs/rules.json");
     const readings = {
       batteryLevel: 15,
@@ -188,9 +191,9 @@ describe("one path for the official ids and a plugin's aliases", () => {
       },
     });
     await live.env.advance(0);
-    const mirrored = (tree: Doc): Doc => ({
+    const mirrored = (tree: RuleTree): RuleTree => ({
       ...tree,
-      rules: (tree.rules ?? []).map((r: Doc) =>
+      rules: (tree.rules ?? []).map((r) =>
         OFFICIAL_RULE_KINDS.includes(r.kind) ? { ...r, kind: `mirror.${r.kind}` } : r,
       ),
     });
@@ -199,7 +202,7 @@ describe("one path for the official ids and a plugin's aliases", () => {
       for (const { tree } of c.trees ?? []) {
         for (const r of tree.rules ?? []) covered.add(r.kind);
         for (const at of (c.at ?? [inputs.now]).map((t) => Date.parse(t))) {
-          const same = (t: Doc) => ({
+          const same = (t: RuleTree) => ({
             holds: live.rules.holds(t, at),
             triggers: live.rules.triggers(t, at),
             next: live.rules.nextChange(t, at),

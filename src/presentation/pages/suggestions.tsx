@@ -1,6 +1,6 @@
 // The Suggestions tab, the suggested templates of the creation dialog and the toast at the start
 // that tells of a suggestion not seen yet.
-import { ShTag, ShTile, ShTileGrid } from "@shelveshub/ui";
+import { ShTag, ShTile, ShTileGrid } from "@shelveslabs/ui";
 import {
   cloneElement,
   type ReactElement,

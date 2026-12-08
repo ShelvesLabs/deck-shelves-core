@@ -41,6 +41,7 @@ export type BackendHandler = (args: Readonly<Record<string, unknown>>) => unknow
 
 export interface ScriptedBackend extends BackendPort {
   readonly calls: { readonly method: string; readonly args: Readonly<Record<string, unknown>> }[];
+  on(event: string, listener: (payload: unknown) => void): () => void;
   // Holds every call from now on until the result is called.
   hold(): () => void;
   emit(event: string, payload: unknown): void;

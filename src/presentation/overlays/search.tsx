@@ -1,6 +1,6 @@
 // The search's field over the Home: one input in the middle of the screen, as wide as the query,
 // that runs the query two seconds after the last change, or on Enter alone.
-import { type ShPress, ShFocusable, ShTextField } from "@shelveshub/ui";
+import { type ShPress, ShFocusable, ShTextField } from "@shelveslabs/ui";
 import { useEffect, useRef, useState } from "react";
 import { keyEdit } from "../../home/search";
 import type { EnvironmentPort, OnScreenKeyboard } from "../../ports";
@@ -38,14 +38,12 @@ export function SearchField(p: SearchFieldProps) {
     p.changed(value);
   };
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: waits again only when the query moves
   useEffect(() => {
     if (p.onEnter || query.trim().length < MIN_CHARS) return;
     return p.timers.set(RUN_AFTER_MS, () => latest.current.p.run(query));
   }, [query, p.onEnter]);
 
   // The client can take the focus back just after the field opens, so it asks again for a second.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: once, while the field is open
   useEffect(() => {
     const input = host.current?.querySelector("input");
     if (!input) return;

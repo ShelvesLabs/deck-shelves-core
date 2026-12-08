@@ -1,11 +1,28 @@
 // A stored source, as the core's migration reads it, turned into the Engine's source with the
 // answers the reference world's providers give: collections, the tab store, the game lists and
 // another plugin's sources.
-import type { CompositeChild, Request, Sort, Source } from "@santojon/resolver";
+import type { CompositeChild, Condition, Request, Sort, Source } from "@santojon/resolver";
 import { shelfOrder, UNNAMED_PREFIX } from "../../src/shelves/resolve";
 import { deviceRecords, library } from "./snapshot";
+import type { Stored } from "../../src/settings/values";
 
-type Doc = Record<string, any>;
+// The stored members a source or shelf reads, as the test shelves give them.
+interface Doc extends Stored {
+  id: string;
+  type?: string;
+  tab: string;
+  sourceId: string;
+  collectionId?: string;
+  combine: "intersection" | "union";
+  childFilter?: Condition;
+  postFilter?: Condition;
+  sources?: Doc[];
+  filter?: { condition?: Condition; sort?: unknown; sortReverse?: unknown };
+  dedupeByExactName?: boolean;
+  limit: number;
+  sort?: unknown;
+  sortReverse?: unknown;
+}
 
 const sortOf = (keys: unknown, reverse: unknown): Sort | undefined =>
   keys === undefined
@@ -29,9 +46,7 @@ export function engineSource(stored: Doc): Source | undefined {
   switch (stored.type) {
     case "collection": {
       const id = String(stored.collectionId ?? "").trim();
-      const found = lib.collections.find(
-        (c: Doc) => c.id === id || c.id === decodeURIComponent(id),
-      );
+      const found = lib.collections.find((c) => c.id === id || c.id === decodeURIComponent(id));
       return {
         kind: "provided",
         id,
@@ -41,7 +56,7 @@ export function engineSource(stored: Doc): Source | undefined {
       };
     }
     case "tab": {
-      const tab = lib.tabs.find((t: Doc) => t.id === stored.tab || t.name === stored.tab);
+      const tab = lib.tabs.find((t) => t.id === stored.tab || t.name === stored.tab);
       if (!tab && stored.tab !== "no-such-tab") return undefined;
       return {
         kind: "provided",
@@ -112,7 +127,7 @@ export function engineRequest(
   base: Omit<Request, "source" | "limit" | "viewId">,
 ): Request | undefined {
   const order = shelfOrder(shelf);
-  const source = engineSource(order.source);
+  const source = engineSource(order.source as Doc);
   if (!source) return undefined;
   return {
     ...base,

@@ -1,8 +1,9 @@
 // What an edition hands the start: the screens of one activation, registered through the ports it
 // filled, and removed before the features stop.
-import { ShMarkedIcon, ShProvider, type HostUiPort, type ShIconMark } from "@shelveshub/ui";
-import { buttonBindings, DEFAULT_BUTTONS } from "../bindings/bindings";
+import { ShMarkedIcon, ShProvider, type HostUiPort, type ShIconMark } from "@shelveslabs/ui";
+import { keepsDefaultButton } from "../bindings/bindings";
 import { listenBindings } from "../bindings/input";
+import { whileHeld } from "../coexistence/copies";
 import { takeIdleTimeouts } from "../home/screensaver";
 import type { PanelMark, StoragePort } from "../ports";
 import type { CoreBindings, Screens } from "../start";
@@ -14,6 +15,7 @@ import { Panel, TitleRow } from "./panel/panel";
 import { type KeptSections, PanelContext, type PanelPlaces, type PanelState } from "./panel/rows";
 import {
   PLUGIN_ID,
+  SCREEN_CSS,
   type Screen,
   type ScreenEdition,
   screenOf,
@@ -77,13 +79,14 @@ export function markOf(facade: Presentation, t: Translate): PanelMark | undefine
   }
 }
 
+// The place may draw the icon in a document where no other screen of the plugin holds the rules.
 function MarkedTabIcon({ screen }: { screen: Screen }) {
   const { facade, texts } = screen;
   useReading(facade.notice);
   const t = useReading(texts);
   const mark = markOf(facade, t);
   return (
-    <ShProvider pluginId={PLUGIN_ID} ui={screen.ui} surface="strip">
+    <ShProvider pluginId={PLUGIN_ID} ui={screen.ui} surface="strip" css={SCREEN_CSS}>
       <ShMarkedIcon
         icon={<TabIcon />}
         size="strip"
@@ -92,6 +95,19 @@ function MarkedTabIcon({ screen }: { screen: Screen }) {
       />
     </ShProvider>
   );
+}
+
+/** The client's idle timeouts stay its own in Safe Mode and while another copy holds the Home. */
+function heldBack(facade: Presentation) {
+  return {
+    current: () => facade.safeMode.current() || !facade.copies.holds("home"),
+    subscribe(listener: () => void) {
+      const stops = [facade.safeMode.subscribe(listener), facade.copies.subscribe(listener)];
+      return () => {
+        for (const stop of stops) stop();
+      };
+    },
+  };
 }
 
 /** Opens and closes the column by its combinations, while the panel shows; the column's own
@@ -116,8 +132,7 @@ function columnBindings(screen: Screen, column: ColumnControl, bindings: CoreBin
     act(action, device) {
       if (!shown || (action !== "navSidecarOpen" && action !== "navSidecarClose")) return false;
       const doc = (facade.document.current() ?? {}) as Record<string, unknown>;
-      if (device === "controller" && buttonBindings(doc)[action] === DEFAULT_BUTTONS[action])
-        return false;
+      if (device === "controller" && keepsDefaultButton(doc, action)) return false;
       if ((action === "navSidecarOpen") === column.open()) return false;
       column.toggle();
       return true;
@@ -135,7 +150,7 @@ export function screens(options: ScreensOptions = {}): Screens {
     const facade = presentation(start, bindings);
     const { ui, quickAccess } = bindings;
     if (!facade || !ui) return () => {};
-    const texts = liveTexts(bindings.environment?.locale, options.catalogs);
+    const texts = liveTexts(bindings.environment?.locale, options.catalogs, facade.texts);
     const sections = keptSections(bindings.storage);
     const { places, catalogs: _catalogs, ...given } = options;
     const pages = bindings.pages && pageOpener(bindings.pages);
@@ -164,19 +179,22 @@ export function screens(options: ScreensOptions = {}): Screens {
     if (sidecar) {
       // Put again in each language, so the tab's title follows the client's.
       const putTabs = () =>
-        sidecar.tabs([
-          {
-            id: GENERAL_TAB,
-            title: texts.current()("settings_title"),
-            content: () => (
-              <Surface screen={screen} surface="sidecar" dialogs>
-                <PanelContext.Provider value={panel}>
-                  <Column />
-                </PanelContext.Provider>
-              </Surface>
-            ),
-          },
-        ]);
+        sidecar.tabs(
+          [
+            {
+              id: GENERAL_TAB,
+              title: texts.current()("settings_title"),
+              content: () => (
+                <Surface screen={screen} surface="sidecar" dialogs>
+                  <PanelContext.Provider value={panel}>
+                    <Column />
+                  </PanelContext.Provider>
+                </Surface>
+              ),
+            },
+          ],
+          { backLabel: texts.current()("sidecar_back") },
+        );
       let removeTabs = putTabs();
       stops.push(
         texts.subscribe(() => {
@@ -213,7 +231,8 @@ export function screens(options: ScreensOptions = {}): Screens {
       }
     }
     const { home, clientSettings, environment } = bindings;
-    if (home) stops.push(mountHome(home, screen, facade));
+    // The Home and the entries of the app menu belong to the copy that holds them.
+    if (home) stops.push(whileHeld(facade.copies, "home", () => mountHome(home, screen, facade)));
     if (clientSettings && environment) {
       // Safe Mode keeps the client's own timeouts, so it waits to know whether it is on.
       let stopIdle: (() => void) | undefined;
@@ -228,7 +247,7 @@ export function screens(options: ScreensOptions = {}): Screens {
           },
           save: (fields) => facade.preferences.setValues(fields),
           wait: (ms) => new Promise((done) => environment.timers.set(ms, done)),
-          held: { current: facade.safeMode.current, subscribe: facade.safeMode.subscribe },
+          held: heldBack(facade),
         });
       });
       stops.push(() => {

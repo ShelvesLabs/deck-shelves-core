@@ -1,7 +1,8 @@
 // The short dialogs the panel opens: a question with an optional switch, delete, rename, reset,
 // the online privacy notice, saving a profile and the list of import choices.
-import { ShButton, ShButtonSet, ShModal, ShTextField, ShToggleRow } from "@shelveshub/ui";
+import { ShButton, ShButtonSet, ShModal, ShTextField, ShToggleRow } from "@shelveslabs/ui";
 import { type ReactNode, useId, useState } from "react";
+import { CATEGORIES } from "../settings/categories";
 import type { Screen } from "./screen";
 import { useScreen, useTexts } from "./screen";
 import { toast } from "./toast";
@@ -105,8 +106,15 @@ const RESET_TEXTS: Readonly<Record<ResetScope, readonly [string, string, string,
   ],
 };
 
-/** Every category, or only the shelves' or the smart shelves'. */
-export function confirmReset(screen: Screen, scope: ResetScope, categories: readonly string[]) {
+// Everything resets every category; the shelves and the smart shelves have a command each.
+const RESETS: Readonly<Record<ResetScope, (screen: Screen) => Promise<boolean>>> = {
+  all: (screen) => screen.facade.resetCategories(CATEGORIES),
+  shelves: (screen) => screen.facade.commands.reset("shelves"),
+  smart: (screen) => screen.facade.commands.reset("smart"),
+};
+
+/** Everything, or only the shelves or the smart shelves. */
+export function confirmReset(screen: Screen, scope: ResetScope) {
   const t = screen.texts.current();
   const [title, desc, ok, done] = RESET_TEXTS[scope];
   screen.confirm({
@@ -116,7 +124,7 @@ export function confirmReset(screen: Screen, scope: ResetScope, categories: read
     cancelLabel: t("cancel"),
     destructive: true,
     onConfirm: () =>
-      void screen.facade.resetCategories(categories).then((reset) => {
+      void RESETS[scope](screen).then((reset) => {
         if (reset) toast(screen, "reset", t(done));
       }),
   });
@@ -197,7 +205,7 @@ function PrivacyDialog(p: { accept: () => void; close: () => void }) {
       <div className="sh-text-desc">
         <div>📋 {t("online_privacy_item_wishlist")}</div>
         <div>💰 {t("online_privacy_item_price")}</div>
-        <div>🌐 {t("online_privacy_item_ping")}</div>
+        <div>🌐 {t("online_privacy_item_store")}</div>
       </div>
     </ShModal>
   );

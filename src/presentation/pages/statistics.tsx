@@ -1,6 +1,6 @@
 // The Statistics tab: the last two weeks of use against the week before, the library's counts, the
 // usage blocks, and each statistics provider's entries by category.
-import { ShBlock, ShBlockGrid, ShButton, ShKeyValue, ShSection } from "@shelveshub/ui";
+import { ShBlock, ShBlockGrid, ShButton, ShKeyValue, ShSection } from "@shelveslabs/ui";
 import {
   ShBarList,
   ShColumnChart,
@@ -8,7 +8,7 @@ import {
   ShMetric,
   type ShTone,
   ShTrendChart,
-} from "@shelveshub/ui/charts";
+} from "@shelveslabs/ui/charts";
 import { type ReactNode, useEffect, useState } from "react";
 import {
   LIBRARY_STATISTICS,

@@ -2,7 +2,13 @@
 // providers and a plugin's registered through the public calls, the broker's snapshot and the
 // Engine. The cases the Engine alone left out run here: smart shelves, the client's tabs and the
 // status groups.
-import { expandCondition, passing, type Snapshot, sortIds } from "@santojon/resolver";
+import {
+  type Condition,
+  expandCondition,
+  passing,
+  type Snapshot,
+  sortIds,
+} from "@santojon/resolver";
 import { describe, expect, it } from "vitest";
 import { activate } from "../../src/activation";
 import type { DeviceReadings } from "../../src/ports";
@@ -12,10 +18,45 @@ import { manualEnvironment } from "../support/fakes";
 import { fakeHost } from "../support/host";
 import { worldLibrary, worldSources } from "../support/library";
 import { fixture } from "../support/reference";
-import { library } from "../support/snapshot";
+import { library, type World } from "../support/snapshot";
 import { settled } from "../support/settle";
+import type { Stored } from "../../src/settings/values";
 
-type Doc = Record<string, any>;
+interface ChildFilter {
+  mode?: string;
+  items: unknown[];
+}
+
+interface Source extends Stored {
+  type?: string;
+  sources?: Source[];
+  childFilter?: ChildFilter;
+}
+
+interface SourceCase {
+  id: string;
+  source: Source;
+  limit?: number;
+  sort?: string | string[];
+  reverse?: boolean | boolean[];
+  options?: { hiddenAppIds?: number[]; dedupeByName?: boolean };
+  shelfId?: string;
+  battery?: { level: number; state: string };
+  shelf?: Stored;
+}
+
+interface SourceResult {
+  id: string;
+  ids: number[];
+  unavailable?: boolean;
+}
+
+interface SortCase {
+  id: string;
+  sort: string;
+  reverse?: boolean | boolean[];
+  ids?: number[];
+}
 
 const CLOCK = Date.parse("2026-10-15T15:00:00Z");
 
@@ -58,60 +99,66 @@ function start(readings: DeviceReadings = {}) {
     ...worldSources(),
   });
   // The world's other plugin, as it registers in 3.5.
-  const ext = library().external;
+  const ext = library().external as World["external"] & { smart: Record<string, number[]> };
   const plugin = core.runtime.global.api;
-  for (const [id, apps] of Object.entries(ext.sources as Record<string, number[]>))
+  for (const [id, apps] of Object.entries(ext.sources))
     plugin.registerShelfSource({ id, resolve: (limit) => apps.slice(0, limit) });
-  for (const [id, apps] of Object.entries(ext.smart as Record<string, number[]>))
+  for (const [id, apps] of Object.entries(ext.smart))
     plugin.registerSmartShelfSource({ id, resolve: (limit) => apps.slice(0, limit) });
   return { env, core };
 }
 
-const shelfOf = (c: Doc): Doc =>
+const shelfOf = (c: Partial<SourceCase>): Stored =>
   (
-    migrate({
-      schemaVersion: 2,
-      shelves: [
-        {
-          id: c.shelfId ?? "case",
-          title: "Case",
-          limit: c.limit,
-          sort: c.sort,
-          sortReverse: c.reverse,
-          hiddenAppIds: c.options?.hiddenAppIds,
-          dedupeByExactName: c.options?.dedupeByName,
-          source: c.source,
-          ...c.shelf,
-        },
-      ],
-    }) as Doc
-  ).shelves[0];
+    (
+      migrate({
+        schemaVersion: 2,
+        shelves: [
+          {
+            id: c.shelfId ?? "case",
+            title: "Case",
+            limit: c.limit,
+            sort: c.sort,
+            sortReverse: c.reverse,
+            hiddenAppIds: c.options?.hiddenAppIds,
+            dedupeByExactName: c.options?.dedupeByName,
+            source: c.source,
+            ...c.shelf,
+          },
+        ],
+      }) as Stored
+    ).shelves as Stored[]
+  )[0];
 
-const smartOf = (c: Doc): Doc => {
+const smartOf = (c: SourceCase): Stored => {
   const { type: _type, ...source } = c.source;
   return (
-    migrate({
-      schemaVersion: 2,
-      smartShelves: [
-        {
-          id: c.shelfId ?? "case",
-          title: "Case",
-          limit: c.limit,
-          sort: c.sort,
-          sortReverse: c.reverse,
-          ...source,
-        },
-      ],
-    }) as Doc
-  ).smartShelves[0];
+    (
+      migrate({
+        schemaVersion: 2,
+        smartShelves: [
+          {
+            id: c.shelfId ?? "case",
+            title: "Case",
+            limit: c.limit,
+            sort: c.sort,
+            sortReverse: c.reverse,
+            ...source,
+          },
+        ],
+      }) as Stored
+    ).smartShelves as Stored[]
+  )[0];
 };
 
 const byId = (a: number, b: number) => a - b;
 
 describe("the 3.4.2 reference through the core", () => {
   it("gives each source case's first limit ids, smart shelves and the client's tabs included", async () => {
-    const inputs = fixture<{ cases: Doc[] }>("inputs/sources.json").cases;
-    const results = new Map(fixture<Doc[]>("results/sources.json").map((r) => [r.id, r] as const));
+    const inputs = fixture<{ cases: SourceCase[] }>("inputs/sources.json").cases;
+    const results = new Map(
+      fixture<SourceResult[]>("results/sources.json").map((r) => [r.id, r] as const),
+    );
     const wrong: string[] = [];
     for (const c of inputs) {
       if (DIFFERENT.has(c.id)) continue;
@@ -124,7 +171,7 @@ describe("the 3.4.2 reference through the core", () => {
         env,
         smart ? core.shelves.resolveSmartShelf(smartOf(c)) : core.shelves.resolveShelf(shelfOf(c)),
       );
-      const theirs = results.get(c.id) as Doc;
+      const theirs = results.get(c.id) as SourceResult;
       if (theirs.unavailable) {
         if (ours.state !== "absent") wrong.push(`${c.id}: ${ours.state}, not absent`);
       } else {
@@ -141,19 +188,20 @@ describe("the 3.4.2 reference through the core", () => {
 
   it("gives each corrected case what the same shelf stated plainly gives", async () => {
     const cases = new Map(
-      fixture<{ cases: Doc[] }>("inputs/sources.json").cases.map((c) => [c.id, c] as const),
+      fixture<{ cases: SourceCase[] }>("inputs/sources.json").cases.map((c) => [c.id, c] as const),
     );
     const { env, core } = start();
-    const ids = async (c: Doc) => (await settled(env, core.shelves.resolveShelf(shelfOf(c)))).ids;
-    const of = (id: string) => cases.get(id) as Doc;
-    const filter = (c: Doc, more: Doc) => ({
+    const ids = async (c: SourceCase) =>
+      (await settled(env, core.shelves.resolveShelf(shelfOf(c)))).ids;
+    const of = (id: string) => cases.get(id) as SourceCase;
+    const filter = (c: SourceCase, more: Stored) => ({
       ...c,
       source: { ...c.source, filter: { ...c.source.filter, ...more } },
     });
 
     // An empty filter is the whole library by name, as one sorted by name.
     const empty = await ids(of("filter-empty"));
-    const sortOnly = fixture<Doc[]>("results/sources.json").find(
+    const sortOnly = fixture<SourceResult[]>("results/sources.json").find(
       (r) => r.id === "filter-sort-only",
     );
     expect([...empty].sort(byId)).toEqual([...(sortOnly?.ids ?? [])].sort(byId));
@@ -181,11 +229,11 @@ describe("the 3.4.2 reference through the core", () => {
     for (const id of ["composite-child-filter", "composite-child-filter-same"]) {
       const c = of(id);
       const { childFilter, ...rest } = c.source;
-      const joined = rest.sources.map((child: Doc) => ({
+      const joined = (rest.sources ?? []).map((child) => ({
         ...child,
         childFilter: {
           mode: "and",
-          items: [...(child.childFilter?.items ?? []), ...childFilter.items],
+          items: [...(child.childFilter?.items ?? []), ...(childFilter?.items ?? [])],
         },
       }));
       expect(await ids(c), id).toEqual(await ids({ ...c, source: { ...rest, sources: joined } }));
@@ -196,11 +244,12 @@ describe("the 3.4.2 reference through the core", () => {
     const combined = await ids({ ...union, sort: undefined });
     expect(await ids(union)).toEqual(combined);
     const placed = of("composite-manual-placed");
-    const first = placed.shelf.manualOrder.filter((id: number) => combined.includes(id));
+    const manualOrder = placed.shelf?.manualOrder ?? [];
+    const first = manualOrder.filter((id) => combined.includes(id));
     expect(await ids(placed)).toEqual([
       ...first,
       ...combined.filter((id) => !first.includes(id)),
-      ...placed.shelf.manualOrder.filter((id: number) => !combined.includes(id)),
+      ...manualOrder.filter((id) => !combined.includes(id)),
     ]);
 
     // A built-in tab keeps the first of its same-name shortcuts in the shelf's sort.
@@ -214,15 +263,15 @@ describe("the 3.4.2 reference through the core", () => {
 
   it("draws a random pick from the release's pool, the same one for the same seed and shelf", async () => {
     const { env, core } = start();
-    const c = fixture<{ cases: Doc[] }>("inputs/sources.json").cases.find(
+    const c = fixture<{ cases: SourceCase[] }>("inputs/sources.json").cases.find(
       (x) => x.id === "smart-random_pick",
-    ) as Doc;
+    ) as SourceCase;
     const first = await settled(env, core.shelves.resolveSmartShelf(smartOf(c)));
     const again = await settled(env, core.shelves.resolveSmartShelf(smartOf(c)));
     const games = new Set(
       library()
-        .apps.filter((a: Doc) => a.kind === "shortcut" || a.kind === "game")
-        .map((a: Doc) => a.appId),
+        .apps.filter((a) => a.kind === "shortcut" || a.kind === "game")
+        .map((a) => a.appId),
     );
     expect(first.ids).toHaveLength(10);
     expect(first.ids.every((id) => games.has(id))).toBe(true);
@@ -232,27 +281,34 @@ describe("the 3.4.2 reference through the core", () => {
 
   it("passes the status groups and sorts by the display status as the release did", async () => {
     const { env, core } = start();
-    const filters = fixture<{ cases: Doc[] }>("inputs/filters.json").cases.filter((c) =>
-      c.id.startsWith("status-"),
+    const filters = fixture<{ cases: { id: string; group: unknown }[] }>(
+      "inputs/filters.json",
+    ).cases.filter((c) => c.id.startsWith("status-"));
+    const results = new Map(
+      fixture<{ id: string; matched: number[] }[]>("results/filters.json").map(
+        (r) => [r.id, r] as const,
+      ),
     );
-    const results = new Map(fixture<Doc[]>("results/filters.json").map((r) => [r.id, r] as const));
-    const apps = library().apps.map((a: Doc) => a.appId);
+    const apps = library().apps.map((a) => a.appId);
     const snapshot = await settled(env, gatherAll(core, apps));
     const definitions = definitionsOf(core.registry);
     const clock = { now: CLOCK, offsetMinutes: 0 };
     for (const c of filters) {
-      const condition = shelfOf({ source: { type: "filter", filter: { filterGroup: c.group } } })
-        .source.filter.condition;
+      const condition = (
+        shelfOf({ source: { type: "filter", filter: { filterGroup: c.group } } }).source as Source
+      ).filter?.condition as Condition;
       const ours = passing(expandCondition(condition, definitions, clock), apps, snapshot, clock);
       expect([...ours].sort(byId), c.id).toEqual(
-        [...(results.get(c.id) as Doc).matched].sort(byId),
+        [...(results.get(c.id)?.matched ?? [])].sort(byId),
       );
     }
-    const sorts = fixture<{ cases: Doc[] }>("inputs/sorts.json").cases.filter(
+    const sorts = fixture<{ cases: SortCase[] }>("inputs/sorts.json").cases.filter(
       (c) => c.sort === "app_status",
     );
     const orders = new Map(
-      fixture<{ sorts: Doc[] }>("results/sorts.json").sorts.map((r) => [r.id, r.order] as const),
+      fixture<{ sorts: { id: string; order: number[] }[] }>("results/sorts.json").sorts.map(
+        (r) => [r.id, r.order] as const,
+      ),
     );
     for (const c of sorts) {
       const ours = sortIds(

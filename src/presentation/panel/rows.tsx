@@ -7,7 +7,7 @@ import {
   type ShChoiceOption,
   ShSliderRow,
   ShToggleRow,
-} from "@shelveshub/ui";
+} from "@shelveslabs/ui";
 import { createContext, type ReactNode, useContext, useState } from "react";
 import type { ColumnControl } from "../column/column";
 import type { Presentation } from "../facade";
@@ -51,8 +51,21 @@ export interface DraftFields {
   set(field: string, value: unknown): void;
 }
 
-/** What an edition draws in the panel's, the column's and the shelf editors' named places, with
- *  its own texts. */
+/** An edition's item in a documentation overview group: after the core's item of the text key
+ *  `after`, first with `"start"`, and at the group's end without one or with a key it lacks. */
+export interface OverviewItem {
+  readonly text: ReactNode;
+  readonly after?: string;
+}
+
+/** A switch of one of the shelf's own fields, in the edition's words. */
+export interface ShelfSwitch {
+  readonly field: string;
+  readonly label: string;
+}
+
+/** What an edition draws in the panel's, the column's, the shelf editors' and the pages' named
+ *  places, with its own texts. */
 export interface PanelPlaces {
   /** At the start of the Experimental section. */
   readonly experimental?: (facade: Presentation, rows: PlaceRows) => ReactNode;
@@ -60,10 +73,18 @@ export interface PanelPlaces {
   readonly afterCompatIcons?: (facade: Presentation, rows: PlaceRows) => ReactNode;
   /** In a shelf editor's Display tab, after the row that hides the Refresh card. */
   readonly shelfDisplay?: (facade: Presentation, draft: DraftFields) => ReactNode;
+  /** In a shelf menu's Display group, after the switch that hides the compatibility icons. */
+  readonly shelfMenuDisplay?: (facade: Presentation, smart: boolean) => readonly ShelfSwitch[];
+  /** In the Diagnostics section's software block, after the system line; `refreshes` counts the
+   *  section's refresh presses, so the rows read theirs again. */
+  readonly diagnosticsSoftware?: (facade: Presentation, refreshes: number) => ReactNode;
   /** In the Diagnostics section, after the software block. */
-  readonly diagnostics?: (facade: Presentation) => ReactNode;
+  readonly diagnostics?: (facade: Presentation, refreshes: number) => ReactNode;
   /** More items of one of the documentation overview's feature groups, by the group's text key. */
-  readonly overviewFeatures?: (facade: Presentation, group: string) => readonly ReactNode[];
+  readonly overviewFeatures?: (
+    facade: Presentation,
+    group: string,
+  ) => readonly (ReactNode | OverviewItem)[];
   /** The text of a tour step whose text names other parties (`layout`, `tools`); without it the
    *  step shows its title alone. */
   readonly tourText?: (facade: Presentation, step: string) => ReactNode;

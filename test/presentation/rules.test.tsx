@@ -7,8 +7,7 @@ import english from "../../texts/en-US.json";
 import { fakeLibrary } from "../support/library";
 import { games } from "../support/rows";
 import { BASE, drawPanel, type PanelOptions } from "../support/screens";
-
-type Doc = Record<string, any>;
+import type { Doc } from "../../src/settings/values";
 
 const t = (key: string, values: Doc = {}) =>
   ((english as Record<string, string>)[key] ?? key).replace(/\{\{(\w+)\}\}/g, (_, k) =>
@@ -156,7 +155,7 @@ describe("the rule lists", () => {
     expect(p.rules(pin)).toEqual([t("visibility_rule_battery"), t("visibility_rule_charging")]);
     await p.click(p.row(t("visibility_mode_all_label")));
     await p.click(p.button(t("save"), p.dialog()));
-    expect(p.saved().shelves[0].autoPin).toEqual({
+    expect((p.saved().shelves as Doc[])[0].autoPin).toEqual({
       mode: "all",
       rules: [{ kind: "battery", below: 20 }, { kind: "charging" }],
     });
@@ -177,7 +176,7 @@ describe("the rule lists", () => {
     await p.click(p.section(t("visibility_cat_time"), pin));
     await p.click(p.button(t("visibility_preset_weekends"), pin));
     await p.click(p.button(t("save"), p.dialog()));
-    const saved = p.saved().shelves[0];
+    const saved = (p.saved().shelves as Doc[])[0];
     expect(saved.autoCollapse).toBeUndefined();
     expect(saved.autoPin).toEqual({ mode: "any", rules: [{ kind: "dayOfWeek", days: [0, 6] }] });
     await p.close();
@@ -222,7 +221,7 @@ describe("the rule lists", () => {
     await p.click(p.button(`+ ${t("visibility_holiday_add_range")}`, pin));
     expect(pin.querySelector(".ds-rule-ranges")?.textContent).toMatch(/12.*20.*12.*31/);
     await p.click(p.button(t("save"), p.dialog()));
-    expect(p.saved().shelves[0].autoPin.rules[3].ranges).toEqual([
+    expect((((p.saved().shelves as Doc[])[0].autoPin as Doc).rules as Doc[])[3].ranges).toEqual([
       { start: "12-20", end: "12-31" },
     ]);
     await p.close();
@@ -272,7 +271,7 @@ describe("the rule lists", () => {
     await p.click(p.section(t("visibility_cat_display"), vis));
     await p.click(p.button(t("visibility_rule_externalDisplay"), vis));
     await p.click(p.button(t("save"), p.dialog()));
-    expect(p.saved().smartShelves[0].visibility).toEqual({
+    expect((p.saved().smartShelves as Doc[])[0].visibility).toEqual({
       mode: "any",
       rules: [{ kind: "externalDisplay" }],
     });
@@ -301,7 +300,7 @@ describe("a profile's trigger", () => {
     expect(p.section(t("visibility_cat_power"), list).getAttribute("aria-expanded")).toBe("true");
     await p.click(p.button(t("visibility_rule_battery"), list));
     await p.click(p.button(t("save"), p.dialog()));
-    expect(p.saved().profiles[0].trigger).toEqual({
+    expect((p.saved().profiles as Doc[])[0].trigger).toEqual({
       mode: "any",
       rules: [{ kind: "charging" }, { kind: "battery", below: 20 }],
     });

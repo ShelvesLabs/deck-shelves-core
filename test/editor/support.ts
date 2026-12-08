@@ -5,8 +5,7 @@ import { createRegistry } from "../../src/registry/registry";
 import { RECIPES } from "../../src/providers/recipes";
 import { editorChoices } from "../../src/editor/choices";
 import { type DraftContext, type ShelfDraft, shelfDraft } from "../../src/editor/shelf-draft";
-
-type Doc = Record<string, unknown>;
+import type { Doc } from "../../src/settings/values";
 
 /** The official recipes as the core registers them, and what a test adds as a plugin. */
 export function registrations(

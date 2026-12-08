@@ -10,13 +10,29 @@ from typing import Any
 from ..host import Disk, Host
 from ..sanitizer import fields_of, sanitize
 from .folders import Folders, store_folders
-from .records import FILE, PREVIOUS, Found, Record, parse_record, record_bytes
+from .records import (
+    FILE,
+    MAX_SIZE,
+    PREVIOUS,
+    Found,
+    Origin,
+    Record,
+    origin_of,
+    parse_record,
+    record_bytes,
+)
 from .snapshots import SnapshotArea, sweep
 
 
 def _same(a: dict[str, Any], b: dict[str, Any]) -> bool:
     # Serialized with sorted keys: equal dictionaries in Python still tell 1 from true.
     return json.dumps(a, sort_keys=True) == json.dumps(b, sort_keys=True)
+
+
+def _overtaken(sent: Origin | None, record: Record | None) -> bool:
+    """Whether a later save of the same renderer store already wrote the record."""
+    kept = record.origin if record else None
+    return bool(sent and kept and sent.session == kept.session and sent.order < kept.order)
 
 
 class SettingsStore:
@@ -117,15 +133,25 @@ class SettingsStore:
             except OSError as error:
                 self._host.log("warning", f"settings: the sweep failed: {error}")
 
-    def write(self, document: Any, snapshot: str | None = None) -> bool:
-        """Writes the document unless it changes nothing; False when the write failed."""
+    def write(self, document: Any, snapshot: str | None = None, origin: Any = None) -> bool:
+        """Writes the document unless it changes nothing; False when the write failed or a later
+        save of the same renderer store already landed."""
         state = sanitize(document)
+        sent = origin_of(origin)
         with self._lock:
             current = self._record_in(self.folders.primary)
+            if _overtaken(sent, current.record):
+                self._host.log("warning", "settings: refused a save older than the record")
+                return False
             if current.record is not None and _same(current.record.state, state):
                 return True
-            record = Record(state, self._next_rev(current), int(self._clock() * 1000))
+            # A write without an origin, as a restore or a reset makes, keeps the record's.
+            kept = sent or (current.record.origin if current.record else None)
+            record = Record(state, self._next_rev(current), int(self._clock() * 1000), kept)
             data = record_bytes(record)
+            if len(data) > MAX_SIZE:
+                self._host.log("error", "settings: refused a document over 16 MiB")
+                return False
             temporary = self._disk.join(self.folders.primary, f"{FILE}.{self._host.pid()}.tmp")
             try:
                 self._disk.make_folder(self.folders.primary)

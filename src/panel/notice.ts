@@ -54,12 +54,15 @@ export function isUpdatePending(
 export interface NoticeState {
   /** The Home area or the recents replacement failed to mount. */
   readonly failed: boolean;
+  /** Another copy sends the saves; this one shows its line in place of any notice. */
+  readonly standingBy?: boolean;
   readonly safeMode: boolean;
   readonly update: UpdateCheck | undefined;
   readonly document: SettingsDocument | undefined;
 }
 
 export function panelNotice(state: NoticeState): PanelNotice | undefined {
+  if (state.standingBy) return undefined;
   if (state.failed) return "error";
   if (state.safeMode) return "warning";
   return isUpdatePending(state.update, state.document) ? "update" : undefined;

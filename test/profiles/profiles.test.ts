@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { appliedDocument, profiles, takeSnapshot } from "../../src/profiles/profiles";
 import type { Profile, SettingsDocument } from "../../src/settings/model";
-
-type Doc = Record<string, any>;
+import type { Doc } from "../../src/settings/values";
 
 const pins = [{ appId: 10, rank: 1 }];
 const live: Doc = {

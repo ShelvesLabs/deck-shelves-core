@@ -4,12 +4,38 @@ import { describe, expect, it } from "vitest";
 import type { DeviceReadings, LibraryApp } from "../../src/ports";
 import { fixture } from "../support/reference";
 import { liveRules } from "../support/rules";
+import type { Doc } from "../../src/settings/values";
 
-type Doc = Record<string, any>;
+// A reading the backend failed to give comes as "fails".
+type Answer<T> = T | "fails";
+
+interface Identity {
+  variant?: string;
+  hardware?: { vendor?: string; product?: string };
+}
+
+interface Readings {
+  battery?: { hasBattery: boolean; state: number; level: number };
+  display?: Answer<{ external: boolean; supported: boolean }>;
+  screen?: { width: number; height: number };
+  controllers?: { bound: number; unbound: number };
+  libraries?: Answer<{
+    supported: boolean;
+    libraries?: { id: string; category: string; mounted: boolean }[];
+  }>;
+  identity?: Identity;
+  pointer?: boolean;
+  settings?: { offlineModeEnabled: boolean };
+  session?: { started?: number[]; shortcuts?: number[]; running?: number };
+  perf?: Answer<{ cpuPercent: number | null; memAvailablePercent: number | null }>;
+  frameMs?: number;
+  bluetooth?: Answer<{ supported: boolean; connected: string[] }>;
+  audio?: Answer<{ supported: boolean; headphones: boolean }>;
+}
 
 interface Case {
   id: string;
-  readings?: Doc;
+  readings?: Readings;
   at?: string[];
   trees?: { name: string; tree: Doc }[];
   entries?: { name: string; entry: Doc }[];
@@ -18,14 +44,14 @@ interface Case {
 const SHORTCUT_IDS = 0x7fffffff;
 
 // The device's kind as the place names it, from the identity it reads.
-function kindOf(identity: Doc): string {
+function kindOf(identity: Identity): string {
   if (String(identity.variant ?? "").toLowerCase() === "steamdeck") return "deck";
   const vendor = String(identity.hardware?.vendor ?? "").toLowerCase();
   const product = String(identity.hardware?.product ?? "").toLowerCase();
   return vendor.includes("valve") && ["jupiter", "galileo"].includes(product) ? "deck" : "unknown";
 }
 
-const answered = (v: unknown): v is Doc => !!v && v !== "fails";
+const answered = <T extends object>(v: Answer<T> | undefined): v is T => !!v && v !== "fails";
 
 // Values no editor writes, which 3.5 reads by their stored value; proven below.
 const STORED_AS_GIVEN = new Set([
@@ -33,7 +59,7 @@ const STORED_AS_GIVEN = new Set([
   "values-no-editor-writes-device",
 ]);
 
-function placeReadings(r: Doc): DeviceReadings {
+function placeReadings(r: Readings): DeviceReadings {
   const out: Record<string, unknown> = {};
   if (r.battery) {
     if (r.battery.hasBattery) out.batteryLevel = Math.max(0, Math.min(1, r.battery.level)) * 100;
@@ -45,7 +71,7 @@ function placeReadings(r: Doc): DeviceReadings {
   if (r.screen) Object.assign(out, { screenWidth: r.screen.width, screenHeight: r.screen.height });
   if (r.controllers) out.externalController = r.controllers.bound > 1 || r.controllers.unbound > 0;
   if (answered(r.libraries) && r.libraries.supported !== false) {
-    const mounted = (r.libraries.libraries as Doc[]).filter((l) => l.mounted === true);
+    const mounted = (r.libraries.libraries ?? []).filter((l) => l.mounted === true);
     out.mountedLibraries = mounted.map((l) => l.id);
     out.mountedLibraryCategories = mounted.map((l) =>
       l.category === "internal" || l.category === "network" ? l.category : "external",
@@ -68,8 +94,8 @@ function placeReadings(r: Doc): DeviceReadings {
 
 // The apps the session started, as the library lists them; a shortcut it does not list yet is
 // left out.
-function startedApps(r: Doc): LibraryApp[] {
-  const shortcuts: number[] = r.session?.shortcuts ?? [];
+function startedApps(r: Readings): LibraryApp[] {
+  const shortcuts = r.session?.shortcuts ?? [];
   return (r.session?.started ?? [])
     .filter((id: number) => shortcuts.includes(id) || id < SHORTCUT_IDS)
     .map((id: number) => ({

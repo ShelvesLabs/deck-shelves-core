@@ -20,5 +20,16 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["test/**/*.test.ts", "test/**/*.test.tsx", "scripts/**/*.test.mjs"],
+    // The screen tests render whole pages; under coverage on a busy machine they pass the default 5 s.
+    testTimeout: 20_000,
+    coverage: {
+      provider: "v8",
+      include: ["src/settings/**", "src/shelves/**"],
+      reporter: ["text"],
+      thresholds: {
+        "src/settings/**": { lines: 90, branches: 85 },
+        "src/shelves/**": { lines: 90, branches: 85 },
+      },
+    },
   },
 });

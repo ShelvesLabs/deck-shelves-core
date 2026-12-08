@@ -4,8 +4,7 @@ import type { LibraryApp, RecentsProvider, RecentsStatus } from "../../src/ports
 import { recentsController, rowRequest, withManualOrder } from "../../src/recents/controller";
 import { manualEnvironment } from "../support/fakes";
 import { fakeLibrary } from "../support/library";
-
-type Doc = Record<string, any>;
+import type { Doc } from "../../src/settings/values";
 
 const result = (ids: number[], state: Result["state"] = "ready"): Result =>
   ({ ids, state, absent: [], revision: ids.join(), from: new Map(), children: [] }) as Result;
@@ -164,7 +163,7 @@ describe("the recents row's request", () => {
     );
     expect(manual.manual).toBe(true);
     expect(manual.draft).toMatchObject({ sort: "lastPlayed", limit: 7, manualOrder: undefined });
-    expect(manual.draft.source.filter.sort).toBe("lastPlayed");
+    expect(manual.draft.source?.filter?.sort).toBe("lastPlayed");
     const plain = rowRequest(shelf("b", { sortReverse: true, hiddenAppIds: [2] }));
     expect(plain.draft.sortReverse).toBeUndefined();
     expect(plain.draft.hiddenAppIds).toBeUndefined();

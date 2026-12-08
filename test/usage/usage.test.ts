@@ -94,6 +94,32 @@ describe("the usage", () => {
     expect(usage.summary().featureUse).toEqual({ search: 3 });
   });
 
+  it("reads the stored record after the earlier line's copy and writes nothing before it", async () => {
+    const env = manualEnvironment(NOW);
+    const storage = memoryStorage();
+    let copied = () => {};
+    const usage = usageCounts({
+      storage,
+      environment: env,
+      readAfter: new Promise<void>((resolve) => (copied = resolve)),
+    });
+    let told = 0;
+    usage.subscribe(() => told++);
+    usage.featureUsed("search");
+    await env.advance(4_000);
+    expect(storage.calls).toEqual([]);
+    const earlier = { shelfViews: { couch: 2 }, cardLaunches: {}, featureUse: {} };
+    storage.entries.set(USAGE_KEY, { v: 1, days: { [dayKey(NOW - DAY)]: earlier } });
+    copied();
+    await usage.loaded;
+    await env.advance(0);
+    const written = storage.entries.get(USAGE_KEY) as { days: Record<string, unknown> };
+    expect(Object.keys(written.days)).toEqual([dayKey(NOW - DAY), dayKey(NOW)]);
+    expect(storage.calls.filter((c) => c.startsWith("write"))).toHaveLength(1);
+    expect(usage.summary().shelfViews).toEqual({ couch: 2 });
+    expect(told).toBe(2);
+  });
+
   it("sums the kept days and gives each of the last days its totals", () => {
     let record = emptyUsage();
     const day = (back: number) => dayKey(NOW - back * DAY);
@@ -334,6 +360,21 @@ describe("the seen suggestions", () => {
     seen.mark(["a"]);
     expect(storage.calls.filter((c) => c.startsWith("write"))).toEqual([]);
     seen.mark(Array.from({ length: 120 }, (_, i) => `n${i}`));
+    await seen.loaded;
     expect((storage.entries.get("suggestions-seen-v1") as string[]).length).toBe(100);
+  });
+
+  it("are read after the earlier line's copy, and a mark made before joins them", async () => {
+    const storage = memoryStorage();
+    let copied = () => {};
+    const seen = seenSuggestions(storage, new Promise<void>((resolve) => (copied = resolve)));
+    seen.mark(["new"]);
+    await Promise.resolve();
+    expect(storage.calls).toEqual([]);
+    storage.entries.set("suggestions-seen-v1", ["old"]);
+    copied();
+    await seen.loaded;
+    expect(seen.isNew("old")).toBe(false);
+    expect(storage.entries.get("suggestions-seen-v1")).toEqual(["old", "new"]);
   });
 });

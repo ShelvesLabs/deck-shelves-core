@@ -2,6 +2,7 @@ import asyncio
 import tempfile
 import unittest
 
+import deck_shelves_backend
 from deck_shelves_backend.methods import SettingsMethods
 from deck_shelves_backend.system import System
 
@@ -68,6 +69,10 @@ class SystemCase(unittest.TestCase):
         self.assertEqual(asyncio.run(methods.system_info()), {"supported": False})
         with_probe = SettingsMethods(store=None, system=self.probe(FILES))  # type: ignore[arg-type]
         self.assertEqual(asyncio.run(with_probe.system_info())["name"], "SteamOS")
+
+    def test_tells_the_core_version_the_package_states(self):
+        methods = SettingsMethods(store=None)  # type: ignore[arg-type]
+        self.assertEqual(asyncio.run(methods.core_version()), deck_shelves_backend.__version__)
 
 
 if __name__ == "__main__":

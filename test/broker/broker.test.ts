@@ -337,6 +337,59 @@ describe("the data broker", () => {
     ]);
   });
 
+  it("tells each provider its own value for the account, not the account its cells are kept under", async () => {
+    const account: AccountPort = { current: () => "key", subscribe: () => () => {} };
+    const answer: Answer = (q) => each(q, () => 1);
+    const a = recording("a", [field("a.mine", { dependsOnAccount: true })], answer);
+    const b = recording("b", [field("b.mine", { dependsOnAccount: true }), field("b.all")], answer);
+    const env = manualEnvironment(1_000_000);
+    const registry = createRegistry({ dataProvider: dataProviderReason });
+    for (const p of [a, b])
+      registry.register("dataProvider", `owner-${p.descriptor.id}`, p.descriptor);
+    const broker = createBroker({
+      registry,
+      environment: env,
+      account,
+      providerAccount: async (provider) => `${provider}'s own`,
+    });
+    await settled(
+      env,
+      broker.snapshot({ scope: "game", entities: ["1"], fields: ["a.mine", "b.mine"] }),
+    );
+    await settled(env, broker.snapshot({ scope: "game", entities: ["1"], fields: ["b.all"] }));
+    expect(a.calls.map((c) => c.account)).toEqual(["a's own"]);
+    expect(b.calls.map((c) => c.account)).toEqual(["b's own", null]);
+  });
+
+  it("discards an answer asked under the account the user left", async () => {
+    let current = "acct-1";
+    const listeners = new Set<() => void>();
+    const account: AccountPort = {
+      current: () => current,
+      subscribe: (l) => {
+        listeners.add(l);
+        return () => listeners.delete(l);
+      },
+    };
+    const a = recording("a", [field("a.mine", { dependsOnAccount: true })]);
+    const { env, broker } = brokerWith([a.descriptor], account);
+    const query = { scope: "game" as const, entities: ["1"], fields: ["a.mine"] };
+    const first = broker.snapshot(query);
+    await env.advance(0);
+    current = "acct-2";
+    for (const l of listeners) l();
+    const second = broker.snapshot(query);
+    await env.advance(0);
+    a.held[0]?.({ cells: { 1: { "a.mine": { known: true, value: 1 } } }, complete: true });
+    a.held[1]?.({ cells: { 1: { "a.mine": { known: true, value: 2 } } }, complete: true });
+    await settled(env, first);
+    const after = await settled(env, second);
+    expect(a.signals[0]?.aborted).toBe(true);
+    expect(a.calls.map((c) => c.account)).toEqual(["acct-1", "acct-2"]);
+    expect(after.cells.get("a.mine")?.get("1")).toEqual({ state: "known", value: 2 });
+    expect(broker.diagnostics()[0]?.discarded).toBe(1);
+  });
+
   it("asks again a value past its maximum age, showing it stale meanwhile", async () => {
     let value = 1;
     const a = recording("a", [field("a.x", { maxAge: 60 })], (q) => each(q, () => value));
@@ -350,7 +403,7 @@ describe("the data broker", () => {
     expect(a.calls).toHaveLength(2);
   });
 
-  it("keeps at most its cap of cells, the ones a subscriber reads last to go", async () => {
+  it("keeps at most its cap of cells besides the ones a subscriber reads", async () => {
     const a = recording("a", [field("a.x")], (q) => each(q, () => 1));
     const { env, broker } = brokerWith([a.descriptor], undefined, 100);
     broker.subscribe({ scope: "game", entities: ["0"], fields: ["a.x"] }, () => {});
@@ -364,6 +417,41 @@ describe("the data broker", () => {
     expect(a.calls.length).toBe(calls);
     await settled(env, broker.snapshot({ scope: "game", entities: ["1000"], fields: ["a.x"] }));
     expect(a.calls.length).toBe(calls + 1);
+  });
+
+  it("answers a snapshot larger than its cap whole, in one call", async () => {
+    const a = recording("a", [field("a.x")], (q) => each(q, () => 1));
+    const { env, broker } = brokerWith([a.descriptor], undefined, 100);
+    const query = { scope: "game" as const, entities: ids(150), fields: ["a.x"] };
+    let passes = 0;
+    let last = "";
+    // As a shelf on show: every change heard asks for the snapshot again.
+    const again = () => {
+      passes += 1;
+      if (passes < 10) void broker.snapshot(query).then((s) => (last = s.completeness));
+    };
+    broker.subscribe(query, again);
+    again();
+    for (let turn = 0; turn < 10; turn++) await env.advance(0);
+    expect(last).toBe("complete");
+    expect(a.calls).toHaveLength(1);
+    expect(passes).toBe(2);
+  });
+
+  it("keeps past its cap what a subscriber reads, and drops only cells nobody reads", async () => {
+    const a = recording("a", [field("a.x")], (q) => each(q, () => 1));
+    const { env, broker } = brokerWith([a.descriptor], undefined, 100);
+    const read = { scope: "game" as const, entities: ids(120), fields: ["a.x"] };
+    broker.subscribe(read, () => {});
+    const all = await settled(
+      env,
+      broker.snapshot({ scope: "game", entities: ids(200), fields: ["a.x"] }),
+    );
+    expect(all.completeness).toBe("complete");
+    await settled(env, broker.snapshot(read));
+    expect(a.calls).toHaveLength(1);
+    await settled(env, broker.snapshot({ scope: "game", entities: ["1150"], fields: ["a.x"] }));
+    expect(a.calls).toHaveLength(2);
   });
 
   it("makes stale only the cells a notice names, merges a flush's notices and raises the revision", async () => {

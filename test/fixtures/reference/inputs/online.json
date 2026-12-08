@@ -1,0 +1,73 @@
+{
+  "about": "An invented store for the wishlist and store sources: the search results by query (without the country), each app's details, and the wishlist the backend gives. Library games are those of library.json. Each case has the online features on unless its settings say otherwise; a case with down has no network. A case with friends has that activity of the friends in place of the world's; the friends recipe reads no store.",
+  "world": {
+    "searches": {
+      "specials=1&json=1&count=100&start=0": [
+        { "id": 2001, "name": "Comet Lane", "final": 500, "original": 1000 },
+        { "id": 2002, "name": "Delta Forge", "final": 750, "original": 1000 },
+        { "id": 1001, "name": "Aurora Drift", "final": 400, "original": 600 }
+      ],
+      "maxprice=free&json=1&count=200": [{ "id": 2003, "name": "Free Kite" }],
+      "json=1&count=100": [
+        { "id": 2004, "name": "Echo Vale", "final": 1200, "original": 1200 },
+        { "id": 2001, "name": "Comet Lane", "final": 500, "original": 1000 }
+      ]
+    },
+    "apps": {
+      "2005": { "final": 1999, "initial": 3999, "discount": 50, "genres": ["Puzzle"] },
+      "1002": { "final": 1000, "initial": 1000, "discount": 0, "genres": ["Strategy"] },
+      "2006": { "missing": true },
+      "2001": { "final": 500, "initial": 1000, "discount": 50, "genres": ["Racing"] }
+    },
+    "wishlist": [2005, 1002, 2006, 2001]
+  },
+  "cases": [
+    { "id": "wishlist", "source": { "type": "wishlist" }, "limit": 20 },
+    { "id": "store", "source": { "type": "store" }, "limit": 20 },
+    { "id": "wishlist-exclude-owned", "source": { "type": "wishlist", "excludeOwned": true }, "limit": 20 },
+    { "id": "store-exclude-owned", "source": { "type": "store", "excludeOwned": true }, "limit": 20 },
+    { "id": "wishlist-hide-owned-setting", "source": { "type": "wishlist" }, "settings": { "onlineHideOwnedGames": true }, "limit": 20 },
+    {
+      "id": "wishlist-discount",
+      "source": { "type": "wishlist", "childFilter": { "mode": "and", "items": [{ "type": "discount", "params": { "minDiscount": 40 } }] } },
+      "limit": 20
+    },
+    {
+      "id": "wishlist-installed-and-discount",
+      "source": {
+        "type": "wishlist",
+        "childFilter": { "mode": "and", "items": [{ "type": "installed" }, { "type": "discount", "params": { "minDiscount": 40 } }] }
+      },
+      "limit": 20
+    },
+    {
+      "id": "wishlist-installed-or-discount",
+      "source": {
+        "type": "wishlist",
+        "childFilter": { "mode": "or", "items": [{ "type": "installed" }, { "type": "discount", "params": { "minDiscount": 40 } }] }
+      },
+      "limit": 20
+    },
+    {
+      "id": "wishlist-installed-only",
+      "source": { "type": "wishlist", "childFilter": { "mode": "and", "items": [{ "type": "installed" }] } },
+      "limit": 20
+    },
+    {
+      "id": "wishlist-genres",
+      "source": { "type": "wishlist", "childFilter": { "mode": "and", "items": [{ "type": "genres", "params": { "genres": ["puzzle"] } }] } },
+      "limit": 20
+    },
+    { "id": "store-discount-sort", "source": { "type": "store" }, "sort": "discount_high", "limit": 3 },
+    { "id": "friends-playing", "source": { "type": "smart", "mode": "friends_playing" }, "friends": { "playingNow": { "1015": 3, "1001": 1, "9001": 2, "9003": 1 }, "playedRecently": [1015, 1002, 9002, 1001, 9001, 9003, 9004] }, "limit": 20 },
+    { "id": "friends-playing-now", "source": { "type": "smart", "mode": "friends_playing", "smartParams": { "includeRecentlyPlayed": 0 } }, "friends": { "playingNow": { "1015": 3, "1001": 1, "9001": 2, "9003": 1 }, "playedRecently": [1015, 1002, 9002, 1001, 9001, 9003, 9004] }, "limit": 20 },
+    { "id": "friends-playing-limit", "source": { "type": "smart", "mode": "friends_playing" }, "friends": { "playingNow": { "1015": 3, "1001": 1, "9001": 2, "9003": 1 }, "playedRecently": [1015, 1002, 9002, 1001, 9001, 9003, 9004] }, "limit": 3 },
+    { "id": "friends-playing-condition", "source": { "type": "smart", "mode": "friends_playing", "filterGroup": { "mode": "and", "items": [{ "type": "hidden", "inverted": false, "params": { "mode": "exclude" } }] } }, "friends": { "playingNow": { "1015": 3, "1001": 1, "9001": 2, "9003": 1 }, "playedRecently": [1015, 1002, 9002, 1001, 9001, 9003, 9004] }, "limit": 20 },
+    { "id": "friends-playing-empty-group", "source": { "type": "smart", "mode": "friends_playing", "filterGroup": { "mode": "and", "items": [] } }, "friends": { "playingNow": { "1015": 3, "1001": 1, "9001": 2, "9003": 1 }, "playedRecently": [1015, 1002, 9002, 1001, 9001, 9003, 9004] }, "limit": 20 },
+    { "id": "online-off", "source": { "type": "store" }, "settings": { "onlineFeaturesEnabled": false }, "limit": 20 },
+    { "id": "wishlist-off", "source": { "type": "wishlist" }, "settings": { "onlineWishlistEnabled": false }, "limit": 20 },
+    { "id": "offline-mode", "source": { "type": "store" }, "settings": { "offlineModeEnabled": true }, "limit": 20 },
+    { "id": "wishlist-down", "source": { "type": "wishlist" }, "down": true, "limit": 20 },
+    { "id": "store-down", "source": { "type": "store" }, "down": true, "limit": 20 }
+  ]
+}

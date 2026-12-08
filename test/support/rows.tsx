@@ -20,7 +20,7 @@ import type {
   Screenshot,
   SystemName,
 } from "../../src/ports";
-import { screens } from "../../src/presentation";
+import { type ScreensOptions, screens } from "../../src/presentation";
 import { parseSettings } from "../../src/settings/model";
 import { startCore } from "../../src/start";
 import { recordingLog, scriptedBackend } from "./fakes";
@@ -28,10 +28,9 @@ import { fakeHost } from "./host";
 import { kit } from "./kit";
 import { fakeLibrary } from "./library";
 import { settled } from "./settle";
+import type { Doc } from "../../src/settings/values";
 
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
-
-type Doc = Record<string, any>;
 
 export const CODES = {
   OK: 0,
@@ -50,9 +49,25 @@ export const CODES = {
   START: 13,
 } as const;
 
-const handed = new WeakMap<Element, Doc>();
+type Handler = (event?: unknown) => unknown;
 
-function FocusTarget(props: Doc) {
+/** The props a focus target is handed: the card's handlers and footer texts, and the rest as given. */
+export interface Handed {
+  [key: string]: unknown;
+  children?: React.ReactNode;
+  className?: string;
+  style?: React.CSSProperties;
+  role?: React.AriaRole;
+  ref?: React.Ref<HTMLDivElement>;
+  onActivate?: Handler;
+  onButtonDown?: Handler;
+  onOptionsButton?: Handler;
+  onSecondaryButton?: Handler;
+}
+
+const handed = new WeakMap<Element, Handed>();
+
+function FocusTarget(props: Handed) {
   const { children, className, style, role, ref } = props;
   const dom = Object.fromEntries(
     Object.entries(props).filter(
@@ -78,7 +93,7 @@ function FocusTarget(props: Doc) {
 }
 
 /** What the place's focus target got for an element: its handlers and footer texts. */
-export const focusProps = (el: Element): Doc => handed.get(el) ?? {};
+export const focusProps = (el: Element): Handed => handed.get(el) ?? {};
 
 /** A press of a button by name on a card, through the props the place got. */
 export function pressOn(el: Element, button: keyof typeof CODES) {
@@ -140,7 +155,23 @@ export interface HomeOptions {
   readonly logos?: boolean;
   /** The Library port's descriptions, in place of a short text for every app. */
   readonly descriptions?: (appId: number) => Promise<AppDescriptions>;
+  /** The Library port's art, in place of one address of each kind for every app. */
+  readonly art?: (appId: number) => Promise<AppArt>;
+  /** The edition's options of the screens, its places among them. */
+  readonly screens?: ScreensOptions;
 }
+
+// One address of each kind for every app, unless the test gives its own art.
+const artFor = (options: HomeOptions) =>
+  options.art ??
+  ((appId: number): Promise<AppArt> =>
+    Promise.resolve({
+      portrait: [`art:${appId}/portrait`],
+      header: [`art:${appId}/header`],
+      hero: [`art:${appId}/hero`],
+      logo: options.logos ? [`art:${appId}/logo`] : [],
+      icon: [`art:${appId}/icon`],
+    }));
 
 export interface OpenedOverlay extends HomeOverlayOptions {
   open: boolean;
@@ -165,17 +196,9 @@ export async function drawHome(fields: Doc, options: HomeOptions = {}) {
     was_settings_recovered: () => false,
   });
   const calls: string[] = [];
-  const art = (appId: number): Promise<AppArt> =>
-    Promise.resolve({
-      portrait: [`art:${appId}/portrait`],
-      header: [`art:${appId}/header`],
-      hero: [`art:${appId}/hero`],
-      logo: options.logos ? [`art:${appId}/logo`] : [],
-      icon: [`art:${appId}/icon`],
-    });
   const fake = fakeLibrary(options.apps ?? games(30), {}, options.libraryLoaded ?? true);
   const library = Object.assign(fake, {
-    art,
+    art: artFor(options),
     ...(options.recent ? { recent: async () => options.recent ?? [] } : {}),
     ...(options.screenshots ? { screenshots: async () => options.screenshots ?? [] } : {}),
     openApp: (appId: number) => calls.push(`open ${appId}`),
@@ -282,7 +305,9 @@ export async function drawHome(fields: Doc, options: HomeOptions = {}) {
     },
     notifications: { toast: () => {}, log: recordingLog() },
     appMenu: {
-      openForCard: (appId: number, shelfId: string) => calls.push(`menu ${appId} ${shelfId}`),
+      openForCard: (appId: number, shelfId: string) => {
+        calls.push(`menu ${appId} ${shelfId}`);
+      },
     },
     navigation: {
       focusRow: (rowId: string) => nav.push(`row ${rowId}`),
@@ -342,7 +367,7 @@ export async function drawHome(fields: Doc, options: HomeOptions = {}) {
   const start = startCore(bindings, {
     host: fakeHost(),
     pluginVersion: "3.5.0",
-    screens: screens(),
+    screens: screens(options.screens),
   });
   if (start.features) await settled(k.env, start.features.started, 1_000);
 

@@ -7,7 +7,7 @@ import {
   ShPillTabs,
   type ShPillTab,
   ShTextField,
-} from "@shelveshub/ui";
+} from "@shelveslabs/ui";
 import { type ReactNode, useId } from "react";
 import { useTexts } from "../screen";
 
@@ -48,17 +48,17 @@ export function EditorFrame(p: {
       closeModal={p.close}
       actions={
         <ShButtonSet fill>
-          <ShButton shape="wide" onActivate={p.close}>
-            {t("cancel")}
-          </ShButton>
           <ShButton shape="wide" variant="primary" onActivate={p.onSave}>
             {t("save")}
+          </ShButton>
+          <ShButton shape="wide" onActivate={p.close}>
+            {t("cancel")}
           </ShButton>
         </ShButtonSet>
       }
     >
       <div className="ds-editor-header">
-        <ShTextField id={id} label={t("title")} value={p.title} onChange={p.onTitle} />
+        <ShTextField id={id} label={t("title")} value={p.title} onChange={p.onTitle} autoFocus />
         <div className="ds-editor-count" data-ds-empty={p.count === 0 ? "true" : undefined}>
           {p.count === null
             ? t("preview_loading")

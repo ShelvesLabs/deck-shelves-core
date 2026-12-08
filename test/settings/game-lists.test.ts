@@ -2,8 +2,7 @@ import { describe, expect, it } from "vitest";
 import { compareRanked, type RankedEntry } from "../../src/settings/game-lists";
 import { parseSettings } from "../../src/settings/model";
 import { fixture } from "../support/reference";
-
-type Doc = Record<string, any>;
+import type { Doc } from "../../src/settings/values";
 
 const A = "00000000000000aa";
 const B = "00000000000000bb";

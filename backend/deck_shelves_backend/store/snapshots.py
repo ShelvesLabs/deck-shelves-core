@@ -125,9 +125,13 @@ class SnapshotArea:
         return name
 
     def take(self, data: bytes, kind: str | None, at: float | None = None) -> None:
-        """Keeps a byte copy of a record, named for now or for the time given, then prunes."""
+        """Keeps a byte copy of a record, then prunes. A copy taken for an earlier time carries it
+        in its name and as its file's time, which the list shows."""
         self._disk.make_folder(self._folder)
-        self._disk.write_new(self._disk.join(self._folder, self._free_name(kind, at)), data)
+        path = self._disk.join(self._folder, self._free_name(kind, at))
+        self._disk.write_new(path, data)
+        if at is not None:
+            self._disk.set_modified(path, at)
         self.prune()
 
     def take_daily(self, data: bytes) -> None:

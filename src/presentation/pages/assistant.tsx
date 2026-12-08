@@ -8,7 +8,7 @@ import {
   ShTag,
   ShTile,
   ShTileGrid,
-} from "@shelveshub/ui";
+} from "@shelveslabs/ui";
 import { type ComponentType, type ReactNode, useEffect, useState } from "react";
 import {
   type Pack,
