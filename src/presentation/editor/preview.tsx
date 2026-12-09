@@ -215,6 +215,8 @@ export function EditorPreview(p: {
     revision: games.join(","),
     from: new Map(),
     children: [],
+    complete: true,
+    cut: [],
   };
   return (
     <div className="ds-editor-preview" ref={setBox}>

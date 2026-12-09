@@ -1,7 +1,13 @@
 // The condition editor's rules: the official filter types in the reference's order, what each starts
 // with and when it is complete, the types a list offers, and a condition moved to another type. A
 // group nests conditions with its own way; the composites keep their conditions in their options.
-import type { Condition, ConditionGroup, FieldCondition, FilterCondition } from "../conditions";
+import {
+  type Condition,
+  type ConditionGroup,
+  type FieldCondition,
+  type FilterCondition,
+  isBounded,
+} from "../conditions";
 
 type Doc = Record<string, unknown>;
 
@@ -280,8 +286,11 @@ export type RowType =
   | { readonly kind: "field"; readonly id: string }
   | { readonly kind: "other" };
 
+// A group the editor nests: `all` or `any`; a weighted or a count group is one condition.
+const isNested = (c: Condition): c is ConditionGroup => isGroup(c) && !isBounded(c);
+
 export function rowType(c: Condition): RowType {
-  if (isGroup(c) && c.match !== "weighted") return { kind: "type", id: "group" };
+  if (isNested(c)) return { kind: "type", id: "group" };
   if (isFilter(c)) return { kind: "type", id: c.filter };
   if (isField(c)) return { kind: "field", id: c.field };
   return { kind: "other" };
@@ -296,7 +305,7 @@ export const optionsOf = (c: Condition): Doc =>
 
 /** The conditions a group or a composite holds; none for any other condition. */
 export function innerConditions(c: Condition): readonly Condition[] {
-  if (isGroup(c) && c.match !== "weighted") return c.conditions;
+  if (isNested(c)) return c.conditions;
   if (isFilter(c) && COMPOSITES.has(c.filter)) {
     const inner = (c.options as Doc | undefined)?.conditions;
     return Array.isArray(inner) ? (inner as Condition[]) : [];
@@ -362,7 +371,7 @@ export type ListChange =
 /** A tree as a list: a plain group as itself, anything else as the only condition under all. */
 export function asList(tree: Condition | undefined): ConditionGroup {
   if (!tree) return { match: "all", conditions: [] };
-  if (isGroup(tree) && !tree.negate && tree.match !== "weighted") return tree;
+  if (isNested(tree) && !tree.negate) return tree;
   return { match: "all", conditions: [tree] };
 }
 

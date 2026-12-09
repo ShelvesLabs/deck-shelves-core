@@ -139,6 +139,18 @@ describe("the online sources", () => {
     expect((await p.resolve({ type: "wishlist", childFilter: alone })).ids).toEqual([40, 1, 41]);
   });
 
+  it("leave an outside game neutral to a count group, which is no all or any", async () => {
+    const p = start();
+    const installed = { filter: "installed" };
+    const nonSteam = { filter: "nonSteam" };
+    const count = { match: "count", atMost: 1, conditions: [installed, nonSteam] };
+    expect((await p.resolve({ type: "wishlist", childFilter: count })).ids).toEqual([
+      40, 1, 41, 900, 901,
+    ]);
+    const both = { match: "count", atLeast: 2, conditions: [installed, nonSteam] };
+    expect((await p.resolve({ type: "wishlist", childFilter: both })).ids).toEqual([40, 41]);
+  });
+
   it("answer from their record within its age", async () => {
     const p = start();
     await p.resolve({ type: "wishlist" });

@@ -1,5 +1,5 @@
 // The data broker: asks the data providers for the cells the core's consumers read, in one call per
-// provider per batch, and keeps the answers per cell until something invalidates them.
+// provider in one ask, and keeps the answers per cell until something invalidates them.
 import type {
   DataChange,
   DataEnvelope,
@@ -348,12 +348,12 @@ export function createBroker(options: BrokerOptions): Broker {
 
   function flush() {
     if (ended) return;
-    const batch = pending.splice(0);
+    const taken = pending.splice(0);
     const asks = new Map<
       string,
       { entities: Set<string>; fields: Set<string>; waiting: Waiting[] }
     >();
-    for (const w of batch) {
+    for (const w of taken) {
       if (w.signal?.aborted) {
         w.settle();
         continue;
@@ -397,10 +397,10 @@ export function createBroker(options: BrokerOptions): Broker {
         }
         continue;
       }
-      const scope = batch.find((w) => ask.waiting.includes(w))?.query.scope ?? "game";
+      const scope = taken.find((w) => ask.waiting.includes(w))?.query.scope ?? "game";
       askProvider(state, scope, [...ask.entities].sort(), [...ask.fields].sort(), ask.waiting);
     }
-    for (const w of batch) if (settled(w)) w.settle();
+    for (const w of taken) if (settled(w)) w.settle();
     notify();
     trim();
   }

@@ -16,7 +16,12 @@ import {
 
 // Deeper groups are dropped; no editor builds anything near this deep.
 const MAX_DEPTH = 32;
-const COMPOSITES = new Set(["weightedFilter", "priorityFilter", "exclusionGroup"]);
+/** The filter types that keep their own conditions in their options. */
+export const COMPOSITES: ReadonlySet<string> = new Set([
+  "weightedFilter",
+  "priorityFilter",
+  "exclusionGroup",
+]);
 const MAX_TEXT = 256;
 const MAX_ITEMS = 64;
 

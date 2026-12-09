@@ -9,6 +9,7 @@ import {
   type ItemId,
   type CompositeChild,
   type Condition,
+  type ConditionGroup,
   type Definitions,
   passing,
   type ProvidedSource,
@@ -36,6 +37,8 @@ import { RETIRED_MODES } from "../settings/retired";
 import { definitionsOf } from "./aliases";
 import type { AnswerKey, RecipeAnswers } from "./answers";
 import { type DrawAsk, holdOf, keptOrder, type RandomDraws } from "./draws";
+import { passEmptyGroups } from "./empty-groups";
+import { SOURCE_FAMILIES } from "./source-rules";
 import { type Gather, ROLES } from "./gather";
 import { fieldsRead } from "./fields-read";
 import { fieldsIn, IN_LIBRARY, outsideFilter } from "./outside";
@@ -136,16 +139,28 @@ function onlineSource(
   };
 }
 
-// A condition with anything at its top; an empty group passes every app, negated or not.
-const narrows = (c: Condition | undefined) =>
-  c !== undefined && !("match" in c && c.conditions.length === 0);
+// What a group without conditions gives every app by its bounds: a weighted one passes with a
+// threshold of 0 or less, a count one when 0 is within its bounds.
+const EMPTY_BOUNDED = new Map<string, (c: ConditionGroup) => boolean>([
+  ["weighted", (c) => (c.threshold ?? 1) <= 0],
+  ["count", (c) => (c.atLeast ?? 0) <= 0 && (c.atMost ?? 0) >= 0],
+]);
+
+// A condition that may leave an app out. An `all` or `any` group without conditions passes every
+// app, negated or not; a weighted or a count one passes them by its bounds.
+function narrows(c: Condition | undefined): boolean {
+  if (c === undefined) return false;
+  if (!("match" in c) || !Array.isArray(c.conditions) || c.conditions.length > 0) return true;
+  const passes = EMPTY_BOUNDED.get(c.match);
+  return passes !== undefined && passes(c) === (c.negate === true);
+}
 
 /** A smart shelf's source: a condition that narrows keeps only the library's games of the
  *  recipes' answer, as 3.4.2 did. */
 function smartSource(stored: Stored, answer: Answer | undefined, snapshot: Snapshot): Source {
   const id = String(stored.mode ?? "");
   if (!answer) return { kind: "provided", id, family: "smart" };
-  const condition = stored.condition as Condition | undefined;
+  const condition = passEmptyGroups(stored.condition) as Condition | undefined;
   const listed = new Set(snapshot.items);
   const items =
     narrows(condition) && answer.items
@@ -385,9 +400,10 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
           ? d.resolve(pass.fetch, params, context, pass.signal)
           : d.resolve(pass.fetch),
       ).then((answer) => {
-        // An answer that settles after its provider left counts as none.
+        // An answer that settles after its provider left counts as none: no apps and no state,
+        // which the Engine reads as a source nothing holds.
         const current = registry.find("source", id) === entry;
-        pass.answers.set(stored, current ? answer : { state: "error" });
+        pass.answers.set(stored, current ? answer : {});
       }),
     );
   }
@@ -477,7 +493,7 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
     pass: Pass & { snapshot: Snapshot; definitions: Definitions },
     depth = 0,
   ): Source {
-    const read = (c: unknown) => (c === undefined ? undefined : (c as Condition));
+    const read = (c: unknown) => passEmptyGroups(c) as Condition | undefined;
     const missing = (id: string): ProvidedSource => ({ kind: "provided", id, family: "external" });
     if (!stored || typeof stored !== "object" || depth > 8) return missing("source");
     switch (stored.type) {
@@ -642,7 +658,8 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
     options.stopped?.stop(shelfId, "size", { cells, most: MAX_CELLS });
     const source: ProvidedSource = { kind: "provided", id: shelfId, family: "external", ...FAILED };
     const clock = clockOf(environment);
-    return resolve({ source, limit, viewId: shelfId, seed: 0, clock }, NOTHING_GATHERED);
+    const request = { source, limit, viewId: shelfId, seed: 0, clock, families: SOURCE_FAMILIES };
+    return resolve(request, NOTHING_GATHERED);
   }
 
   // The apps the source passes before the hidden list, any same-name dedupe and the limit, which
@@ -727,6 +744,7 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
       clock: clockOf(environment),
       orders,
       definitions,
+      families: SOURCE_FAMILIES,
       nameSort: NAME_SORT,
     };
     const sorted = await sortReady(request, snapshot, keys, candidates, o.signal, fields);

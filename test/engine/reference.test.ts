@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import {
   absentIn,
+  type Cell,
   type Condition,
   expandCondition,
   passing,
@@ -15,8 +16,9 @@ import {
 } from "@santojon/resolver";
 import { NAME_SORT } from "../../src/providers/definitions";
 import { migrate } from "../../src/settings/model";
+import { ROLES } from "../../src/shelves/gather";
 import { fixture } from "../support/reference";
-import { OFFICIAL, REFERENCE_CLOCK, referenceSnapshot } from "../support/snapshot";
+import { FIELDS, OFFICIAL, REFERENCE_CLOCK, referenceSnapshot } from "../support/snapshot";
 import { engineRequest } from "../support/sources";
 import type { Doc, Stored } from "../../src/settings/values";
 
@@ -80,9 +82,14 @@ const NO_FIELD = new Set([
 // Option values no editor writes, which 3.5 reads by their stored value: a level outside the
 // scale, a collection id with spaces around it, a bound stored as text, a controller level outside
 // the table and a time that is not a number.
-// Where 3.5 passes other apps: a price filter never passes a game without a price, and a new game
-// is read from its purchase or its arrival only.
-const PASSES_OTHERS = new Set(["discount-without-prices", "price-without-prices", "isNew"]);
+// Where 3.5 passes other apps: a price filter never passes a game without a price, a new game is
+// read from its purchase or its arrival only, and a name pattern that does not compile passes none.
+const PASSES_OTHERS = new Set([
+  "discount-without-prices",
+  "price-without-prices",
+  "isNew",
+  "name-regex-invalid",
+]);
 
 const STORED_AS_GIVEN = new Set([
   "deck-level-outside-scale",
@@ -166,9 +173,25 @@ describe("the 3.4.2 reference on the Engine", () => {
     expect(added.length).toBeGreaterThan(0);
   });
 
+  it("passes no game on a name pattern that does not compile, negated or not", () => {
+    const broken = fixture<{ cases: FilterCase[] }>("inputs/filters.json").cases.find(
+      (c) => c.id === "name-regex-invalid",
+    );
+    const condition = asCondition(broken?.group) as Condition;
+    const games = (asked: Condition) =>
+      passing(
+        expandCondition(asked, OFFICIAL, REFERENCE_CLOCK),
+        snapshot.items,
+        snapshot,
+        REFERENCE_CLOCK,
+      );
+    expect(games(condition)).toEqual([]);
+    expect(games({ match: "all", conditions: [condition], negate: true })).toEqual([]);
+  });
+
   it("compares the store's tags without case, marks or punctuation, the hyphen kept", () => {
     const tags: Snapshot = {
-      items: [1, 2, 3, 4],
+      items: [1, 2, 3, 4, 5, 6],
       fields: { "game.storeTags": { kind: "set" } },
       cells: new Map([
         [
@@ -178,6 +201,8 @@ describe("the 3.4.2 reference on the Engine", () => {
             [2, { state: "known", value: ["Roguelite"] }],
             [3, { state: "known", value: ["4255", "Shoot 'Em Up"] }],
             [4, { state: "known", value: ["19", "Ação"] }],
+            [5, { state: "known", value: ["9", "Стратегия"] }],
+            [6, { state: "known", value: ["1664", "Головоломка"] }],
           ]),
         ],
       ]),
@@ -199,6 +224,7 @@ describe("the 3.4.2 reference on the Engine", () => {
       [],
     ]);
     expect([tagged("shoot em up"), tagged("ACAO"), tagged("4255")]).toEqual([[3], [4], [3]]);
+    expect([tagged("стратегия"), tagged("ГОЛОВОЛОМКА!")]).toEqual([[5], [6]]);
   });
 
   it("reads the options no editor writes by their stored value", () => {
@@ -283,6 +309,7 @@ const CORRECTED = new Set([
   "composite-child-filter-same",
   "composite-union-pinned-history-manual",
   "composite-manual-placed",
+  "filter-manual-shelf",
 ]);
 
 describe("the 3.4.2 reference sources on the Engine", () => {
@@ -343,5 +370,60 @@ describe("the 3.4.2 reference sources on the Engine", () => {
     }
     expect(wrong).toEqual([]);
     expect(compared).toBeGreaterThan(50);
+  });
+});
+
+describe("what the reference library holds no game for", () => {
+  const known = (value: string | boolean): Cell => ({ state: "known", value });
+  const column = (values: readonly (string | boolean)[]) =>
+    new Map(values.map((value, i) => [i + 1, known(value)] as const));
+  const typed = (...fields: string[]) =>
+    Object.fromEntries(
+      fields.map((field) => [field, FIELDS[field]] as const),
+    ) as Snapshot["fields"];
+
+  it("keeps a shortcut named in another script, once per name and launcher", () => {
+    const names = ["Лунный свет", "ЛУННЫЙ СВЕТ!", "月光", "?!", "Лунный свет"];
+    const shortcuts: Snapshot = {
+      items: [1, 2, 3, 4, 5],
+      fields: typed("game.name", "game.nonSteam", "game.launcher"),
+      cells: new Map([
+        ["game.name", column(names)],
+        ["game.nonSteam", column([true, true, true, true, false])],
+        ["game.launcher", column(names.map(() => "emulators"))],
+      ]),
+      roles: ROLES,
+    };
+    expect(resolve(request({ kind: "filter" }), shortcuts).ids).toEqual([1, 3, 5]);
+  });
+
+  it("orders a compatibility level outside the scale after every game, in a reversed chain too", () => {
+    const levels: Snapshot = {
+      items: [1, 2, 3, 4],
+      fields: typed("game.deckCompatibility"),
+      cells: new Map([
+        [
+          "game.deckCompatibility",
+          new Map([
+            [1, known("playable")],
+            [2, known("excellent")],
+            [3, { state: "unknown" }],
+            [4, known("verified")],
+          ]),
+        ],
+      ]),
+    };
+    const sorted = (sort: Sort) =>
+      sortIds(levels.items, sort, {
+        snapshot: levels,
+        definitions: OFFICIAL,
+        clock: REFERENCE_CLOCK,
+        seed: 1,
+        viewId: "case",
+      });
+    expect(sorted({ keys: "deck_compat" })).toEqual([4, 1, 3, 2]);
+    expect(sorted({ keys: ["deck_compat", "alphabetical"], reverse: [true, false] })).toEqual([
+      3, 1, 4, 2,
+    ]);
   });
 });

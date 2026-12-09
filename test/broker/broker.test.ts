@@ -117,7 +117,7 @@ describe("the data broker", () => {
     expect(broker.catalog("widget").map((f) => f.descriptor.id)).toEqual(["acme.badge"]);
   });
 
-  it("asks each provider once per batch, for the union of what its consumers need", async () => {
+  it("asks each provider once, for the union of what its consumers need", async () => {
     const a = recording("a", [field("a.x"), field("a.y")], (q) => each(q, () => 1));
     const b = recording("b", [field("b.z")], (q) => each(q, () => 2));
     const { env, broker } = brokerWith([a.descriptor, b.descriptor]);

@@ -71,9 +71,12 @@ describe("the theme hooks", () => {
   });
 
   it("name each card's kind and mark only the installed games", async () => {
+    // Without a hold the draw takes the start's seed, the same on every run: the game not
+    // installed is one of the two drawn.
     const shelf = byName("a", {
       source: everyGame,
       sort: "random",
+      randomHoldHours: 0,
       limit: 2,
       syntheticCards: [{ position: 0, text: "Start" }],
     });

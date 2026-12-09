@@ -1,7 +1,8 @@
 // An online source's child filter for the games the library does not list: a top-level condition
 // on data such a game has no value for says nothing about it. Inside `all` it passes, inside `any`
 // it fails, and a game no top-level condition says anything about passes.
-import type { Condition, ConditionGroup, Definitions } from "@santojon/resolver";
+import type { Definitions } from "@santojon/resolver";
+import { type Condition, type ConditionGroup, isBounded } from "../conditions";
 
 /** The field a game outside the library is told apart by. */
 export const IN_LIBRARY = "game.inLibrary";
@@ -43,9 +44,9 @@ export function speaksOfOutside(
   return fields.size > 0 && [...fields].every((f) => outside.has(f));
 }
 
-// A plain group as it is; any other condition as the one member of `all`.
+// An `all` or `any` group as it is; any other condition as the one member of `all`.
 const asGroup = (c: Condition): ConditionGroup =>
-  isGroup(c) && c.match !== "weighted" && !c.negate ? c : { match: "all", conditions: [c] };
+  isGroup(c) && !isBounded(c) && !c.negate ? c : { match: "all", conditions: [c] };
 
 /** The child filter, so that it reads a game outside the library as said above. */
 export function outsideFilter(

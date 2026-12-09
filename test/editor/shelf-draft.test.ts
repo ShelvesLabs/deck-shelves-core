@@ -340,6 +340,16 @@ describe("the filter on a composite's joined result", () => {
     );
     expect(two.postFilter).toEqual(couch);
   });
+
+  it("joins a shared count group to a wishlist's as one condition", () => {
+    const count = {
+      match: "count",
+      atMost: 1,
+      conditions: [...indie.conditions, ...couch.conditions],
+    };
+    const draft = load({ ...threeLevels, childFilter: count });
+    expect(withoutSource(draft, 0).childFilter).toEqual(all(...indie.conditions, count));
+  });
 });
 
 describe("where the filter areas go", () => {

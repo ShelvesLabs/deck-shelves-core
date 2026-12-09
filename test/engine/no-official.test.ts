@@ -9,9 +9,10 @@ import { OFFICIAL_RULE_KINDS } from "../../src/providers/rules";
 import { REFERENCE_CLOCK, referenceSnapshot } from "../support/snapshot";
 
 const DEFINED_SORTS = OFFICIAL_SORT_KEYS.filter((k) => !(ORDERS as readonly string[]).includes(k));
-// The collection source family shares its word with the collection filter type, and the offline
-// state with the offline rule kind.
-const SHARED_WORDS = new Set(["collection", "offline"]);
+// The collection source family shares its word with the collection filter type, the offline
+// state with the offline rule kind, and two choices of a source's policy (leaving `hidden` items
+// out, keeping `added` items once) with the hidden and added filter types.
+const SHARED_WORDS = new Set(["collection", "offline", "hidden", "added"]);
 
 describe("the Engine and the official ids", () => {
   const snapshot = referenceSnapshot();
