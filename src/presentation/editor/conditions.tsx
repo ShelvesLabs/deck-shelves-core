@@ -20,7 +20,12 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import type { Condition, ConditionGroup, FieldCondition } from "../../conditions";
+import {
+  type Condition,
+  type ConditionGroup,
+  type FieldCondition,
+  isBounded,
+} from "../../conditions";
 import {
   asList,
   conditionOf,
@@ -434,7 +439,7 @@ function ConditionRow(p: {
 
 function RowFields(p: { condition: Condition; onChange: (next: Condition) => void; gates: Gates }) {
   const { condition } = p;
-  if (isGroup(condition) && condition.match !== "weighted")
+  if (isGroup(condition) && !isBounded(condition))
     return <NestedGroup group={condition} onChange={p.onChange} gates={p.gates} />;
   const type = rowType(condition);
   if (type.kind === "type" && GROUPING_TYPES.includes(type.id))

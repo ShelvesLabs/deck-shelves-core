@@ -70,6 +70,7 @@ const CORRECTED = [
   "composite-child-filter-same",
   "composite-union-pinned-history-manual",
   "composite-manual-placed",
+  "filter-manual-shelf",
   "tab-all-sorted-duplicates",
 ];
 
@@ -243,14 +244,22 @@ describe("the 3.4.2 reference through the core", () => {
     const union = of("composite-union-pinned-history-manual");
     const combined = await ids({ ...union, sort: undefined });
     expect(await ids(union)).toEqual(combined);
+    // A game placed by hand that the source does not give comes after, once the library holds it.
+    const held = new Set(library().apps.map((app) => app.appId));
     const placed = of("composite-manual-placed");
     const manualOrder = placed.shelf?.manualOrder ?? [];
     const first = manualOrder.filter((id) => combined.includes(id));
     expect(await ids(placed)).toEqual([
       ...first,
       ...combined.filter((id) => !first.includes(id)),
-      ...manualOrder.filter((id) => !combined.includes(id)),
+      ...manualOrder.filter((id) => !combined.includes(id) && held.has(id)),
     ]);
+    const release = fixture<SourceResult[]>("results/sources.json").find(
+      (r) => r.id === "filter-manual-shelf",
+    );
+    expect(await ids(of("filter-manual-shelf"))).toEqual(
+      (release?.ids ?? []).filter((id) => held.has(id)),
+    );
 
     // A built-in tab keeps the first of its same-name shortcuts in the shelf's sort.
     const tab = of("tab-all-sorted-duplicates");

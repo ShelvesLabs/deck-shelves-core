@@ -25,16 +25,16 @@ export const screensaverOn = (doc: Doc | undefined) =>
 export const startAfterSeconds = (doc: Doc) => positive(doc.screensaverStartAfterSeconds, 60);
 export const dwellSeconds = (doc: Doc) => positive(doc.screensaverDwellSeconds, 8);
 
-/** The lists taken in turn, `batch` from each at a time, each id once, up to `most`, so an early
+/** The lists taken in turn, `perList` from each at a time, each id once, up to `most`, so an early
  *  shelf cannot fill the pool alone. */
-export function inTurns(lists: readonly (readonly number[])[], batch: number, most: number) {
+export function inTurns(lists: readonly (readonly number[])[], perList: number, most: number) {
   const seen = new Set<number>();
   const out: number[] = [];
   const longest = Math.max(0, ...lists.map((l) => l.length));
-  for (let from = 0; from < longest && out.length < most; from += batch)
+  for (let from = 0; from < longest && out.length < most; from += perList)
     for (const list of lists) {
       if (out.length >= most) break;
-      for (let i = from; i < from + batch && i < list.length && out.length < most; i++) {
+      for (let i = from; i < from + perList && i < list.length && out.length < most; i++) {
         const id = list[i] as number;
         if (seen.has(id)) continue;
         seen.add(id);

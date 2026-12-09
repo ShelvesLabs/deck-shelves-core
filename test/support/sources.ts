@@ -3,6 +3,7 @@
 // another plugin's sources.
 import type { CompositeChild, Condition, Request, Sort, Source } from "@santojon/resolver";
 import { shelfOrder, UNNAMED_PREFIX } from "../../src/shelves/resolve";
+import { SOURCE_FAMILIES } from "../../src/shelves/source-rules";
 import { deviceRecords, library } from "./snapshot";
 import type { Stored } from "../../src/settings/values";
 
@@ -140,5 +141,6 @@ export function engineRequest(
     hidden: shelf.hiddenAppIds,
     dedupeByName: shelf.dedupeByExactName,
     unnamedPrefix: UNNAMED_PREFIX,
+    families: SOURCE_FAMILIES,
   };
 }

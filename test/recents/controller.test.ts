@@ -1,13 +1,25 @@
 import type { Result } from "@santojon/resolver";
 import { describe, expect, it } from "vitest";
 import type { LibraryApp, RecentsProvider, RecentsStatus } from "../../src/ports";
+import { activate } from "../../src/activation";
 import { recentsController, rowRequest, withManualOrder } from "../../src/recents/controller";
 import { manualEnvironment } from "../support/fakes";
+import { fakeHost } from "../support/host";
 import { fakeLibrary } from "../support/library";
+import { settled } from "../support/settle";
 import type { Doc } from "../../src/settings/values";
 
 const result = (ids: number[], state: Result["state"] = "ready"): Result =>
-  ({ ids, state, absent: [], revision: ids.join(), from: new Map(), children: [] }) as Result;
+  ({
+    ids,
+    state,
+    absent: [],
+    revision: ids.join(),
+    from: new Map(),
+    children: [],
+    complete: true,
+    cut: [],
+  }) as Result;
 
 const apps = (...ids: number[]): LibraryApp[] =>
   ids.map((appId) => ({ appId, name: `App ${appId}`, kind: "game" }));
@@ -335,6 +347,43 @@ describe("the recents controller", () => {
     await h.env.advance(0);
     expect(h.recents.provider?.content()).toBeUndefined();
     expect(h.resolved).toHaveLength(1);
+  });
+
+  it("keeps its games when the shelf's provider leaves before it answers", async () => {
+    const env = manualEnvironment(Date.parse("2026-10-15T15:00:00Z"));
+    const core = activate({
+      host: fakeHost(),
+      environment: env,
+      library: fakeLibrary(apps(1, 2, 3, 4, 5)),
+      journal: { records: [], next: 1 },
+    });
+    let answer = [1, 2];
+    const leave = core.runtime.global.api.registerShelfSource({
+      id: "acme.picks",
+      displayName: "Picks",
+      resolve: () => {
+        if (answer.length === 0) leave();
+        return answer;
+      },
+    });
+    let last: Promise<Result> | undefined;
+    const h = controllerWith(
+      { shelves: [shelf("a", { source: { type: "external", sourceId: "acme.picks" } })] },
+      { resolve: (s) => (last = settled(env, core.shelves.resolveShelf(s))) },
+    );
+    const answered = async (ms: number) => {
+      await h.env.advance(ms);
+      await last;
+      await h.env.advance(0);
+    };
+    await answered(0);
+    expect(h.recents.provider?.content()?.appIds).toEqual([1, 2]);
+    answer = [];
+    h.library.change();
+    await answered(1_500);
+    expect(await last).toMatchObject({ ids: [], state: "absent" });
+    expect(h.recents.provider?.content()?.appIds).toEqual([1, 2]);
+    await core.teardown();
   });
 
   it("stops everything at once", async () => {

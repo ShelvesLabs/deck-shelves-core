@@ -10,6 +10,7 @@ import type {
   LibraryList,
   StoragePort,
 } from "../../src/ports";
+import { showsMore } from "../../src/presentation/shelf/look";
 import type { DocumentSource } from "../../src/public-api/reads";
 import { defaultSettings, migrate } from "../../src/settings/model";
 import { ANSWERS_KEY, recipeAnswers } from "../../src/shelves/answers";
@@ -158,6 +159,20 @@ describe("live shelves", () => {
     t.document.set({ shelves: [shelf("s1", byPlaytime, { name: "Renamed" })] });
     await t.settle();
     expect(t.count("s1")).toBe(1);
+  });
+
+  it("counts the total after the hidden games, so the more card never opens on nothing new", async () => {
+    const t = start({ shelves: [shelf("s1", byPlaytime, { limit: 3, hiddenAppIds: [2] })] });
+    t.show("s1");
+    await t.settle();
+    const hidden = t.heard.s1?.at(-1);
+    expect(hidden?.total).toBe(3);
+    expect(showsMore(shelf("s1", byPlaytime, { limit: 3 }), {}, hidden?.total)).toBe(false);
+    t.document.set({ shelves: [shelf("s1", byPlaytime, { limit: 3 })] });
+    await t.settle();
+    const open = t.heard.s1?.at(-1);
+    expect(open?.total).toBe(4);
+    expect(showsMore(shelf("s1", byPlaytime, { limit: 3 }), {}, open?.total)).toBe(true);
   });
 
   it("resolves again when any input of the request changes", async () => {

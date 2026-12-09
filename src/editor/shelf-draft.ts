@@ -3,6 +3,7 @@
 import type { Condition } from "../conditions";
 import { DEFAULT_HOLD_HOURS, holdOf } from "../shelves/draws";
 import { BUILT_IN_LISTS, type EditorChoices, type SourceType } from "./choices";
+import { asList } from "./conditions";
 
 type Doc = Record<string, unknown>;
 type Position = "left" | "center" | "right";
@@ -365,8 +366,7 @@ function keptChildFilter(draft: ShelfDraft): Condition | undefined {
   const own = draft.childFilter;
   const shared = draft.sharedChildFilter;
   if (!shared || (draft.sourceType !== "wishlist" && draft.sourceType !== "store")) return own;
-  const itemsOf = (c: Condition | undefined): Condition[] =>
-    !c ? [] : "conditions" in c && !c.negate && c.match !== "weighted" ? [...c.conditions] : [c];
+  const itemsOf = (c: Condition | undefined): Condition[] => [...asList(c).conditions];
   const any = own && "match" in own && own.match === "any" && itemsOf(own).length > 0;
   return { match: any ? "any" : "all", conditions: [...itemsOf(own), ...itemsOf(shared)] };
 }

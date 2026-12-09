@@ -62,6 +62,43 @@ function mirrored(c: Condition): Condition {
   return { ...c, filter: `mirror.${c.filter}`, ...(options ? { options } : {}) };
 }
 
+// Three flags per app, the third not known for every fifth id.
+const flags = (id: string): (boolean | undefined)[] => {
+  const n = Number(id);
+  return [n % 2 === 0, n % 3 === 0, n % 5 === 0 ? undefined : n % 5 === 1];
+};
+const FLAGS = ["acme.a", "acme.b", "acme.c"];
+
+const cell = (value: boolean | undefined) =>
+  value === undefined ? { known: false as const } : { known: true as const, value };
+
+const twoOfThree: DataProviderDescriptor = {
+  id: "acme",
+  displayName: "Acme",
+  fields: FLAGS.map((id) => ({
+    id,
+    scope: "game",
+    type: "boolean",
+    displayName: id,
+    uses: ["filter"],
+    dependsOnAccount: false,
+  })),
+  aliases: [
+    {
+      filterType: "acme.twoOfThree",
+      condition: {
+        match: "count",
+        atLeast: 2,
+        conditions: FLAGS.map((field) => ({ field, operator: "equals", value: true })),
+      },
+    },
+  ],
+  async resolve(query) {
+    const row = (id: string) => Object.fromEntries(flags(id).map((v, i) => [FLAGS[i], cell(v)]));
+    return { cells: Object.fromEntries(query.entities.map((id) => [id, row(id)])), complete: true };
+  },
+};
+
 function typesIn(c: Condition, out = new Set<string>()): Set<string> {
   if ("match" in c) for (const x of c.conditions) typesIn(x, out);
   else if ("filter" in c) {
@@ -148,6 +185,25 @@ describe("one path for the official ids and a plugin's aliases", () => {
       );
       expect(same(mirrorChain), key).toEqual(same(chain));
     }
+    await core.teardown();
+  });
+
+  it("keeps the apps that pass at least two of a plugin's three conditions, as any pair would", async () => {
+    const { core, shelf } = start();
+    core.runtime.global.api.registerDataProvider(twoOfThree);
+    const holds = (field: string) => ({ field, operator: "equals", value: true });
+    const both = (x: string, y: string) => ({ match: "all", conditions: [holds(x), holds(y)] });
+    const [a, b, c] = FLAGS as [string, string, string];
+    const counted = await shelf({
+      type: "filter",
+      filter: { condition: { filter: "acme.twoOfThree" } },
+    });
+    const pairs = await shelf({
+      type: "filter",
+      filter: { condition: { match: "any", conditions: [both(a, b), both(a, c), both(b, c)] } },
+    });
+    expect(same(counted)).toEqual(same(pairs));
+    expect(counted.ids.length).toBeGreaterThan(0);
     await core.teardown();
   });
 

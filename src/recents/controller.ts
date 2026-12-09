@@ -236,13 +236,7 @@ export function recentsController(o: RecentsOptions): Recents {
     if (had) tell();
   }
 
-  async function resolveShelf(shelf: Stored): Promise<number[]> {
-    o.fieldsInUse?.show(ON_SHOW, shelf, shelf.smart === true);
-    const { draft, manual } = rowRequest(shelf);
-    const result: Result = shelf.smart
-      ? await o.resolver.resolveSmartShelf(draft)
-      : await o.resolver.resolveShelf(draft);
-    if (result.state === "error") throw new Error("the shelf did not resolve");
+  function gamesOf(result: Result, shelf: Stored, manual: boolean): number[] {
     const ids = manual
       ? withManualOrder(result.ids, shelf.manualOrder, shelf.hiddenAppIds)
       : [...result.ids];
@@ -250,6 +244,21 @@ export function recentsController(o: RecentsOptions): Recents {
     const known = ids.filter((id) => apps.has(id));
     const shown = known.filter((id) => SHOWN_KINDS.has(String(apps.get(id)?.kind ?? "game")));
     return shown.length ? shown : known;
+  }
+
+  // A shelf whose provider left keeps the games the row shows: the request names a provider
+  // nothing holds now, which says nothing about its games.
+  const keptOnAbsence = (result: Result, shelf: Stored) =>
+    result.state === "absent" && gamesShelf === shelf.id ? games : undefined;
+
+  async function resolveShelf(shelf: Stored): Promise<readonly number[]> {
+    o.fieldsInUse?.show(ON_SHOW, shelf, shelf.smart === true);
+    const { draft, manual } = rowRequest(shelf);
+    const result: Result = shelf.smart
+      ? await o.resolver.resolveSmartShelf(draft)
+      : await o.resolver.resolveShelf(draft);
+    if (result.state === "error") throw new Error("the shelf did not resolve");
+    return keptOnAbsence(result, shelf) ?? gamesOf(result, shelf, manual);
   }
 
   // The first eligible shelf's key holds while a later one fills the row in its place.

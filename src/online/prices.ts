@@ -27,7 +27,7 @@ export interface PriceHint {
 }
 
 const MAX_ASKED = 800;
-const BATCH = 50;
+const GROUP_SIZE = 50;
 const REQUEST_MS = 5000;
 const BUDGET_MS = 8000;
 const FREE: PriceEntry = { price: 0, originalPrice: 0, discount: 0, currency: "USD", isFree: true };
@@ -74,17 +74,17 @@ export function hintEntry(h: PriceHint): PriceEntry | undefined {
   };
 }
 
-// Batch after batch while time is left, stopping at the first that fails; the ids sent.
-async function inBatches(
+// Sends the ids in groups, stopping at the first group that fails or when `more()` says no; the ids sent.
+async function inGroups(
   ids: readonly number[],
   more: () => boolean,
-  send: (batch: readonly number[]) => Promise<boolean>,
+  send: (group: readonly number[]) => Promise<boolean>,
 ): Promise<number[]> {
   const done: number[] = [];
-  for (let i = 0; i < ids.length; i += BATCH) {
-    const batch = ids.slice(i, i + BATCH);
-    if (!more() || !(await send(batch))) break;
-    done.push(...batch);
+  for (let i = 0; i < ids.length; i += GROUP_SIZE) {
+    const group = ids.slice(i, i + GROUP_SIZE);
+    if (!more() || !(await send(group))) break;
+    done.push(...group);
   }
   return done;
 }
@@ -126,7 +126,7 @@ export function prices(
     return !kept || isHint(kept);
   };
 
-  async function batch(ids: readonly number[]): Promise<boolean> {
+  async function askGroup(ids: readonly number[]): Promise<boolean> {
     const path = `/api/appdetails?appids=${ids.join(",")}&filters=price_overview&cc=${country()}`;
     const fetched = await api.get(path, REQUEST_MS, true);
     if (!("json" in fetched)) return false;
@@ -145,7 +145,7 @@ export function prices(
       const missing = [...new Set(ids)].filter(wanted);
       const until = now() + BUDGET_MS;
       const more = () => now() <= until && !api.paused();
-      return inBatches(missing.slice(0, MAX_ASKED), more, batch);
+      return inGroups(missing.slice(0, MAX_ASKED), more, askGroup);
     },
     async hints(given, warm) {
       await record.ready();

@@ -253,6 +253,18 @@ describe("a tree as a list", () => {
     expect(asList(negated)).toEqual({ match: "all", conditions: [negated] });
   });
 
+  it("takes a weighted or a count group as one condition, never as a list of its own", () => {
+    const members = [filter("installed"), filter("favorites")];
+    for (const group of [
+      { match: "count", conditions: members, atMost: 1 },
+      { match: "weighted", conditions: members, threshold: 2 },
+    ] as Condition[]) {
+      expect(asList(group)).toEqual({ match: "all", conditions: [group] });
+      expect(innerConditions(group)).toEqual([]);
+      expect(rowType(group)).toEqual({ kind: "other" });
+    }
+  });
+
   it("holds only the listed types at any depth, grouping ones by what they hold", () => {
     const only = ["genres"];
     expect(holdsOnly({ match: "all", conditions: [filter("genres")] }, only)).toBe(true);
