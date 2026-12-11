@@ -13,7 +13,7 @@ import { isValidElement, type ReactNode, useState } from "react";
 import type { Target as SearchTarget } from "../../search/search";
 import type { OverviewItem } from "../panel/rows";
 import { FunnelIcon, InfoCircleIcon, OnlineIcon, SortIcon, SparkleIcon } from "../icons";
-import { type Screen, useScreen, useTexts } from "../screen";
+import { type Screen, useReading, useScreen, useTexts } from "../screen";
 import type { Translate } from "../texts";
 import { canReport, openReport } from "./diagnostics";
 import { openTour } from "./assistant";
@@ -574,7 +574,7 @@ function Support() {
       </ShButton>
     ) : null;
   const report = canReport(screen);
-  const version = screen.facade.pluginVersion;
+  const version = useReading(screen.facade.version);
   return (
     <>
       <Target id={SUPPORT_TITLES[0][0]}>

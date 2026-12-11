@@ -38,6 +38,8 @@ export interface CopiesRead {
 }
 
 export interface Copies extends CopiesRead {
+  /** Publishes this copy under the version the edition refined. */
+  refined(version: string): void;
   /** Says this copy is releasing, before its teardown stops any effect. */
   release(): void;
   /** Withdraws this copy's state once every effect has stopped. */
@@ -75,7 +77,7 @@ function readOthers(port: CoexistencePort | undefined): readonly CopyState[] {
 export function copiesOf(o: CopiesOptions): Copies {
   const { port, environment } = o;
   const listeners = new Set<() => void>();
-  const own = { edition: o.edition ?? "", version: o.version, line: "core" } as const;
+  let own = { edition: o.edition ?? "", version: o.version, line: "core" } as const;
   let me: CopyState = { ...own, acts: true, state: "active", since: environment.clock.now() };
   // What this copy holds; a releasing copy keeps it until its teardown has stopped each effect.
   let acting = true;
@@ -161,6 +163,12 @@ export function copiesOf(o: CopiesOptions): Copies {
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
+    },
+    refined(version) {
+      if (done || version === own.version) return;
+      own = { ...own, version };
+      publish({ ...me, version });
+      tell();
     },
     release() {
       if (done) return;

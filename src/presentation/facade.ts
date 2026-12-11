@@ -61,7 +61,8 @@ export interface Reading<T> {
 }
 
 export interface Presentation {
-  readonly pluginVersion: string;
+  /** The version shown, and its refinement by the edition. */
+  readonly version: Reading<string>;
   /** The shown document, and every change. */
   readonly document: Reading<SettingsDocument | undefined>;
   /** Reads the settings file again. */
@@ -246,7 +247,7 @@ export function presentation(start: CoreStart, ports: CoreBindings): Presentatio
     return rows;
   };
   return {
-    pluginVersion: start.pluginVersion,
+    version: { current: start.version.current, subscribe: start.version.subscribe },
     document: { current: () => store.current(), subscribe: (l) => store.subscribe(() => l()) },
     refresh: () => store.refresh(),
     settingsRecovered: () => store.wasRecovered(),

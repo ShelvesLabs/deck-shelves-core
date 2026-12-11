@@ -15,6 +15,7 @@ const t = (key: string, values: Doc = {}) =>
   );
 
 const SETTINGS = "/deck-shelves/settings";
+const STAMPED = "3.5.0-test.20261210T2300Z";
 const DOCS = "/deck-shelves/about";
 
 const named = (root: ParentNode, selector: string, text: string) =>
@@ -512,6 +513,38 @@ describe("the Backup and Advanced tabs", () => {
     expect(sent.searchParams.get("context")).not.toContain("Other copy");
     expect(text).not.toContain("Other copy");
     await p.close();
+  });
+
+  it("show the version the edition refines on the panel, the pages and the Diagnostics, and copy it", async () => {
+    const copied: string[] = [];
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async (text: string) => void copied.push(text) },
+    });
+    const p = await settingsPage(
+      { ...SHELVES, advancedModeEnabled: true },
+      { screens: { report: { address: "https://example.org/new" } } },
+    );
+    await p.tab(t("settings_card_advanced_title"));
+    await p.open(t("diagnostics_title"));
+    await act(async () => p.start.version.refine(STAMPED));
+    const older = (text: string) => text.replaceAll(STAMPED, "").includes("3.5.0");
+    expect(p.text()).toContain(`Deck Shelves · ${t("about_version")} ${STAMPED}`);
+    expect(p.pageText()).toContain(`${t("about_version")}: ${STAMPED}`);
+    expect(older(p.text() + p.pageText())).toBe(false);
+    await p.press(t("diag_copy"), p.page);
+    await p.wait(10);
+    expect(copied[0]).toContain(`${t("diag_version")}: ${STAMPED}`);
+    await p.drawPage(DOCS);
+    await p.tab(t("about"));
+    expect(p.pageText()).toContain(`${t("about_version")}: ${STAMPED}`);
+    expect(older(p.pageText())).toBe(false);
+    await p.press(t("about_report_bug"), p.page);
+    await p.wait(10);
+    const sent = new URL(p.addresses[0] as string);
+    expect(sent.searchParams.get("context")).toContain(`Version: ${STAMPED}`);
+    await p.close();
+    Reflect.deleteProperty(navigator, "clipboard");
   });
 
   it("list each other copy in the Diagnostics and in the report, in English", async () => {

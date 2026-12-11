@@ -167,6 +167,7 @@ export function PageFrame(p: {
         onActivate: () => pages.open("settings"),
       },
     );
+  const version = useReading(facade.version);
   const back = () => pages?.back();
   const shown = p.tabs.find((tab) => tab.id === active) ?? p.tabs[0];
   const [seek, setSeek] = useState<Seek>();
@@ -192,7 +193,7 @@ export function PageFrame(p: {
           <Target id={tabTarget(shown?.id ?? "")}>{shown?.content()}</Target>
         </SeekContext.Provider>
         <div className="ds-version-line">
-          {t("about_version")}: {facade.pluginVersion}
+          {t("about_version")}: {version}
         </div>
       </ShPageShell>
     </ShFocusable>

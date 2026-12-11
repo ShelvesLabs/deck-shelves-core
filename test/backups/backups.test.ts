@@ -116,7 +116,7 @@ describe("settings files", () => {
       },
       readJson: async (path) => written.get(path),
       now: () => 0,
-      pluginVersion: "3.5.0",
+      version: () => "3.5.0",
     });
     await files.exportSmartShelves("/smart.json");
     expect(JSON.parse(written.get("/smart.json") ?? "")).toEqual({

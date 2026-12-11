@@ -95,6 +95,7 @@ import { type Measures, measures } from "./diagnostics/measures";
 import { type PackCommands, packCommands } from "./editor/packs";
 import { type SeenSuggestions, seenSuggestions } from "./usage/seen";
 import { type UsageCounts, usageCounts } from "./usage/usage";
+import { type Version, versionOf } from "./version";
 
 export interface LifecyclePort {
   /** New for every activation. */
@@ -230,7 +231,9 @@ export interface CoreFeatures {
 }
 
 export interface CoreStart {
-  readonly pluginVersion: string;
+  /** The version the screens, the public API and the files show: the one the start was given,
+   *  until the edition refines it. */
+  readonly version: Version;
   readonly activation?: Activation;
   /** The user's state, when the edition gave a backend. */
   readonly features?: CoreFeatures;
@@ -260,6 +263,7 @@ export type StartOptions = Omit<
   | "shelfChanges"
   | "online"
   | "publicApi"
+  | "shownVersion"
 > & {
   /** The edition's name, as the other copies list this one. */
   readonly edition?: string;
@@ -321,6 +325,7 @@ interface Parts {
   readonly options: StartOptions;
   readonly backend: BackendPort;
   readonly copies: Copies;
+  readonly version: Version;
 }
 
 /** The account by its key, never by the port's id; none while a round reads it. */
@@ -361,7 +366,7 @@ const heldOf = (copies: CopiesRead, effect: Effect) => ({
 });
 
 // The user's state over one store, with the domain's activation over the same document.
-function compose({ bindings, options, backend, copies }: Parts) {
+function compose({ bindings, options, backend, copies, version }: Parts) {
   const { environment, library, storage, account, appEvents } = bindings;
   const fixtureBuild = options.fixtureBuild === true;
   // What a fixture build stores never reaches the user's records.
@@ -453,6 +458,7 @@ function compose({ bindings, options, backend, copies }: Parts) {
     recentsRow: bindings.home?.recentsRow?.bind(bindings.home),
     recentsShelf: () => ({ title: recents.title(), games: recents.games() }),
     publicApi: heldOf(copies, "publicApi"),
+    shownVersion: version.current,
   });
 
   const saved = backups({
@@ -469,7 +475,7 @@ function compose({ bindings, options, backend, copies }: Parts) {
     writeJson: saved.writeJson,
     readJson: saved.readJson,
     now: () => environment.clock.now(),
-    pluginVersion: options.pluginVersion,
+    version: version.current,
   });
   const sync = cloudSync({
     roaming: bindings.roamingStorage,
@@ -792,13 +798,13 @@ const copiesRead = (copies: CopiesRead) => ({ self: copies.self(), others: copie
 export function startCore(bindings: CoreBindings, options: StartOptions): CoreStart {
   const missing = unavailable(bindings);
   const { lifecycle, environment, library, backend } = bindings;
-  const pluginVersion = options.pluginVersion ?? "";
+  const version = versionOf(options.pluginVersion ?? "");
   const now = () => environment?.clock.now() ?? 0;
   const book = logBook({ now });
   const measured = measures(now);
   if (!lifecycle || !environment) {
     return {
-      pluginVersion,
+      version,
       log: book,
       measures: measured,
       copies: NOTHING_STARTED,
@@ -817,10 +823,11 @@ export function startCore(bindings: CoreBindings, options: StartOptions): CoreSt
   const copies = copiesOf({
     port: bindings.coexistence,
     edition: options.edition,
-    version: pluginVersion,
+    version: version.current(),
     environment,
     log: logged.log,
   });
+  version.subscribe(() => copies.refined(version.current()));
   let activation: Activation | undefined;
   let features: CoreFeatures | undefined;
   let stop: () => Promise<void> = async () => {};
@@ -830,6 +837,7 @@ export function startCore(bindings: CoreBindings, options: StartOptions): CoreSt
       options: logged,
       backend,
       copies,
+      version,
     });
     ({ activation, features } = composed);
     stop = composed.teardown;
@@ -842,6 +850,7 @@ export function startCore(bindings: CoreBindings, options: StartOptions): CoreSt
       appEvents: bindings.appEvents,
       storage: bindings.storage,
       publicApi: heldOf(copies, "publicApi"),
+      shownVersion: version.current,
     });
     activation = only;
     stop = () => only.teardown();
@@ -850,7 +859,7 @@ export function startCore(bindings: CoreBindings, options: StartOptions): CoreSt
   let removeScreens = () => {};
   void features?.started.then(() => measured.started(now() - began));
   const start: CoreStart = {
-    pluginVersion,
+    version,
     activation,
     features,
     copies,
