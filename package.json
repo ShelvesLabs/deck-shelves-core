@@ -93,7 +93,7 @@
   },
   "homepage": "https://github.com/shelveslabs/deck-shelves-core#readme",
   "dependencies": {
-    "@santojon/resolver": "link:../resolver",
+    "@santojon/resolver": "0.1.0",
     "@shelveslabs/game-criteria": "link:../game-criteria"
   },
   "peerDependencies": {
