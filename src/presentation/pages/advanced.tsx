@@ -1,20 +1,16 @@
 // The Advanced tab: Diagnostics, the resets, the snapshots, the caches and the developer switch.
 import { ShButton, ShButtonSet, ShRow, ShSection } from "@shelveslabs/ui";
 import { useEffect, useState } from "react";
-import { CACHE_GROUPS, type CacheGroup, cacheLabel, sizeText } from "../../diagnostics/caches";
+import { type CacheGroup, cacheLabel, sizeText } from "../../diagnostics/caches";
 import { confirmAction, confirmReset } from "../dialogs";
 import { openResetCategories } from "../files";
 import { StackIcon, TrashIcon } from "../icons";
-import { type Screen, useScreen, useTexts } from "../screen";
+import { cacheGroups, cacheSizes } from "../recovery";
+import { useScreen, useTexts } from "../screen";
 import { toast } from "../toast";
 import { SnapshotsSection } from "./backup";
 import { DiagnosticsSection } from "./diagnostics";
 import { PageSection, PrefToggle } from "./page";
-
-/** Each group with the owner that gives it, the core's before the edition's. */
-export function cacheGroups(screen: Screen): readonly [string, CacheGroup | undefined][] {
-  return CACHE_GROUPS.map((id) => [id, screen.facade.caches[id] ?? screen.edition.caches?.[id]]);
-}
 
 function Caches() {
   const screen = useScreen();
@@ -24,9 +20,7 @@ function Caches() {
   const [sizes, setSizes] = useState<readonly number[]>(() => groups.map(() => 0));
   useEffect(() => {
     let alive = true;
-    void Promise.all(groups.map(([, g]) => Promise.resolve(g?.size() ?? 0).catch(() => 0))).then(
-      (next) => alive && setSizes(next),
-    );
+    void cacheSizes(screen).then((next) => alive && setSizes(next));
     return () => {
       alive = false;
     };

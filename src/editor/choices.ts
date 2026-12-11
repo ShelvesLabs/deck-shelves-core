@@ -1,9 +1,13 @@
 // What the shelf editors offer to pick: the source types, the built-in lists, the sort keys and the
 // smart recipes with their parameters. The official ones are named by text key; a plugin's come
 // from its registration, by its own name.
+import type { Diagnostic } from "@santojon/resolver";
+import type { Condition } from "../conditions";
 import type { Descriptor, Entry, Kind } from "../registry/registry";
 import { CORE } from "../registry/official";
-import { type ConditionField, holdsOnly } from "./conditions";
+import { definitionsOf } from "../shelves/aliases";
+import { schemaOf } from "../shelves/schema";
+import { type ConditionField, holdsOnly, rowFindings } from "./conditions";
 
 export type SourceType =
   | "collection"
@@ -341,6 +345,8 @@ export interface EditorChoices {
   pluginFilters(): readonly string[];
   /** The plugins' fields a condition can test: the game's, offered for filters. */
   conditionFields(): readonly ConditionField[];
+  /** What leaves a condition's row incomplete, read against every provider's aliases and fields. */
+  rowFindings(condition: Condition): readonly Diagnostic[];
 }
 
 export function editorChoices(registrations: ChoiceRegistrations): EditorChoices {
@@ -444,5 +450,10 @@ export function editorChoices(registrations: ChoiceRegistrations): EditorChoices
       ),
     recipeSort: (id) =>
       isOfficialRecipe(id) ? (SORT_OF_RECIPE[id] ?? "alphabetical") : "source_order",
+    rowFindings: (condition) =>
+      rowFindings(condition, {
+        definitions: definitionsOf(registrations),
+        schema: schemaOf(registrations),
+      }),
   };
 }

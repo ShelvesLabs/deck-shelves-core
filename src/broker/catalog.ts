@@ -1,14 +1,25 @@
 // The catalog's rules: which data providers may register, the Engine's type of each field, and
 // whether a provider's value fits its field.
 import type {
-  AliasCondition,
   DataProviderDescriptor,
   FieldDescriptor,
   FilterAlias,
   RuleAlias,
   SortAlias,
 } from "@deck-shelves/api";
-import { type FieldType, type FieldValue, OPERATORS } from "@santojon/resolver";
+import {
+  type Definition,
+  type Diagnostic,
+  dependencies,
+  type FieldType,
+  type FieldValue,
+  type FilterDefinition,
+  OPERATORS,
+  type Request,
+  type Schema,
+  type SortDefinition,
+  validateRequest,
+} from "@santojon/resolver";
 import { CORE, OFFICIAL_FILTERS, OFFICIAL_RULES, OFFICIAL_SORTS } from "../registry/official";
 import type { Descriptor, Registry } from "../registry/registry";
 
@@ -42,55 +53,117 @@ function fieldReason(
 type Alias = FilterAlias | SortAlias | RuleAlias;
 type AliasKind = "filter" | "sort" | "rule";
 
-const CLOCKS = new Set(["hour", "weekday", "month", "day"]);
-
 const isObject = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === "object" && !Array.isArray(v);
 
-// Every field an alias names, at any depth; `undefined` when a node is neither shape.
-function fieldsOf(c: unknown, out: string[], depth = 0): string[] | undefined {
-  if (!isObject(c) || depth > 32) return undefined;
-  if (typeof c.field === "string") {
-    out.push(c.field);
-    return out;
-  }
-  if (typeof c.clock === "string") return CLOCKS.has(c.clock) ? out : undefined;
-  const nested: unknown[] = [];
-  if (Array.isArray(c.conditions)) nested.push(...c.conditions);
-  else if (isObject(c.conditions) && isObject(c.conditions.each)) nested.push(c.conditions.each);
-  else if (!isObject(c.conditions) && typeof c.option !== "string") return undefined;
-  if (isObject(c.cases)) nested.push(...Object.values(c.cases));
-  for (const key of ["ifMissing", "ifEmpty", "otherwise"]) if (key in c) nested.push(c[key]);
-  for (const x of nested) if (!fieldsOf(x, out, depth + 1)) return undefined;
-  return out;
+// The validation reads an object with none of a definition's marks as a choice that reads nothing.
+const marked = (d: unknown) =>
+  isObject(d) && ("field" in d || "clock" in d || "match" in d || typeof d.option === "string");
+
+type Members = Record<string, unknown>;
+
+// Each kind by the member that names it, and what else an alias of that kind needs.
+const KINDS: readonly [AliasKind, string, (a: Members) => boolean][] = [
+  ["filter", "filterType", (a) => marked(a.condition)],
+  ["rule", "ruleKind", (a) => marked(a.condition) && (!("evidence" in a) || marked(a.evidence))],
+  ["sort", "sortKey", (a) => Array.isArray(a.parts)],
+];
+
+function aliasOf(alias: unknown): { id: string; kind: AliasKind } {
+  const a: Members = isObject(alias) ? alias : {};
+  const found = KINDS.find(([, key, complete]) => typeof a[key] === "string" && complete(a));
+  return found ? { id: a[found[1]] as string, kind: found[0] } : { id: "", kind: "filter" };
 }
 
-function aliasOf(alias: unknown): { id: string; kind: AliasKind; fields?: string[] } {
-  if (isObject(alias) && typeof alias.filterType === "string")
-    return { id: alias.filterType, kind: "filter", fields: fieldsOf(alias.condition, []) };
-  if (isObject(alias) && typeof alias.ruleKind === "string") {
-    const fields = fieldsOf(alias.condition, []);
-    const evidence = "evidence" in alias ? fieldsOf(alias.evidence, []) : [];
-    return {
-      id: alias.ruleKind,
-      kind: "rule",
-      fields: fields && evidence ? [...fields, ...evidence] : undefined,
-    };
+interface AliasDefinitions {
+  readonly filters: Record<string, FilterDefinition>;
+  readonly sorts: Record<string, SortDefinition>;
+}
+
+// A rule kind's condition and evidence are read as filter types of their own, under names no
+// filter type takes.
+function addAlias(alias: Alias, into: AliasDefinitions): void {
+  if ("filterType" in alias) into.filters[alias.filterType] = alias as FilterDefinition;
+  else if ("sortKey" in alias) into.sorts[alias.sortKey] = alias as SortDefinition;
+  else {
+    into.filters[`rule ${alias.ruleKind}`] = { condition: alias.condition as Definition };
+    if ("evidence" in alias)
+      into.filters[`evidence ${alias.ruleKind}`] = { condition: alias.evidence as Definition };
   }
-  if (isObject(alias) && typeof alias.sortKey === "string" && Array.isArray(alias.parts)) {
-    const fields: string[] = [];
-    for (const part of alias.parts as unknown[]) {
-      if (!isObject(part)) return { id: alias.sortKey, kind: "sort" };
-      if (typeof part.field === "string") fields.push(part.field);
-      else if (!fieldsOf(part.condition as AliasCondition, fields))
-        return { id: alias.sortKey, kind: "sort" };
-    }
-    return { id: alias.sortKey, kind: "sort", fields };
-  }
-  return { id: "", kind: "filter" };
+}
+
+// A request that names every alias of the provider: each filter type and rule in one group, the
+// sort keys in one chain.
+function aliasRequest(aliases: readonly Alias[]): Request {
+  const definitions: AliasDefinitions = { filters: {}, sorts: {} };
+  for (const alias of aliases) addAlias(alias, definitions);
+  const keys = Object.keys(definitions.sorts);
+  const conditions = Object.keys(definitions.filters).map((filter) => ({ filter }));
+  return {
+    source: { kind: "filter", condition: { match: "all", conditions } },
+    ...(keys.length ? { sort: { keys } } : {}),
+    limit: 1,
+    viewId: "",
+    seed: 0,
+    clock: { now: 0, offsetMinutes: 0 },
+    definitions,
+  };
+}
+
+// Validation reads each definition with no stored options, so a definition that needs an
+// option stops there; every branch of one must still name only the provider's fields.
+const needsOption = (d: Diagnostic) => d.code === "filter.unreadable" && d.path.includes("options");
+
+function aliasesReason(provider: DataProviderDescriptor): string | undefined {
+  if (!provider.aliases?.length) return undefined;
+  const request = aliasRequest(provider.aliases ?? []);
+  const schema: Schema = {
+    fields: Object.fromEntries(provider.fields.map((f) => [f.id, engineType(f)])),
+  };
+  const errors = validateRequest(request, schema).filter(
+    (d) => d.severity === "error" && !needsOption(d),
+  );
+  const read = dependencies(request, schema).fields;
+  if (errors.some((d) => d.code === "field.undeclared")) return "alias-field";
+  if (errors.length > 0) return "alias-invalid";
+  return read.every((f) => Object.hasOwn(schema.fields, f)) ? undefined : "alias-field";
 }
 
 const aliasKey = (a: { id: string; kind: string }) => `${a.kind} ${a.id}`;
+
+function fieldsReason(provider: DataProviderDescriptor): string | undefined {
+  const seen = new Set<string>();
+  for (const field of provider.fields) {
+    const reason = fieldReason(field, provider.id, seen);
+    if (reason) return reason;
+  }
+  return undefined;
+}
+
+const OFFICIAL = { filter: OFFICIAL_FILTERS, sort: OFFICIAL_SORTS, rule: OFFICIAL_RULES };
+
+function nameReason(alias: unknown, owner: string, taken: ReadonlySet<string>) {
+  const read = aliasOf(alias);
+  if (!read.id) return "alias-invalid";
+  if (owner !== CORE && OFFICIAL[read.kind].has(read.id)) return "alias-official";
+  return taken.has(aliasKey(read)) ? "alias-taken" : undefined;
+}
+
+// Each alias's id: one of a kind it names, official for another owner, or taken by another
+// provider.
+function namesReason(provider: DataProviderDescriptor, owner: string, registry: Registry) {
+  const taken = new Set(
+    registry
+      .list<DataProviderDescriptor>("dataProvider")
+      .filter((p) => p.id !== provider.id)
+      .flatMap((p) => (p.aliases ?? []).map((a: Alias) => aliasKey(aliasOf(a)))),
+  );
+  for (const alias of provider.aliases ?? []) {
+    const reason = nameReason(alias, owner, taken);
+    if (reason) return reason;
+  }
+  return undefined;
+}
 
 /** Why a data provider is refused whole, or nothing. */
 export function dataProviderReason(
@@ -101,28 +174,9 @@ export function dataProviderReason(
   const provider = d as DataProviderDescriptor;
   if (provider.id.includes(".")) return "provider-id";
   if (typeof provider.resolve !== "function" || !Array.isArray(provider.fields)) return "invalid";
-  const seen = new Set<string>();
-  for (const field of provider.fields) {
-    const reason = fieldReason(field, provider.id, seen);
-    if (reason) return reason;
-  }
-  const taken = new Set(
-    registry
-      .list<DataProviderDescriptor>("dataProvider")
-      .filter((p) => p.id !== provider.id)
-      .flatMap((p) => (p.aliases ?? []).map((a: Alias) => aliasKey(aliasOf(a)))),
+  return (
+    fieldsReason(provider) ?? namesReason(provider, owner, registry) ?? aliasesReason(provider)
   );
-  for (const alias of provider.aliases ?? []) {
-    const read = aliasOf(alias);
-    if (!read.id || !read.fields) return "alias-invalid";
-    const official = { filter: OFFICIAL_FILTERS, sort: OFFICIAL_SORTS, rule: OFFICIAL_RULES }[
-      read.kind
-    ];
-    if (owner !== CORE && official.has(read.id)) return "alias-official";
-    if (!read.fields.every((f) => seen.has(f))) return "alias-field";
-    if (taken.has(aliasKey(read))) return "alias-taken";
-  }
-  return undefined;
 }
 
 /** The Engine's type of a declared field. */

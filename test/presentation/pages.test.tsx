@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 import english from "../../texts/en-US.json";
 import { sharedCoexistence } from "../../src/coexistence/shared";
 import { settingsTabs } from "../../src/presentation/pages/settings";
-import type { ControllerButton, InputEvent } from "../../src/ports";
+import type { ControllerButton, InputEvent, StoragePort } from "../../src/ports";
+import { memoryStorage } from "../support/fakes";
 import { BASE, drawPanel, type PanelOptions } from "../support/screens";
 import type { Doc } from "../../src/settings/values";
 
@@ -467,7 +468,10 @@ describe("the Backup and Advanced tabs", () => {
           }),
         },
         screens: {
-          report: { address: "https://example.org/new", fields: () => ({ os: "SteamOS" }) },
+          report: {
+            address: "https://example.org/new",
+            fields: (_, safeMode) => ({ os: "SteamOS", safe_mode: safeMode }),
+          },
         },
       },
     );
@@ -487,6 +491,7 @@ describe("the Backup and Advanced tabs", () => {
     expect(sent.origin + sent.pathname).toBe("https://example.org/new");
     expect(sent.searchParams.get("template")).toBe("bug_report.yml");
     expect(sent.searchParams.get("os")).toBe("SteamOS");
+    expect(sent.searchParams.get("safe_mode")).toBe("off");
     expect(sent.searchParams.get("context")).toContain("OS: SteamOS 3.7 (x86_64)");
     expect(sent.searchParams.get("context")).not.toContain("Other copy");
     expect(text).not.toContain("Other copy");
@@ -923,5 +928,191 @@ describe("the Statistics and Suggestions tabs", () => {
     await light.env.advance(18_000);
     expect(light.toasts.some((x) => x.body === t("suggestion_toast_body"))).toBe(false);
     await light.close();
+  });
+});
+
+describe("Safe Mode in the Diagnostics, the recovery and the notice", () => {
+  const BOOTS = "boot-outcomes-v1";
+  const SAFE = {
+    started: false,
+    completed: false,
+    boots: ["incomplete", "complete", "incomplete", "incomplete"],
+    safeMode: true,
+  };
+  const LINE =
+    "Safe Mode: on, after starts that did not finish · incomplete, complete, incomplete, incomplete";
+  const REPORT = {
+    address: "https://example.org/new",
+    fields: (_: unknown, safeMode: string) => ({ safe_mode: safeMode }),
+  };
+
+  /** A first activation since the client started, over this storage. */
+  const firstStart = (storage: StoragePort) => ({
+    ports: { storage, lifecycle: { activationId: "a1", newSession: true } },
+  });
+  // Refuses only the boots' record, which is what the leave writes.
+  function refusing(initial: Doc): StoragePort {
+    const inner = memoryStorage(initial);
+    return {
+      ...inner,
+      write: (key, value) =>
+        key === BOOTS ? Promise.reject(new Error("full")) : inner.write(key, value),
+    };
+  }
+
+  async function diagnostics(storage: StoragePort, options: PanelOptions = {}) {
+    const p = await settingsPage(
+      { ...SHELVES, advancedModeEnabled: true },
+      { ...firstStart(storage), screens: { report: REPORT }, ...options },
+    );
+    await p.tab(t("settings_card_advanced_title"));
+    await p.open(t("diagnostics_title"));
+    await p.wait(10);
+    return p;
+  }
+  const recoveryButtons = (root: ParentNode) =>
+    Array.from(root.querySelectorAll<HTMLElement>(".ds-diag-card button")).map((b) =>
+      b.textContent?.trim(),
+    );
+  async function confirm(p: Awaited<ReturnType<typeof settingsPage>>, label: string) {
+    await p.press(label, p.page);
+    const asked = p.dialog().textContent ?? "";
+    await p.click(named(p.dialog(), "button", t("confirm_continue")) as HTMLElement);
+    await p.wait(10);
+    return asked;
+  }
+
+  it("carries the line with its source and the boots in the section and the report", async () => {
+    const p = await diagnostics(memoryStorage({ [BOOTS]: SAFE }));
+    expect(p.pageText()).toContain(
+      `${t("diag_safe_mode")}${t("diag_safe_mode_boots")} · incomplete, complete, incomplete, incomplete`,
+    );
+    await p.drawPage(DOCS);
+    await p.tab(t("about"));
+    await p.press(t("about_report_bug"), p.page);
+    await p.wait(10);
+    const sent = new URL(p.addresses[0] as string).searchParams;
+    expect(sent.get("context")).toContain(LINE);
+    expect(`Safe Mode: ${sent.get("safe_mode")}`).toBe(LINE);
+    await p.close();
+    const off = await diagnostics(memoryStorage());
+    expect(off.pageText()).toContain(`${t("diag_safe_mode")}${t("diag_safe_mode_off")}`);
+    await off.close();
+  });
+
+  it("offers the four recovery actions, each asked with its scope and told with its result", async () => {
+    const kept = new Map([["old", "x".repeat(2048)]]);
+    const earlier = {
+      size: () => [...kept.values()].reduce((n, v) => n + v.length, 0),
+      clear: () => kept.clear(),
+    };
+    const p = await diagnostics(memoryStorage({ [BOOTS]: SAFE }), {
+      screens: { report: REPORT, caches: { earlier } },
+    });
+    const actions = [
+      t("recovery_export"),
+      t("safe_mode_leave"),
+      t("recovery_clear_run_state"),
+      t("recovery_clear_caches"),
+    ];
+    expect(recoveryButtons(p.page).slice(-4)).toEqual(actions);
+    p.start.features?.mounts.report("home", true, "boom");
+    const asked = await confirm(p, t("recovery_clear_run_state"));
+    expect(asked).toContain(t("recovery_clear_run_state_scope"));
+    const parts = [t("recovery_part_boots"), t("recovery_part_home")].join(", ");
+    expect(p.toasts.at(-1)?.body).toBe(t("recovery_cleared", { parts }));
+    expect(recoveryButtons(p.page)).not.toContain(t("safe_mode_leave"));
+    await confirm(p, t("recovery_clear_run_state"));
+    expect(p.toasts.at(-1)?.body).toBe(t("recovery_nothing"));
+    expect(await confirm(p, t("recovery_clear_caches"))).toContain(
+      t("recovery_clear_caches_scope"),
+    );
+    expect(p.toasts.at(-1)?.body).toBe(t("recovery_caches_cleared", { size: "2.0 KB" }));
+    await confirm(p, t("recovery_clear_caches"));
+    expect(p.toasts.at(-1)?.body).toBe(t("recovery_nothing"));
+    expect(p.written).toEqual([]);
+    await p.close();
+  });
+
+  it("says the start record stayed when the storage refuses it", async () => {
+    const p = await diagnostics(refusing({ [BOOTS]: SAFE }));
+    await confirm(p, t("recovery_clear_run_state"));
+    expect(p.toasts.at(-1)?.body).toBe(t("recovery_refused"));
+    expect(p.start.features?.safeMode.current()).toBe(true);
+    await p.close();
+  });
+
+  it("lists the edition's earlier records last and clears them with the rest", async () => {
+    const kept = new Map([["old", "x".repeat(2048)]]);
+    const earlier = {
+      size: () => [...kept.values()].reduce((n, v) => n + v.length, 0),
+      clear: () => kept.clear(),
+    };
+    const p = await settingsPage(
+      { ...SHELVES, advancedModeEnabled: true },
+      { screens: { caches: { earlier } } },
+    );
+    await p.tab(t("settings_card_advanced_title"));
+    await p.open(t("cache_management_title"));
+    await p.wait(10);
+    const rows = Array.from(p.page.querySelectorAll(".sh-row__label")).map((r) => r.textContent);
+    expect(
+      rows.filter((r) => r?.startsWith("Records") || r === t("cache_group_adaptive_timeout")),
+    ).toEqual([t("cache_group_adaptive_timeout"), t("cache_group_earlier")]);
+    await confirm(p, t("cache_clear_all"));
+    expect(kept.size).toBe(0);
+    await p.close();
+    const none = await settingsPage({ ...SHELVES, advancedModeEnabled: true });
+    await none.tab(t("settings_card_advanced_title"));
+    await none.open(t("cache_management_title"));
+    expect(none.pageText()).not.toContain(t("cache_group_earlier"));
+    await none.close();
+  });
+
+  it("shows the notice with the recovery and a report with the line, and goes once the leave is written", async () => {
+    const p = await drawPanel(BASE, {
+      pages: true,
+      hostPage: true,
+      ...firstStart(memoryStorage({ [BOOTS]: SAFE })),
+      screens: { report: REPORT },
+    });
+    expect(p.container.textContent).toContain(t("safe_mode_desc"));
+    for (const label of [
+      t("recovery_export"),
+      t("recovery_clear_run_state"),
+      t("recovery_clear_caches"),
+      t("mount_crash_report"),
+    ])
+      expect(named(p.container, "button, [role='menuitem']", label)).toBeDefined();
+    await p.click(
+      named(p.container, "button, [role='menuitem']", t("mount_crash_report")) as HTMLElement,
+    );
+    await p.click(named(p.dialog(), "button", t("confirm_continue")) as HTMLElement);
+    await p.env.advance(10);
+    expect(new URL(p.addresses[0] as string).searchParams.get("context")).toContain(LINE);
+    await p.click(named(p.container, "button", t("safe_mode_leave")) as HTMLElement);
+    await p.flush();
+    expect(p.container.textContent).not.toContain(t("safe_mode_title"));
+    expect(p.toasts.at(-1)?.body).toBe(t("safe_mode_left"));
+    await p.close();
+  });
+
+  it("keeps the notice when the storage refuses the leave", async () => {
+    const p = await drawPanel(BASE, firstStart(refusing({ [BOOTS]: SAFE })));
+    await p.click(named(p.container, "button", t("safe_mode_leave")) as HTMLElement);
+    await p.flush();
+    expect(p.container.textContent).toContain(t("safe_mode_title"));
+    expect(p.toasts.at(-1)?.body).toBe(t("recovery_refused"));
+    await p.close();
+  });
+
+  it("offers the place's Safe Mode the recovery but no leave", async () => {
+    const p = await drawPanel(BASE, {
+      ports: { lifecycle: { activationId: "a1", safeMode: true } },
+    });
+    expect(p.container.textContent).toContain(t("safe_mode_title"));
+    expect(named(p.container, "button", t("safe_mode_leave"))).toBeUndefined();
+    expect(named(p.container, "button", t("recovery_clear_caches"))).toBeDefined();
+    await p.close();
   });
 });

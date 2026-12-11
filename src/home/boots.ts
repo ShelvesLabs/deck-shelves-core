@@ -1,19 +1,19 @@
 // Safe Mode after starts that never finished drawing the Home. The first activation since the
 // client started counts the boot before it: started when the place first asked for the area,
 // complete once the area drew. Three incomplete boots among the last six keep the plugin off the
-// Home until the user leaves Safe Mode.
+// Home until the user leaves Safe Mode, which mounts the area again in the same activation.
 import type { StoragePort } from "../ports";
 
 export const BOOTS_KEY = "boot-outcomes-v1";
 const INCOMPLETE_LIMIT = 3;
 const WINDOW = 6;
 
-type Outcome = "complete" | "incomplete";
+export type BootOutcome = "complete" | "incomplete";
 
 interface BootRecord {
   readonly started: boolean;
   readonly completed: boolean;
-  readonly boots: readonly Outcome[];
+  readonly boots: readonly BootOutcome[];
   readonly safeMode: boolean;
 }
 
@@ -22,7 +22,9 @@ const EMPTY: BootRecord = { started: false, completed: false, boots: [], safeMod
 function readRecord(value: unknown): BootRecord {
   const raw = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
   const boots = Array.isArray(raw.boots)
-    ? raw.boots.filter((b): b is Outcome => b === "complete" || b === "incomplete").slice(-WINDOW)
+    ? raw.boots
+        .filter((b): b is BootOutcome => b === "complete" || b === "incomplete")
+        .slice(-WINDOW)
     : [];
   return {
     started: raw.started === true,
@@ -39,10 +41,15 @@ export interface Boots {
   safeMode(): boolean;
   /** Whether the boots turned Safe Mode on, so the user can leave it. */
   fromBoots(): boolean;
+  /** The last boots counted, oldest first. */
+  marks(): readonly BootOutcome[];
+  /** Whether the record holds anything: a boot counted or started, or Safe Mode. */
+  held(): boolean;
   started(): void;
   completed(): void;
-  /** Clears the record: the notice goes, and the Home comes back at the next start. */
-  leave(): void;
+  /** Writes the record clear, and only then leaves Safe Mode from the boots; false when the
+   *  storage refuses it, which keeps Safe Mode on. */
+  leave(): Promise<boolean>;
   subscribe(listener: () => void): () => void;
 }
 
@@ -58,11 +65,14 @@ export function boots(o: BootsOptions): Boots {
   const listeners = new Set<() => void>();
   let record = EMPTY;
   const counting = o.storage !== undefined && o.newSession !== undefined;
-  const write = (next: BootRecord) => {
+  const keep = (next: BootRecord) => {
     const changed = next.safeMode !== record.safeMode;
     record = next;
-    void o.storage?.write(BOOTS_KEY, next).catch(() => {});
     if (changed) for (const listener of [...listeners]) listener();
+  };
+  const write = (next: BootRecord) => {
+    keep(next);
+    void o.storage?.write(BOOTS_KEY, next).catch(() => {});
   };
 
   const ready = (async () => {
@@ -70,7 +80,7 @@ export function boots(o: BootsOptions): Boots {
     const kept = readRecord(await o.storage.read(BOOTS_KEY).catch(() => undefined));
     record = kept;
     if (o.newSession !== true || kept.safeMode) return;
-    const last: Outcome | undefined = kept.started
+    const last: BootOutcome | undefined = kept.started
       ? kept.completed
         ? "complete"
         : "incomplete"
@@ -89,14 +99,23 @@ export function boots(o: BootsOptions): Boots {
     ready,
     safeMode: () => o.placeAsks || record.safeMode,
     fromBoots: () => record.safeMode,
+    marks: () => record.boots,
+    held: () => record.started || record.boots.length > 0 || record.safeMode,
     started() {
       if (counting && !record.started) write({ ...record, started: true });
     },
     completed() {
       if (counting && !record.completed) write({ ...record, started: true, completed: true });
     },
-    leave() {
-      if (o.storage) write(EMPTY);
+    async leave() {
+      if (!o.storage) return false;
+      try {
+        await o.storage.write(BOOTS_KEY, EMPTY);
+      } catch {
+        return false;
+      }
+      keep(EMPTY);
+      return true;
     },
     subscribe(listener) {
       listeners.add(listener);

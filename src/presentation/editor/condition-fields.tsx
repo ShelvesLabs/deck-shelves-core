@@ -52,6 +52,8 @@ export interface Editing {
   readonly pluginFilters: readonly string[];
   readonly fields: ReadonlyMap<string, ConditionField>;
   knows(type: string): boolean;
+  /** Whether a condition reads as it states, the types and fields it names known. */
+  reads(condition: Condition): boolean;
 }
 
 export const EditingContext = createContext<Editing | undefined>(undefined);

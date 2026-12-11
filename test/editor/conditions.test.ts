@@ -14,7 +14,7 @@ import {
   fieldCondition,
   holdsOnly,
   innerConditions,
-  isComplete,
+  isFilled,
   officialOffered,
   rowType,
   secondsOf,
@@ -25,10 +25,43 @@ import {
   withInner,
   withType,
 } from "../../src/editor/conditions";
+import { activate } from "../../src/activation";
+import { editorChoices } from "../../src/editor/choices";
 import { OFFICIAL_FILTER_TYPES } from "../../src/providers/definitions";
+import { manualEnvironment } from "../support/fakes";
+import { fakeHost } from "../support/host";
+import { fakeLibrary } from "../support/library";
 import { registrations } from "./support";
 
-const knows = () => true;
+// The official types as the core registers them, with a plugin's type and field beside them.
+const core = activate({
+  host: fakeHost(),
+  environment: manualEnvironment(Date.parse("2026-10-15T15:00:00Z")),
+  library: fakeLibrary([]),
+});
+core.runtime.global.api.registerDataProvider({
+  id: "acme",
+  displayName: "Acme",
+  fields: [
+    {
+      id: "acme.score",
+      scope: "game",
+      type: "number",
+      displayName: "Score",
+      uses: ["filter"],
+      dependsOnAccount: false,
+    },
+  ],
+  resolve: async () => ({ cells: {}, complete: true }),
+  aliases: [
+    {
+      filterType: "acme.short",
+      condition: { field: "acme.score", operator: "lessThan", value: 10 },
+    },
+  ],
+});
+const choices = editorChoices(core.registry);
+const isComplete = (c: Condition) => isFilled(c) && choices.rowFindings(c).length === 0;
 const filter = (type: string, options: Record<string, unknown> = {}): Condition => ({
   filter: type,
   options,
@@ -120,7 +153,7 @@ describe("the official types", () => {
   });
 
   it("are complete at the start except where the reference waits for a value", () => {
-    const incomplete = FILTER_TYPES.filter((type) => !isComplete(conditionOf(type), knows));
+    const incomplete = FILTER_TYPES.filter((type) => !isComplete(conditionOf(type)));
     expect([...incomplete].sort()).toEqual([...INCOMPLETE_AT_START].sort());
   });
 
@@ -135,16 +168,27 @@ describe("the official types", () => {
       ["storeCategory", { ids: [2] }],
       ["weightedFilter", { conditions: [filter("installed")] }],
     ];
-    for (const [type, options] of done) expect(isComplete(filter(type, options), knows)).toBe(true);
-    expect(isComplete(filter("nameRegex", { pattern: "(" }), knows)).toBe(false);
-    expect(isComplete(filter("franchise", { franchise: "  " }), knows)).toBe(false);
-    expect(isComplete(filter("reviewScore", { value: 101 }), knows)).toBe(false);
-    expect(isComplete({ match: "any", conditions: [filter("installed")] }, knows)).toBe(true);
+    for (const [type, options] of done) expect(isComplete(filter(type, options))).toBe(true);
+    expect(isComplete(filter("nameRegex", { pattern: "(" }))).toBe(false);
+    expect(isComplete(filter("franchise", { franchise: "  " }))).toBe(false);
+    expect(isComplete(filter("reviewScore", { value: 101 }))).toBe(false);
+    expect(isComplete({ match: "any", conditions: [filter("installed")] })).toBe(true);
   });
 
-  it("are never complete when no alias holds the type, and a plugin's always when one does", () => {
-    expect(isComplete(filter("installed"), () => false)).toBe(false);
-    expect(isComplete(filter("acme.short"), (t) => t === "acme.short")).toBe(true);
+  it("are never complete when no alias holds the type, and a plugin's are when one does", () => {
+    expect(choices.rowFindings(filter("acme.gone")).map((d) => d.code)).toEqual([
+      "filter.undefined",
+    ]);
+    expect(isComplete(filter("acme.short"))).toBe(true);
+  });
+
+  it("leave a group's row as it is when a condition inside does not read, and a composite's not", () => {
+    const bad = filter("nameRegex", { pattern: "(" });
+    expect(isComplete({ match: "any", conditions: [bad] })).toBe(true);
+    const weighted = filter("weightedFilter", { conditions: [bad], weights: [1], threshold: 1 });
+    expect(choices.rowFindings(weighted).map((d) => d.code)).toEqual(["pattern.invalid"]);
+    const reversed = { field: "acme.score", operator: "between", value: [9, 2] } as FieldCondition;
+    expect(choices.rowFindings(reversed).map((d) => d.code)).toEqual(["range.reversed"]);
   });
 });
 

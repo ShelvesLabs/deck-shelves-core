@@ -1,16 +1,18 @@
 // When a rule tree holds: as a shelf's visibility, pin or collapse rule, and as a profile trigger.
 // Each rule reads through its kind's alias and the Engine evaluates the tree over the device's
 // cells, so a plugin's rule kind and an official one take the same path.
+import type { AliasCondition } from "@deck-shelves/api";
 import {
   type Clock,
   type Condition,
-  type Definitions,
   evaluate,
   expandCondition,
+  type FilterCondition,
   nextChange,
   type Snapshot,
 } from "@santojon/resolver";
 import type { RuleDefinition } from "../shelves/aliases";
+import { type Prepared, prepared } from "../shelves/prepared";
 
 export interface Rule {
   readonly kind?: unknown;
@@ -86,25 +88,50 @@ export interface Judge {
   nextShowChange(entry: Windowed, clock: Clock, recipeHours?: unknown): number | undefined;
 }
 
-export function judge(rules: Readonly<Record<string, RuleDefinition>>, device: Snapshot): Judge {
-  const conditions: Definitions = { filters: {} };
-  const evidence: Definitions = { filters: {} };
-  for (const [kind, rule] of Object.entries(rules)) {
-    Object.assign(conditions.filters ?? {}, { [kind]: { condition: rule.condition } });
-    if (rule.evidence)
-      Object.assign(evidence.filters ?? {}, { [kind]: { condition: rule.evidence } });
-  }
+type Rules = Readonly<Record<string, RuleDefinition>>;
+type Reading = Prepared<{ filters: Record<string, { condition: AliasCondition }> }>;
 
-  function ruleCondition(rule: unknown, clock: Clock, trigger: boolean): Condition {
-    const options = isRecord(rule) ? rule : {};
-    const kind = String(options.kind || "");
-    const negate = options.not === true;
-    if (!Object.hasOwn(rules, kind)) return trigger ? { filter: kind } : negate ? FAILS : PASSES;
-    const read = expandCondition({ filter: kind, options, negate }, conditions, clock);
-    if (!trigger || !rules[kind]?.evidence) return read;
-    const shown = expandCondition({ filter: kind, options }, evidence, clock);
-    return { match: "all", conditions: [shown, read] };
+interface Readings {
+  readonly rules: Rules;
+  readonly conditions: Reading;
+  readonly evidence: Reading;
+}
+
+// Each kind's condition or evidence as a filter type, with what its alias's members ask.
+function readingOf(rules: Rules, part: "condition" | "evidence"): Reading {
+  const filters: Record<string, { condition: AliasCondition }> = {};
+  for (const [kind, rule] of Object.entries(rules)) {
+    const condition = rule[part];
+    if (condition) filters[kind] = { condition };
   }
+  return prepared({ filters });
+}
+
+const expanded = (reading: Reading, c: FilterCondition, clock: Clock): Condition =>
+  expandCondition(reading.condition(c) ?? c, reading.definitions, clock);
+
+const undefinedRule = (kind: string, negate: boolean, trigger: boolean): Condition =>
+  trigger ? { filter: kind } : negate ? FAILS : PASSES;
+
+function readRule(r: Readings, rule: unknown, clock: Clock, trigger: boolean): Condition {
+  const options = isRecord(rule) ? rule : {};
+  const kind = String(options.kind || "");
+  const negate = options.not === true;
+  if (!Object.hasOwn(r.rules, kind)) return undefinedRule(kind, negate, trigger);
+  const read = expanded(r.conditions, { filter: kind, options, negate }, clock);
+  if (!trigger || !r.rules[kind]?.evidence) return read;
+  const shown = expanded(r.evidence, { filter: kind, options }, clock);
+  return { match: "all", conditions: [shown, read] };
+}
+
+export function judge(rules: Rules, device: Snapshot): Judge {
+  const readings: Readings = {
+    rules,
+    conditions: readingOf(rules, "condition"),
+    evidence: readingOf(rules, "evidence"),
+  };
+  const ruleCondition = (rule: unknown, clock: Clock, trigger: boolean) =>
+    readRule(readings, rule, clock, trigger);
 
   function treeCondition(tree: unknown, clock: Clock, trigger: boolean): Condition {
     const listed = rulesOf(tree);

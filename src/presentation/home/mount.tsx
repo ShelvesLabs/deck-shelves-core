@@ -1,5 +1,5 @@
 // The placed Home outside the area's own drawing: the area mounted through the Home port once Safe
-// Mode is known, mounted again after its failure is cleared, the client's blocks it hides, the
+// Mode is known or left, mounted again after its failure is cleared, the client's blocks it hides, the
 // focus it asks for, the boots it records and the menus of its cards.
 import type { GameLists } from "../../game-lists/lists";
 import type {
@@ -259,11 +259,19 @@ export function mountHome(home: HomePort, screen: Screen, facade: Presentation):
     stops.push(() => made.stop());
   }
 
-  void facade.safeMode.ready.then(() => {
-    if (ended || facade.safeMode.current()) return;
+  // Outside Safe Mode at once; in it, once the user leaves it, in this same activation.
+  let begun = false;
+  function begin() {
+    if (begun || ended || facade.safeMode.current()) return;
+    begun = true;
     follow();
     if (facade.mounts.failure("home") === undefined) mount();
     startOverlays();
+  }
+  void facade.safeMode.ready.then(() => {
+    if (ended) return;
+    stops.push(facade.safeMode.subscribe(begin));
+    begin();
   });
 
   return () => {

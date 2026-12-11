@@ -155,6 +155,14 @@ export type CoreNotice =
 
 export type MountArea = "home" | "recents";
 
+/** What clearing the run state found, and whether the boots' record was written clear. */
+export interface RunStateCleared {
+  readonly boots: boolean;
+  readonly home: boolean;
+  readonly recents: boolean;
+  readonly written: boolean;
+}
+
 /** The Home areas that failed to mount, which the panel's notice reports. */
 export interface MountFailures {
   report(area: MountArea, failed: boolean, message?: string): void;
@@ -182,9 +190,12 @@ export interface CoreFeatures {
   /** Safe Mode, the place's or after starts that never drew the Home, and the boots it counts. */
   readonly safeMode: Pick<
     Boots,
-    "ready" | "fromBoots" | "leave" | "subscribe" | "started" | "completed"
+    "ready" | "fromBoots" | "marks" | "leave" | "subscribe" | "started" | "completed"
   > & {
     current(): boolean;
+    /** Clears the boots' record and the Home's and the recents row's failures, leaving Safe Mode
+     *  from the boots; the settings, lists, profiles, snapshots, accounts and caches stay. */
+    clearRunState(): Promise<RunStateCleared>;
   };
   /** The recents row filled with a shelf; quiet until the controller starts. */
   readonly recents: Omit<Recents, "stop">;
@@ -618,12 +629,19 @@ function compose({ bindings, options, backend, copies }: Parts) {
     };
   };
   // The recents row needs only the document and the library, so it starts beside the lists.
+  // Safe Mode keeps the recents row the client's own until the user leaves it.
+  let rowFollowed = false;
+  const followRow = () => {
+    if (rowFollowed || ended || boot.safeMode()) return;
+    rowFollowed = true;
+    stops.push(whileHeld(copies, "recents", startRow));
+  };
   const rowStarted = (async () => {
     await storeStarted;
     await boot.ready;
-    // Safe Mode keeps the recents row the client's own.
-    if (ended || boot.safeMode()) return;
-    stops.push(whileHeld(copies, "recents", startRow));
+    if (ended) return;
+    stops.push(boot.subscribe(followRow));
+    followRow();
   })();
   // Triggers switch profiles, so they run on the copy that saves.
   async function startTriggers() {
@@ -659,6 +677,17 @@ function compose({ bindings, options, backend, copies }: Parts) {
     await (await listsReady).forgetHistory();
   }
 
+  async function clearRunState(): Promise<RunStateCleared> {
+    const found = {
+      boots: boot.held(),
+      home: mounts.failure("home") !== undefined,
+      recents: mounts.failure("recents") !== undefined,
+    };
+    mounts.report("home", false);
+    mounts.report("recents", false);
+    return { ...found, written: await boot.leave() };
+  }
+
   async function resetEverything(): Promise<boolean> {
     const live = store.current();
     if (!live) return false;
@@ -689,7 +718,9 @@ function compose({ bindings, options, backend, copies }: Parts) {
       ready: boot.ready,
       current: boot.safeMode,
       fromBoots: boot.fromBoots,
+      marks: boot.marks,
       leave: boot.leave,
+      clearRunState,
       subscribe: boot.subscribe,
       started: boot.started,
       completed: boot.completed,
