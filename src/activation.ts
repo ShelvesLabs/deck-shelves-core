@@ -302,6 +302,7 @@ export function activate(options: ActivationOptions): Activation {
     name: (appId) => o.library.apps().find((a) => a.appId === appId)?.name,
   });
   official.api.registerSearchProvider(search.provider);
+  official.api.registerSearchProvider(search.rows);
   const rules = visibility({ registry, broker, environment: o.environment });
   const runtime = startRuntime({
     host: o.host,

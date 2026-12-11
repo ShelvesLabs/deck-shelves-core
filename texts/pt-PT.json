@@ -1785,5 +1785,17 @@
   "setup_done_title": "Tudo pronto",
   "setup_done_body": "Todas as prateleiras continuam editáveis. Para anular esta configuração mais tarde, abra o assistente de novo pelo ícone de varinha na barra de título do Acesso Rápido.",
   "setup_undo": "Anular",
-  "setup_recommended_short": "Recomendado"
+  "setup_recommended_short": "Recomendado",
+  "search_panel_placeholder": "Pesquisar definições",
+  "search_clear": "Limpar pesquisa",
+  "search_no_results": "Nada encontrado",
+  "search_in_column": "Na coluna lateral",
+  "search_needs": "Precisa de {{row}}",
+  "search_keywords_profile_triggers": "troca automática, perfil automático, mudar de perfil sozinho, acionadores",
+  "integration_deck-shelves.rows": "Filas da Deck Shelves",
+  "search_row_subtitle": "Prateleira",
+  "search_settings_placeholder": "Pesquisar definições",
+  "search_needs_mode_on": "Precisa de {{mode}} ligado",
+  "search_needs_mode_off": "Precisa de {{mode}} desligado",
+  "search_docs_placeholder": "Pesquisar no guia"
 }

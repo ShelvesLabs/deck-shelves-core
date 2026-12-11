@@ -151,6 +151,7 @@ export function screens(options: ScreensOptions = {}): Screens {
     const { ui, quickAccess } = bindings;
     if (!facade || !ui) return () => {};
     const texts = liveTexts(bindings.environment?.locale, options.catalogs, facade.texts);
+    facade.search.subtitleRows(() => texts.current()("search_row_subtitle"));
     const sections = keptSections(bindings.storage);
     const { places, catalogs: _catalogs, ...given } = options;
     const pages = bindings.pages && pageOpener(bindings.pages);

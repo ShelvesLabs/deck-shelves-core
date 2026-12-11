@@ -117,3 +117,37 @@ describe("a key from the on-screen keyboard", () => {
     expect(keyEdit("pony", 2, 2, "")).toBeNull();
   });
 });
+
+describe("the rows provider", () => {
+  function published() {
+    const s = search();
+    s.publish("zelda", "Zelda picks", [
+      { appId: 1, name: "Pony Island" },
+      { appId: 2, name: "Dave the Diver" },
+    ]);
+    s.publish("indies", "Indies", [{ appId: 3, name: "Ghost Game" }]);
+    s.publish("Zelda", "Zelda", [{ appId: 7, name: "Zelda" }]);
+    s.publish("empty", "Indies to come", []);
+    return s;
+  }
+
+  it("finds the rows by their titles, under the game provider's priority", async () => {
+    const s = published();
+    expect(s.rows.priority).toBeLessThan(s.provider.priority ?? 0);
+    const hits = await s.rows.search("indies", 30);
+    expect(hits.map((h) => [h.id, h.title])).toEqual([["rows:indies", "Indies"]]);
+    expect(await s.rows.search("i", 30)).toEqual([]);
+  });
+
+  it("lands on the row's first card and titles the hit in the screens' words", async () => {
+    const s = published();
+    s.subtitleRows(() => "Prateleira");
+    const landed: OverlayFocus[] = [];
+    s.subscribe((landing) => landed.push(landing));
+    const [zelda] = await s.rows.search("zelda picks", 30);
+    expect(zelda?.subtitle).toBe("Prateleira");
+    expect(s.landingOf(zelda as never)).toEqual({ row: "zelda", appId: 1 });
+    zelda?.onActivate?.();
+    expect(landed).toEqual([{ row: "zelda", appId: 1 }]);
+  });
+});

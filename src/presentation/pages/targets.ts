@@ -1,0 +1,152 @@
+// The settings page's tabs, groups and switches as the search finds them, and the modes a tab needs.
+import type { Target } from "../../search/search";
+
+type Doc = Record<string, unknown>;
+
+/** A mode a tab needs, as the field that holds it and the value it needs. */
+type Mode = readonly [field: string, on: boolean];
+
+const ADVANCED: Mode = ["advancedModeEnabled", true];
+const NOT_LIGHT: Mode = ["lightModeEnabled", false];
+
+const TABS: readonly (readonly [id: string, label: string, needs: readonly Mode[]])[] = [
+  ["shelves", "settings_card_shelves_title", []],
+  ["profiles", "settings_card_profiles_title", []],
+  ["integrations", "settings_card_integrations_title", [ADVANCED]],
+  ["bindings", "settings_card_bindings_title", [NOT_LIGHT]],
+  ["backup", "settings_card_backup_title", []],
+  ["suggestions", "settings_card_suggestions_title", [NOT_LIGHT]],
+  ["statistics", "settings_card_statistics_title", [NOT_LIGHT]],
+  ["advanced", "settings_card_advanced_title", [ADVANCED]],
+  ["developer", "settings_card_developer_title", [ADVANCED, ["devModeEnabled", true]]],
+];
+
+const GROUPS: readonly (readonly [id: string, label: string, tab: string])[] = [
+  ["profiles-list", "settings_profiles_list_title", "profiles"],
+  ["bindings-card", "settings_card_bindings_group", "bindings"],
+  ["bindings-nav", "settings_nav_bindings_title", "bindings"],
+  ["sg-create", "settings_suggestions_creation", "suggestions"],
+  ["sg-removal", "settings_suggestions_cleanup", "suggestions"],
+  ["stat-trends", "settings_statistics_trends", "statistics"],
+  ["stat-library", "settings_statistics_library_trends", "statistics"],
+  ["stat-usage", "settings_statistics_usage", "statistics"],
+  ["adv-cache", "cache_management_title", "advanced"],
+  ["adv-diagnostics", "diagnostics_title", "advanced"],
+  ["adv-snapshots", "snapshot_title", "advanced"],
+  ["adv-performance", "perf_title", "developer"],
+  ["dev-device-sim", "dev_sim_title", "developer"],
+  ["adv-resolver", "resolver_title", "developer"],
+  ["dev-logs", "settings_advanced_logs_title", "developer"],
+];
+
+interface Modes {
+  readonly light: boolean;
+  readonly advanced: boolean;
+  readonly developer: boolean;
+  readonly plugins: boolean;
+}
+
+// Integrations show for the plugins' settings too, outside light mode.
+const SHOWN: Readonly<Record<string, (m: Modes) => boolean>> = {
+  integrations: (m) => m.advanced || (m.plugins && !m.light),
+  bindings: (m) => !m.light,
+  suggestions: (m) => !m.light,
+  statistics: (m) => !m.light,
+  advanced: (m) => m.advanced,
+  developer: (m) => m.advanced && m.developer,
+};
+
+/** The tabs a document's modes show, in their order. */
+export function settingsTabs(doc: Doc, plugins: boolean): string[] {
+  const modes = {
+    light: doc.lightModeEnabled === true,
+    advanced: doc.advancedModeEnabled === true,
+    developer: doc.devModeEnabled === true,
+    plugins,
+  };
+  return TABS.map(([id]) => id).filter((id) => SHOWN[id]?.(modes) ?? true);
+}
+
+// The switches the pages draw with `PrefToggle`: the field, its text, its tab and the group or row it sits in.
+const ROWS: readonly (readonly [field: string, label: string, tab: string, within?: string])[] = [
+  ["unifiedListEnabled", "unified_list_enabled", "shelves"],
+  ["profileTriggersEnabled", "settings_profile_triggers_label", "profiles", "group:profiles-list"],
+  [
+    "cardActionShortcutsEnabled",
+    "card_action_shortcuts_enabled",
+    "bindings",
+    "group:bindings-card",
+  ],
+  [
+    "templateSuggestionsEnabled",
+    "settings_statistics_suggest_on_create",
+    "suggestions",
+    "group:sg-create",
+  ],
+  [
+    "removalSuggestionsEnabled",
+    "settings_statistics_suggest_removal",
+    "suggestions",
+    "group:sg-removal",
+  ],
+  ["devModeEnabled", "dev_mode_title", "advanced"],
+  ["debugOverlayEnabled", "dev_overlay_title", "developer"],
+  ...(
+    [
+      ["debugOverlayVertical", "dev_overlay_vertical"],
+      ["debugOverlayFps", "dev_overlay_show_fps"],
+      ["debugOverlayStats", "dev_overlay_show_stats"],
+      ["debugOverlayPerShelf", "dev_overlay_show_pershelf"],
+      ["debugOverlayFocus", "dev_overlay_show_focus"],
+      ["debugOverlayOutlines", "dev_overlay_outlines"],
+      ["debugOverlayTransparent", "dev_overlay_transparent"],
+    ] as const
+  ).map(([field, label]) => [field, label, "developer", "pref:debugOverlayEnabled"] as const),
+  ["verboseLoggingEnabled", "settings_advanced_verbose_title", "developer", "group:dev-logs"],
+];
+
+const DESCRIPTIONS: Readonly<Record<string, string>> = {
+  debugOverlayEnabled: "dev_overlay_desc",
+  verboseLoggingEnabled: "settings_advanced_verbose_desc",
+};
+
+export const prefTarget = (field: string) => `pref:${field}`;
+const PREFS = new Set(ROWS.map(([field]) => prefTarget(field)));
+export const isPrefTarget = (field: string) => PREFS.has(prefTarget(field));
+
+export const tabTarget = (id: string) => `tab:${id}`;
+export const groupTarget = (id: string) => `group:${id}`;
+
+/** The settings page's tabs, groups and switches. */
+export function settingsTargets(): Target[] {
+  return [
+    ...TABS.map(([id, label]) => ({ id: tabTarget(id), label, path: [], focus: tabTarget(id) })),
+    ...GROUPS.map(([id, label, tab]) => ({
+      id: groupTarget(id),
+      label,
+      path: [tabTarget(tab)],
+      focus: groupTarget(id),
+    })),
+    ...ROWS.map(([field, label, tab, within]) => ({
+      id: prefTarget(field),
+      label,
+      description: DESCRIPTIONS[field],
+      aliases: [field],
+      path: within ? [tabTarget(tab), within] : [tabTarget(tab)],
+      focus: prefTarget(field),
+    })),
+  ];
+}
+
+/** The tab a target is on. */
+export const tabOf = (target: Pick<Target, "id" | "path">) =>
+  [target.id, ...target.path].find((id) => id.startsWith("tab:"))?.slice(4);
+
+/** The mode that hides a target's tab, when the modes hide it: the first the tab needs that is
+ *  not as it needs. */
+export function hidingMode(doc: Doc, target: Target, plugins: boolean): Mode | undefined {
+  const tab = tabOf(target);
+  if (!tab || settingsTabs(doc, plugins).includes(tab)) return undefined;
+  const needs = TABS.find(([id]) => id === tab)?.[2] ?? [];
+  return needs.find(([field, on]) => (doc[field] === true) !== on) ?? needs[0];
+}

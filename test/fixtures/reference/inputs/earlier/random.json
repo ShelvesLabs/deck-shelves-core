@@ -1,0 +1,57 @@
+{
+  "cases": [
+    {
+      "id": "held-for-a-day",
+      "shelfId": "mix",
+      "source": { "type": "tab", "tab": "all" },
+      "limit": 100,
+      "steps": [
+        { "at": "2026-10-15T15:00:00Z", "do": "show" },
+        { "at": "2026-10-16T14:59:59Z", "do": "show" },
+        { "at": "2026-10-16T15:00:00Z", "do": "show" }
+      ]
+    },
+    {
+      "id": "plugin-start",
+      "shelfId": "mix",
+      "source": { "type": "tab", "tab": "all" },
+      "limit": 100,
+      "steps": [
+        { "at": "2026-10-15T15:00:00Z", "do": "show" },
+        { "at": "2026-10-15T18:00:00Z", "do": "start" },
+        { "at": "2026-10-15T18:00:00Z", "do": "show" }
+      ]
+    },
+    {
+      "id": "refresh-card",
+      "shelfId": "mix",
+      "source": { "type": "tab", "tab": "all" },
+      "limit": 100,
+      "steps": [
+        { "at": "2026-10-15T15:00:00Z", "do": "show" },
+        { "at": "2026-10-15T16:00:00Z", "do": "refresh" },
+        { "at": "2026-10-15T16:00:00Z", "do": "show" }
+      ]
+    },
+    {
+      "id": "limit-and-hidden",
+      "shelfId": "couch",
+      "source": { "type": "tab", "tab": "all" },
+      "limit": 5,
+      "options": { "hiddenAppIds": [1003, 1009] },
+      "steps": [
+        { "at": "2026-10-15T15:00:00Z", "do": "show" },
+        { "at": "2026-10-15T20:00:00Z", "do": "show" }
+      ]
+    },
+    {
+      "id": "collection",
+      "shelfId": "backlog",
+      "source": { "type": "collection", "collectionId": "uc-backlog" },
+      "limit": 20,
+      "steps": [
+        { "at": "2026-10-15T15:00:00Z", "do": "show" }
+      ]
+    }
+  ]
+}

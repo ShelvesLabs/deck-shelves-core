@@ -1785,5 +1785,17 @@
   "setup_done_title": "Todo listo",
   "setup_done_body": "Todas las estanterías siguen siendo editables. Para deshacer esta configuración más tarde, vuelve a abrir el asistente desde el icono de varita en la barra de título del Acceso rápido.",
   "setup_undo": "Deshacer",
-  "setup_recommended_short": "Recomendado"
+  "setup_recommended_short": "Recomendado",
+  "search_panel_placeholder": "Buscar ajustes",
+  "search_clear": "Borrar búsqueda",
+  "search_no_results": "No se encontró nada",
+  "search_in_column": "En la columna lateral",
+  "search_needs": "Requiere {{row}}",
+  "search_keywords_profile_triggers": "cambio automático, perfil automático, cambiar de perfil solo, disparadores",
+  "integration_deck-shelves.rows": "Filas de Deck Shelves",
+  "search_row_subtitle": "Estantería",
+  "search_settings_placeholder": "Buscar ajustes",
+  "search_needs_mode_on": "Requiere {{mode}} activado",
+  "search_needs_mode_off": "Requiere {{mode}} desactivado",
+  "search_docs_placeholder": "Buscar en la guía"
 }

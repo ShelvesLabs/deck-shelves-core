@@ -21,31 +21,19 @@ import { PageFrame, type PageTab, useDoc } from "./page";
 import { ProfilesTab } from "./profiles";
 import { ShelvesTab } from "./shelves";
 import { StatisticsTab } from "./statistics";
+import { useSettingsSearch } from "./search";
 import { SuggestionsTab } from "./suggestions";
+import { settingsTabs } from "./targets";
 
-type Doc = Record<string, unknown>;
-
-/** The tabs a document's modes show, in their order. */
-export function settingsTabs(doc: Doc, plugins: boolean): string[] {
-  const light = doc.lightModeEnabled === true;
-  const advanced = doc.advancedModeEnabled === true;
-  return [
-    "shelves",
-    "profiles",
-    ...(advanced || (plugins && !light) ? ["integrations"] : []),
-    ...(light ? [] : ["bindings"]),
-    "backup",
-    ...(light ? [] : ["suggestions", "statistics"]),
-    ...(advanced ? ["advanced"] : []),
-    ...(advanced && doc.devModeEnabled === true ? ["developer"] : []),
-  ];
-}
+export { settingsTabs };
 
 export function SettingsPage({ initial }: { initial?: string }) {
   const { facade } = useScreen();
   const t = useTexts();
   const doc = useDoc();
   useRegistrations(facade);
+  const plugins = hasPluginRegistrations(facade);
+  const search = useSettingsSearch(t, doc ?? {}, plugins);
   if (!doc) return null;
   const all: Readonly<Record<string, Omit<PageTab, "id">>> = {
     shelves: {
@@ -94,7 +82,7 @@ export function SettingsPage({ initial }: { initial?: string }) {
       content: () => <DeveloperTab />,
     },
   };
-  const ids = settingsTabs(doc, hasPluginRegistrations(facade));
+  const ids = settingsTabs(doc, plugins);
   const light = doc.lightModeEnabled === true;
   const first = initial === "suggestions" && light ? "shelves" : initial;
   return (
@@ -103,6 +91,7 @@ export function SettingsPage({ initial }: { initial?: string }) {
       current="settings"
       initial={first}
       tabs={ids.map((id) => ({ id, ...(all[id] as Omit<PageTab, "id">) }))}
+      search={search}
     />
   );
 }

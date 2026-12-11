@@ -756,19 +756,19 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
     return resolve(request, NOTHING_GATHERED);
   }
 
-  // The apps the source passes before the hidden list, any same-name dedupe and the limit, which
-  // name the earlier line's order: without the name role, no added app gives way to another.
+  // The apps the source passes before the hidden list, the shelf's name dedupe and the limit,
+  // which name the earlier line's order. The source's own shortcut dedupe stays, as it did there.
   async function earlierOf(request: Request, snapshot: Snapshot) {
     const { earlierRecords } = options;
     if (!earlierRecords) return undefined;
     const all = {
       ...request,
+      sort: undefined,
       hidden: undefined,
       dedupeByName: false,
       limit: snapshot.items.length,
     };
-    const unnamed = { ...snapshot, roles: { ...snapshot.roles, name: undefined } };
-    return earlierDraw(earlierRecords, request.viewId, resolve(all, unnamed).ids);
+    return earlierDraw(earlierRecords, request.viewId, resolve(all, snapshot).ids);
   }
 
   // What a shelf's draw is asked with: the earlier line's order is looked for only under a random

@@ -1785,5 +1785,17 @@
   "setup_done_title": "Wszystko gotowe",
   "setup_done_body": "Każda półka pozostaje edytowalna. Aby później cofnąć tę konfigurację, otwórz kreator ponownie z ikony różdżki na pasku tytułu Szybkiego dostępu.",
   "setup_undo": "Cofnij",
-  "setup_recommended_short": "Polecane"
+  "setup_recommended_short": "Polecane",
+  "search_panel_placeholder": "Szukaj w ustawieniach",
+  "search_clear": "Wyczyść wyszukiwanie",
+  "search_no_results": "Nic nie znaleziono",
+  "search_in_column": "W kolumnie bocznej",
+  "search_needs": "Wymaga: {{row}}",
+  "search_keywords_profile_triggers": "automatyczne przełączanie, automatyczny profil, samoczynna zmiana profilu, wyzwalacze",
+  "integration_deck-shelves.rows": "Rzędy Deck Shelves",
+  "search_row_subtitle": "Półka",
+  "search_settings_placeholder": "Szukaj w ustawieniach",
+  "search_needs_mode_on": "Wymaga włączenia: {{mode}}",
+  "search_needs_mode_off": "Wymaga wyłączenia: {{mode}}",
+  "search_docs_placeholder": "Szukaj w przewodniku"
 }

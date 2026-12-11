@@ -1785,5 +1785,17 @@
   "setup_done_title": "Alles klaar",
   "setup_done_body": "Elke plank blijft bewerkbaar. Om deze installatie later ongedaan te maken, open je de wizard opnieuw via het toverstafpictogram in de titelbalk van Snelle toegang.",
   "setup_undo": "Ongedaan maken",
-  "setup_recommended_short": "Aanbevolen"
+  "setup_recommended_short": "Aanbevolen",
+  "search_panel_placeholder": "Instellingen doorzoeken",
+  "search_clear": "Zoekopdracht wissen",
+  "search_no_results": "Niets gevonden",
+  "search_in_column": "In de zijkolom",
+  "search_needs": "Vereist {{row}}",
+  "search_keywords_profile_triggers": "automatisch wisselen, automatisch profiel, profiel vanzelf wisselen, triggers",
+  "integration_deck-shelves.rows": "Deck Shelves-rijen",
+  "search_row_subtitle": "Plank",
+  "search_settings_placeholder": "Instellingen doorzoeken",
+  "search_needs_mode_on": "Vereist {{mode}} aan",
+  "search_needs_mode_off": "Vereist {{mode}} uit",
+  "search_docs_placeholder": "Handleiding doorzoeken"
 }

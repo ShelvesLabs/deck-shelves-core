@@ -15,7 +15,9 @@ import {
   UpdateNotice,
 } from "./notices";
 import { Profiles } from "./profiles";
+import { type Seek, SeekContext, useSeekEnd } from "../search-field";
 import { PanelContext, Toggle, usePanelDocument, ViewProvider } from "./rows";
+import { PanelSearch } from "./search";
 import { Additional, Behavior, Experimental, Navigation, Online } from "./sections";
 import { GlobalVisual } from "./visual";
 
@@ -71,6 +73,8 @@ export function Panel() {
   const { facade } = useScreen();
   const t = useTexts();
   const view = usePanelDocument();
+  const [seek, setSeek] = useState<Seek>();
+  useSeekEnd(seek);
   useFirstRunTour();
   const doc = view?.doc;
   const recentsBlocked = useRecentsBlocked(doc?.shelves);
@@ -88,40 +92,43 @@ export function Panel() {
     Array.isArray(doc[field]) && (doc[field] as unknown[]).length > 0;
   return (
     <ViewProvider value={view}>
-      <StandingByNotice />
-      <UpdateNotice />
-      {shelves.length === 0 && !on ? <FirstRunNotice /> : null}
-      <Toggle
-        field="enabled"
-        label={t("enabled")}
-        checked={on && failure === undefined}
-        disabled={failure !== undefined}
-      />
-      <ColumnRow />
-      {failure !== undefined ? <MountFailureNotice error={failure} /> : null}
-      <SafeModeNotice />
-      {!hidden("profiles") && shelves.length + smartShelves.length > 0 ? <Profiles /> : null}
-      {hidden("behavior") ? null : (
-        <Behavior recentsBlocked={recentsBlocked} replaceFailed={replaceError !== undefined} />
-      )}
-      {hidden("additional") ? null : <Additional />}
-      {view.light || hidden("navigation") ? null : <Navigation />}
-      {hidden("online") ? null : <Online />}
-      {hidden("experimental") ? null : <Experimental />}
-      {replaceError !== undefined ? <RecentsFailureNotice error={replaceError} /> : null}
-      <Shelves />
-      {on && !hidden("smart") && doc.unifiedListEnabled !== true ? <SmartShelves /> : null}
-      {on && !hidden("visual_global") ? <GlobalVisual /> : null}
-      {on && listed("savedFilters") && !hidden("saved_filters") ? (
-        <SavedFilters list="savedFilters" />
-      ) : null}
-      {on && listed("savedSmartFilters") && !hidden("saved_smart_filters") ? (
-        <SavedFilters list="savedSmartFilters" />
-      ) : null}
-      <BottomToolbar />
-      <div className="ds-footer">
-        Deck Shelves · {t("about_version")} {facade.pluginVersion}
-      </div>
+      <SeekContext.Provider value={seek}>
+        <StandingByNotice />
+        <PanelSearch onSeek={setSeek} />
+        <UpdateNotice />
+        {shelves.length === 0 && !on ? <FirstRunNotice /> : null}
+        <Toggle
+          field="enabled"
+          label={t("enabled")}
+          checked={on && failure === undefined}
+          disabled={failure !== undefined}
+        />
+        <ColumnRow />
+        {failure !== undefined ? <MountFailureNotice error={failure} /> : null}
+        <SafeModeNotice />
+        {!hidden("profiles") && shelves.length + smartShelves.length > 0 ? <Profiles /> : null}
+        {hidden("behavior") ? null : (
+          <Behavior recentsBlocked={recentsBlocked} replaceFailed={replaceError !== undefined} />
+        )}
+        {hidden("additional") ? null : <Additional />}
+        {view.light || hidden("navigation") ? null : <Navigation />}
+        {hidden("online") ? null : <Online />}
+        {hidden("experimental") ? null : <Experimental />}
+        {replaceError !== undefined ? <RecentsFailureNotice error={replaceError} /> : null}
+        <Shelves />
+        {on && !hidden("smart") && doc.unifiedListEnabled !== true ? <SmartShelves /> : null}
+        {on && !hidden("visual_global") ? <GlobalVisual /> : null}
+        {on && listed("savedFilters") && !hidden("saved_filters") ? (
+          <SavedFilters list="savedFilters" />
+        ) : null}
+        {on && listed("savedSmartFilters") && !hidden("saved_smart_filters") ? (
+          <SavedFilters list="savedSmartFilters" />
+        ) : null}
+        <BottomToolbar />
+        <div className="ds-footer">
+          Deck Shelves · {t("about_version")} {facade.pluginVersion}
+        </div>
+      </SeekContext.Provider>
     </ViewProvider>
   );
 }

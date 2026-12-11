@@ -127,7 +127,10 @@ export interface Presentation {
   /** The recents row filled with a shelf. */
   readonly recents: CoreFeatures["recents"];
   /** The core's search provider: the games the rows publish, and where its hits land. */
-  readonly search: Pick<ShelfSearch, "publish" | "unpublish" | "landingOf" | "subscribe">;
+  readonly search: Pick<
+    ShelfSearch,
+    "publish" | "unpublish" | "landingOf" | "subscribe" | "subtitleRows"
+  >;
   /** Where the Home's area tells the card that holds the focus, for the public API. */
   readonly focusedCard: Pick<FocusedCard, "set">;
   /** The apps' art the cards draw, asked once per app and again after a Library change. */

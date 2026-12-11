@@ -1785,5 +1785,17 @@
   "setup_done_title": "設定完了",
   "setup_done_body": "どのシェルフも後から編集できます。このセットアップを後で取り消すには、クイックアクセスのタイトルバーにある杖のアイコンからウィザードをもう一度開いてください。",
   "setup_undo": "取り消す",
-  "setup_recommended_short": "おすすめ"
+  "setup_recommended_short": "おすすめ",
+  "search_panel_placeholder": "設定を検索",
+  "search_clear": "検索をクリア",
+  "search_no_results": "見つかりませんでした",
+  "search_in_column": "サイド列にあります",
+  "search_needs": "{{row}} が必要です",
+  "search_keywords_profile_triggers": "自動切り替え, 自動プロファイル, プロファイルを自動で切り替え, トリガー",
+  "integration_deck-shelves.rows": "Deck Shelves の列",
+  "search_row_subtitle": "シェルフ",
+  "search_settings_placeholder": "設定を検索",
+  "search_needs_mode_on": "{{mode}} をオンにする必要があります",
+  "search_needs_mode_off": "{{mode}} をオフにする必要があります",
+  "search_docs_placeholder": "ガイドを検索"
 }

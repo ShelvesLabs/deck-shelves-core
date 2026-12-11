@@ -157,12 +157,19 @@ describe("random orders", () => {
 });
 
 describe("the earlier line's random orders", () => {
-  // The apps the "all" tab passes, same-name shortcuts included, and an order of them the earlier
-  // line could have drawn.
+  // The apps the "all" tab passes, the first of the same-name shortcuts only, and an order of them
+  // the earlier line could have drawn.
   function earlierOrder() {
+    const shortcuts = new Set<string>();
+    const firstOfName = (app: { kind?: string; name: string }) => {
+      if (app.kind !== "shortcut") return true;
+      const first = !shortcuts.has(app.name);
+      shortcuts.add(app.name);
+      return first;
+    };
     const apps = worldLibrary()
       .apps()
-      .filter((app) => !app.hidden)
+      .filter((app) => !app.hidden && firstOfName(app))
       .map((app) => app.appId);
     const drawn = [...apps].reverse();
     return { apps, drawn, name: `ds-random-mix-${earlierSetName(apps)}` };

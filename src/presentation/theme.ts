@@ -75,6 +75,12 @@ export const themeCss = `
   line-height: 1.4;
   color: var(--ds-text-dim);
 }
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-target {
+  display: contents;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-search-results {
+  padding-bottom: 8px;
+}
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-note--center {
   justify-content: center;
   padding: 4px 12px 8px;

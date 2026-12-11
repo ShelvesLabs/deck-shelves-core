@@ -9,14 +9,18 @@ import {
   ShTextList,
 } from "@shelveslabs/ui";
 import { ShQrCode } from "@shelveslabs/ui/qr-code";
-import { isValidElement, type ReactNode } from "react";
+import { isValidElement, type ReactNode, useState } from "react";
+import type { Target as SearchTarget } from "../../search/search";
 import type { OverviewItem } from "../panel/rows";
 import { FunnelIcon, InfoCircleIcon, OnlineIcon, SortIcon, SparkleIcon } from "../icons";
 import { type Screen, useScreen, useTexts } from "../screen";
 import type { Translate } from "../texts";
 import { canReport, openReport } from "./diagnostics";
 import { openTour } from "./assistant";
+import { Target, useOpenedBySeek } from "../search-field";
 import { PageFrame, type PageTab } from "./page";
+import { usePageSearch } from "./search";
+import { tabTarget } from "./targets";
 
 /** One line of a page: its kind and its text keys. */
 type Block =
@@ -359,70 +363,124 @@ const words = (t: Translate, keys: string) =>
     .map((k) => t(k))
     .join(" ");
 
-function Blocks({ blocks }: { blocks: readonly Block[] }): ReactNode {
+type ItemBlock = Extract<Block, { kind: "item" }>;
+interface Placed<B extends Block> {
+  readonly block: B;
+  readonly id: string;
+}
+/** A line drawn on its own, or a run of items drawn as one list. */
+type Piece = Placed<Exclude<Block, ItemBlock>> | Placed<ItemBlock>[];
+
+// An item joins the run of items before it; any other line stands alone.
+function add(out: Piece[], block: Block, id: string) {
+  const last = out.at(-1);
+  if (block.kind !== "item") out.push({ block, id });
+  else if (Array.isArray(last)) last.push({ block, id });
+  else out.push([{ block, id }]);
+}
+
+/** Each line with its target id, the items in a row together. */
+function pieces(blocks: readonly Block[], at: string): Piece[] {
+  const out: Piece[] = [];
+  for (const [n, block] of blocks.entries()) add(out, block, `${at}/${n}`);
+  return out;
+}
+
+function Terms({ item }: { item: ItemBlock }) {
   const t = useTexts();
-  const out: ReactNode[] = [];
-  let items: ReactNode[] = [];
-  const flush = () => {
-    if (items.length) out.push(<ShTextList key={`list-${out.length}`} items={items} />);
-    items = [];
-  };
-  for (const b of blocks) {
-    if (b.kind === "item") {
-      items.push(
-        b.term.length ? (
-          <>
-            {b.term.map((term, n) => (
-              <span key={term}>
-                {n > 0 ? " / " : null}
-                <b>{t(term)}</b>
-              </span>
-            ))}
-            {" — "}
-            {t(b.key)}
-            {b.note ? <span className="ds-doc-note"> {t(b.note)}</span> : null}
-          </>
+  return (
+    <>
+      {item.term.map((term, n) => (
+        <span key={term}>
+          {n > 0 ? " / " : null}
+          <b>{t(term)}</b>
+        </span>
+      ))}
+      {" — "}
+      {t(item.key)}
+      {item.note ? <span className="ds-doc-note"> {t(item.note)}</span> : null}
+    </>
+  );
+}
+
+function Items({ items }: { items: readonly Placed<ItemBlock>[] }) {
+  const t = useTexts();
+  return (
+    <ShTextList
+      items={items.map(({ block, id }) =>
+        block.term.length ? (
+          <Target key={id} id={id}>
+            <Terms item={block} />
+          </Target>
         ) : (
-          t(b.key)
+          t(block.key)
         ),
+      )}
+    />
+  );
+}
+
+function Steps({ keys }: { keys: readonly string[] }) {
+  const t = useTexts();
+  return (
+    <ShTextList
+      items={keys.map((step, n) => (
+        <>
+          <b>{n + 1}.</b> {t(step)}
+        </>
+      ))}
+    />
+  );
+}
+
+/** A group the reader opens and closes, and a pick inside it opens. */
+function DocGroup(p: { id: string; title: string; initialOpen?: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(p.initialOpen ?? true);
+  useOpenedBySeek(p.id, open, () => setOpen(true));
+  return (
+    <Target id={p.id}>
+      <ShCollapsible title={p.title} open={open} onToggle={setOpen}>
+        {p.children}
+      </ShCollapsible>
+    </Target>
+  );
+}
+
+function Drawn({ piece }: { piece: Piece }): ReactNode {
+  const t = useTexts();
+  if (Array.isArray(piece)) return <Items items={piece} />;
+  const { block: b, id } = piece;
+  switch (b.kind) {
+    case "heading":
+    case "subheading":
+      return (
+        <Target id={id}>
+          <ShTextBlock kind={b.kind}>{t(b.key)}</ShTextBlock>
+        </Target>
       );
-      continue;
-    }
-    flush();
-    const key = b.kind === "steps" ? b.keys.join(" ") : b.key;
-    if (b.kind === "heading" || b.kind === "subheading")
-      out.push(
-        <ShTextBlock key={key} kind={b.kind}>
+    case "text":
+      return <ShTextBlock>{words(t, b.key)}</ShTextBlock>;
+    case "steps":
+      return <Steps keys={b.keys} />;
+    case "group":
+      return (
+        <DocGroup id={id} title={t(b.key)} initialOpen={b.open}>
+          <Blocks blocks={b.items} at={id} />
+        </DocGroup>
+      );
+    default:
+      return (
+        <ShBanner state={STATES[b.kind]} title={t(CALLOUTS[b.kind])} focusable>
           {t(b.key)}
-        </ShTextBlock>,
-      );
-    else if (b.kind === "text") out.push(<ShTextBlock key={key}>{words(t, b.key)}</ShTextBlock>);
-    else if (b.kind === "steps")
-      out.push(
-        <ShTextList
-          key={key}
-          items={b.keys.map((step, n) => (
-            <>
-              <b>{n + 1}.</b> {t(step)}
-            </>
-          ))}
-        />,
-      );
-    else if (b.kind === "group")
-      out.push(
-        <ShCollapsible key={key} title={t(b.key)} defaultOpen={b.open}>
-          <Blocks blocks={b.items} />
-        </ShCollapsible>,
-      );
-    else
-      out.push(
-        <ShBanner key={key} state={STATES[b.kind]} title={t(CALLOUTS[b.kind])} focusable>
-          {t(b.key)}
-        </ShBanner>,
+        </ShBanner>
       );
   }
-  flush();
-  return <>{out}</>;
+}
+
+const pieceKey = (piece: Piece) => (Array.isArray(piece) ? piece[0]?.id : piece.id);
+
+function Blocks({ blocks, at }: { blocks: readonly Block[]; at: string }): ReactNode {
+  return pieces(blocks, at).map((piece) => <Drawn key={pieceKey(piece)} piece={piece} />);
 }
 
 const placed = (item: ReactNode | OverviewItem): OverviewItem =>
@@ -445,28 +503,31 @@ export function groupItems(
   return [...after("start"), ...keys.flatMap((key) => [t(key), ...after(key)]), ...ends];
 }
 
+const OVERVIEW_TOP = [
+  heading("docs_overview_title"),
+  text("about_description"),
+  text("about_features_title"),
+];
+const OVERVIEW_END = [
+  text("docs_overview_footer_explore"),
+  text("docs_overview_footer_support_hint"),
+];
+const overviewGroup = (n: number) => `doc:overview-group/${n}`;
+
 function Overview() {
   const { facade, places } = useScreen();
   const t = useTexts();
   return (
     <>
-      <Blocks
-        blocks={[
-          heading("docs_overview_title"),
-          text("about_description"),
-          text("about_features_title"),
-        ]}
-      />
+      <Blocks blocks={OVERVIEW_TOP} at="doc:overview" />
       {OVERVIEW_GROUPS.map((g, i) => (
-        <ShCollapsible key={g.key} title={t(g.key)} defaultOpen={i === 0}>
+        <DocGroup key={g.key} id={overviewGroup(i)} title={t(g.key)} initialOpen={i === 0}>
           <ShTextList
             items={groupItems(g.items, t, places.overviewFeatures?.(facade, g.key) ?? [])}
           />
-        </ShCollapsible>
+        </DocGroup>
       ))}
-      <Blocks
-        blocks={[text("docs_overview_footer_explore"), text("docs_overview_footer_support_hint")]}
-      />
+      <Blocks blocks={OVERVIEW_END} at="doc:overview-end" />
     </>
   );
 }
@@ -475,6 +536,31 @@ function open(screen: Screen, address: string | undefined) {
   const host = screen.facade.ports.hostPage;
   if (address && host?.openAddress) host.openAddress(address);
 }
+
+function Donation() {
+  const screen = useScreen();
+  const t = useTexts();
+  const donation = screen.edition.links?.donation;
+  if (!donation) return null;
+  return (
+    <div className="ds-support">
+      <ShQrCode value={donation.address} label={donation.label} size={144} />
+      <div className="ds-support__side">
+        <ShTextBlock>{t("about_kofi_qr_hint")}</ShTextBlock>
+        {screen.facade.ports.hostPage?.openAddress ? (
+          <ShButtonSet align="start">
+            <ShButton onActivate={() => open(screen, donation.address)}>{donation.label}</ShButton>
+          </ShButtonSet>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+const SUPPORT_TITLES = [
+  ["doc:support/0", "about_support_title"],
+  ["doc:support/1", "about_learn_more_title"],
+] as const;
 
 function Support() {
   const screen = useScreen();
@@ -491,24 +577,14 @@ function Support() {
   const version = screen.facade.pluginVersion;
   return (
     <>
-      <ShTextBlock kind="heading">{t("about_support_title")}</ShTextBlock>
+      <Target id={SUPPORT_TITLES[0][0]}>
+        <ShTextBlock kind="heading">{t("about_support_title")}</ShTextBlock>
+      </Target>
       <ShTextBlock>{t("about_support_description")}</ShTextBlock>
-      {links?.donation ? (
-        <div className="ds-support">
-          <ShQrCode value={links.donation.address} label={links.donation.label} size={144} />
-          <div className="ds-support__side">
-            <ShTextBlock>{t("about_kofi_qr_hint")}</ShTextBlock>
-            {opener ? (
-              <ShButtonSet align="start">
-                <ShButton onActivate={() => open(screen, links.donation?.address)}>
-                  {links.donation.label}
-                </ShButton>
-              </ShButtonSet>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
-      <ShTextBlock kind="heading">{t("about_learn_more_title")}</ShTextBlock>
+      <Donation />
+      <Target id={SUPPORT_TITLES[1][0]}>
+        <ShTextBlock kind="heading">{t("about_learn_more_title")}</ShTextBlock>
+      </Target>
       <ShTextBlock>{t("about_learn_more_description")}</ShTextBlock>
       <ShButtonSet align="start">
         {link(links?.repository, t("about_learn_more_github"))}
@@ -545,37 +621,94 @@ function Support() {
   );
 }
 
+const BLOCK_TABS: readonly (readonly [id: string, label: string, blocks: readonly Block[]])[] = [
+  ["howto", "about_howto_title", HOWTO],
+  ["shelves", "docs_shelves_title", SHELVES],
+  ["smart", "docs_smart_shelves_title", SMART],
+  ["filters", "docs_filters_title", FILTERS],
+  ["sort", "docs_sort_title", SORTS],
+  ["online", "docs_online_title", ONLINE],
+];
+
+const ICONS: Readonly<Record<string, ReactNode>> = {
+  smart: <SparkleIcon />,
+  filters: <FunnelIcon />,
+  sort: <SortIcon />,
+  online: <OnlineIcon size={14} />,
+};
+
+function lineTargets(block: Block, id: string, path: readonly string[]): SearchTarget[] {
+  switch (block.kind) {
+    case "heading":
+    case "subheading":
+      return [{ id, label: block.key, path, focus: id }];
+    case "item":
+      return block.term.map((term, n) => ({ id: `${id}~${n}`, label: term, path, focus: id }));
+    case "group":
+      return [
+        { id, label: block.key, path, focus: id },
+        ...blockTargets(block.items, id, [...path, id]),
+      ];
+    default:
+      return [];
+  }
+}
+
+function blockTargets(
+  blocks: readonly Block[],
+  at: string,
+  path: readonly string[],
+): SearchTarget[] {
+  return blocks.flatMap((block, n) => lineTargets(block, `${at}/${n}`, path));
+}
+
+const tabOnly = (id: string, label: string): SearchTarget => ({
+  id: tabTarget(id),
+  label,
+  path: [],
+  focus: tabTarget(id),
+});
+
+/** The documentation's tabs, headings, item terms and group titles, in the page's order; a
+ *  heading that repeats its tab's title is left to the tab. */
+export function docsTargets(): SearchTarget[] {
+  const overview = [tabTarget("overview")];
+  return [
+    tabOnly("overview", "docs_overview_title"),
+    ...OVERVIEW_GROUPS.map((g, n) => ({
+      id: overviewGroup(n),
+      label: g.key,
+      path: overview,
+      focus: overviewGroup(n),
+    })),
+    ...BLOCK_TABS.flatMap(([id, label, blocks]) => [
+      tabOnly(id, label),
+      ...blockTargets(blocks, `doc:${id}`, [tabTarget(id)]).filter(
+        (target) => target.label !== label,
+      ),
+    ]),
+    tabOnly("support", "about"),
+    ...SUPPORT_TITLES.map(([id, label]) => ({
+      id,
+      label,
+      path: [tabTarget("support")],
+      focus: id,
+    })),
+  ];
+}
+
 export function DocsPage() {
   const t = useTexts();
+  const search = usePageSearch(t, docsTargets, "search_docs_placeholder");
   const tabs: PageTab[] = [
     { id: "overview", label: t("docs_overview_title"), content: () => <Overview /> },
-    { id: "howto", label: t("about_howto_title"), content: () => <Blocks blocks={HOWTO} /> },
-    { id: "shelves", label: t("docs_shelves_title"), content: () => <Blocks blocks={SHELVES} /> },
-    {
-      id: "smart",
-      label: t("docs_smart_shelves_title"),
-      icon: <SparkleIcon />,
-      content: () => <Blocks blocks={SMART} />,
-    },
-    {
-      id: "filters",
-      label: t("docs_filters_title"),
-      icon: <FunnelIcon />,
-      content: () => <Blocks blocks={FILTERS} />,
-    },
-    {
-      id: "sort",
-      label: t("docs_sort_title"),
-      icon: <SortIcon />,
-      content: () => <Blocks blocks={SORTS} />,
-    },
-    {
-      id: "online",
-      label: t("docs_online_title"),
-      icon: <OnlineIcon size={14} />,
-      content: () => <Blocks blocks={ONLINE} />,
-    },
+    ...BLOCK_TABS.map(([id, label, blocks]) => ({
+      id,
+      label: t(label),
+      icon: ICONS[id],
+      content: () => <Blocks blocks={blocks} at={`doc:${id}`} />,
+    })),
     { id: "support", label: t("about"), icon: <InfoCircleIcon />, content: () => <Support /> },
   ];
-  return <PageFrame title={t("about")} current="docs" tabs={tabs} />;
+  return <PageFrame title={t("about")} current="docs" tabs={tabs} search={search} />;
 }

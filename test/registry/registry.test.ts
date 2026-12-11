@@ -175,7 +175,10 @@ describe("the official providers", () => {
     expect(owners).toEqual(
       new Set(["dataProvider", "source", "smartSource", "statisticsProvider", "searchProvider"]),
     );
-    expect(core.registry.list("searchProvider").map((d) => d.id)).toEqual(["deck-shelves.shelves"]);
+    expect(core.registry.list("searchProvider").map((d) => d.id)).toEqual([
+      "deck-shelves.shelves",
+      "deck-shelves.rows",
+    ]);
     expect(core.registry.list("source").map((d) => d.id)).toEqual(OFFICIAL_LISTS);
     expect(core.registry.list("smartSource").map((d) => d.id)).toEqual(OFFICIAL_RECIPES);
     expect(core.registry.list("dataProvider").map((d) => d.id)).toEqual(["game", "device"]);
