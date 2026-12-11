@@ -6,8 +6,9 @@ import { isUpdatePending } from "../../panel/notice";
 import { confirmAction } from "../dialogs";
 import { openExportAndReset } from "../files";
 import { hostPageOpener } from "../host-page";
-import { askReport, canReport } from "../pages/diagnostics";
-import { useReading, useScreen } from "../screen";
+import { askReport, canReport, reportSafeModeLine } from "../pages/diagnostics";
+import { leaveSafeMode, recoveryEntries } from "../recovery";
+import { type Screen, useReading, useScreen } from "../screen";
 import { openRestore, openSnapshotPicker, useSnapshots } from "../snapshots";
 import { usePanelView } from "./rows";
 
@@ -107,23 +108,52 @@ export function MountFailureNotice({ error }: { error: string }) {
   );
 }
 
+// The banner takes three more actions, and only beside a button: the recovery goes there when the
+// leave is the button, and in the text with the report otherwise.
+function SafeModeActions({ screen, leavable }: { screen: Screen; leavable: boolean }) {
+  const t = screen.texts.current();
+  const report = {
+    label: t("mount_crash_report"),
+    onActivate: () => askReport(screen, reportSafeModeLine(screen.facade)),
+  };
+  const actions = [
+    ...(leavable ? [] : recoveryEntries(screen)),
+    ...(canReport(screen) ? [report] : []),
+  ];
+  if (actions.length === 0) return null;
+  return (
+    <ShButtonSet align="start">
+      {actions.map((a) => (
+        <ShButton key={a.label} onActivate={a.onActivate}>
+          {a.label}
+        </ShButton>
+      ))}
+    </ShButtonSet>
+  );
+}
+
+/** Goes only once the boots' record is written, so a refused write leaves it up. */
 export function SafeModeNotice() {
+  const screen = useScreen();
   const { facade, t } = usePanelView();
   const { safeMode } = facade;
   const on = useReading({ current: safeMode.current, subscribe: safeMode.subscribe });
   const saving = useSaving();
   if (!on || !saving) return null;
+  const leavable = safeMode.fromBoots();
   return (
     <ShBanner
       state="warning"
       title={t("safe_mode_title")}
       action={
-        safeMode.fromBoots()
-          ? { label: t("safe_mode_leave"), onActivate: () => safeMode.leave() }
+        leavable
+          ? { label: t("safe_mode_leave"), onActivate: () => leaveSafeMode(screen) }
           : undefined
       }
+      more={leavable ? recoveryEntries(screen) : undefined}
     >
-      {t("safe_mode_desc")}
+      <div>{t("safe_mode_desc")}</div>
+      <SafeModeActions screen={screen} leavable={leavable} />
     </ShBanner>
   );
 }

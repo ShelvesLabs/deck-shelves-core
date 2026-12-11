@@ -13,7 +13,7 @@ import {
 import { libraryCss } from "@shelveslabs/ui/css-text";
 import { type ReactElement, type ReactNode, useState, useSyncExternalStore } from "react";
 import type { HostUiPort } from "@shelveslabs/ui";
-import type { CacheGroup, CacheGroupId } from "../diagnostics/caches";
+import type { CacheGroup, EditionCacheId } from "../diagnostics/caches";
 import type { SystemInfo } from "../diagnostics/system";
 import type { Presentation } from "./facade";
 import type { PageOpener } from "./pages/page";
@@ -48,8 +48,11 @@ export interface EditionLinks {
 export interface EditionReport {
   /** The address of the form that opens a new report. */
   readonly address: string;
-  /** The form's own fields for a bug report. */
-  readonly fields?: (system: SystemInfo | undefined) => Readonly<Record<string, string>>;
+  /** The form's own fields for a bug report, with the Diagnostics' Safe Mode value in English. */
+  readonly fields?: (
+    system: SystemInfo | undefined,
+    safeMode: string,
+  ) => Readonly<Record<string, string>>;
 }
 
 /** What the edition gives the screens besides its rows. */
@@ -58,7 +61,7 @@ export interface ScreenEdition {
   readonly links?: EditionLinks;
   readonly report?: EditionReport;
   /** The cache groups whose records are the edition's. */
-  readonly caches?: Partial<Record<CacheGroupId, CacheGroup>>;
+  readonly caches?: Partial<Record<EditionCacheId, CacheGroup>>;
   /** Lines the edition adds to the copied diagnostics and the report. */
   readonly diagnosticLines?: () => readonly string[] | Promise<readonly string[]>;
 }

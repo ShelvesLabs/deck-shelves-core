@@ -5,14 +5,17 @@ import { activate } from "../../src/activation";
 import type { LibraryApp } from "../../src/ports";
 import { recipeReads } from "../../src/providers/recipes";
 import { definitionsOf } from "../../src/shelves/aliases";
-import { gatheredFields } from "../../src/shelves/resolve";
+import { NAME_SORT } from "../../src/providers/definitions";
+import { gatheredFields, shelfDependencies } from "../../src/shelves/resolve";
+import { schemaOf } from "../../src/shelves/schema";
 import type { Stored } from "../../src/settings/values";
 import { manualEnvironment, recordingLog } from "../support/fakes";
 import { fakeHost } from "../support/host";
 import { fakeLibrary } from "../support/library";
 import { settled } from "../support/settle";
 
-const ROLES = ["game.name", "game.hidden", "game.nonSteam", "game.launcher"];
+// The roles same-name shortcuts of one launcher are told apart by.
+const ROLES = ["game.name", "game.nonSteam", "game.launcher"];
 
 const appsOf = (count: number): LibraryApp[] =>
   Array.from({ length: count }, (_, i) => ({
@@ -38,27 +41,43 @@ const installed: Stored = {
   source: { type: "filter", filter: { condition: { filter: "installed" } } },
 };
 
+function gathered(core: ReturnType<typeof start>["core"], shelf: Stored): string[] {
+  const definitions = definitionsOf(core.registry);
+  const read = shelfDependencies(shelf, shelf.source, definitions, schemaOf(core.registry));
+  const byName = definitions.sorts?.[NAME_SORT.keys]?.parts.flatMap((p) =>
+    "field" in p ? [p.field] : [],
+  );
+  return [...gatheredFields(read, shelf.source, byName ?? [])].sort();
+}
+
 describe("what a shelf's snapshot gathers", () => {
-  it("is what its conditions and sorts read, the name and the Engine's roles", () => {
+  it("is what its request reads: conditions, sorts, the name order and the roles its rules read", () => {
     const { core } = start(appsOf(3));
-    const definitions = definitionsOf(core.registry);
-    const fields = gatheredFields(installed.source as Stored, ["recent"], definitions);
-    expect([...fields].sort()).toEqual(
+    expect(gathered(core, { ...installed, sort: "recent" })).toEqual(
       [...ROLES, "game.installed", "game.lastPlayed", "game.sortName"].sort(),
     );
+    const hidden = {
+      id: "h",
+      source: { type: "collection", collectionId: "c" },
+      sort: "alphabetical",
+    };
+    expect(gathered(core, hidden)).toContain("game.hidden");
   });
 
   it("holds what the resolver adds for the client's tabs and the online sources", () => {
     const { core } = start(appsOf(3));
-    const definitions = definitionsOf(core.registry);
-    const tab = gatheredFields({ type: "tab", tab: "favorites" }, [], definitions);
-    expect([...tab]).toEqual(expect.arrayContaining(["game.favorite", "game.kind"]));
-    const wishlist = gatheredFields(
-      { type: "composite", sources: [{ type: "wishlist" }] },
-      [],
-      definitions,
-    );
-    expect([...wishlist]).toContain("game.inLibrary");
+    const tab = gathered(core, { id: "t", source: { type: "tab", tab: "favorites" } });
+    expect(tab).toEqual(expect.arrayContaining(["game.favorite", "game.kind"]));
+    const wishlist = gathered(core, {
+      id: "w",
+      source: { type: "composite", sources: [{ type: "wishlist" }] },
+    });
+    expect(wishlist).toContain("game.inLibrary");
+  });
+
+  it("leaves out a sort key no field or definition holds", () => {
+    const { core } = start(appsOf(3));
+    expect(gathered(core, { ...installed, sort: "acme.order" })).not.toContain("acme.order");
   });
 
   it("asks the game provider only for those fields", async () => {
@@ -77,7 +96,7 @@ describe("what a shelf's snapshot gathers", () => {
   });
 
   it("is nothing past 400,000 cells: the shelf fails and stops until its refresh", async () => {
-    const t = start(appsOf(70_000));
+    const t = start(appsOf(90_000));
     const result = await settled(t.env, t.core.shelves.resolveShelf(installed));
     expect(result.state).toBe("error");
     expect(t.cellsAsked()).toBe(0);
@@ -86,7 +105,7 @@ describe("what a shelf's snapshot gathers", () => {
       expect.objectContaining({
         level: "warn",
         message: "a shelf was not resolved: its snapshot would be too large",
-        fields: { shelf: "installed", cells: 420_000, most: 400_000 },
+        fields: { shelf: "installed", cells: 450_000, most: 400_000 },
       }),
     );
   });

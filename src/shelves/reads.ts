@@ -1,5 +1,6 @@
 // What a stored shelf reads, so a change resolves only the shelves it can move, and the inputs
 // whose change makes it a different request.
+import type { Dependencies } from "@santojon/resolver";
 import { recipeReads } from "../providers/recipes";
 import { OFFICIAL_LISTS } from "../registry/official";
 import type { Stored } from "../settings/values";
@@ -30,36 +31,37 @@ function keysOf(keys: unknown): string[] {
   return Array.isArray(keys) ? keys.filter((k): k is string => typeof k === "string") : [];
 }
 
+function innerConditions(node: Stored): unknown[] {
+  const inner = Array.isArray(node.conditions) ? node.conditions : [];
+  if (typeof node.filter !== "string") return inner;
+  return [...inner, ...(node.options?.conditions ?? [])];
+}
+
+// The fields a condition names itself, whose cells the broker tells changes of.
 function readCondition(c: unknown, r: ShelfReads, depth = 0) {
   if (!c || typeof c !== "object" || depth > MAX_DEPTH) return;
   const node = c as Stored;
-  if (Array.isArray(node.conditions)) {
-    for (const child of node.conditions) readCondition(child, r, depth + 1);
-  }
-  if (typeof node.field === "string") {
-    r.fields.add(node.field);
-    if (node.field.startsWith("device.")) r.device = true;
-    r.time = true;
-  }
-  if (typeof node.filter === "string") {
-    r.library = true;
-    r.time = true;
-    r.named.add(node.filter);
-    for (const child of node.options?.conditions ?? []) readCondition(child, r, depth + 1);
-  }
+  for (const child of innerConditions(node)) readCondition(child, r, depth + 1);
+  if (typeof node.field !== "string") return;
+  r.fields.add(node.field);
+  r.device ||= node.field.startsWith("device.");
 }
 
-// A key that is not a field is an alias's or an order provider's: it may read the library, and is
-// read again when a provider of that id comes or goes.
+// A sort by recency moves with each launch; a field key is followed like a condition's field.
 function readSort(keys: unknown, r: ShelfReads) {
   for (const key of keysOf(keys)) {
     if (RECENCY.has(key)) r.launches = true;
     if (key.includes(".")) r.fields.add(key);
-    else {
-      r.named.add(key);
-      r.library = true;
-    }
   }
+}
+
+// A filter type, a sort definition or an order provider may read the library, and is read again
+// when a provider of that id comes or goes; only a request that reads the clock moves with time.
+function readRequest(read: Dependencies, r: ShelfReads) {
+  const named = [...read.filters, ...read.sorts, ...read.orders];
+  for (const name of named) r.named.add(name);
+  if (named.length > 0) r.library = true;
+  if (read.clock.length > 0) r.time = true;
 }
 
 /** The recipes a smart source names. */
@@ -119,8 +121,8 @@ function readSource(s: unknown, r: ShelfReads, depth = 0) {
   }
 }
 
-/** What a stored shelf, or a smart shelf as its source, reads. */
-export function readsOf(shelf: Stored, source: Stored | undefined): ShelfReads {
+/** What a stored shelf, or a smart shelf as its source, reads, with what its request reads. */
+export function readsOf(shelf: Stored, source: Stored | undefined, read: Dependencies): ShelfReads {
   const r: ShelfReads = {
     everything: false,
     library: false,
@@ -133,6 +135,7 @@ export function readsOf(shelf: Stored, source: Stored | undefined): ShelfReads {
     time: false,
   };
   readSource(source, r);
+  readRequest(read, r);
   readSort(shelf.sort, r);
   readSort(shelf.manualBaseSort, r);
   return r;

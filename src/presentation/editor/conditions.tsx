@@ -34,7 +34,7 @@ import {
   GROUPING_TYPES,
   holdsOnly,
   innerConditions,
-  isComplete,
+  isFilled,
   isField,
   isGroup,
   isOnlineType,
@@ -91,6 +91,7 @@ function useEditingValue(): Editing {
       pluginFilters: facade.choices.pluginFilters(),
       fields,
       knows: (type: string) => facade.choices.knowsFilter(type),
+      reads: (condition: Condition) => facade.choices.rowFindings(condition).length === 0,
     };
   }, [facade, t, language, online, collections, registered]);
 }
@@ -281,9 +282,10 @@ export function describeCondition(editing: Editing, condition: Condition): strin
 }
 
 function rowComplete(editing: Editing, condition: Condition): boolean {
-  return isField(condition)
+  const filled = isField(condition)
     ? fieldComplete(condition, editing.fields.get(condition.field))
-    : isComplete(condition, editing.knows);
+    : isFilled(condition);
+  return filled && editing.reads(condition);
 }
 
 function CompleteMark({ complete }: { complete: boolean }) {

@@ -13,6 +13,13 @@ import {
   reportContext,
 } from "../../diagnostics/report";
 import {
+  ENGLISH_SAFE_MODE,
+  type SafeModeWords,
+  safeModeLine,
+  safeModeState,
+  safeModeValue,
+} from "../../diagnostics/safe-mode";
+import {
   configSummary,
   cpuText,
   DASH,
@@ -37,7 +44,8 @@ import {
   StackIcon,
   ToolsIcon,
 } from "../icons";
-import { type Screen, useScreen, useTexts } from "../screen";
+import { Recovery } from "../recovery";
+import { type Screen, useReading, useScreen, useTexts } from "../screen";
 import type { Translate } from "../texts";
 import { toast } from "../toast";
 import { PageSection, useDoc } from "./page";
@@ -56,6 +64,21 @@ function hardwareLabels(t: Translate) {
     storage: t("hw_storage"),
   };
 }
+
+function safeModeWords(t: Translate): SafeModeWords {
+  return {
+    label: t("diag_safe_mode"),
+    off: t("diag_safe_mode_off"),
+    boots: t("diag_safe_mode_boots"),
+    place: t("diag_safe_mode_place"),
+    complete: t("diag_boot_complete"),
+    incomplete: t("diag_boot_incomplete"),
+  };
+}
+
+/** The Safe Mode line in English, as the report carries it. */
+export const reportSafeModeLine = (facade: Presentation) =>
+  safeModeLine(safeModeState(facade.safeMode), ENGLISH_SAFE_MODE);
 
 const ms = (v: number | undefined) => (v === undefined ? DASH : `${v.toFixed(0)}ms`);
 
@@ -78,6 +101,7 @@ async function diagnosticLines(screen: Screen, hw: HardwareInfo | undefined, sys
     ...(hw ? hardwareLines(hw, hardwareLabels(t)) : []),
     `${t("diag_version")}: ${facade.pluginVersion}`,
     `${t("diag_os")}: ${systemLine(sys)}`,
+    safeModeLine(safeModeState(facade.safeMode), safeModeWords(t)),
     ...copyLines(facade.copies.others()),
     ...extra,
     ...performanceLines(facade.measures.snapshot(), t, facade.stoppedShelves().length),
@@ -108,6 +132,7 @@ async function reportLines(screen: Screen, hardware: boolean) {
   const lines = [
     `Version: ${facade.pluginVersion}`,
     `OS: ${systemLine(sys)}`,
+    reportSafeModeLine(facade),
     ...copyLines(facade.copies.others()),
     ...(hw ? hardwareLines(hw, english) : []),
     "Performance:",
@@ -143,11 +168,16 @@ export async function openReport(
   void copyText(reportClipboard(context, log)).then((copied) => {
     if (copied) toast(screen, "copy", screen.texts.current()("about_report_copied"));
   });
-  const fields = kind === "bug" ? (report.fields?.(sys) ?? {}) : {};
+  const fields =
+    kind === "bug"
+      ? (report.fields?.(sys, safeModeValue(safeModeState(facade.safeMode), ENGLISH_SAFE_MODE)) ??
+        {})
+      : {};
   open.call(facade.ports.hostPage, reportAddress(report.address, kind, context, fields));
 }
 
-/** Asks whether to add the hardware, then reports the Home's failure as a bug. */
+/** Asks whether to add the hardware, then reports the Home's failure, or Safe Mode's line, as a
+ *  bug. */
 export function askReport(screen: Screen, error: string): void {
   const t = screen.texts.current();
   confirmAction(screen, {
@@ -174,6 +204,15 @@ function OtherCopies({ facade }: { facade: Presentation }) {
       ))}
     </div>
   );
+}
+
+/** The software block's Safe Mode row, drawn again when Safe Mode turns on or off. */
+function SafeModeRow({ facade }: { facade: Presentation }) {
+  const t = useTexts();
+  const { safeMode } = facade;
+  useReading({ current: safeMode.current, subscribe: safeMode.subscribe });
+  const value = safeModeValue(safeModeState(safeMode), safeModeWords(t));
+  return <ShValueRow label={t("diag_safe_mode")} value={value} focusable />;
 }
 
 function Hardware({ hw }: { hw: HardwareInfo }) {
@@ -294,6 +333,7 @@ export function DiagnosticsSection() {
           {t("diag_software")}
         </div>
         <ShValueRow label={t("diag_os")} value={systemLine(sys)} focusable />
+        <SafeModeRow facade={facade} />
         {places.diagnosticsSoftware?.(facade, tick)}
         <OtherCopies facade={facade} />
       </div>
@@ -324,6 +364,7 @@ export function DiagnosticsSection() {
           ))}
         </div>
       </div>
+      <Recovery />
     </PageSection>
   );
 }

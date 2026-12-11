@@ -237,6 +237,24 @@ describe("live shelves", () => {
     expect(t.heard.battery?.at(-1)?.ids).toEqual([1, 2, 3, 4]);
   });
 
+  it("resolves again at the local day's start only the shelves that read the clock", async () => {
+    const t = start({
+      shelves: [
+        shelf("installed", { type: "filter", filter: { condition: { filter: "installed" } } }),
+        shelf("week", {
+          type: "filter",
+          filter: { condition: { filter: "playedWithinDays", options: { days: 7 } } },
+        }),
+      ],
+    });
+    t.show("installed");
+    t.show("week");
+    await t.settle();
+    t.calls.length = 0;
+    await t.env.advance(9 * 60 * 60_000);
+    expect(t.calls).toEqual(["week"]);
+  });
+
   it("stops a shelf that resolves more than 20 times in 10 s, until its refresh", async () => {
     const base = shelf("s1", byPlaytime);
     const t = start({ shelves: [base] });

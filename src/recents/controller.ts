@@ -72,62 +72,33 @@ export interface Recents {
 
 const primary = (sort: unknown) => (Array.isArray(sort) ? sort[0] : sort);
 
-/** The row's own request: a manual shelf stands on its base, a reverse needs a sort, and no shelf
- *  option removes same-name games. */
-export function rowRequest(shelf: Stored): { draft: Stored; manual: boolean } {
+/** The row's own request: a manual shelf keeps its order and its hidden games, with room for the
+ *  placed games past the limit; another keeps neither, and no shelf option removes same-name
+ *  games. */
+export function rowRequest(shelf: Stored): Stored {
   const manual = primary(shelf.sort) === "manual";
   const limit = typeof shelf.limit === "number" ? shelf.limit : 20;
   const order = Array.isArray(shelf.manualOrder) ? shelf.manualOrder.length : 0;
-  const base = shelf.manualBaseSort ?? "alphabetical";
-  const source =
-    manual && shelf.source?.type === "filter"
-      ? { ...shelf.source, filter: { ...shelf.source.filter, sort: base } }
-      : shelf.source;
-  const sort = manual ? base : shelf.sort;
-  const reverse = manual ? shelf.manualBaseSortReverse : shelf.sortReverse;
-  const draft: Stored = {
+  return {
     ...shelf,
-    source,
-    sort,
-    sortReverse: sort === undefined ? undefined : reverse,
     limit: manual ? limit + order : limit,
-    manualOrder: undefined,
-    hiddenAppIds: undefined,
+    hiddenAppIds: manual ? shelf.hiddenAppIds : undefined,
     dedupeByExactName: false,
   };
-  return { draft, manual };
 }
 
-/** The drag-ordered games first, then the rest of the source, then the ones it does not cover;
- *  the shelf's hidden games left out of the ordered ones. */
-export function withManualOrder(ids: readonly number[], order: unknown, hidden: unknown): number[] {
-  if (!Array.isArray(order) || order.length === 0) return [...ids];
-  const hide = new Set(Array.isArray(hidden) ? hidden : []);
-  const present = new Set(ids);
-  const placed: number[] = [];
-  const outside: number[] = [];
-  const seen = new Set<number>();
-  for (const id of order as number[]) {
-    if (seen.has(id)) continue;
-    seen.add(id);
-    if (hide.has(id)) continue;
-    (present.has(id) ? placed : outside).push(id);
-  }
-  return [...placed, ...ids.filter((id) => !seen.has(id)), ...outside];
-}
-
-// What a change to the promoted shelf must resolve again for.
+// What a change to the promoted shelf must resolve again for; a missing member stringifies as null.
 function keyOf(shelf: Stored): string {
-  const order = Array.isArray(shelf.manualOrder) ? shelf.manualOrder : [];
   return JSON.stringify([
     shelf.id,
     shelf.source,
     shelf.limit ?? 20,
-    shelf.sort ?? null,
-    shelf.sortReverse ?? null,
-    shelf.manualBaseSort ?? null,
-    shelf.manualBaseSortReverse ?? null,
-    `${order.length}:${order[0] ?? ""}:${order.at(-1) ?? ""}`,
+    shelf.sort,
+    shelf.sortReverse,
+    shelf.manualBaseSort,
+    shelf.manualBaseSortReverse,
+    shelf.manualOrder,
+    shelf.hiddenAppIds,
   ]);
 }
 
@@ -236,12 +207,9 @@ export function recentsController(o: RecentsOptions): Recents {
     if (had) tell();
   }
 
-  function gamesOf(result: Result, shelf: Stored, manual: boolean): number[] {
-    const ids = manual
-      ? withManualOrder(result.ids, shelf.manualOrder, shelf.hiddenAppIds)
-      : [...result.ids];
+  function gamesOf(result: Result): number[] {
     const apps = new Map(library.apps().map((a) => [a.appId, a]));
-    const known = ids.filter((id) => apps.has(id));
+    const known = result.ids.filter((id) => apps.has(id));
     const shown = known.filter((id) => SHOWN_KINDS.has(String(apps.get(id)?.kind ?? "game")));
     return shown.length ? shown : known;
   }
@@ -253,12 +221,12 @@ export function recentsController(o: RecentsOptions): Recents {
 
   async function resolveShelf(shelf: Stored): Promise<readonly number[]> {
     o.fieldsInUse?.show(ON_SHOW, shelf, shelf.smart === true);
-    const { draft, manual } = rowRequest(shelf);
+    const draft = rowRequest(shelf);
     const result: Result = shelf.smart
       ? await o.resolver.resolveSmartShelf(draft)
       : await o.resolver.resolveShelf(draft);
     if (result.state === "error") throw new Error("the shelf did not resolve");
-    return keptOnAbsence(result, shelf) ?? gamesOf(result, shelf, manual);
+    return keptOnAbsence(result, shelf) ?? gamesOf(result);
   }
 
   // The first eligible shelf's key holds while a later one fills the row in its place.

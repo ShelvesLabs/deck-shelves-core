@@ -6,10 +6,12 @@ import type { AccountPort, AppEventsPort, EnvironmentPort, LibraryPort } from ".
 import type { DocumentSource } from "../public-api/reads";
 import type { Registry } from "../registry/registry";
 import { SURPRISE_MODES, SURPRISE_PREFIX } from "../visibility/home";
+import { definitionsOf } from "./aliases";
 import type { RecipeAnswers } from "./answers";
 import type { FieldsInUse } from "./fields-in-use";
 import { readsOf, requestKey, type ShelfReads } from "./reads";
-import type { ShelfResolver } from "./resolve";
+import { type ShelfResolver, shelfDependencies } from "./resolve";
+import { schemaOf } from "./schema";
 import type { StoppedShelves } from "./stopped";
 import type { Stored } from "../settings/values";
 
@@ -62,6 +64,11 @@ interface Live {
   runs: number[];
 }
 
+interface Found {
+  readonly shelf: Stored;
+  readonly smart: boolean;
+}
+
 const DAY = 86_400_000;
 // A shelf that keeps resolving, from data that changes with every answer or a cost that grows,
 // stops following its changes past this many runs in this long, keeping its last result.
@@ -71,6 +78,19 @@ const RUNS_MS = 10_000;
 function countRun(live: Live, now: number): number {
   live.runs = [...live.runs.filter((at) => at > now - RUNS_MS), now];
   return live.runs.length;
+}
+
+function deliver(live: Live, result: Result): void {
+  live.controller = undefined;
+  if (result.revision === live.result?.revision) return;
+  live.result = result;
+  for (const listener of [...live.listeners]) {
+    try {
+      listener(result);
+    } catch {
+      // A listener that throws stops only itself.
+    }
+  }
 }
 
 function smartSource(smart: Stored): Stored {
@@ -156,38 +176,47 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
     };
   }
 
-  async function run(live: Live) {
-    const found = find(live.id);
-    if (!found) return;
+  // What the shelf reads now, and the notices it hears for it; true when the shelves share their
+  // names.
+  function track(live: Live, found: Found, account: string): boolean {
     const doc = o.document.current() as Stored;
-    const account = accountOf();
-    live.key = requestKey(found.shelf, doc.globalDedupeByName === true, account);
-    live.reads = readsOf(found.shelf, found.smart ? smartSource(found.shelf) : found.shelf.source);
+    const dedupe = doc.globalDedupeByName === true;
+    live.key = requestKey(found.shelf, dedupe, account);
+    const source = found.smart ? smartSource(found.shelf) : found.shelf.source;
+    const definitions = definitionsOf(o.registry);
+    const read = shelfDependencies(found.shelf, source, definitions, schemaOf(o.registry), dedupe);
+    live.reads = readsOf(found.shelf, source, read);
     live.lists = listsOf(live.reads);
     o.fieldsInUse?.show(live.id, found.shelf, found.smart);
     followFields(live);
     armDay();
-    const generation = ++live.generation;
+    return dedupe;
+  }
+
+  function resolve(live: Live, found: Found, globalDedupe: boolean): Promise<Result> {
     live.controller?.abort();
     const controller = new AbortController();
     live.controller = controller;
-    const options = { signal: controller.signal, globalDedupe: doc.globalDedupeByName === true };
-    const result = await (found.smart
+    const options = { signal: controller.signal, globalDedupe };
+    return found.smart
       ? o.resolver.resolveSmartShelf(found.shelf, options)
-      : o.resolver.resolveShelf(found.shelf, options));
-    // A result for an earlier request, another account or an earlier activation is dropped.
-    if (ended || lives.get(live.id) !== live || generation !== live.generation) return;
-    if (accountOf() !== account || keyOf(live.id) !== live.key) return;
-    live.controller = undefined;
-    if (result.revision === live.result?.revision) return;
-    live.result = result;
-    for (const listener of [...live.listeners]) {
-      try {
-        listener(result);
-      } catch {
-        // A listener that throws stops only itself.
-      }
-    }
+      : o.resolver.resolveShelf(found.shelf, options);
+  }
+
+  // A result for an earlier request, another account or an earlier activation is dropped.
+  function isLatest(live: Live, generation: number, account: string): boolean {
+    if (ended || lives.get(live.id) !== live || generation !== live.generation) return false;
+    return accountOf() === account && keyOf(live.id) === live.key;
+  }
+
+  async function run(live: Live) {
+    const found = find(live.id);
+    if (!found) return;
+    const account = accountOf();
+    const globalDedupe = track(live, found, account);
+    const generation = ++live.generation;
+    const result = await resolve(live, found, globalDedupe);
+    if (isLatest(live, generation, account)) deliver(live, result);
   }
 
   function release(live: Live) {

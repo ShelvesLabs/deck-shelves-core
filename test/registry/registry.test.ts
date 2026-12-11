@@ -119,6 +119,22 @@ describe("the public registry", () => {
       provider("b", {
         aliases: [{ ruleKind: "ext.r", condition: { clock: "year", operator: "isAnyOf" } }],
       }),
+      provider("b", {
+        aliases: [
+          {
+            filterType: "ext.text",
+            condition: { field: "b.length", operator: "matches", value: "a" },
+          },
+        ],
+      }),
+      provider("b", {
+        aliases: [
+          {
+            filterType: "ext.between",
+            condition: { field: "b.length", operator: "between", value: [1] },
+          },
+        ],
+      }),
     ];
     for (const d of bad) registry.register("dataProvider", "b", d);
     expect(registry.list("dataProvider").map((d) => d.id)).toEqual(["acme"]);
@@ -138,6 +154,8 @@ describe("the public registry", () => {
       "alias-field",
       "alias-taken",
       "alias-taken",
+      "alias-invalid",
+      "alias-invalid",
       "alias-invalid",
       "alias-invalid",
     ]);

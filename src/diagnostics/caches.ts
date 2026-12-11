@@ -1,5 +1,6 @@
 // The cache groups the Advanced tab lists, in 3.4.2's order. The core gives the groups whose
-// records are its own; an edition gives the rest, and a group nobody gives is empty.
+// records are its own; an edition gives the rest, and a group nobody gives is empty. The earlier
+// versions' records come last, only from an edition that lists them.
 
 /** What a group's owner gives: its size in characters, and the call that empties it. */
 export interface CacheGroup {
@@ -22,6 +23,10 @@ export const CACHE_GROUPS = [
 ] as const;
 
 export type CacheGroupId = (typeof CACHE_GROUPS)[number];
+
+/** The groups an edition may give: the eleven, and after them the records its earlier versions
+ *  kept that this version neither reads nor migrates, each named exactly. */
+export type EditionCacheId = CacheGroupId | "earlier";
 
 export const cacheLabel = (id: string) => `cache_group_${id}`;
 

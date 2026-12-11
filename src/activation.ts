@@ -40,6 +40,7 @@ import { defaultSettings, migrate, type SettingsDocument } from "./settings/mode
 import { type RecipeAnswers, recipeAnswers } from "./shelves/answers";
 import { type RandomDraws, randomDraws } from "./shelves/draws";
 import { definitionsOf } from "./shelves/aliases";
+import { schemaOf } from "./shelves/schema";
 import { type ArtBook, artBook } from "./shelves/art";
 import { type FieldsInUse, fieldsInUse } from "./shelves/fields-in-use";
 import { judgedTrees, ruleFields } from "./visibility/judged";
@@ -230,6 +231,7 @@ export function activate(options: ActivationOptions): Activation {
     library: o.library,
     device: o.environment.device,
     definitions: () => definitionsOf(registry),
+    schema: () => schemaOf(registry),
     ruleFields: (definitions) => ruleFields(judgedTrees(document.current()), definitions.rules),
   });
   const rulesMoved = () => inUse.rulesChanged();

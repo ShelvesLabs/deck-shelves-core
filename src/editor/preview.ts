@@ -1,5 +1,6 @@
 // What an editor's preview resolves and shows: the draft as a save writes it, resolved without its
 // manual order and with room to count, then the games in the order the shelf would show them.
+import { placeManually } from "@santojon/resolver";
 
 type Doc = Record<string, unknown>;
 
@@ -38,17 +39,10 @@ export function effectiveOrder(
   decorations: readonly { readonly position: number }[] = [],
 ): number[] {
   if (!manual) return [...resolved];
-  const inSource = new Set(resolved);
-  const games: number[] = [];
-  const added: number[] = [];
-  const seen = new Set<number>();
-  for (const id of manualOrder) {
-    if (id < 0 || seen.has(id)) continue;
-    seen.add(id);
-    (inSource.has(id) ? games : added).push(id);
-  }
-  for (const id of resolved) if (!seen.has(id)) games.push(id);
-  games.push(...added);
+  const games = placeManually(
+    resolved,
+    manualOrder.filter((id) => id >= 0),
+  );
   const placed = decorations
     .map((c, i) => ({ at: Math.max(0, Number(c.position) || 0), id: decorationId(i) }))
     .sort((a, b) => a.at - b.at);
@@ -116,11 +110,11 @@ export function placedFirst(
   ids: readonly number[],
   placed: readonly number[] | undefined,
 ): number[] {
-  if (!placed?.length) return [...ids];
   const present = new Set(ids);
-  const first = [...new Set(placed)].filter((id) => present.has(id));
-  const taken = new Set(first);
-  return [...first, ...ids.filter((id) => !taken.has(id))];
+  return placeManually(
+    ids,
+    placed?.filter((id) => present.has(id)),
+  );
 }
 
 /** A source of a composite alone, read as the shelf reads it, without its limit or placed games. */

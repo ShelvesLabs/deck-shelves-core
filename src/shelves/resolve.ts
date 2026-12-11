@@ -11,11 +11,15 @@ import {
   type Condition,
   type ConditionGroup,
   type Definitions,
+  type Dependencies,
+  dependencies,
+  MAX_COMPOSITE_DEPTH,
   passing,
   type ProvidedSource,
   type Request,
   type Result,
   resolve,
+  type Schema,
   type Snapshot,
   type Sort,
   type Source,
@@ -30,17 +34,18 @@ import {
   type LibraryPort,
   NetworkError,
 } from "../ports";
-import { NAME_SORT, ORDERS } from "../providers/definitions";
+import { NAME_SORT } from "../providers/definitions";
 import { clockOf } from "../providers/official";
 import type { Registry } from "../registry/registry";
 import { RETIRED_MODES } from "../settings/retired";
-import { definitionsOf } from "./aliases";
+import { type AllDefinitions, definitionsOf } from "./aliases";
+import { schemaOf } from "./schema";
 import type { AnswerKey, RecipeAnswers } from "./answers";
 import { type DrawAsk, holdOf, keptOrder, type RandomDraws } from "./draws";
 import { passEmptyGroups } from "./empty-groups";
+import { type Prepared, prepared } from "./prepared";
 import { SOURCE_FAMILIES } from "./source-rules";
-import { type Gather, ROLES } from "./gather";
-import { fieldsRead } from "./fields-read";
+import type { Gather } from "./gather";
 import { fieldsIn, IN_LIBRARY, outsideFilter } from "./outside";
 import type { StoppedShelves } from "./stopped";
 import type { Stored } from "../settings/values";
@@ -98,7 +103,6 @@ const MAX_MODES = 5;
 const MINUTE = 60_000;
 // Friends' activity changes from one minute to the next.
 const NEVER_KEPT = new Set(["friends_playing"]);
-const EVERY_SOURCE_ORDER = new Set<string>(ORDERS);
 // A snapshot is read in one go: past this many cells, reading it would hold the client for seconds.
 const MAX_CELLS = 400_000;
 const NOTHING_GATHERED: Snapshot = { items: [], fields: {}, cells: new Map() };
@@ -126,10 +130,10 @@ function askedOf(stored: Stored): { id: string; params?: Stored } {
 function onlineSource(
   stored: Stored,
   childFilter: Condition | undefined,
-  pass: { answers: Map<object, Answer>; definitions: Definitions },
+  pass: Building,
 ): ProvidedSource {
-  const answer = pass.answers.get(stored) ?? { items: [] };
-  const read = outsideFilter(childFilter, pass.definitions, OUTSIDE_FIELDS);
+  const answer = pass.answer(stored) ?? { items: [] };
+  const read = outsideFilter(childFilter, pass.prepared.definitions, OUTSIDE_FIELDS);
   return {
     kind: "provided",
     id: String(stored.type),
@@ -157,11 +161,12 @@ function narrows(c: Condition | undefined): boolean {
 
 /** A smart shelf's source: a condition that narrows keeps only the library's games of the
  *  recipes' answer, as 3.4.2 did. */
-function smartSource(stored: Stored, answer: Answer | undefined, snapshot: Snapshot): Source {
+function smartSource(stored: Stored, pass: Building): Source {
   const id = String(stored.mode ?? "");
+  const answer = pass.answer(stored);
   if (!answer) return { kind: "provided", id, family: "smart" };
-  const condition = passEmptyGroups(stored.condition) as Condition | undefined;
-  const listed = new Set(snapshot.items);
+  const condition = filterOf(pass, stored.condition);
+  const listed = new Set(pass.snapshot.items);
   const items =
     narrows(condition) && answer.items
       ? answer.items.filter((app) => listed.has(app))
@@ -244,23 +249,22 @@ const ADDED_READS: Readonly<Record<string, readonly string[]>> = {
   store: [IN_LIBRARY],
 };
 
+const addedBy = (stored: Stored) => ADDED_READS[String(stored.type)] ?? [];
+
 function addedReads(stored: Stored | undefined, out: Set<string>, depth = 0): void {
-  if (!stored || depth > 8) return;
-  for (const field of ADDED_READS[String(stored.type)] ?? []) out.add(field);
+  if (!stored || depth > MAX_COMPOSITE_DEPTH) return;
+  for (const field of addedBy(stored)) out.add(field);
   for (const child of stored.sources ?? []) addedReads(child, out, depth + 1);
 }
 
-/**
- * The fields a shelf's snapshot gathers: what its conditions and sorts read, the name the Engine
- * orders by, the Engine's roles and what the resolver adds to the kinds of source it holds.
- */
+/** The fields a shelf's snapshot gathers: what its request reads, the name the Engine orders by and
+ *  what the resolver adds to the kinds of source it holds. */
 export function gatheredFields(
+  read: Dependencies,
   stored: Stored | undefined,
-  keys: readonly string[],
-  definitions: Definitions,
+  byName: Iterable<string>,
 ): Set<string> {
-  const out = fieldsRead(stored, [...keys, NAME_SORT.keys], definitions);
-  for (const field of Object.values(ROLES)) out.add(field);
+  const out = new Set([...read.fields, ...byName]);
   addedReads(stored, out);
   return out;
 }
@@ -281,6 +285,137 @@ function collectionOf(library: LibraryPort, raw: string): LibraryList | undefine
   return library.collections().find((c) => c.id === id || c.id === decoded);
 }
 
+/** What a stored source becomes the Engine's with: the providers' answers and the library's lists,
+ *  or none of them while only what it reads is asked. */
+interface Building {
+  readonly prepared: Prepared<AllDefinitions>;
+  readonly snapshot: Snapshot;
+  /** A provider's answer, by the stored source that asked it. */
+  readonly answer: (stored: Stored) => Answer | undefined;
+  readonly collection: (id: string) => readonly ItemId[];
+  readonly tab: (tab: string, childFilter: Condition | undefined) => Source;
+}
+
+const filterOf = (pass: Building, c: unknown, joined = false) =>
+  pass.prepared.condition(passEmptyGroups(c) as Condition | undefined, joined);
+// The kind a sort alias names a stored source by: a list a source provider gives is external.
+const kindOf = (stored: Stored | undefined) =>
+  stored?.type === "builtin" ? "external" : String(stored?.type ?? "");
+const missing = (id: string): ProvidedSource => ({ kind: "provided", id, family: "external" });
+
+function providedSource(stored: Stored, pass: Building): Source {
+  const answer = pass.answer(stored);
+  const family = stored.type === "builtin" ? "list" : "external";
+  const id = String(stored.sourceId ?? "");
+  return answer ? { kind: "provided", id, family, ...answer } : { kind: "provided", id, family };
+}
+
+function compositeSource(stored: Stored, pass: Building, depth: number): Source {
+  const children: CompositeChild[] = (stored.sources ?? []).map((child: Stored) => ({
+    source: toSource(child, pass, depth + 1),
+    sort: pass.prepared.sort(sortOf(child.sort, child.sortReverse), kindOf(child)),
+    limit: child.limit,
+    placed: child.manualOrder,
+  }));
+  return {
+    kind: "composite",
+    combine: stored.combine === "intersection" ? "intersection" : "union",
+    children,
+    childFilter: filterOf(pass, stored.childFilter),
+    joinedFilter: filterOf(pass, stored.postFilter, true),
+  };
+}
+
+const SOURCES: Readonly<Record<string, (stored: Stored, pass: Building, depth: number) => Source>> =
+  {
+    collection: (stored, pass) => {
+      const id = String(stored.collectionId ?? "").trim();
+      const items = pass.collection(id);
+      return {
+        kind: "provided",
+        id,
+        family: "collection",
+        items,
+        childFilter: filterOf(pass, stored.childFilter),
+      };
+    },
+    tab: (stored, pass) =>
+      pass.tab(String(stored.tab ?? "").trim(), filterOf(pass, stored.childFilter)),
+    filter: (stored, pass) => ({
+      kind: "filter",
+      condition: filterOf(pass, stored.filter?.condition),
+      sort: pass.prepared.sort(sortOf(stored.filter?.sort, stored.filter?.sortReverse), "filter"),
+    }),
+    builtin: providedSource,
+    external: providedSource,
+    smart: smartSource,
+    wishlist: (stored, pass) => onlineSource(stored, filterOf(pass, stored.childFilter), pass),
+    store: (stored, pass) => onlineSource(stored, filterOf(pass, stored.childFilter), pass),
+    composite: compositeSource,
+  };
+
+/** The Engine's source for a stored one. */
+function toSource(stored: Stored | undefined, pass: Building, depth = 0): Source {
+  if (!stored || typeof stored !== "object" || depth > MAX_COMPOSITE_DEPTH)
+    return missing("source");
+  const type = String(stored.type ?? "");
+  const build = Object.hasOwn(SOURCES, type) ? SOURCES[type] : undefined;
+  return build ? build(stored, pass, depth) : missing(type);
+}
+
+// While only what a source reads is asked, every provider answers with nothing and every list is
+// empty: a smart shelf keeps its condition, a tab its child filter.
+const reading = (ready: Prepared<AllDefinitions>): Building => ({
+  prepared: ready,
+  snapshot: NOTHING_GATHERED,
+  answer: () => ({}),
+  collection: () => [],
+  tab: (id, childFilter) => ({ kind: "provided", id, family: "tab", childFilter }),
+});
+
+const EPOCH = { now: 0, offsetMinutes: 0 };
+
+/** What a stored shelf, or a smart shelf with its source, reads: its request without the apps,
+ *  read against the schema. The name order a source may fall back on is not counted. */
+export function shelfDependencies(
+  shelf: Stored,
+  stored: Stored | undefined,
+  definitions: AllDefinitions,
+  schema: Schema,
+  globalDedupe = false,
+): Dependencies {
+  const order = shelfOrder({ ...shelf, source: stored });
+  const ready = prepared(definitions);
+  const kind = kindOf(order.source);
+  const request: Request = {
+    source: toSource(order.source, reading(ready)),
+    limit: 1,
+    sort: ready.sort(order.sort, kind),
+    manualBase: ready.sort(order.manualBase, kind),
+    dedupeByName: shelf.dedupeByExactName === true || globalDedupe,
+    viewId: "",
+    seed: 0,
+    clock: EPOCH,
+    definitions: ready.definitions,
+    families: SOURCE_FAMILIES,
+  };
+  return dependencies(request, schema);
+}
+
+/** The fields the sort keys read, through the sort definitions. */
+function sortReads(keys: readonly string[], definitions: Definitions, schema: Schema): Set<string> {
+  const request: Request = {
+    source: { kind: "filter" },
+    sort: { keys: [...keys] },
+    limit: 1,
+    viewId: "",
+    seed: 0,
+    clock: EPOCH,
+    definitions,
+  };
+  return new Set(dependencies(request, schema).fields);
+}
+
 // A tab the place lists, by its id, name or path.
 const placeTab = (tabs: readonly LibraryList[], tab: string) =>
   tabs.find((t) => t.id === tab) ??
@@ -296,7 +431,7 @@ export function sortKeysOf(shelf: Stored, source: Stored | undefined): string[] 
     ...keysOf(sortOf(shelf.manualBaseSort, false)),
   ];
   const walk = (s: Stored | undefined, depth = 0) => {
-    if (!s || depth > 8) return;
+    if (!s || depth > MAX_COMPOSITE_DEPTH) return;
     out.push(...keysOf(sortOf(s.filter?.sort, false)), ...keysOf(sortOf(s.sort, false)));
     for (const child of s.sources ?? []) walk(child, depth + 1);
   };
@@ -373,6 +508,38 @@ function combined(smart: Stored, answers: readonly Answer[]): Answer {
   return { items: first.filter((id) => good.every((g) => g.includes(id))) };
 }
 
+// An order provider's answer; undefined when it throws, the shelf aborts or `ms` passes first.
+async function orderOf(
+  descriptor: OrderProviderDescriptor,
+  apps: ItemId[],
+  timers: EnvironmentPort["timers"],
+  ms: number,
+  signal?: AbortSignal,
+): Promise<unknown> {
+  const controller = new AbortController();
+  const stop = () => controller.abort();
+  signal?.addEventListener("abort", stop);
+  let cancelTimer = () => {};
+  const timedOut = new Promise<undefined>((resolve) => {
+    cancelTimer = timers.set(ms, () => {
+      controller.abort();
+      resolve(undefined);
+    });
+  });
+  try {
+    const order = await Promise.race([
+      Promise.resolve(descriptor.order(apps, controller.signal)),
+      timedOut,
+    ]);
+    return controller.signal.aborted ? undefined : order;
+  } catch {
+    return undefined;
+  } finally {
+    cancelTimer();
+    signal?.removeEventListener("abort", stop);
+  }
+}
+
 export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
   const { registry, library, environment } = options;
   const orderTimeout = options.orderTimeout ?? 10_000;
@@ -386,6 +553,19 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
     /** Each provider's answer, by the stored source object that asked it. */
     readonly answers: Map<object, Answer>;
     readonly asking: Promise<void>[];
+  }
+
+  function passOf(shelf: Stored, o: ResolveOptions): Pass {
+    const limit = finite(shelf.limit) ? shelf.limit : 20;
+    return {
+      shelfId: String(shelf.id ?? ""),
+      signal: o.signal,
+      focusedAppid: o.focusedAppid ?? null,
+      fetch: Math.min(Math.max(limit * 4, 200), 600),
+      limitOf: limit,
+      answers: new Map(),
+      asking: [],
+    };
   }
 
   function askSource(stored: Stored, pass: Pass) {
@@ -479,155 +659,70 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
   }
 
   // The first pass asks every provider the stored source names.
-  function ask(stored: Stored | undefined, pass: Pass, depth = 0) {
-    if (!stored || typeof stored !== "object" || depth > 8) return;
-    if (ASKED.has(String(stored.type))) askSource(stored, pass);
-    else if (stored.type === "smart") askSmart(stored, pass);
-    else if (stored.type === "composite")
+  const asking: Record<string, (stored: Stored, pass: Pass, depth: number) => void> = {
+    smart: (stored, pass) => askSmart(stored, pass),
+    composite: (stored, pass, depth) => {
       for (const child of stored.sources ?? []) ask(child, pass, depth + 1);
-  }
+    },
+  };
 
-  // The second pass builds the Engine's source from the answers and the snapshot.
-  function toSource(
-    stored: Stored | undefined,
-    pass: Pass & { snapshot: Snapshot; definitions: Definitions },
-    depth = 0,
-  ): Source {
-    const read = (c: unknown) => passEmptyGroups(c) as Condition | undefined;
-    const missing = (id: string): ProvidedSource => ({ kind: "provided", id, family: "external" });
-    if (!stored || typeof stored !== "object" || depth > 8) return missing("source");
-    switch (stored.type) {
-      case "collection": {
-        const id = String(stored.collectionId ?? "").trim();
-        return {
-          kind: "provided",
-          id,
-          family: "collection",
-          items: collectionOf(library, id)?.appIds ?? [],
-          childFilter: read(stored.childFilter),
-        };
-      }
-      case "tab":
-        return tabSource(String(stored.tab ?? "").trim(), read(stored.childFilter), pass);
-      case "filter":
-        return {
-          kind: "filter",
-          condition: read(stored.filter?.condition),
-          sort: sortOf(stored.filter?.sort, stored.filter?.sortReverse),
-        };
-      case "builtin":
-      case "external": {
-        const answer = pass.answers.get(stored);
-        const family = stored.type === "builtin" ? "list" : "external";
-        const id = String(stored.sourceId ?? "");
-        return answer
-          ? { kind: "provided", id, family, ...answer }
-          : { kind: "provided", id, family };
-      }
-      case "smart":
-        return smartSource(stored, pass.answers.get(stored), pass.snapshot);
-      case "wishlist":
-      case "store":
-        return onlineSource(stored, read(stored.childFilter), pass);
-      case "composite": {
-        const children: CompositeChild[] = (stored.sources ?? []).map((child: Stored) => ({
-          source: toSource(child, pass, depth + 1),
-          sort: sortOf(child.sort, child.sortReverse),
-          limit: child.limit,
-          placed: child.manualOrder,
-        }));
-        return {
-          kind: "composite",
-          combine: stored.combine === "intersection" ? "intersection" : "union",
-          children,
-          childFilter: read(stored.childFilter),
-          joinedFilter: read(stored.postFilter),
-        };
-      }
-      default:
-        return missing(String(stored.type ?? ""));
-    }
-  }
-
-  type Gathered = { snapshot: Snapshot; definitions: Definitions };
-
-  // Apps of the library by name; the Engine keeps one of their same-name shortcuts after the
-  // shelf's sort.
-  function byName(apps: readonly ItemId[], { snapshot, definitions }: Gathered): ItemId[] {
-    const clock = clockOf(environment);
-    return sortIds(apps, NAME_SORT, { snapshot, definitions, seed: 0, viewId: "", clock });
+  function ask(stored: Stored | undefined, pass: Pass, depth = 0) {
+    if (!stored || typeof stored !== "object" || depth > MAX_COMPOSITE_DEPTH) return;
+    const type = String(stored.type);
+    (ASKED.has(type) ? askSource : asking[type])?.(stored, pass, depth);
   }
 
   // A tab the place does not list: one of the client's own, else a collection named by the tab or
   // its last path segment, as the earlier line listed collections among the tabs.
-  function unlistedTab(tab: string, pass: Gathered): { items: ItemId[]; keepsHidden?: boolean } {
+  function unlistedTab(tab: string, snapshot: Snapshot, definitions: Definitions) {
     const key = slug(tab);
+    const byName = (apps: readonly ItemId[]) => {
+      const clock = clockOf(environment);
+      return sortIds(apps, NAME_SORT, { snapshot, definitions, seed: 0, viewId: "", clock });
+    };
     if (key in BUILT_IN_TABS) {
       const condition = BUILT_IN_TABS[key] ?? undefined;
-      const passed = passing(condition, pass.snapshot.items, pass.snapshot, clockOf(environment));
-      return { items: byName(passed, pass), keepsHidden: key === "hidden" };
+      const passed = passing(condition, snapshot.items, snapshot, clockOf(environment));
+      return { items: byName(passed), keepsHidden: key === "hidden" };
     }
     const found = collectionOf(library, tab) ?? collectionOf(library, lastSegment(tab));
     const held = new Set(found?.appIds ?? []);
+    return { items: byName(snapshot.items.filter((id) => held.has(id))) };
+  }
+
+  // The second pass builds the Engine's source from the answers and the snapshot.
+  function building(pass: Pass, snapshot: Snapshot, ready: Prepared<AllDefinitions>): Building {
+    const { definitions } = ready;
     return {
-      items: byName(
-        pass.snapshot.items.filter((id) => held.has(id)),
-        pass,
-      ),
+      prepared: ready,
+      snapshot,
+      answer: (stored) => pass.answers.get(stored),
+      collection: (id) => collectionOf(library, id)?.appIds ?? [],
+      tab(tab, childFilter) {
+        const own = placeTab(library.tabs(), tab);
+        const listed = own ? { items: own.appIds } : unlistedTab(tab, snapshot, definitions);
+        return { kind: "provided", id: tab, family: "tab", childFilter, ...listed };
+      },
     };
   }
 
-  function tabSource(tab: string, childFilter: Condition | undefined, pass: Gathered): Source {
-    const own = placeTab(library.tabs(), tab);
-    const listed = own ? { items: own.appIds } : unlistedTab(tab, pass);
-    return { kind: "provided", id: tab, family: "tab", childFilter, ...listed };
+  // The order of the key's provider; none when it is gone or its answer is not a list.
+  async function orderBy(key: string, apps: ItemId[], signal?: AbortSignal) {
+    const entry = registry.find<OrderProviderDescriptor>("orderProvider", key);
+    if (!entry) return undefined;
+    const order = await orderOf(entry.descriptor, apps, environment.timers, orderTimeout, signal);
+    const current = registry.find("orderProvider", key) === entry;
+    return Array.isArray(order) && current ? order.filter(finite) : undefined;
   }
 
   // The orders of the sort keys that name an order provider, asked before the Engine sorts.
-  async function ordersFor(
-    keys: string[],
-    apps: ItemId[],
-    snapshot: Snapshot,
-    definitions: Definitions,
-    signal?: AbortSignal,
-  ) {
+  async function ordersFor(keys: readonly string[], apps: ItemId[], signal?: AbortSignal) {
     const orders: Record<string, ItemId[]> = {};
     await Promise.all(
-      [...new Set(keys)]
-        .filter(
-          (key) =>
-            !EVERY_SOURCE_ORDER.has(key) && !definitions.sorts?.[key] && !(key in snapshot.fields),
-        )
-        .map(async (key) => {
-          const entry = registry.find<OrderProviderDescriptor>("orderProvider", key);
-          if (!entry) return;
-          const controller = new AbortController();
-          const stop = () => controller.abort();
-          signal?.addEventListener("abort", stop);
-          let cancelTimer = () => {};
-          const timedOut = new Promise<undefined>((resolve) => {
-            cancelTimer = environment.timers.set(orderTimeout, () => {
-              controller.abort();
-              resolve(undefined);
-            });
-          });
-          try {
-            const order = await Promise.race([
-              Promise.resolve(entry.descriptor.order(apps, controller.signal)),
-              timedOut,
-            ]);
-            if (
-              Array.isArray(order) &&
-              !controller.signal.aborted &&
-              registry.find("orderProvider", key) === entry
-            )
-              orders[key] = order.filter(finite);
-          } catch {
-          } finally {
-            cancelTimer();
-            signal?.removeEventListener("abort", stop);
-          }
-        }),
+      keys.map(async (key) => {
+        const order = await orderBy(key, apps, signal);
+        if (order) orders[key] = order;
+      }),
     );
     return orders;
   }
@@ -637,13 +732,12 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
   async function sortReady(
     request: Request,
     gathered: Snapshot,
-    keys: readonly string[],
+    fields: ReadonlySet<string>,
     candidates: readonly ItemId[],
     signal: AbortSignal | undefined,
     gathering: ReadonlySet<string>,
   ): Promise<Snapshot> {
     if (!options.beforeSort) return gathered;
-    const fields = fieldsRead(undefined, keys, request.definitions ?? {});
     const passing = () => {
       const all = { ...request, sort: undefined, limit: candidates.length };
       const ids = new Set(resolve(all, gathered).ids);
@@ -706,48 +800,45 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
   ): Promise<Result> {
     const order = shelfOrder({ ...shelf, source: stored });
     const { source } = order;
-    const limit = finite(shelf.limit) ? shelf.limit : 20;
-    const pass = {
-      shelfId: String(shelf.id ?? ""),
-      signal: o.signal,
-      focusedAppid: o.focusedAppid ?? null,
-      fetch: Math.min(Math.max(limit * 4, 200), 600),
-      limitOf: limit,
-      answers: new Map<object, Answer>(),
-      asking: [] as Promise<void>[],
-    };
+    const pass = passOf(shelf, o);
+    const limit = pass.limitOf;
+    const dedupe = o.globalDedupe === true;
     ask(source, pass);
     await Promise.all(pass.asking);
     const libraryApps = library.apps().map((a) => a.appId);
     const provided = [...pass.answers.values()].flatMap((a) => a.items ?? []);
     const candidates = [...new Set([...libraryApps, ...provided])];
     const definitions = definitionsOf(registry);
-    const keys = sortKeysOf(shelf, source);
-    const fields = gatheredFields(source, keys, definitions);
+    const schema = schemaOf(registry);
+    const reads = shelfDependencies(shelf, source, definitions, schema, dedupe);
+    const fields = gatheredFields(reads, source, sortReads([NAME_SORT.keys], definitions, schema));
     const cells = candidates.length * fields.size;
     if (cells > MAX_CELLS) return tooLarge(pass.shelfId, limit, cells);
-    await options.prefetch?.(fieldsRead(source, keys, definitions), provided, libraryApps);
+    await options.prefetch?.(new Set(reads.fields), provided, libraryApps);
     const { snapshot } = await options.gather(candidates, o.signal, fields);
-    const engineSource = toSource(source, { ...pass, snapshot, definitions });
-    const orders = await ordersFor(keys, candidates, snapshot, definitions, o.signal);
+    const ready = prepared(definitions);
+    const engineSource = toSource(source, building(pass, snapshot, ready));
+    const orders = await ordersFor(reads.orders, candidates, o.signal);
     const request: Request = {
       source: engineSource,
       limit,
-      sort: order.sort,
+      sort: ready.sort(order.sort, kindOf(source)),
       manualOrder: shelf.manualOrder,
-      manualBase: order.manualBase,
+      manualBase: ready.sort(order.manualBase, kindOf(source)),
       hidden: shelf.hiddenAppIds,
-      dedupeByName: shelf.dedupeByExactName === true || o.globalDedupe === true,
+      dedupeByName: shelf.dedupeByExactName === true || dedupe,
       unnamedPrefix: UNNAMED_PREFIX,
       viewId: pass.shelfId,
       seed: options.seed(),
       clock: clockOf(environment),
       orders,
-      definitions,
+      definitions: ready.definitions,
       families: SOURCE_FAMILIES,
       nameSort: NAME_SORT,
     };
-    const sorted = await sortReady(request, snapshot, keys, candidates, o.signal, fields);
+    const keys = sortKeysOf(shelf, source);
+    const sortFields = sortReads(keys, definitions, schema);
+    const sorted = await sortReady(request, snapshot, sortFields, candidates, o.signal, fields);
     const alone = randomAlone(order.sort, source);
     const asked = drawAsk(shelf, request, sorted, alone, o.draft === true);
     return resolve(await drawn(request, asked, keys), sorted);

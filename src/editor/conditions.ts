@@ -2,6 +2,13 @@
 // with and when it is complete, the types a list offers, and a condition moved to another type. A
 // group nests conditions with its own way; the composites keep their conditions in their options.
 import {
+  type Definitions,
+  type Diagnostic,
+  type Request,
+  type Schema,
+  validateRequest,
+} from "@santojon/resolver";
+import {
   type Condition,
   type ConditionGroup,
   type FieldCondition,
@@ -166,17 +173,6 @@ export const startingOptions = (type: string): Doc => STARTING[type]?.() ?? {};
 const listed = (v: unknown) => Array.isArray(v) && v.length > 0;
 const num = (v: unknown, fallback: number) => Number(v ?? fallback);
 
-function validPattern(pattern: unknown): boolean {
-  const text = String(pattern ?? "");
-  if (!text) return false;
-  try {
-    new RegExp(text);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 const COMPLETE_WHEN: Readonly<Record<string, (o: Doc) => boolean>> = {
   hidden: (o) => !!o.mode,
   deckCompatibility: (o) => listed(o.levels),
@@ -191,7 +187,7 @@ const COMPLETE_WHEN: Readonly<Record<string, (o: Doc) => boolean>> = {
   storeCategory: (o) => listed(o.ids),
   playedWithinDays: (o) => num(o.days, 0) > 0,
   nameIncludes: (o) => String(o.text ?? "").length > 0,
-  nameRegex: (o) => validPattern(o.pattern),
+  nameRegex: (o) => String(o.pattern ?? "").length > 0,
   friendsPlayedRecently: (o) => num(o.days, 0) > 0,
   collection: (o) => Boolean(o.collectionId),
   developer: (o) => listed(o.developers),
@@ -395,13 +391,42 @@ export function officialOffered(current: string | undefined, gates: TypeGates): 
   return FILTER_TYPES.filter((type) => type === current || allowed(type, gates));
 }
 
-export function isComplete(c: Condition, knows: (type: string) => boolean): boolean {
+/** Whether a type's row holds the values it needs; whether they read is the findings'. */
+export function isFilled(c: Condition): boolean {
   const type = rowType(c);
   if (type.kind !== "type") return false;
   if (type.id === "group") return innerConditions(c).length > 0;
-  if (!knows(type.id)) return false;
   if (!OFFICIAL.has(type.id)) return true;
   return COMPLETE_WHEN[type.id]?.(optionsOf(c)) ?? true;
+}
+
+/** What a row is checked against: the definitions of the types it names and the fields. */
+export interface RowCheck {
+  readonly definitions: Definitions;
+  readonly schema: Schema;
+}
+
+// Besides the errors, the warnings that say a condition cannot mean what it states.
+const UNFIT = new Set(["group.empty", "range.reversed", "day.outOfCalendar", "enum.undeclared"]);
+
+// A row's own findings, under `source.condition`; those of the conditions it holds belong to
+// their own rows.
+const ownPath = ({ path }: Diagnostic) =>
+  path[2] !== "conditions" && !(path[2] === "options" && path[3] === "conditions");
+
+/** The findings that leave a row incomplete. */
+export function rowFindings(c: Condition, check: RowCheck): Diagnostic[] {
+  const request: Request = {
+    source: { kind: "filter", condition: c },
+    limit: 1,
+    viewId: "",
+    seed: 0,
+    clock: { now: 0, offsetMinutes: 0 },
+    definitions: check.definitions,
+  };
+  return validateRequest(request, check.schema)
+    .filter(ownPath)
+    .filter((d) => d.severity === "error" || UNFIT.has(d.code));
 }
 
 const SHOWN: Readonly<Record<string, string>> = {

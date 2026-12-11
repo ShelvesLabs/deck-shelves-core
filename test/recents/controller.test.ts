@@ -2,7 +2,7 @@ import type { Result } from "@santojon/resolver";
 import { describe, expect, it } from "vitest";
 import type { LibraryApp, RecentsProvider, RecentsStatus } from "../../src/ports";
 import { activate } from "../../src/activation";
-import { recentsController, rowRequest, withManualOrder } from "../../src/recents/controller";
+import { recentsController, rowRequest } from "../../src/recents/controller";
 import { manualEnvironment } from "../support/fakes";
 import { fakeHost } from "../support/host";
 import { fakeLibrary } from "../support/library";
@@ -169,21 +169,35 @@ const shelf = (id: string, more: Doc = {}): Doc => ({
 });
 
 describe("the recents row's request", () => {
-  it("stands a manual shelf on its base and keeps a reverse only with a sort", () => {
+  it("keeps a manual shelf's order and hidden games, with room for the placed ones", () => {
     const manual = rowRequest(
-      shelf("a", { sort: "manual", manualOrder: [3, 1], manualBaseSort: "lastPlayed", limit: 5 }),
+      shelf("a", { sort: "manual", manualOrder: [3, 1], hiddenAppIds: [2], limit: 5 }),
     );
-    expect(manual.manual).toBe(true);
-    expect(manual.draft).toMatchObject({ sort: "lastPlayed", limit: 7, manualOrder: undefined });
-    expect(manual.draft.source?.filter?.sort).toBe("lastPlayed");
+    expect(manual).toMatchObject({ sort: "manual", limit: 7, manualOrder: [3, 1] });
+    expect(manual.hiddenAppIds).toEqual([2]);
     const plain = rowRequest(shelf("b", { sortReverse: true, hiddenAppIds: [2] }));
-    expect(plain.draft.sortReverse).toBeUndefined();
-    expect(plain.draft.hiddenAppIds).toBeUndefined();
-    expect(plain.draft.dedupeByExactName).toBe(false);
+    expect(plain.hiddenAppIds).toBeUndefined();
+    expect(plain.dedupeByExactName).toBe(false);
   });
 
-  it("puts the drag-ordered games first, then the source's, then the ones it lacks", () => {
-    expect(withManualOrder([1, 2, 3, 4], [9, 3, 3, 1, 2], [2])).toEqual([3, 1, 4, 9]);
+  it("places a game the source holds past the row's limit, before the source's own", async () => {
+    const env = manualEnvironment(Date.parse("2026-10-15T15:00:00Z"));
+    const core = activate({
+      host: fakeHost(),
+      environment: env,
+      library: fakeLibrary(apps(1, 2, 3, 4, 5, 6)),
+      journal: { records: [], next: 1 },
+    });
+    const placed = shelf("a", {
+      source: { type: "filter", filter: {} },
+      sort: "manual",
+      manualOrder: [6, 9],
+      hiddenAppIds: [2],
+      limit: 2,
+    });
+    const result = await settled(env, core.shelves.resolveShelf(rowRequest(placed)));
+    expect(result.ids).toEqual([6, 1, 3, 4]);
+    await core.teardown();
   });
 });
 
