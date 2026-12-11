@@ -1785,5 +1785,17 @@
   "setup_done_title": "Всё готово",
   "setup_done_body": "Каждую полку можно редактировать. Чтобы отменить эту настройку позже, снова откройте мастер по значку волшебной палочки в заголовке быстрого доступа.",
   "setup_undo": "Отменить",
-  "setup_recommended_short": "Рекомендуется"
+  "setup_recommended_short": "Рекомендуется",
+  "search_panel_placeholder": "Поиск по настройкам",
+  "search_clear": "Очистить поиск",
+  "search_no_results": "Ничего не найдено",
+  "search_in_column": "В боковой колонке",
+  "search_needs": "Нужно: {{row}}",
+  "search_keywords_profile_triggers": "автоматическое переключение, автоматический профиль, сам менять профиль, триггеры",
+  "integration_deck-shelves.rows": "Ряды Deck Shelves",
+  "search_row_subtitle": "Полка",
+  "search_settings_placeholder": "Поиск по настройкам",
+  "search_needs_mode_on": "Нужно включить: {{mode}}",
+  "search_needs_mode_off": "Нужно выключить: {{mode}}",
+  "search_docs_placeholder": "Поиск по руководству"
 }

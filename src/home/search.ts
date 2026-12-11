@@ -5,6 +5,7 @@ import type { SearchHit, SearchProviderDescriptor } from "@deck-shelves/api";
 import type { OverlayFocus } from "../ports";
 
 export const SHELF_SEARCH = "deck-shelves.shelves";
+export const ROW_SEARCH = "deck-shelves.rows";
 const RECENTS_TITLE = "Recents";
 
 export interface PublishedGame {
@@ -26,7 +27,11 @@ export interface ShelfSearch {
   publish(rowId: string, title: string, games: readonly PublishedGame[]): void;
   unpublish(rowId: string): void;
   readonly provider: SearchProviderDescriptor;
-  /** Where one of the provider's last hits lands. */
+  /** The rows the area draws, found by their titles; a hit lands on the row's first card. */
+  readonly rows: SearchProviderDescriptor;
+  /** The subtitle of a row's hit, in the screens' language. */
+  subtitleRows(text: () => string): void;
+  /** Where one of the providers' last hits lands. */
   landingOf(hit: SearchHit): OverlayFocus | undefined;
   /** Hears a hit of the provider run. */
   subscribe(listener: (landing: OverlayFocus) => void): () => void;
@@ -56,11 +61,52 @@ export function nameScore(name: string, query: string): number {
   return (wordStart ? 700 : 500) - at;
 }
 
+interface Published {
+  readonly title: string;
+  readonly games: readonly PublishedGame[];
+  readonly at: number;
+}
+
+interface FoundRow {
+  readonly row: string;
+  readonly title: string;
+  readonly appId: number;
+  readonly score: number;
+}
+
+// The rows with a title the query matches and a first card to land on, best first.
+function foundRows(rows: Map<string, Published>, query: string, limit: number): FoundRow[] {
+  const q = query.trim().toLowerCase();
+  if (q.length < 2) return [];
+  return [...rows]
+    .map(([row, { title, games }]) => ({
+      row,
+      title,
+      appId: games[0]?.appId ?? -1,
+      score: nameScore(title, q),
+    }))
+    .filter((found) => found.score >= 0 && found.appId >= 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, Math.max(1, limit));
+}
+
 export function shelfSearch(o: ShelfSearchOptions): ShelfSearch {
-  const rows = new Map<string, { title: string; games: readonly PublishedGame[]; at: number }>();
+  const rows = new Map<string, Published>();
   let taken = 0;
   const landings = new WeakMap<SearchHit, OverlayFocus>();
   const listeners = new Set<(landing: OverlayFocus) => void>();
+  let rowSubtitle = () => "Shelf";
+
+  function hitOf(hit: Omit<SearchHit, "onActivate">, landing: OverlayFocus): SearchHit {
+    const out: SearchHit = {
+      ...hit,
+      onActivate() {
+        for (const listener of [...listeners]) listener(landing);
+      },
+    };
+    landings.set(out, landing);
+    return out;
+  }
 
   function pool() {
     const out: { game: PublishedGame; title: string; landing: OverlayFocus }[] = [];
@@ -111,21 +157,31 @@ export function shelfSearch(o: ShelfSearchOptions): ShelfSearch {
           .filter((entry) => entry.score >= 0)
           .sort((a, b) => b.score - a.score)
           .slice(0, Math.max(1, limit));
-        return scored.map(({ game, title, landing, score }) => {
-          const hit: SearchHit = {
-            id: `shelves:${game.appId}`,
-            appid: game.appId,
-            title: game.name,
-            subtitle: title ? `in shelf: ${title}` : undefined,
-            score,
-            onActivate() {
-              for (const listener of [...listeners]) listener(landing);
+        return scored.map(({ game, title, landing, score }) =>
+          hitOf(
+            {
+              id: `shelves:${game.appId}`,
+              appid: game.appId,
+              title: game.name,
+              subtitle: title ? `in shelf: ${title}` : undefined,
+              score,
             },
-          };
-          landings.set(hit, landing);
-          return hit;
-        });
+            landing,
+          ),
+        );
       },
+    },
+    rows: {
+      id: ROW_SEARCH,
+      displayName: "Shelf rows",
+      priority: 90,
+      search: (query, limit) =>
+        foundRows(rows, query, limit).map(({ row, title, appId, score }) =>
+          hitOf({ id: `rows:${row}`, title, subtitle: rowSubtitle(), score }, { row, appId }),
+        ),
+    },
+    subtitleRows(text) {
+      rowSubtitle = text;
     },
     landingOf: (hit) => landings.get(hit),
     subscribe(listener) {

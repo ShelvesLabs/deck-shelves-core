@@ -1785,5 +1785,17 @@
   "setup_done_title": "Tutto pronto",
   "setup_done_body": "Ogni scaffale resta modificabile. Per annullare questa configurazione in seguito, riapri la procedura guidata dall'icona a bacchetta nella barra del titolo dell'Accesso rapido.",
   "setup_undo": "Annulla",
-  "setup_recommended_short": "Consigliato"
+  "setup_recommended_short": "Consigliato",
+  "search_panel_placeholder": "Cerca nelle impostazioni",
+  "search_clear": "Cancella ricerca",
+  "search_no_results": "Nessun risultato",
+  "search_in_column": "Nella colonna laterale",
+  "search_needs": "Richiede {{row}}",
+  "search_keywords_profile_triggers": "cambio automatico, profilo automatico, cambiare profilo da solo, attivatori",
+  "integration_deck-shelves.rows": "Righe di Deck Shelves",
+  "search_row_subtitle": "Scaffale",
+  "search_settings_placeholder": "Cerca nelle impostazioni",
+  "search_needs_mode_on": "Richiede {{mode}} attivo",
+  "search_needs_mode_off": "Richiede {{mode}} disattivato",
+  "search_docs_placeholder": "Cerca nella guida"
 }

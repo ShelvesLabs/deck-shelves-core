@@ -1785,5 +1785,17 @@
   "setup_done_title": "Her şey hazır",
   "setup_done_body": "Her raf düzenlenebilir kalır. Bu kurulumu daha sonra geri almak için sihirbazı Hızlı Erişim başlık çubuğundaki değnek simgesinden yeniden aç.",
   "setup_undo": "Geri al",
-  "setup_recommended_short": "Önerilen"
+  "setup_recommended_short": "Önerilen",
+  "search_panel_placeholder": "Ayarlarda ara",
+  "search_clear": "Aramayı temizle",
+  "search_no_results": "Hiçbir şey bulunamadı",
+  "search_in_column": "Yan sütunda",
+  "search_needs": "Gerekli: {{row}}",
+  "search_keywords_profile_triggers": "otomatik geçiş, otomatik profil, profili kendiliğinden değiştir, tetikleyiciler",
+  "integration_deck-shelves.rows": "Deck Shelves sıraları",
+  "search_row_subtitle": "Raf",
+  "search_settings_placeholder": "Ayarlarda ara",
+  "search_needs_mode_on": "Gerekli: {{mode}} açık",
+  "search_needs_mode_off": "Gerekli: {{mode}} kapalı",
+  "search_docs_placeholder": "Kılavuzda ara"
 }

@@ -1785,5 +1785,17 @@
   "setup_done_title": "Tout est prêt",
   "setup_done_body": "Chaque étagère reste modifiable. Pour annuler cette configuration plus tard, rouvrez l'assistant depuis l'icône baguette dans la barre de titre de l'Accès rapide.",
   "setup_undo": "Annuler",
-  "setup_recommended_short": "Recommandé"
+  "setup_recommended_short": "Recommandé",
+  "search_panel_placeholder": "Rechercher dans les paramètres",
+  "search_clear": "Effacer la recherche",
+  "search_no_results": "Aucun résultat",
+  "search_in_column": "Dans la colonne latérale",
+  "search_needs": "Nécessite {{row}}",
+  "search_keywords_profile_triggers": "changement automatique, profil automatique, changer de profil tout seul, déclencheurs",
+  "integration_deck-shelves.rows": "Rangées de Deck Shelves",
+  "search_row_subtitle": "Étagère",
+  "search_settings_placeholder": "Rechercher dans les paramètres",
+  "search_needs_mode_on": "Nécessite {{mode}} activé",
+  "search_needs_mode_off": "Nécessite {{mode}} désactivé",
+  "search_docs_placeholder": "Rechercher dans le guide"
 }

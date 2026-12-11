@@ -1785,5 +1785,17 @@
   "setup_done_title": "All set",
   "setup_done_body": "Every shelf stays editable. To undo this setup later, open the wizard again from the wand icon in the Quick Access title bar.",
   "setup_undo": "Undo",
-  "setup_recommended_short": "Recommended"
+  "setup_recommended_short": "Recommended",
+  "search_panel_placeholder": "Search settings",
+  "search_clear": "Clear search",
+  "search_no_results": "Nothing found",
+  "search_in_column": "In the side column",
+  "search_needs": "Needs {{row}}",
+  "search_keywords_profile_triggers": "auto switch, automatic profile, switch profiles automatically, triggers",
+  "integration_deck-shelves.rows": "Deck Shelves rows",
+  "search_row_subtitle": "Shelf",
+  "search_settings_placeholder": "Search settings",
+  "search_needs_mode_on": "Needs {{mode}} on",
+  "search_needs_mode_off": "Needs {{mode}} off",
+  "search_docs_placeholder": "Search the guide"
 }

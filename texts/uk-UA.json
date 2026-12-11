@@ -1785,5 +1785,17 @@
   "setup_done_title": "Усе готово",
   "setup_done_body": "Кожну полицю можна редагувати. Щоб скасувати це налаштування пізніше, знову відкрийте майстер за значком чарівної палички в заголовку швидкого доступу.",
   "setup_undo": "Скасувати",
-  "setup_recommended_short": "Рекомендовано"
+  "setup_recommended_short": "Рекомендовано",
+  "search_panel_placeholder": "Пошук у налаштуваннях",
+  "search_clear": "Очистити пошук",
+  "search_no_results": "Нічого не знайдено",
+  "search_in_column": "У бічній колонці",
+  "search_needs": "Потрібно: {{row}}",
+  "search_keywords_profile_triggers": "автоматичне перемикання, автоматичний профіль, сам змінювати профіль, тригери",
+  "integration_deck-shelves.rows": "Ряди Deck Shelves",
+  "search_row_subtitle": "Полиця",
+  "search_settings_placeholder": "Пошук у налаштуваннях",
+  "search_needs_mode_on": "Потрібно ввімкнути: {{mode}}",
+  "search_needs_mode_off": "Потрібно вимкнути: {{mode}}",
+  "search_docs_placeholder": "Пошук у посібнику"
 }

@@ -1785,5 +1785,17 @@
   "setup_done_title": "全部完成",
   "setup_done_body": "每個遊戲架仍可編輯。若之後想復原此設定，請從快速存取標題列的魔杖圖示重新開啟精靈。",
   "setup_undo": "復原",
-  "setup_recommended_short": "推薦"
+  "setup_recommended_short": "推薦",
+  "search_panel_placeholder": "搜尋設定",
+  "search_clear": "清除搜尋",
+  "search_no_results": "找不到結果",
+  "search_in_column": "在側欄中",
+  "search_needs": "需要{{row}}",
+  "search_keywords_profile_triggers": "自動切換, 自動設定檔, 自動切換設定檔, 觸發條件",
+  "integration_deck-shelves.rows": "Deck Shelves 列",
+  "search_row_subtitle": "遊戲架",
+  "search_settings_placeholder": "搜尋設定",
+  "search_needs_mode_on": "需要開啟{{mode}}",
+  "search_needs_mode_off": "需要關閉{{mode}}",
+  "search_docs_placeholder": "搜尋指南"
 }

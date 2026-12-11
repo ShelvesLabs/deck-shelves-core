@@ -13,7 +13,9 @@ import { CheckIcon, PersonIcon, StackIcon } from "../icons";
 import { type Screen, useScreen } from "../screen";
 import type { Translate } from "../texts";
 import { Nameplate, RowMenu, reorderTexts } from "./lists";
+import { Target } from "../search-field";
 import { Hideable, Note, Section, Toggle, usePanelView } from "./rows";
+import { entityTarget } from "./targets";
 
 const SAVE = "__SAVE__";
 const NONE = "__NONE__";
@@ -138,6 +140,32 @@ function ActiveProfile({ profiles, active }: { profiles: readonly Profile[]; act
   );
 }
 
+function ProfileLabel(p: { profile: Profile; active: boolean }) {
+  const { profile } = p;
+  return (
+    <Target id={entityTarget("profile", profile.id)}>
+      <Nameplate
+        name={profile.name}
+        hidden={profile.hidden === true}
+        before={
+          p.active ? (
+            <span className="ds-nameplate__mark">
+              <CheckIcon size={14} color="currentColor" />
+            </span>
+          ) : null
+        }
+        after={
+          profile.linkShelves ? (
+            <span className="ds-nameplate__mark">
+              <StackIcon size={12} />
+            </span>
+          ) : null
+        }
+      />
+    </Target>
+  );
+}
+
 export function Profiles() {
   const screen = useScreen();
   const { facade, t, doc, isHidden, column } = usePanelView();
@@ -173,26 +201,7 @@ export function Profiles() {
         <ShReorderList<Profile>
           items={profiles}
           getId={(p) => p.id}
-          renderLabel={(p) => (
-            <Nameplate
-              name={p.name}
-              hidden={p.hidden === true}
-              before={
-                active === p.name ? (
-                  <span className="ds-nameplate__mark">
-                    <CheckIcon size={14} color="currentColor" />
-                  </span>
-                ) : null
-              }
-              after={
-                p.linkShelves ? (
-                  <span className="ds-nameplate__mark">
-                    <StackIcon size={12} />
-                  </span>
-                ) : null
-              }
-            />
-          )}
+          renderLabel={(p) => <ProfileLabel profile={p} active={active === p.name} />}
           renderActions={(p) => (
             <RowMenu title={p.name} actions={profileMenu(screen, t, p, triggersOn)} />
           )}

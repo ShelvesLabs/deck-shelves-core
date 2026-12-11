@@ -13,6 +13,18 @@ import { isUpdatePending } from "../../panel/notice";
 import { hostPageOpener } from "../host-page";
 import { DocsIcon, DownloadIcon, GearIcon } from "../icons";
 import { type Screen, useReading, useScreen, useTexts } from "../screen";
+import {
+  type Found,
+  SearchField,
+  type Seek,
+  SeekContext,
+  seekTo,
+  Target,
+  useOpenedBySeek,
+  useSeekEnd,
+} from "../search-field";
+import type { Hit, SearchIndex } from "../../search/search";
+import { groupTarget, isPrefTarget, prefTarget, tabOf, tabTarget } from "./targets";
 
 type Doc = Record<string, unknown>;
 
@@ -61,11 +73,63 @@ export interface PageTab {
   readonly content: () => ReactNode;
 }
 
+/** The page's search: its scope's index and how each hit shows. */
+export interface PageSearch {
+  readonly index: SearchIndex;
+  readonly placeholder: string;
+  found(hit: Hit): Found;
+}
+
+// The field between the header and the tabs: a pick shows the target's tab, then opens its way.
+function PageSearchField(p: {
+  search: PageSearch;
+  show: (tab: string) => void;
+  seek: (seek: Seek | undefined) => void;
+}) {
+  const t = useTexts();
+  const pick = ({ seek }: Found) => {
+    const tab = seek && tabOf({ id: seek.target, path: seek.path });
+    if (!seek || !tab) return;
+    p.show(tab);
+    p.seek(seekTo(seek, () => p.seek(undefined)));
+  };
+  return (
+    <SearchField
+      index={p.search.index}
+      placeholder={p.search.placeholder}
+      t={t}
+      found={p.search.found}
+      onPick={pick}
+    />
+  );
+}
+
+function PageTabs(p: {
+  tabs: readonly PageTab[];
+  shown?: string;
+  search?: PageSearch;
+  show: (tab: string) => void;
+  seek: (seek: Seek | undefined) => void;
+}) {
+  return (
+    <>
+      {p.search ? <PageSearchField search={p.search} show={p.show} seek={p.seek} /> : null}
+      <ShPillTabs
+        tabs={p.tabs.map((tab) => ({ id: tab.id, label: tab.label, icon: tab.icon }))}
+        active={p.shown ?? ""}
+        onChange={p.show}
+        bumperMarks
+      />
+    </>
+  );
+}
+
 export function PageFrame(p: {
   title: string;
   current: PageName;
   tabs: readonly PageTab[];
   initial?: string;
+  search?: PageSearch;
 }) {
   const screen = useScreen();
   const { facade } = screen;
@@ -105,6 +169,8 @@ export function PageFrame(p: {
     );
   const back = () => pages?.back();
   const shown = p.tabs.find((tab) => tab.id === active) ?? p.tabs[0];
+  const [seek, setSeek] = useState<Seek>();
+  useSeekEnd(seek);
   return (
     <ShFocusable className="ds-page" onCancel={back}>
       <ShPageShell
@@ -113,15 +179,18 @@ export function PageFrame(p: {
         backLabel={t("setup_back")}
         actions={actions}
         tabs={
-          <ShPillTabs
-            tabs={p.tabs.map((tab) => ({ id: tab.id, label: tab.label, icon: tab.icon }))}
-            active={shown?.id ?? ""}
-            onChange={setActive}
-            bumperMarks
+          <PageTabs
+            tabs={p.tabs}
+            shown={shown?.id}
+            search={p.search}
+            show={setActive}
+            seek={setSeek}
           />
         }
       >
-        {shown?.content()}
+        <SeekContext.Provider value={seek}>
+          <Target id={tabTarget(shown?.id ?? "")}>{shown?.content()}</Target>
+        </SeekContext.Provider>
         <div className="ds-version-line">
           {t("about_version")}: {facade.pluginVersion}
         </div>
@@ -142,21 +211,25 @@ export function PageSection(p: {
 }) {
   const { sections } = useScreen();
   const [open, setOpen] = useState(() => sections.open(p.id) ?? p.initialOpen ?? false);
+  const toggle = (next: boolean) => {
+    setOpen(next);
+    sections.keep(p.id, next);
+  };
+  useOpenedBySeek(groupTarget(p.id), open, () => toggle(true));
   return (
-    <ShCollapsible
-      variant="box"
-      icon={p.icon}
-      title={p.title}
-      count={p.count ? p.count : undefined}
-      after={p.after}
-      open={open}
-      onToggle={(next) => {
-        setOpen(next);
-        sections.keep(p.id, next);
-      }}
-    >
-      {p.children}
-    </ShCollapsible>
+    <Target id={groupTarget(p.id)}>
+      <ShCollapsible
+        variant="box"
+        icon={p.icon}
+        title={p.title}
+        count={p.count ? p.count : undefined}
+        after={p.after}
+        open={open}
+        onToggle={toggle}
+      >
+        {p.children}
+      </ShCollapsible>
+    </Target>
   );
 }
 
@@ -172,7 +245,7 @@ export function PrefToggle(p: {
   const { facade } = useScreen();
   const doc = useDoc() ?? {};
   const value = doc[p.field];
-  return (
+  const row = (
     <ShToggleRow
       label={p.label}
       description={p.description}
@@ -181,6 +254,7 @@ export function PrefToggle(p: {
       onChange={(next) => void facade.preferences.set(p.field, next)}
     />
   );
+  return isPrefTarget(p.field) ? <Target id={prefTarget(p.field)}>{row}</Target> : row;
 }
 
 export function Hint({ children }: { children: ReactNode }) {

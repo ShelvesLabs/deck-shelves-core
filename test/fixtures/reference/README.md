@@ -48,7 +48,7 @@ fails when any file changes.
 | `profiles.json`, `triggers.json` | A script of profile actions on one document, and trigger cases with their context readings |
 | `rules.json` | Rule trees and smart shelves' hours, with what the client and the backend answer and the times to judge them at |
 | `accounts.json` | Documents and account keys for settings per account, and salts with account ids |
-| `earlier/` | Folders, renderer records and a roaming copy shaped as the 3.4.x line leaves them |
+| `earlier/` | Folders, renderer records and a roaming copy shaped as the 3.4.x line leaves them, and shelves sorted at random shown at given times, with the plugin's start or the Refresh card between |
 
 An app in `library.json` names what a library reader reports: `kind` (game, software, tool, demo,
 dlc, music, video or shortcut), the `installed`, `favorite`, `hidden` and `updatePending` flags, a
@@ -82,5 +82,6 @@ copy, `.tmp` a temporary file, and `account.json` holds the salt.
 | `accounts.json` | The decision per case, the document after each move, and the keys |
 | `earlier/records.json`, `earlier/sanitized.json` | The reader's and the sanitizer's document for each file of the earlier folders |
 | `earlier/device-records.json` | The game lists and the usage summary read from the earlier records |
+| `earlier/random.json` | Each showing's order and the random orders the line kept after each step |
 
 Lists of app ids keep the order returned. Profile ids are random (the seeded source fixes them here), so compare profiles by name.

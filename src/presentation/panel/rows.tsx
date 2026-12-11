@@ -11,9 +11,11 @@ import {
 import { createContext, type ReactNode, useContext, useState } from "react";
 import type { ColumnControl } from "../column/column";
 import type { Presentation } from "../facade";
+import { Target, useOpenedBySeek } from "../search-field";
 import { EyeIcon, EyeOffIcon } from "../icons";
 import { useReading, useScreen, useTexts } from "../screen";
 import type { Translate } from "../texts";
+import { isRowTarget, rowTarget, sectionTarget } from "./targets";
 
 type Doc = Record<string, unknown>;
 
@@ -223,21 +225,25 @@ export function Section(p: {
   const { sections } = useContext(PanelContext);
   const column = useContext(ViewContext)?.column === true;
   const [open, setOpen] = useState(() => sections.open(p.id) ?? p.initialOpen ?? p.count > 0);
+  const toggle = (next: boolean) => {
+    setOpen(next);
+    sections.keep(p.id, next);
+  };
+  useOpenedBySeek(sectionTarget(p.id), open, () => toggle(true));
   return (
-    <ShCollapsible
-      icon={p.icon}
-      title={p.title}
-      count={p.count > 0 ? p.count : undefined}
-      countOnlyClosed
-      after={column ? <SectionEye id={p.id} /> : undefined}
-      open={open}
-      onToggle={(next) => {
-        setOpen(next);
-        sections.keep(p.id, next);
-      }}
-    >
-      {p.children}
-    </ShCollapsible>
+    <Target id={sectionTarget(p.id)}>
+      <ShCollapsible
+        icon={p.icon}
+        title={p.title}
+        count={p.count > 0 ? p.count : undefined}
+        countOnlyClosed
+        after={column ? <SectionEye id={p.id} /> : undefined}
+        open={open}
+        onToggle={toggle}
+      >
+        {p.children}
+      </ShCollapsible>
+    </Target>
   );
 }
 
@@ -259,7 +265,7 @@ export function Note({
   );
 }
 
-export function Toggle(p: {
+interface ToggleProps {
   field: string;
   label: string;
   /** The key the column hides it by, when it is not the field. */
@@ -270,21 +276,32 @@ export function Toggle(p: {
   failedOff?: boolean;
   indent?: number;
   onChange?: (value: boolean) => void;
-}) {
+}
+
+const failedOffNow = (p: ToggleProps, view: PanelView) =>
+  p.failedOff === true && view.failed && !view.column;
+
+function ToggleRow({ p, eye }: { p: ToggleProps; eye: ReactNode }) {
   const view = usePanelView();
-  const key = p.hideKey ?? p.field;
-  const eye = useEye(key);
-  if (!view.column && view.isHidden(key)) return null;
   return (
     <ShToggleRow
       label={p.label}
       checked={p.checked ?? view.doc[p.field] === true}
-      disabled={p.disabled || (p.failedOff === true && view.failed && !view.column)}
+      disabled={p.disabled || failedOffNow(p, view)}
       indent={p.indent}
       after={eye}
       onChange={p.onChange ?? ((value) => view.set(p.field, value))}
     />
   );
+}
+
+export function Toggle(p: ToggleProps) {
+  const view = usePanelView();
+  const key = p.hideKey ?? p.field;
+  const eye = useEye(key);
+  if (!view.column && view.isHidden(key)) return null;
+  const row = <ToggleRow p={p} eye={eye} />;
+  return isRowTarget(p.field) ? <Target id={rowTarget(p.field)}>{row}</Target> : row;
 }
 
 export function Slider(p: {

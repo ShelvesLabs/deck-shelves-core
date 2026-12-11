@@ -1785,5 +1785,17 @@
   "setup_done_title": "Alles bereit",
   "setup_done_body": "Jedes Regal bleibt bearbeitbar. Um diese Einrichtung später rückgängig zu machen, öffne den Assistenten erneut über das Zauberstab-Symbol in der Titelleiste des Schnellzugriffs.",
   "setup_undo": "Rückgängig",
-  "setup_recommended_short": "Empfohlen"
+  "setup_recommended_short": "Empfohlen",
+  "search_panel_placeholder": "Einstellungen durchsuchen",
+  "search_clear": "Suche leeren",
+  "search_no_results": "Nichts gefunden",
+  "search_in_column": "In der Seitenspalte",
+  "search_needs": "Braucht {{row}}",
+  "search_keywords_profile_triggers": "automatischer Wechsel, automatisches Profil, Profil automatisch wechseln, Auslöser",
+  "integration_deck-shelves.rows": "Deck-Shelves-Reihen",
+  "search_row_subtitle": "Regal",
+  "search_settings_placeholder": "Einstellungen durchsuchen",
+  "search_needs_mode_on": "Braucht {{mode}} an",
+  "search_needs_mode_off": "Braucht {{mode}} aus",
+  "search_docs_placeholder": "Anleitung durchsuchen"
 }

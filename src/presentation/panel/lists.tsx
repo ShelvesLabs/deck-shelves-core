@@ -38,7 +38,9 @@ import { toast } from "../toast";
 import { openCreate, openEditor } from "../editor/open";
 import { SmartFirstRunNotice } from "./notices";
 import { isOnlineSource } from "../../settings/sources";
+import { Target } from "../search-field";
 import { Note, PanelContext, Section, Toggle, usePanelView } from "./rows";
+import { entityTarget } from "./targets";
 
 type Doc = Record<string, unknown>;
 type Row = Doc & { readonly id: string; readonly title?: string; readonly hidden?: boolean };
@@ -269,7 +271,9 @@ function ShelfList(p: { kind: Kind | "unified" }) {
       items={items}
       getId={(s) => s.id}
       renderLabel={(s) => (
-        <Nameplate name={s.title} hidden={s.hidden === true} online={isOnlineSource(s.source)} />
+        <Target id={entityTarget(kindOf.get(s.id) ?? "shelf", s.id)}>
+          <Nameplate name={s.title} hidden={s.hidden === true} online={isOnlineSource(s.source)} />
+        </Target>
       )}
       renderActions={(s) => (
         <RowMenu
