@@ -99,7 +99,7 @@ async function diagnosticLines(screen: Screen, hw: HardwareInfo | undefined, sys
   const extra = (await edition.diagnosticLines?.()) ?? [];
   return [
     ...(hw ? hardwareLines(hw, hardwareLabels(t)) : []),
-    `${t("diag_version")}: ${facade.pluginVersion}`,
+    `${t("diag_version")}: ${facade.version.current()}`,
     `${t("diag_os")}: ${systemLine(sys)}`,
     safeModeLine(safeModeState(facade.safeMode), safeModeWords(t)),
     ...copyLines(facade.copies.others()),
@@ -130,7 +130,7 @@ async function reportLines(screen: Screen, hardware: boolean) {
   const quarantined = await facade.backups.quarantined();
   const doc = (facade.document.current() ?? {}) as Doc;
   const lines = [
-    `Version: ${facade.pluginVersion}`,
+    `Version: ${facade.version.current()}`,
     `OS: ${systemLine(sys)}`,
     reportSafeModeLine(facade),
     ...copyLines(facade.copies.others()),
@@ -276,6 +276,7 @@ export function DiagnosticsSection() {
   const { facade, places } = screen;
   const t = useTexts();
   const doc = useDoc() ?? {};
+  const version = useReading(facade.version);
   const [tick, setTick] = useState(0);
   const [sys, setSys] = useState<SystemInfo>();
   const [hw, setHw] = useState<HardwareInfo>();
@@ -357,7 +358,7 @@ export function DiagnosticsSection() {
             />
           ))}
         </div>
-        <ShValueRow label={t("diag_version")} value={facade.pluginVersion} focusable />
+        <ShValueRow label={t("diag_version")} value={version} focusable />
         <div className="ds-diag-config">
           {configSummary(doc, facade.accounts.switchSeen()).map((line) => (
             <span key={line}>{line}</span>

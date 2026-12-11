@@ -82,6 +82,7 @@ export function Panel() {
     current: () => facade.mounts.failure("recents"),
     subscribe: facade.mounts.subscribe,
   });
+  const version = useReading(facade.version);
   if (!view || !doc) return <div className="ds-loading">{t("loading")}</div>;
   const failure = facade.mounts.failure("home");
   const on = doc.enabled === true;
@@ -126,7 +127,7 @@ export function Panel() {
         ) : null}
         <BottomToolbar />
         <div className="ds-footer">
-          Deck Shelves · {t("about_version")} {facade.pluginVersion}
+          Deck Shelves · {t("about_version")} {version}
         </div>
       </SeekContext.Provider>
     </ViewProvider>

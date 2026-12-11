@@ -84,6 +84,8 @@ export interface ActivationOptions
   /** Hears a plugin's refresh of one shelf, besides the live shelves resolving it again. */
   readonly refreshShelf?: (id: string) => void;
   readonly pluginVersion?: string;
+  /** The version shown now, read in place of `pluginVersion` when it can change after the start. */
+  readonly shownVersion?: () => string;
   readonly locale?: string;
   /** Seeds the random orders, each draw a shelf keeps included; the activation's own and a new one
    *  per draw when left out. */
@@ -271,7 +273,7 @@ export function activate(options: ActivationOptions): Activation {
     },
     environment: () =>
       environmentOf(o.environment, {
-        pluginVersion: o.pluginVersion,
+        pluginVersion: o.shownVersion?.() ?? o.pluginVersion,
         locale: o.locale,
         contractVersion,
       }),

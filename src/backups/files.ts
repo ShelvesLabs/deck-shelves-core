@@ -57,7 +57,8 @@ export interface SettingsFilesOptions {
   readonly writeJson: (path: string, content: string) => Promise<boolean>;
   readonly readJson: (path: string) => Promise<string | undefined>;
   readonly now: () => number;
-  readonly pluginVersion?: string;
+  /** The version an export names, read as it is written. */
+  readonly version?: () => string;
 }
 
 type Doc = Record<string, unknown>;
@@ -298,7 +299,7 @@ export function settingsFiles(options: SettingsFilesOptions) {
         json({
           format: "deck-shelves-settings",
           formatVersion: 1,
-          appVersion: options.pluginVersion ?? "",
+          appVersion: options.version?.() ?? "",
           schemaVersion: SCHEMA_VERSION,
           createdAt: new Date(options.now()).toISOString(),
           scope: [...categories],
