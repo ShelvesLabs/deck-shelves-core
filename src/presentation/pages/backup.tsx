@@ -33,6 +33,7 @@ import {
   TrashIcon,
   UploadIcon,
 } from "../icons";
+import { dateTimeOf } from "../dates";
 import { type Screen, useReading, useScreen, useTexts } from "../screen";
 import type { Translate } from "../texts";
 import { openSnapshotPicker, snapshotOrigin } from "../snapshots";
@@ -96,18 +97,20 @@ function useEarlier(): [EarlierView | undefined, () => void] {
 }
 
 // The earlier record's time, left out for a document older releases saved without one.
-const saved = (t: Translate, ms: number) =>
-  ms > 0 ? [t("earlier_import_saved", { when: new Date(ms).toLocaleString() })] : [];
+const saved = (t: Translate, ms: number, dateTime: (ms: number) => string) =>
+  ms > 0 ? [t("earlier_import_saved", { when: dateTime(ms) })] : [];
 
 function EarlierOrigin({ view }: { view: EarlierView | undefined }) {
+  const { facade } = useScreen();
   const t = useTexts();
   const imported = view?.imported;
   if (!imported) return null;
   return (
     <div className="ds-page-hint">
-      {[t("earlier_import_origin", { rev: imported.rev }), ...saved(t, imported.updatedAt)].join(
-        " · ",
-      )}
+      {[
+        t("earlier_import_origin", { rev: imported.rev }),
+        ...saved(t, imported.updatedAt, dateTimeOf(facade)),
+      ].join(" · ")}
     </div>
   );
 }
@@ -131,7 +134,7 @@ function EarlierGroup({ view, reload }: { view: EarlierView | undefined; reload:
     <FileGroup
       title={t("earlier_import_title")}
       description={[
-        ...saved(t, found.updatedAt),
+        ...saved(t, found.updatedAt, dateTimeOf(screen.facade)),
         t("earlier_import_counts", {
           shelves: found.shelves,
           smart: found.smartShelves,
@@ -335,7 +338,7 @@ function SnapshotRow(p: {
     });
   return (
     <ShRow
-      label={`${new Date(entry.mtime * 1000).toLocaleString()} · ${snapshotOrigin(t, entry.name)}`}
+      label={`${dateTimeOf(facade)(entry.mtime * 1000)} · ${snapshotOrigin(t, entry.name)}`}
       description={
         <span className="ds-snapshot-counts">
           <span>

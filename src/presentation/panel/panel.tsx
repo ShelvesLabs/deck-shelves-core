@@ -1,5 +1,5 @@
 // The plugin's panel in the Quick Access menu, in 3.4.2's order, and its title row.
-import { ShButton, ShNavRow } from "@shelveslabs/ui";
+import { ShButton, ShFocusable, ShNavRow } from "@shelveslabs/ui";
 import { useContext, useEffect, useState } from "react";
 import { isVisibleShelf } from "../../settings/preferences";
 import { DocsIcon, GearIcon, WandIcon } from "../icons";
@@ -134,13 +134,13 @@ export function Panel() {
 }
 
 /** The row above the panel: the plugin's name on one line, the assistant, the documentation and
- *  the settings. */
+ *  the settings. Left and right move between its buttons, down goes to the panel. */
 export function TitleRow() {
   const screen = useScreen();
   const t = useTexts();
   const pages = screen.edition.pages;
   return (
-    <div className="ds-title-row">
+    <ShFocusable className="ds-title-row" flow="horizontal">
       <span className="ds-title-row__name">Deck Shelves</span>
       <ShButton
         shape="square"
@@ -165,6 +165,6 @@ export function TitleRow() {
           />
         </>
       ) : null}
-    </div>
+    </ShFocusable>
   );
 }

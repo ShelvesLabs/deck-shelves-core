@@ -25,7 +25,7 @@ import {
   type Source,
   sortIds,
 } from "@santojon/resolver";
-import { earlierDraw } from "../earlier-line/draws";
+import { earlierOrder } from "../earlier-line/draws";
 import { OUTSIDE_FIELDS } from "../online/online";
 import {
   type EarlierRecordsPort,
@@ -207,11 +207,10 @@ export function shelfOrder(shelf: Stored): { sort?: Sort; manualBase?: Sort; sou
   return { sort: sortOf(named, shelf.sortReverse), source };
 }
 
-/** Whether a shelf's order is random alone, on a source that is not a composite: a filter's own
- *  sort decides for it. */
+/** Whether a shelf's order is random alone: a filter's own sort decides for it. */
 export function randomAlone(sort: Sort | undefined, source: Stored): boolean {
   const own = source.type === "filter" ? sortOf(source.filter?.sort, false) : undefined;
-  return source.type !== "composite" && keysOf(own ?? sort).join() === "random";
+  return keysOf(own ?? sort).join() === "random";
 }
 
 // The client's own tabs, as conditions on the official fields.
@@ -756,19 +755,9 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
     return resolve(request, NOTHING_GATHERED);
   }
 
-  // The apps the source passes before the hidden list, the shelf's name dedupe and the limit,
-  // which name the earlier line's order. The source's own shortcut dedupe stays, as it did there.
   async function earlierOf(request: Request, snapshot: Snapshot) {
     const { earlierRecords } = options;
-    if (!earlierRecords) return undefined;
-    const all = {
-      ...request,
-      sort: undefined,
-      hidden: undefined,
-      dedupeByName: false,
-      limit: snapshot.items.length,
-    };
-    return earlierDraw(earlierRecords, request.viewId, resolve(all, snapshot).ids);
+    return earlierRecords ? earlierOrder(earlierRecords, request, snapshot) : undefined;
   }
 
   // What a shelf's draw is asked with: the earlier line's order is looked for only under a random

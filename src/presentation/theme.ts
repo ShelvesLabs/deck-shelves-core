@@ -78,8 +78,28 @@ export const themeCss = `
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-target {
   display: contents;
 }
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-search > .sh-search {
+  margin-inline: var(--sh-pad-x);
+}
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-search-results {
   padding-bottom: 8px;
+}
+/* The pages hold their own scroll, so the client's top bar and footer stay; the field takes a
+ * line of its own above the tabs, its results under it. */
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-page {
+  height: 100%;
+  overflow-y: auto;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-page .sh-page__tabs {
+  flex-wrap: wrap;
+  row-gap: 10px;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-page .ds-search {
+  flex: 1 0 100%;
+  min-width: 0;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-page .ds-search > .sh-search {
+  margin-inline: 0;
 }
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-note--center {
   justify-content: center;
@@ -424,7 +444,7 @@ export const themeCss = `
   align-items: center;
   gap: 12px;
 }
-:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-page-row > * {
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-page-row > :is(:not(.ds-target), .ds-target > *) {
   flex: 1 1 0;
   min-width: 0;
 }

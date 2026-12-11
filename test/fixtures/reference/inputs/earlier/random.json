@@ -52,6 +52,81 @@
       "steps": [
         { "at": "2026-10-15T15:00:00Z", "do": "show" }
       ]
+    },
+    {
+      "id": "composite-of-collections",
+      "shelfId": "pair",
+      "source": {
+        "type": "composite",
+        "combine": "union",
+        "sources": [
+          { "type": "collection", "collectionId": "uc-couch" },
+          { "type": "collection", "collectionId": "uc-backlog" }
+        ]
+      },
+      "limit": 50,
+      "steps": [
+        { "at": "2026-10-15T15:00:00Z", "do": "show" },
+        { "at": "2026-10-15T20:00:00Z", "do": "show" }
+      ]
+    },
+    {
+      "id": "composite-with-hidden",
+      "shelfId": "pair",
+      "source": {
+        "type": "composite",
+        "combine": "union",
+        "sources": [
+          { "type": "collection", "collectionId": "uc-with-hidden" },
+          { "type": "collection", "collectionId": "uc-couch" },
+          { "type": "collection", "collectionId": "favorite" }
+        ]
+      },
+      "limit": 50,
+      "options": { "hiddenAppIds": [1015] },
+      "steps": [
+        { "at": "2026-10-15T15:00:00Z", "do": "show" }
+      ]
+    },
+    {
+      "id": "collection-with-hidden",
+      "shelfId": "kept",
+      "source": { "type": "collection", "collectionId": "uc-with-hidden" },
+      "limit": 20,
+      "steps": [
+        { "at": "2026-10-15T15:00:00Z", "do": "show" }
+      ]
+    },
+    {
+      "id": "filter-own-order",
+      "shelfId": "local",
+      "source": {
+        "type": "filter",
+        "filter": {
+          "sort": "random",
+          "filterGroup": { "mode": "or", "items": [{ "type": "nonSteam" }, { "type": "favorites" }] }
+        }
+      },
+      "limit": 50,
+      "steps": [
+        { "at": "2026-10-15T15:00:00Z", "do": "show" }
+      ]
+    },
+    {
+      "id": "composite-own-pick",
+      "shelfId": "pair",
+      "source": {
+        "type": "composite",
+        "combine": "union",
+        "sources": [
+          { "type": "collection", "collectionId": "uc-couch", "sort": "alphabetical" },
+          { "type": "collection", "collectionId": "uc-backlog" }
+        ]
+      },
+      "limit": 50,
+      "steps": [
+        { "at": "2026-10-15T15:00:00Z", "do": "show" }
+      ]
     }
   ]
 }

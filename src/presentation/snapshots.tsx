@@ -3,6 +3,7 @@
 import { ShButton, ShButtonSet, ShModal, ShRow } from "@shelveslabs/ui";
 import { useEffect, useState } from "react";
 import { type BackupEntry, snapshotKind } from "../backups/backups";
+import { dateTimeOf } from "./dates";
 import type { Presentation } from "./facade";
 import type { Screen } from "./screen";
 import { useScreen, useTexts } from "./screen-context";
@@ -18,6 +19,7 @@ export function snapshotOrigin(t: Translate, name: string): string {
 function RestoreDialog(p: { snapshots: readonly BackupEntry[]; close: () => void }) {
   const screen = useScreen();
   const t = useTexts();
+  const dateTime = dateTimeOf(screen.facade);
   const restore = (name: string) => {
     p.close();
     void screen.facade.backups.restore(name).then((restored) => {
@@ -44,7 +46,7 @@ function RestoreDialog(p: { snapshots: readonly BackupEntry[]; close: () => void
         return (
           <ShRow
             key={s.name}
-            label={new Date(s.mtime * 1000).toLocaleString()}
+            label={dateTime(s.mtime * 1000)}
             description={
               <>
                 <span>{snapshotOrigin(t, s.name)}</span>

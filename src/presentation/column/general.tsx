@@ -11,6 +11,7 @@ import {
   SparkleIcon,
   WandIcon,
 } from "../icons";
+import { dateTimeOf } from "../dates";
 import { useScreen } from "../screen";
 import { SyncHold } from "../panel/notices";
 import { Profiles } from "../panel/profiles";
@@ -125,7 +126,9 @@ function Online() {
         <>
           <Toggle field="cloudSyncEnabled" label={t("cloud_sync_enabled")} />
           <Note icon={<CloudIcon size={12} />}>{t("cloud_sync_desc")}</Note>
-          {syncOn ? <Note>{syncStatus(t, doc.cloudSyncLastSyncedAt)}</Note> : null}
+          {syncOn ? (
+            <Note>{syncStatus(t, doc.cloudSyncLastSyncedAt, dateTimeOf(facade))}</Note>
+          ) : null}
           {syncOn ? <SyncHold /> : null}
         </>
       ) : null}

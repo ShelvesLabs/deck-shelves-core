@@ -5,6 +5,7 @@ import { NOTIFICATION_AREAS } from "../../settings/preferences";
 import { TABLE } from "../../settings/table";
 import { confirmAction, openOnlinePrivacy } from "../dialogs";
 import { CloudIcon, OnlineIcon, PlusCircleIcon, SearchIcon, SlidersIcon, WandIcon } from "../icons";
+import { dateTimeOf } from "../dates";
 import { useScreen } from "../screen";
 import { SyncHold } from "./notices";
 import {
@@ -217,9 +218,10 @@ export function Navigation() {
 export function syncStatus(
   t: (key: string, values?: Record<string, unknown>) => string,
   at: unknown,
+  dateTime: (ms: number) => string,
 ) {
   if (typeof at !== "number") return t("cloud_sync_status_never");
-  return t("cloud_sync_status_synced", { time: new Date(at).toLocaleString() });
+  return t("cloud_sync_status_synced", { time: dateTime(at) });
 }
 
 export function Online() {
@@ -258,7 +260,9 @@ export function Online() {
         <>
           <Toggle field="cloudSyncEnabled" label={t("cloud_sync_enabled")} />
           <Note icon={<CloudIcon size={12} />}>{t("cloud_sync_desc")}</Note>
-          {syncOn ? <Note>{syncStatus(t, doc.cloudSyncLastSyncedAt)}</Note> : null}
+          {syncOn ? (
+            <Note>{syncStatus(t, doc.cloudSyncLastSyncedAt, dateTimeOf(facade))}</Note>
+          ) : null}
           {syncOn ? <SyncHold /> : null}
         </>
       ) : null}

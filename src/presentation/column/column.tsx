@@ -1,6 +1,6 @@
 // The column beside the Quick Access menu: its one tab, and the panel's row that opens and
 // closes it. The place draws the column, its tab bar and its back control.
-import { useContext, useEffect, useState } from "react";
+import { type RefObject, useContext, useEffect, useRef, useState } from "react";
 import type { SidecarPort } from "../../ports";
 import { PanelContext, ViewProvider, usePanelDocument } from "../panel/rows";
 import { useTexts } from "../screen";
@@ -61,18 +61,36 @@ export function columnControl(sidecar: SidecarPort | undefined): ColumnControl |
   };
 }
 
+// Runs once the focus is inside the column: the place moves it in when the column opens, after
+// the column drew, and a focus taken before that would be lost to its first row.
+function onceFocused(root: HTMLElement | null, run: () => void): () => void {
+  if (!root || root.contains(root.ownerDocument.activeElement)) {
+    run();
+    return () => {};
+  }
+  root.addEventListener("focusin", run, { once: true });
+  return () => root.removeEventListener("focusin", run);
+}
+
 // The pick the panel sent here, taken when the column draws and whenever another comes.
-function useColumnSeek(control: ColumnControl | undefined) {
+function useColumnSeek(control: ColumnControl | undefined, root: RefObject<HTMLDivElement | null>) {
   const [seek, setSeek] = useState<Seek>();
   useEffect(() => {
     if (!control) return;
+    let waiting = () => {};
     const land = () => {
       const landing = control.take();
-      if (landing) setSeek(seekTo(landing, () => setSeek(undefined)));
+      if (!landing) return;
+      waiting();
+      waiting = onceFocused(root.current, () => setSeek(seekTo(landing, () => setSeek(undefined))));
     };
     land();
-    return control.subscribe(land);
-  }, [control]);
+    const stop = control.subscribe(land);
+    return () => {
+      waiting();
+      stop();
+    };
+  }, [control, root]);
   useSeekEnd(seek);
   return seek;
 }
@@ -80,13 +98,19 @@ function useColumnSeek(control: ColumnControl | undefined) {
 export function Column() {
   const t = useTexts();
   const view = usePanelDocument(true);
-  const seek = useColumnSeek(useContext(PanelContext).column);
-  if (!view) return <div className="ds-loading">{t("loading")}</div>;
+  const root = useRef<HTMLDivElement>(null);
+  const seek = useColumnSeek(useContext(PanelContext).column, root);
   return (
-    <ViewProvider value={view}>
-      <SeekContext.Provider value={seek}>
-        <GeneralTab />
-      </SeekContext.Provider>
-    </ViewProvider>
+    <div ref={root} className="ds-column">
+      {view ? (
+        <ViewProvider value={view}>
+          <SeekContext.Provider value={seek}>
+            <GeneralTab />
+          </SeekContext.Provider>
+        </ViewProvider>
+      ) : (
+        <div className="ds-loading">{t("loading")}</div>
+      )}
+    </div>
   );
 }

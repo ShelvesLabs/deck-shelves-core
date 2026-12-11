@@ -1,6 +1,6 @@
 // The search field the panel and the pages draw, and the marks that let a pick open the way to its
 // target and focus it once the target is drawn.
-import { focusElement, ShNavRow, ShSearchField, useSh } from "@shelveslabs/ui";
+import { focusElement, ShFocusable, ShNavRow, ShSearchField, useSh } from "@shelveslabs/ui";
 import {
   createContext,
   type ReactNode,
@@ -169,8 +169,9 @@ export function SearchField(p: {
     change("");
     p.onPick(found);
   };
+  // B with text in the field clears it; the place's B (back, close) waits for an empty field.
   return (
-    <>
+    <ShFocusable className="ds-search" onCancel={query ? () => change("") : undefined}>
       <ShSearchField
         value={query}
         onChange={change}
@@ -191,6 +192,6 @@ export function SearchField(p: {
           ))}
         </div>
       ) : null}
-    </>
+    </ShFocusable>
   );
 }

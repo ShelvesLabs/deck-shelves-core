@@ -23,6 +23,7 @@ import { startCore } from "../../src/start";
 import { type BackendHandler, recordingLog, scriptedBackend } from "./fakes";
 import { fakeHost } from "./host";
 import { kit } from "./kit";
+import { hostComponents } from "./rows";
 import { settled } from "./settle";
 import type { Doc, Stored } from "../../src/settings/values";
 
@@ -69,7 +70,12 @@ export interface PanelOptions {
   readonly input?: boolean;
   /** The panel shows from the start. */
   readonly shown?: boolean;
+  /** The place's focus targets, whose handlers `focusProps` reads. */
+  readonly focus?: boolean;
 }
+
+// The place's components: none, or focus targets whose handlers a test reads.
+const uiOf = (focus?: boolean) => ({ components: focus ? hostComponents : {}, react: React });
 
 export async function drawPanel(fields: Doc = BASE, options: PanelOptions = {}) {
   const k = kit();
@@ -219,7 +225,7 @@ export async function drawPanel(fields: Doc = BASE, options: PanelOptions = {}) 
     ...k.bindings,
     environment,
     backend,
-    ui: { components: {}, react: React },
+    ui: uiOf(options.focus),
     quickAccess,
     notifications: { toast: (toast: Toast) => toasts.push(toast), log },
     ...(sidecar ? { sidecar } : {}),

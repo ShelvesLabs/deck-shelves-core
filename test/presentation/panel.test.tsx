@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import english from "../../texts/en-US.json";
 import { sharedCoexistence } from "../../src/coexistence/shared";
 import { SCREEN_CSS } from "../../src/presentation/screen";
+import { focusProps } from "../support/rows";
 import { BASE, drawPanel } from "../support/screens";
 import type { Doc } from "../../src/settings/values";
 
@@ -115,6 +116,13 @@ describe("the panel", () => {
     expect(p.container.querySelector(".ds-title-row")?.textContent).toBe("Deck Shelves");
     await p.close();
     expect(p.removed).toEqual(p.panels);
+  });
+
+  it("lays the title row's buttons out as one row for the focus", async () => {
+    const p = await drawPanel(BASE, { focus: true, pages: true });
+    const title = p.container.querySelector(".ds-title-row") as Element;
+    expect(focusProps(title)["flow-children"]).toBe("row");
+    await p.close();
   });
 
   it("shows only the loading text until the document arrives", async () => {
