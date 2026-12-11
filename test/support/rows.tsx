@@ -61,6 +61,7 @@ export interface Handed {
   ref?: React.Ref<HTMLDivElement>;
   onActivate?: Handler;
   onButtonDown?: Handler;
+  onCancelButton?: Handler;
   onOptionsButton?: Handler;
   onSecondaryButton?: Handler;
 }
@@ -91,6 +92,9 @@ function FocusTarget(props: Handed) {
     </div>
   );
 }
+
+/** The place's focus components, as a test binds them. */
+export const hostComponents = { focus: { FocusTarget, buttonCodes: CODES } };
 
 /** What the place's focus target got for an element: its handlers and footer texts. */
 export const focusProps = (el: Element): Handed => handed.get(el) ?? {};
@@ -300,7 +304,7 @@ export async function drawHome(fields: Doc, options: HomeOptions = {}) {
     backend,
     library,
     ui: {
-      components: { focus: { FocusTarget, buttonCodes: CODES } },
+      components: hostComponents,
       react: React,
     },
     notifications: { toast: () => {}, log: recordingLog() },

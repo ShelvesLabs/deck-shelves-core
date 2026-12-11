@@ -5,6 +5,7 @@ import { act } from "react";
 import { describe, expect, it } from "vitest";
 import english from "../../texts/en-US.json";
 import { panelTargets } from "../../src/presentation/panel/targets";
+import { themeCss } from "../../src/presentation/theme";
 import { BASE, drawPanel } from "../support/screens";
 import type { Doc } from "../../src/settings/values";
 
@@ -65,6 +66,13 @@ describe("the panel's search", () => {
     await waiting.close();
   });
 
+  it("keeps the field inside the rows' margins", () => {
+    const at = themeCss.indexOf(".ds-search > .sh-search {");
+    expect(themeCss.slice(at, themeCss.indexOf("}", at))).toContain(
+      "margin-inline: var(--sh-pad-x)",
+    );
+  });
+
   it("shows each result with its path, and a line when nothing is found", async () => {
     const p = await drawPanel(BASE);
     await search(p, "beta channel");
@@ -114,6 +122,10 @@ describe("the panel's search", () => {
     await p.click(hidden as HTMLElement);
     expect(p.columnCalls).toEqual(["open general"]);
     await p.drawColumn();
+    expect(focusedTarget()).not.toBe("row:hideHomeTabs");
+    // The place moves the focus to the column's first row once it opened it.
+    const first = document.querySelector<HTMLElement>(".ds-column [tabindex]");
+    await act(async () => first?.focus());
     expect(focusedTarget()).toBe("row:hideHomeTabs");
     expect(p.container.contains(document.activeElement)).toBe(false);
     expect(p.written).toHaveLength(0);

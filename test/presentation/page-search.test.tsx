@@ -3,6 +3,8 @@ import { act } from "react";
 import { describe, expect, it } from "vitest";
 import english from "../../texts/en-US.json";
 import { settingsTargets } from "../../src/presentation/pages/targets";
+import { themeCss } from "../../src/presentation/theme";
+import { focusProps } from "../support/rows";
 import { BASE, drawPanel } from "../support/screens";
 import type { Doc } from "../../src/settings/values";
 
@@ -115,6 +117,43 @@ describe("the settings page's search", () => {
     expect(first?.getAttribute("aria-disabled")).toBe("true");
     await p.click(first as HTMLElement);
     expect(selectedTab(p)).toBe(t("settings_card_shelves_title"));
+    await p.close();
+  });
+
+  it("clears the field on B while it has text, and leaves the page on B once it is empty", async () => {
+    const p = await drawPanel(BASE, { pages: true, hostPage: true, focus: true });
+    await p.drawPage("/deck-shelves/settings");
+    await search(p, "quick");
+    const field = p.page.querySelector(".ds-search") as Element;
+    await act(async () => focusProps(field).onCancelButton?.());
+    expect(p.page.querySelector<HTMLInputElement>('input[type="search"]')?.value).toBe("");
+    expect(p.opened).not.toContain("back");
+    expect(focusProps(field).onCancelButton).toBeUndefined();
+    await p.close();
+  });
+
+  it("keeps the field on a line of its own above the tabs, in a page that scrolls by itself", async () => {
+    const p = await settings(BASE);
+    const tabs = p.page.querySelector(".sh-page__tabs");
+    expect(tabs?.firstElementChild?.classList).toContain("ds-search");
+    const rule = (selector: string) => {
+      const at = themeCss.indexOf(`${selector} {`);
+      return themeCss.slice(at, themeCss.indexOf("}", at));
+    };
+    expect(rule(".ds-page .ds-search")).toContain("flex: 1 0 100%");
+    expect(rule(".ds-page .sh-page__tabs")).toContain("flex-wrap: wrap");
+    expect(rule(".ds-page")).toMatch(/height: 100%;\s*overflow-y: auto/);
+    await p.close();
+  });
+
+  // The mark around a switch draws no box, so the half it takes is its row's.
+  it("splits the add button's line in halves through the unified list switch's mark", async () => {
+    const p = await settings(BASE);
+    const line = p.page.querySelector(".ds-page-row");
+    expect(line?.querySelector(":scope > .ds-target > .sh-row")).not.toBeNull();
+    expect(themeCss).toMatch(
+      /\.ds-page-row > :is\(:not\(\.ds-target\), \.ds-target > \*\) \{\s*flex: 1 1 0;/,
+    );
     await p.close();
   });
 

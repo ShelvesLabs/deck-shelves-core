@@ -315,6 +315,29 @@ describe("the game card", () => {
     );
   });
 
+  it("features a quarter of the games of a random shelf with random highlights, at the native size too", async () => {
+    const shelf = {
+      id: "s_abcc00fe",
+      title: "Local",
+      enabled: true,
+      limit: 50,
+      highlightRandom: true,
+      source: {
+        type: "filter",
+        filter: {
+          sort: "random",
+          filterGroup: { mode: "and", items: [{ type: "installed", params: {} }] },
+        },
+      },
+    };
+    const h = await draw({ ...home(shelf), globalMatchNativeSize: true }, { apps: games(12) });
+    const featured = h.container.querySelectorAll(".ds-card--featured, .ds-card-slot--featured");
+    expect(featured).toHaveLength(3);
+    // The picks the earlier line made for this shelf id and these games, whatever their order.
+    for (const appId of [101, 102, 103])
+      expect(h.card("s_abcc00fe", appId).classList.contains("ds-card--featured")).toBe(true);
+  });
+
   it("walks the art chain and draws the name on a dark card when every address fails", async () => {
     const h = await draw(home(byName("a", { highlightFirst: true })));
     const first = h.card("a", 101).querySelector("img") as HTMLImageElement;

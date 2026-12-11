@@ -421,6 +421,22 @@ describe("the Backup and Advanced tabs", () => {
     await p.close();
   });
 
+  it("write the earlier line's date the way the screens' language does", async () => {
+    const updatedAt = 1_791_600_000_000;
+    const p = await settingsPage(SHELVES, {
+      locale: "pt-BR",
+      screens: { catalogs: async () => ({}) },
+      methods: {
+        earlier_import_marker: () => ({ rev: 42, updatedAt, copied: { document: true } }),
+      },
+    });
+    await p.tab(t("settings_card_backup_title"));
+    const when = new Date(updatedAt).toLocaleString("pt-BR");
+    expect(when).not.toBe(new Date(updatedAt).toLocaleString("en-US"));
+    expect(p.pageText()).toContain(when);
+    await p.close();
+  });
+
   it("show nothing of the earlier line without its import or its record", async () => {
     const p = await settingsPage(SHELVES);
     await p.tab(t("settings_card_backup_title"));

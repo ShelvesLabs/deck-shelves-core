@@ -3,6 +3,8 @@
 import { describe, expect, it } from "vitest";
 import { activate } from "../../src/activation";
 import type { EarlierRecordsPort } from "../../src/ports";
+import { migrate } from "../../src/settings/model";
+import type { Stored } from "../../src/settings/values";
 import { manualEnvironment, memoryStorage } from "../support/fakes";
 import { fakeHost } from "../support/host";
 import { worldLibrary, worldSources } from "../support/library";
@@ -33,14 +35,18 @@ const lastShown = (steps: Step[]) => [...steps].reverse().find((s) => s.ids)?.id
 const lastDrawn = (steps: Step[]) =>
   Math.max(...Object.values(steps.at(-1)?.kept ?? {}).map((r) => r.ts));
 
-const shelfOf = (c: RandomCase) => ({
-  id: c.shelfId,
-  title: c.id,
-  limit: c.limit,
-  sort: "random",
-  source: c.source,
-  hiddenAppIds: c.options?.hiddenAppIds,
-});
+// The shelf as the 3.4.2 line stored it, read through the migration.
+const shelfOf = (c: RandomCase) => {
+  const shelf = {
+    id: c.shelfId,
+    title: c.id,
+    limit: c.limit,
+    sort: "random",
+    source: c.source,
+    hiddenAppIds: c.options?.hiddenAppIds,
+  };
+  return (migrate({ schemaVersion: 2, shelves: [shelf] }).shelves as Stored[])[0] as Stored;
+};
 
 // The records the line left in the renderer's storage, and the names the core asked it for.
 function leftBy(steps: Step[]) {
@@ -81,9 +87,12 @@ async function firstShown(c: RandomCase, at: number) {
 }
 
 describe("random orders against the 3.4.2 reference", () => {
-  it.each(cases)("look for the order $id under the name the line gave it", async (c) => {
+  // A composite with a child that picks its own games also leaves that child's draw, which its
+  // joined order does not read.
+  it.each(cases)("look for the order $id under the names the line gave it", async (c) => {
     const { asked, steps } = await firstShown(c, lastDrawn(stepsOf(c)));
-    expect(asked).toEqual(Object.keys(steps.at(-1)?.kept ?? {}));
+    expect(asked.length).toBeGreaterThan(0);
+    expect(Object.keys(steps.at(-1)?.kept ?? {})).toEqual(expect.arrayContaining(asked));
   });
 
   it.each(cases)("show the order $id the line showed last while it holds", async (c) => {
