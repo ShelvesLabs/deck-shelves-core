@@ -6,13 +6,26 @@ import { describe, expect, it } from "vitest";
 import english from "../../texts/en-US.json";
 import { panelTargets } from "../../src/presentation/panel/targets";
 import { themeCss } from "../../src/presentation/theme";
-import { BASE, drawPanel } from "../support/screens";
+import { BASE as FIRST_RUN, drawPanel as drawFirst } from "../support/screens";
 import type { Doc } from "../../src/settings/values";
 
 const t = (key: string) => (english as Record<string, string>)[key] ?? key;
 const portuguese = JSON.parse(
   readFileSync(join(import.meta.dirname, "..", "..", "texts", "pt-BR.json"), "utf8"),
 ) as Record<string, string>;
+
+// The first-run tour is done and the account question answered later, so no dialog over the
+// panel holds the focus.
+const BASE: Doc = { ...FIRST_RUN, showcaseSeen: true };
+
+async function drawPanel(...args: Parameters<typeof drawFirst>) {
+  const p = await drawFirst(...args);
+  const later = Array.from(
+    p.container.querySelectorAll<HTMLElement>(".ds-dialog-layer button"),
+  ).find((button) => button.textContent === t("account_choice_later"));
+  if (later) await p.click(later);
+  return p;
+}
 
 type Panel = Awaited<ReturnType<typeof drawPanel>>;
 

@@ -4,7 +4,7 @@
 import { ShBanner, type ShIconMark } from "@shelveslabs/ui";
 import type { CSSProperties } from "react";
 import type { EditionEntry } from "../../rewind/rewind";
-import type { Reading } from "../facade";
+import type { Presentation, Reading } from "../facade";
 import { SparkleIcon } from "../icons";
 import type { NavLead } from "../overlays/shelf-nav";
 import { type Screen, useReading, useScreen, useTexts } from "../screen";
@@ -13,7 +13,8 @@ import { openRewind } from "./entries";
 
 type Highlight = EditionEntry | undefined;
 
-const readings = new WeakMap<Screen, Reading<Highlight>>();
+// By the activation's facade, which every surface's screen shares.
+const readings = new WeakMap<Presentation, Reading<Highlight>>();
 const NONE: Reading<Highlight> = { current: () => undefined, subscribe: () => () => {} };
 
 const keyOf = (entry: Highlight) => (entry ? `${entry.year}:${entry.kind}` : "");
@@ -50,7 +51,7 @@ export function followHighlight(screen: Screen): () => void {
     wasSeasonal = seasonal();
     read();
   };
-  readings.set(screen, {
+  readings.set(facade, {
     current: () => now,
     subscribe(listener) {
       heard.add(listener);
@@ -66,12 +67,12 @@ export function followHighlight(screen: Screen): () => void {
   ];
   return () => {
     asked += 1;
-    readings.delete(screen);
+    readings.delete(facade);
     for (const stop of stops) stop();
   };
 }
 
-const highlightOf = (screen: Screen) => readings.get(screen) ?? NONE;
+const highlightOf = (screen: Screen) => readings.get(screen.facade) ?? NONE;
 
 // Opening it puts the card away, unless a game running kept it shut.
 function open(screen: Screen, entry: EditionEntry) {

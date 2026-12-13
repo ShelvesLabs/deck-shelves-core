@@ -7,7 +7,7 @@ import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 import type { Presentation } from "../../src/presentation/facade";
 import { CheckIcon, GearIcon } from "../../src/presentation/icons";
-import { screenOf, Surface } from "../../src/presentation/screen";
+import { type Screen, screenOf, Surface, useScreen } from "../../src/presentation/screen";
 import { LANGUAGES, languageOf, liveTexts, translator } from "../../src/presentation/texts";
 import { pluginTexts } from "../../src/public-api/translations";
 import { themeCss } from "../../src/presentation/theme";
@@ -100,11 +100,19 @@ async function draw(node: ReactNode) {
   await act(async () => root.render(node));
   return {
     container,
+    async render(next: ReactNode) {
+      await act(async () => root.render(next));
+    },
     async close() {
       await act(async () => root.unmount());
       container.remove();
     },
   };
+}
+
+function Held({ into, at }: { into: Screen[]; at: number }) {
+  into[at] = useScreen();
+  return null;
 }
 
 function Broken(): ReactNode {
@@ -387,6 +395,177 @@ describe("a surface", () => {
     );
     await act(async () => close());
     expect(d.container.querySelector(".ds-dialog-layer")).toBeNull();
+    await d.close();
+  });
+});
+
+// Each surface hands out the screen it draws with, as a component opening a dialog would use it.
+function surfaces(kinds: readonly ("qam" | "page" | "sidecar")[], dialogs = true) {
+  const { facade } = fakeFacade();
+  const screen = screenOf(facade, liveTexts(undefined), {});
+  const held: Screen[] = [];
+  const Hold = ({ at }: { at: number }) => {
+    held[at] = useScreen();
+    return <button type="button">behind {at}</button>;
+  };
+  const tree = (shown = kinds.length) =>
+    kinds.slice(0, shown).map((kind, i) => (
+      <div key={kind} data-at={i}>
+        <Surface screen={screen} surface={kind} dialogs={dialogs}>
+          <Hold at={i} />
+        </Surface>
+      </div>
+    ));
+  return { screen, held, tree };
+}
+
+const layerText = (d: { container: HTMLElement }, at: number) =>
+  Array.from(d.container.querySelectorAll(`[data-at="${at}"] .ds-dialog-layer`)).map(
+    (layer) => layer.textContent,
+  );
+
+describe("a surface's dialogs", () => {
+  it("draw only on the surface they were opened on, and closing takes them away", async () => {
+    const { held, tree } = surfaces(["qam", "page"]);
+    const d = await draw(tree());
+    let close = () => {};
+    await act(async () => {
+      close = held[1]?.open(() => <p>story</p>);
+    });
+    expect([layerText(d, 0), layerText(d, 1)]).toEqual([[], ["story"]]);
+    await act(async () => close());
+    expect([layerText(d, 0), layerText(d, 1)]).toEqual([[], []]);
+    await d.close();
+  });
+
+  it("opened from a surface without dialogs go to one of its kind", async () => {
+    const { screen, held, tree } = surfaces(["qam", "page"]);
+    const d = await draw(
+      <>
+        {tree()}
+        <div data-at={2}>
+          <Surface screen={screen} surface="qam">
+            <Held into={held} at={2} />
+          </Surface>
+        </div>
+      </>,
+    );
+    await act(async () => {
+      held[2]?.open(() => <p>assistant</p>);
+    });
+    expect([layerText(d, 0), layerText(d, 1)]).toEqual([["assistant"], []]);
+    await d.close();
+  });
+
+  it("opened away from any surface go to the newest page, and wait for a surface when none is there", async () => {
+    const { screen, tree } = surfaces(["page", "qam"]);
+    screen.open(() => <p>early</p>);
+    const d = await draw(tree());
+    await act(async () => {
+      screen.confirm({ title: "Go on?", confirmLabel: "Yes", onConfirm: () => {} });
+    });
+    expect(layerText(d, 1)).toEqual([]);
+    expect(layerText(d, 0)).toEqual(["early", expect.stringContaining("Go on?")]);
+    await d.close();
+  });
+
+  it("go with the surface that leaves while they are open, and later ones go to its kind", async () => {
+    const { held, tree } = surfaces(["page", "qam"]);
+    const d = await draw(tree());
+    const opened = held[1] as Screen;
+    await act(async () => {
+      opened.open(() => <p>left open</p>);
+    });
+    await d.render(tree(1));
+    await d.render(tree());
+    expect([layerText(d, 0), layerText(d, 1)]).toEqual([[], []]);
+    await act(async () => {
+      opened.open(() => <p>after</p>);
+    });
+    expect([layerText(d, 0), layerText(d, 1)]).toEqual([[], ["after"]]);
+    await d.close();
+  });
+
+  it("take the focus from the screen they open over and give it back when they close", async () => {
+    const { held, tree } = surfaces(["page", "qam"]);
+    const d = await draw(tree());
+    const opener = d.container.querySelector('[data-at="0"] button') as HTMLElement;
+    opener.focus();
+    let close = () => {};
+    await act(async () => {
+      close = held[0]?.open(() => <button type="button">in the story</button>) ?? close;
+    });
+    expect(document.activeElement?.textContent).toBe("in the story");
+    await act(async () => close());
+    expect(document.activeElement).toBe(opener);
+
+    const elsewhere = d.container.querySelector('[data-at="1"] button') as HTMLElement;
+    elsewhere.focus();
+    await act(async () => {
+      held[0]?.open(() => <button type="button">again</button>);
+    });
+    expect(document.activeElement).toBe(elsewhere);
+    await d.close();
+  });
+
+  it("take and keep the focus from a title row drawn apart from its panel", async () => {
+    const { facade } = fakeFacade();
+    const screen = screenOf(facade, liveTexts(undefined), {});
+    const held: Screen[] = [];
+    const d = await draw(
+      <>
+        <Surface screen={screen} surface="qam">
+          <Held into={held} at={0} />
+          <button type="button">title</button>
+        </Surface>
+        <Surface screen={screen} surface="qam" dialogs>
+          <span />
+        </Surface>
+      </>,
+    );
+    const title = d.container.querySelector("button") as HTMLElement;
+    title.focus();
+    await act(async () => {
+      held[0]?.open(() => <button type="button">assistant</button>);
+    });
+    expect(document.activeElement?.textContent).toBe("assistant");
+    await act(async () => title.focus());
+    expect(document.activeElement?.textContent).toBe("assistant");
+    await d.close();
+  });
+
+  it("keep the focus while it would leave the newest one for the screen behind it", async () => {
+    const { held, tree } = surfaces(["page", "qam"]);
+    const d = await draw(tree());
+    await act(async () => {
+      held[0]?.open(() => <button type="button">in the story</button>);
+    });
+    const inside = d.container.querySelector(".ds-dialog-layer button") as HTMLElement;
+    inside.focus();
+    await act(async () =>
+      (d.container.querySelector('[data-at="0"] button') as HTMLElement).focus(),
+    );
+    expect(document.activeElement).toBe(inside);
+    await act(async () =>
+      (d.container.querySelector('[data-at="1"] button') as HTMLElement).focus(),
+    );
+    expect(document.activeElement?.textContent).toBe("behind 1");
+    await d.close();
+  });
+
+  it("let the focus go to a dialog opened over the newest one", async () => {
+    const { held, tree } = surfaces(["page"]);
+    const d = await draw(tree());
+    await act(async () => {
+      held[0]?.open(() => <button type="button">first</button>);
+    });
+    (d.container.querySelector(".ds-dialog-layer button") as HTMLElement).focus();
+    await act(async () => {
+      held[0]?.open(() => <button type="button">second</button>);
+    });
+    const second = d.container.querySelectorAll(".ds-dialog-layer button")[1] as HTMLElement;
+    await act(async () => second.focus());
+    expect(document.activeElement).toBe(second);
     await d.close();
   });
 });

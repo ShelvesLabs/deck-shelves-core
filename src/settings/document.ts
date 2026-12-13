@@ -165,7 +165,6 @@ const CHOICES = [
   "discountBadgeFocusMode",
   "debugOverlayCorner",
   "screensaverLogoPosition",
-  "rewindOrientation",
 ];
 
 const TEXTS = ["updateNotifyDismissedVersion", "activeProfileName"];

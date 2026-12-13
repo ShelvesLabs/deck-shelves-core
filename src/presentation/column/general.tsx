@@ -367,7 +367,6 @@ function Experimental() {
       icon={<WandIcon />}
       title={t("section_experimental")}
       count={counted(
-        doc.forceThemeCss === true,
         doc.ownQamTabEnabled === true,
         doc.showcaseModeEnabled === true,
         screensaver && doc.screensaverShelvesEnabled === true,

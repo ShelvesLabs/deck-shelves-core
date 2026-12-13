@@ -197,17 +197,23 @@ ${P} .ds-rewind-ring__item { display: grid; grid-template-columns: calc(var(--u)
 ${P} .ds-rewind-ring__item::before { content: ""; width: calc(var(--u) * 2.4); height: calc(var(--u) * 2.4); border-radius: 50%; background: var(--rw-arc); }
 ${P} .ds-rewind-ring__value { font-size: calc(var(--u) * 5); font-weight: 800; font-variant-numeric: tabular-nums; }
 ${P} .ds-rewind-ring__name { font-size: calc(var(--u) * 3.2); overflow-wrap: break-word; color: var(--rw-dim); }
-${P} [data-rw-orientation="vertical"] .ds-rewind-ring, ${P} .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-ring { flex-direction: column; align-items: stretch; }
+${P} .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-ring { flex-direction: column; align-items: stretch; }
 ${P} .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-ring__chart { width: calc(var(--u) * 26); height: calc(var(--u) * 26); align-self: center; }
 ${P} .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-ring__legend { grid-template-columns: 1fr; gap: calc(var(--u) * 1); }
-${P} [data-rw-orientation="vertical"] .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-ring { flex-direction: row; align-items: center; }
-${P} [data-rw-orientation="vertical"] .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-ring__chart { width: calc(var(--u) * 15); height: calc(var(--u) * 15); }
-${P} [data-rw-orientation="vertical"] .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-ring__item { gap: calc(var(--u) * 1.2); padding: calc(var(--u) * 1) calc(var(--u) * 1.6); }
-${P} [data-rw-orientation="vertical"] .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-ring__value { font-size: calc(var(--u) * 4); }
-${P} [data-rw-orientation="vertical"] .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-ring__name { font-size: calc(var(--u) * 2.8); }
+/* Tall, a ring sits beside a one-column legend and keeps the height its legend needs. */
+${P} [data-rw-orientation="vertical"] .ds-rewind-ring, ${P} [data-rw-orientation="vertical"] .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-ring { flex: none; flex-direction: row; align-items: center; gap: calc(var(--u) * 4); }
+${P} [data-rw-orientation="vertical"] .ds-rewind-ring__chart { width: calc(var(--u) * 20); height: calc(var(--u) * 20); }
+${P} [data-rw-orientation="vertical"] .ds-rewind-figs[data-rw-lists="2"] { grid-auto-rows: max-content; gap: calc(var(--u) * 2.4); }
+${P} [data-rw-orientation="vertical"] .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-ring__chart { width: calc(var(--u) * 11); height: calc(var(--u) * 11); }
+${P} [data-rw-orientation="vertical"] .ds-rewind-ring__legend, ${P} [data-rw-orientation="vertical"] .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-ring__legend { grid-template-columns: minmax(0, 1fr); gap: calc(var(--u) * 1); }
+${P} [data-rw-orientation="vertical"] .ds-rewind-ring__item { gap: calc(var(--u) * 1.2); padding: calc(var(--u) * 0.8) calc(var(--u) * 1.6); }
+${P} [data-rw-orientation="vertical"] .ds-rewind-ring__value { font-size: calc(var(--u) * 4); }
+${P} [data-rw-orientation="vertical"] .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-ring__item { padding: calc(var(--u) * 0.6) calc(var(--u) * 1.4); }
+${P} [data-rw-orientation="vertical"] .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-ring__value { font-size: calc(var(--u) * 3.4); }
+${P} [data-rw-orientation="vertical"] .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-ring__name { font-size: calc(var(--u) * 2.6); }
+${P} [data-rw-orientation="vertical"] .ds-rewind-ring__name { font-size: calc(var(--u) * 2.8); }
 ${P} [data-rw-orientation="vertical"] .ds-rewind-figs:not([data-rw-lists="0"]) .ds-rewind-stat[data-rw-lead] .ds-rewind-stat__value { font-size: calc(var(--u) * 13); }
-${P} [data-rw-orientation="vertical"] .ds-rewind-ring__chart { width: calc(var(--u) * 36); height: calc(var(--u) * 36); align-self: center; }
-${P} [data-rw-orientation="vertical"] .ds-rewind-ring__legend { grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 1.2); }
+${P} [data-rw-orientation="vertical"] .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-stat[data-rw-lead] .ds-rewind-stat__value { font-size: calc(var(--u) * 10); }
 
 /* Counts side by side, as tiles; a short ranking of things with no art, with its places and bars. */
 ${P} .ds-rewind-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--u) * 30), 1fr)); gap: calc(var(--u) * 2); }
@@ -233,22 +239,27 @@ ${P} [data-rw-orientation="vertical"] .ds-rewind-tiles__name { font-size: calc(v
 ${P} [data-rw-kind="library"] .ds-rewind-figs[data-rw-numbers="0"] { grid-auto-flow: row; }
 
 /* The year's most launched game: its hero across the card, its capsule and its figures. */
-${P} .ds-rewind-top { display: flex; flex: 1 1 auto; min-height: 0; align-items: center; gap: calc(var(--u) * 6); }
+${P} .ds-rewind-top { display: flex; flex: 1 1 auto; min-height: 0; align-items: safe center; gap: calc(var(--u) * 6); }
 ${P} .ds-rewind-top > .ds-rewind-art { width: calc(var(--u) * 40); }
 ${P} .ds-rewind-top__text { display: flex; flex-direction: column; gap: calc(var(--u) * 2.4); min-width: 0; max-width: calc(var(--u) * 90); }
 ${P} .ds-rewind-top__place { display: flex; align-items: center; gap: calc(var(--u) * 2); font-size: calc(var(--u) * 3.8); font-weight: 700; }
-${P} .ds-rewind-top__number { display: grid; place-items: center; width: calc(var(--u) * 8); height: calc(var(--u) * 8); border-radius: 50%; background: var(--rw-tone); color: var(--rw-ground); font-size: calc(var(--u) * 5); font-weight: 800; }
-${P} .ds-rewind-top__name { font-size: calc(var(--u) * 9); line-height: 1.05; font-weight: 800; overflow-wrap: anywhere; text-shadow: 0 calc(var(--u) * 0.4) calc(var(--u) * 2) rgba(0, 0, 0, 0.6); }
+${P} .ds-rewind-top__number { display: grid; flex: none; place-items: center; width: calc(var(--u) * 8); height: calc(var(--u) * 8); border-radius: 50%; background: var(--rw-tone); color: var(--rw-ground); font-size: calc(var(--u) * 5); font-weight: 800; }
+${P} .ds-rewind-top__name {
+  font-size: calc(var(--u) * 9); line-height: 1.05; font-weight: 800; overflow-wrap: anywhere; text-shadow: 0 calc(var(--u) * 0.4) calc(var(--u) * 2) rgba(0, 0, 0, 0.6);
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
 ${P} .ds-rewind-top__figures { display: flex; flex-wrap: wrap; align-items: flex-end; gap: calc(var(--u) * 2) calc(var(--u) * 7); }
 ${P} .ds-rewind-top .ds-rewind-stat[data-rw-lead] .ds-rewind-stat__value { font-size: calc(var(--u) * 14); }
 ${P} .ds-rewind-share { display: flex; flex-direction: column; gap: calc(var(--u) * 1.2); }
 ${P} .ds-rewind-share__track { display: block; width: min(100%, calc(var(--u) * 70)); height: calc(var(--u) * 1.4); border-radius: 999px; background: var(--rw-track); }
 ${P} .ds-rewind-share__fill { display: block; height: 100%; border-radius: 999px; background: var(--rw-tone); transform-origin: left center; }
 ${P} .ds-rewind-share__text { font-size: calc(var(--u) * 3.2); color: var(--rw-dim); }
-${P} [data-rw-orientation="vertical"] .ds-rewind-top { flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: calc(var(--u) * 4); }
-${P} [data-rw-orientation="vertical"] .ds-rewind-top > .ds-rewind-art { width: calc(var(--u) * 22); }
+${P} [data-rw-orientation="vertical"] .ds-rewind-top { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-auto-rows: max-content; align-content: safe end; align-items: end; gap: calc(var(--u) * 2) calc(var(--u) * 4); }
+${P} [data-rw-orientation="vertical"] .ds-rewind-top__text { display: contents; }
+${P} [data-rw-orientation="vertical"] .ds-rewind-top > .ds-rewind-art { width: calc(var(--u) * 15); }
+${P} [data-rw-orientation="vertical"] :is(.ds-rewind-top__name, .ds-rewind-top__figures, .ds-rewind-share) { grid-column: 1 / -1; }
 ${P} [data-rw-orientation="vertical"] .ds-rewind-top__name { font-size: calc(var(--u) * 7); }
-${P} [data-rw-orientation="vertical"] .ds-rewind-top .ds-rewind-stat[data-rw-lead] .ds-rewind-stat__value { font-size: calc(var(--u) * 11); }
+${P} [data-rw-orientation="vertical"] .ds-rewind-top .ds-rewind-stat[data-rw-lead] .ds-rewind-stat__value { font-size: calc(var(--u) * 10); }
 
 /* The personalities: the games that earned the main one on shelves, its emblem beside its role,
  * its name large, what it means, and its evidence as a gauge of the value against the threshold,

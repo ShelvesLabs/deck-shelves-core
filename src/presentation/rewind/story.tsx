@@ -1,7 +1,16 @@
 // The recap as a story over the screen the user was on: one card at a time in a modal, wide or
-// tall, with the strip of the cards, the layout switch and Skip in its top line.
+// tall as the screen is, with the strip of the cards, the layout switch and Skip in its top line.
+// R2 switches the layout from anywhere in the story, on the card shown.
 import type { AccountScope } from "@deck-shelves/api";
-import { focusElement, ShButton, ShModal, ShSegmented, useSh } from "@shelveslabs/ui";
+import {
+  focusElement,
+  ShButton,
+  ShFocusable,
+  ShModal,
+  type ShPress,
+  ShSegmented,
+  useSh,
+} from "@shelveslabs/ui";
 import { ShSlides } from "@shelveslabs/ui/slides";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useDoc } from "../pages/page";
@@ -45,6 +54,22 @@ export function ScopeSwitch(p: { scope: AccountScope; onChange: (scope: AccountS
   );
 }
 
+const other = (orientation: Orientation): Orientation =>
+  orientation === "horizontal" ? "vertical" : "horizontal";
+
+// R2 turns the story to the other layout, named in the footer.
+function useTurn(orientation: Orientation, setOrientation: (next: Orientation) => void) {
+  const t = useTexts();
+  const next = other(orientation);
+  const onPress = (press: ShPress) => {
+    if (press.button !== "TRIGGER_RIGHT") return false;
+    setOrientation(next);
+    return true;
+  };
+  const label = t(next === "vertical" ? "rewind_vertical" : "rewind_horizontal");
+  return { onPress, hints: { TRIGGER_RIGHT: label } };
+}
+
 const twoScopes = (slide: Slide) => slide.kind === "card" && scopesOf(slide.card).length > 1;
 
 interface StoryProps {
@@ -74,12 +99,13 @@ function Story({ held, start, close }: StoryProps) {
   const { ui } = useSh();
   const w = useWording(held.edition);
   const offered = useOffered();
-  const [orientation, setOrientation] = useOrientation();
+  const root = useRef<HTMLElement>(null);
+  const [orientation, setOrientation] = useOrientation(root);
+  const turn = useTurn(orientation, setOrientation);
   const slides = slidesOf(held.edition);
   const last = slides.length - 1;
   const [index, setIndex] = useState(Math.min(start, last));
   const [scope, setScope] = useState<AccountScope>("signed-in");
-  const root = useRef<HTMLElement>(null);
   useEffect(() => {
     focusElement(ui, root.current);
   }, []);
@@ -102,7 +128,7 @@ function Story({ held, start, close }: StoryProps) {
       onCancel={close}
       closeModal={close}
     >
-      <div className="ds-rewind-story" data-rw-orientation={orientation}>
+      <ShFocusable className="ds-rewind-story" data-rw-orientation={orientation} {...turn}>
         <ShSlides
           count={slides.length}
           index={index}
@@ -121,7 +147,7 @@ function Story({ held, start, close }: StoryProps) {
         >
           <RewindCard w={w} slide={slide} orientation={orientation} scope={scope} />
         </ShSlides>
-      </div>
+      </ShFocusable>
     </ShModal>
   );
 }

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import english from "../../texts/en-US.json";
 import type { Edition } from "../../src/rewind/edition";
 import { APP_ID, archived, edition } from "../support/editions";
@@ -102,6 +102,14 @@ async function press(p: Panel, button: keyof typeof CODES, el: HTMLElement | nul
     handler?.(event);
   });
   await p.flush();
+}
+
+// A screen taller than it is wide, as a tablet held upright, until the test ends.
+function tallScreen() {
+  const view = document.defaultView as Window;
+  const { innerWidth, innerHeight } = view;
+  Object.assign(view, { innerWidth: 800, innerHeight: 1280 });
+  onTestFinished(() => void Object.assign(view, { innerWidth, innerHeight }));
 }
 
 async function openArchive(p: Panel) {
@@ -322,17 +330,42 @@ describe("the recap's story", () => {
     await p.close();
   });
 
-  it("turns between wide and tall, and remembers the choice on the device", async () => {
-    const p = await withEditions();
+  it("opens as wide or tall as the screen is, and R2 or the switch turns it on the card shown", async () => {
+    const p = await withEditions(BASE, { focus: true });
     await play(p);
-    expect(story()?.getAttribute("data-rw-orientation")).toBe("horizontal");
-    await p.click(radio(t("rewind_vertical")));
-    await p.flush();
-    expect(story()?.getAttribute("data-rw-orientation")).toBe("vertical");
+    const layout = () => story()?.getAttribute("data-rw-orientation");
+    expect(layout()).toBe("horizontal");
+    await press(p, "DIR_RIGHT");
+    const footer = () => focusProps(story() as HTMLElement).actionDescriptionMap as Doc;
+    expect(footer()[CODES.TRIGGER_RIGHT]).toBe(t("rewind_vertical"));
+    await press(p, "TRIGGER_RIGHT", story());
+    expect(layout()).toBe("vertical");
     expect(story()?.querySelector(".ds-rewind-slide")?.getAttribute("data-rw-orientation")).toBe(
       "vertical",
     );
-    expect((featuresOf(p).store.current() as Doc | undefined)?.rewindOrientation).toBe("vertical");
+    expect(position()).toBe("2 of 11");
+    expect(footer()[CODES.TRIGGER_RIGHT]).toBe(t("rewind_horizontal"));
+    const wide = focusProps(radio(t("rewind_horizontal"))).onActivate as () => void;
+    await act(async () => wide());
+    expect(layout()).toBe("horizontal");
+    expect(position()).toBe("2 of 11");
+    expect((featuresOf(p).store.current() as Doc | undefined)?.rewindOrientation).toBeUndefined();
+    await press(p, "CANCEL");
+    tallScreen();
+    await play(p);
+    expect(layout()).toBe("vertical");
+    await press(p, "CANCEL");
+    await openArchive(p);
+    expect(p.page.querySelector(".ds-rewind-archive")?.getAttribute("data-rw-orientation")).toBe(
+      "vertical",
+    );
+    await p.close();
+  });
+
+  it("opens wide on a wide screen whatever layout the document holds", async () => {
+    const p = await withEditions({ ...BASE, rewindOrientation: "vertical" });
+    await play(p);
+    expect(story()?.getAttribute("data-rw-orientation")).toBe("horizontal");
     await p.close();
   });
 

@@ -3,7 +3,7 @@
 // itself as a picture; the edition is read from the archive once per opening.
 import type { AccountScope } from "@deck-shelves/api";
 import { ShButton, ShFocusable } from "@shelveslabs/ui";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ToastKind } from "../../ports";
 import { confirmAction } from "../dialogs";
 import { type Screen, useScreen, useTexts } from "../screen";
@@ -157,10 +157,11 @@ function Archive(p: Shown) {
   const t = useTexts();
   const w = useWording(p.held.edition);
   const offered = useOffered();
-  const [orientation, setOrientation] = useOrientation();
+  const root = useRef<HTMLDivElement>(null);
+  const [orientation, setOrientation] = useOrientation(root);
   const partial = partialText(w);
   return (
-    <div className="ds-rewind-archive" data-rw-orientation={orientation}>
+    <div ref={root} className="ds-rewind-archive" data-rw-orientation={orientation}>
       <header className="ds-rewind-archive__head">
         <h1 className="ds-rewind-archive__title">
           {t("rewind_title", { year: p.held.edition.year })}

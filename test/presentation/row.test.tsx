@@ -251,6 +251,31 @@ describe("the card's corner", () => {
   });
 });
 
+describe("the badges' letters", () => {
+  const sheet = () => {
+    const style = document.head.appendChild(document.createElement("style"));
+    style.textContent = shelfCss;
+    const rules = Array.from(style.sheet?.cssRules ?? []) as CSSStyleRule[];
+    style.remove();
+    return rules;
+  };
+
+  it("draws the new and discount badges in small bold capitals", () => {
+    const badge = sheet().find((rule) => rule.selectorText === ".ds-new-badge")?.style;
+    expect([badge?.fontSize, badge?.fontWeight, badge?.lineHeight, badge?.padding]).toEqual([
+      "10px",
+      "700",
+      "20px",
+      "2px 12px",
+    ]);
+    expect(badge?.fontFamily).toBe("var(--sh-font, inherit)");
+  });
+
+  it("keeps a variable out of every font shorthand, where its fallback would drop the rule", () => {
+    expect(shelfCss).not.toMatch(/\bfont:[^;]*var\(/);
+  });
+});
+
 describe("the row still loading", () => {
   it("gives its grey cards the measures and the corner of the row's cards", async () => {
     const appearance = { measures: { width: 150, height: 225, gap: 14 }, radius: "6px" };
