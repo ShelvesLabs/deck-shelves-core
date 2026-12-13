@@ -7,11 +7,21 @@ import {
   type ShConfirmProps,
   ShErrorGuard,
   ShProvider,
+  focusElement,
   type ShDialogPlace,
   type ShSurface,
 } from "@shelveslabs/ui";
 import { libraryCss } from "@shelveslabs/ui/css-text";
-import { type ReactElement, type ReactNode, useState, useSyncExternalStore } from "react";
+import {
+  type ReactElement,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import type { HostUiPort } from "@shelveslabs/ui";
 import type { CacheGroup, EditionCacheId } from "../diagnostics/caches";
 import type { SystemInfo } from "../diagnostics/system";
@@ -89,45 +99,92 @@ export interface Screen {
   /** The sections' open state, kept by id across openings. */
   readonly sections: KeptSections;
   readonly edition: ScreenEdition;
-  /** Opens a dialog on the place's modal stack, or in the opening surface's layer; the answer
-   *  closes it. */
+  /** Opens a dialog on the place's modal stack, or in the layer of the surface it is opened on;
+   *  the answer closes it. */
   open(content: DialogContent): () => void;
   /** Asks one question the same way. */
   confirm(props: ShConfirmProps): () => void;
 }
 
-/** The dialogs drawn in a surface when the place has no modal stack. */
+// A surface's dialogs belong to it: another surface never draws them, and they go with it.
+type Owner = object;
+
+interface Placed {
+  readonly id: number;
+  readonly element: ReactElement;
+  readonly owner?: Owner;
+}
+
+interface Place {
+  readonly owner: Owner;
+  readonly kind: ShSurface;
+}
+
+/** Where a dialog is asked to draw: the surface it was opened on, or one of the kind given. */
+interface DialogAsk {
+  readonly owner?: Owner;
+  readonly kind?: ShSurface;
+}
+
+/** The dialogs drawn in the surfaces when the place has no modal stack. */
 function dialogLayer() {
-  let open: { readonly id: number; readonly element: ReactElement }[] = [];
+  let open: readonly Placed[] = [];
+  let places: readonly Place[] = [];
   let next = 0;
   const listeners = new Set<() => void>();
-  const tell = () => {
+  const put = (dialogs: readonly Placed[]) => {
+    open = dialogs;
     for (const listener of Array.from(listeners)) listener();
   };
+  const newest = (kind?: ShSurface) => places.filter((p) => p.kind === kind).at(-1)?.owner;
+  // Surfaces that went; a dialog asked of one goes elsewhere.
+  const gone = new WeakSet<Owner>();
+  // A dialog opened away from any surface with dialogs goes to the newest of its kind, else the
+  // newest page, the screen the user is on, else the newest of all.
+  const ownerOf = (ask: DialogAsk) =>
+    ask.owner && !gone.has(ask.owner)
+      ? ask.owner
+      : (newest(ask.kind) ?? newest("page") ?? places.at(-1)?.owner);
   return {
     current: () => open,
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    show(content: DialogContent): () => void {
+    show(content: DialogContent, ask: DialogAsk = {}): () => void {
       const id = next++;
-      const close = () => {
-        open = open.filter((d) => d.id !== id);
-        tell();
-      };
-      open = [...open, { id, element: content(close) }];
-      tell();
+      const close = () => put(open.filter((d) => d.id !== id));
+      put([...open, { id, element: content(close), owner: ownerOf(ask) }]);
       return close;
+    },
+    /** A surface with dialogs comes: it takes the ones that found none; going, it drops its own. */
+    mount(place: Place): () => void {
+      places = [...places, place];
+      gone.delete(place.owner);
+      if (open.some((d) => !d.owner))
+        put(open.map((d) => (d.owner ? d : { ...d, owner: place.owner })));
+      return () => {
+        places = places.filter((p) => p !== place);
+        gone.add(place.owner);
+        put(open.filter((d) => d.owner !== place.owner));
+      };
     },
   };
 }
 
 export type DialogLayer = ReturnType<typeof dialogLayer>;
 
-/** The screen over one activation: what the panel and its dialogs share. */
 const UNKEPT: KeptSections = { open: () => undefined, keep: () => {} };
 
+interface ScreenKit {
+  readonly layer: DialogLayer;
+  /** The same screen, whose dialogs go where `ask` says. */
+  readonly on: (ask: DialogAsk) => Screen;
+}
+
+const kits = new WeakMap<Screen, ScreenKit>();
+
+/** The screen over one activation: what the panel and its dialogs share. */
 export function screenOf(
   facade: Presentation,
   texts: LiveTexts,
@@ -138,39 +195,108 @@ export function screenOf(
 ): Screen {
   const layer = dialogLayer();
   const place: ShDialogPlace = { ui, pluginId: PLUGIN_ID };
-  const screen: Screen = {
-    facade,
-    texts,
-    ui,
-    places,
-    sections,
-    edition,
-    open(content) {
-      const provided: DialogContent = (close) => (
-        <ScreenContext.Provider value={screen}>{content(close)}</ScreenContext.Provider>
-      );
-      const handle = openShModal(place, provided);
-      return handle ? () => handle.close() : layer.show(provided);
-    },
-    confirm(props) {
-      const handle = openShConfirm(place, props);
-      return handle
-        ? () => handle.close()
-        : layer.show((close) => <ShConfirm {...props} closeModal={close} />);
-    },
+  const on = (ask: DialogAsk): Screen => {
+    const screen: Screen = {
+      facade,
+      texts,
+      ui,
+      places,
+      sections,
+      edition,
+      open(content) {
+        const provided: DialogContent = (close) => (
+          <ScreenContext.Provider value={screen}>{content(close)}</ScreenContext.Provider>
+        );
+        const handle = openShModal(place, provided);
+        return handle ? () => handle.close() : layer.show(provided, ask);
+      },
+      confirm(props) {
+        const handle = openShConfirm(place, props);
+        return handle
+          ? () => handle.close()
+          : layer.show((close) => <ShConfirm {...props} closeModal={close} />, ask);
+      },
+    };
+    kits.set(screen, { layer, on });
+    return screen;
   };
-  layers.set(screen, layer);
-  return screen;
+  return on({});
 }
 
-const layers = new WeakMap<Screen, DialogLayer>();
+// Whether `at` is on the surface a dialog sits on: any root of the same plugin and surface, as a
+// panel's title row is drawn in a root of its own.
+function onSameSurface(box: HTMLElement, at: Element): boolean {
+  const own = box.closest(".sh-root");
+  const other = at.closest(".sh-root");
+  if (!own || !other) return false;
+  return ["data-sh-plugin", "data-sh-surface"].every(
+    (name) => own.getAttribute(name) === other.getAttribute(name),
+  );
+}
 
-function Layer({ layer }: { layer: DialogLayer }) {
-  const open = useSyncExternalStore(layer.subscribe, layer.current, layer.current);
-  return open.map((dialog) => (
-    <div key={dialog.id} className="ds-dialog-layer">
-      {dialog.element}
+// Focus that leaves the newest dialog for the screen behind it goes back where it was, once the
+// move is done; a dialog over it, another surface or the client's own panels may still take it.
+function holdFocus(box: HTMLElement, ui: HostUiPort): () => void {
+  const left = (event: FocusEvent) => {
+    const to = event.relatedTarget as Element | null;
+    if (!to || to.closest(".ds-dialog-layer") || !onSameSurface(box, to)) return;
+    const from = event.target as Element;
+    queueMicrotask(() => from.isConnected && focusElement(ui, from));
+  };
+  box.addEventListener("focusout", left);
+  return () => box.removeEventListener("focusout", left);
+}
+
+const STOPS = ".sh-focusable, button, input, select, textarea, [tabindex]:not([tabindex='-1'])";
+
+// Whether focus sits on the screen this dialog opens over, or nowhere in its document.
+function onScreenBehind(box: HTMLElement, at: Element | null): boolean {
+  if (!at || box.contains(at)) return false;
+  return at === box.ownerDocument.body || onSameSurface(box, at);
+}
+
+// Where the focus was when a dialog opened over its screen, or nothing when it was elsewhere.
+function openerOf(box: HTMLElement): Element | null {
+  const at = box.ownerDocument.activeElement;
+  return onScreenBehind(box, at) ? at : null;
+}
+
+// A closing dialog gives the focus back to its opener, unless something else took it meanwhile.
+function giveBack(box: HTMLElement, opener: Element | null, ui: HostUiPort): void {
+  const at = box.ownerDocument.activeElement;
+  const ours = !at || at === box.ownerDocument.body || box.contains(at);
+  if (ours && opener?.isConnected) focusElement(ui, opener);
+}
+
+// The dialog takes the focus from the screen it opens over, and gives it back before it goes, so
+// nothing else picks a stop in between.
+function DialogBox({ element, newest }: { element: ReactElement; newest: boolean }) {
+  const { ui } = useScreen();
+  const box = useRef<HTMLDivElement>(null);
+  const opener = useRef<Element | null>(null);
+  const first = useRef(newest);
+  useLayoutEffect(() => {
+    const at = box.current;
+    if (!at) return undefined;
+    if (first.current) opener.current = openerOf(at);
+    return () => giveBack(at, opener.current, ui);
+  }, [ui]);
+  useEffect(() => {
+    if (opener.current) focusElement(ui, box.current?.querySelector(STOPS));
+  }, [ui]);
+  useEffect(() => (newest && box.current ? holdFocus(box.current, ui) : undefined), [newest, ui]);
+  return (
+    <div ref={box} className="ds-dialog-layer">
+      {element}
     </div>
+  );
+}
+
+function Layer({ layer, owner }: { layer: DialogLayer; owner: Owner }) {
+  const all = useSyncExternalStore(layer.subscribe, layer.current, layer.current);
+  const own = all.filter((d) => d.owner === owner);
+  return own.map((dialog, i) => (
+    <DialogBox key={dialog.id} element={dialog.element} newest={i === own.length - 1} />
   ));
 }
 
@@ -199,8 +325,24 @@ function Guarded({ children }: { children: ReactNode }) {
   );
 }
 
+interface SurfacePlace {
+  readonly screen: Screen;
+  readonly layer?: DialogLayer;
+  readonly owner?: Owner;
+}
+
+// A surface with dialogs draws the ones opened on it; one without sends them to a surface of its
+// kind.
+function placeOf(screen: Screen, kind: ShSurface, dialogs?: boolean): SurfacePlace {
+  const kit = kits.get(screen);
+  if (!kit) return { screen };
+  if (!dialogs) return { screen: kit.on({ kind }) };
+  const owner: Owner = {};
+  return { screen: kit.on({ owner, kind }), layer: kit.layer, owner };
+}
+
 /** One surface of the plugin: its root and its guard, and with `dialogs` the layer where the
- *  screen's dialogs draw when the place has no modal stack. */
+ *  dialogs opened on it draw when the place has no modal stack. */
 export function Surface({
   screen,
   surface,
@@ -212,12 +354,17 @@ export function Surface({
   dialogs?: boolean;
   children: ReactNode;
 }) {
-  const layer = dialogs ? layers.get(screen) : undefined;
+  const own = useMemo(() => placeOf(screen, surface, dialogs), [screen, surface, dialogs]);
+  const { layer, owner } = own;
+  useLayoutEffect(
+    () => (layer && owner ? layer.mount({ owner, kind: surface }) : undefined),
+    [own],
+  );
   return (
-    <ScreenContext.Provider value={screen}>
+    <ScreenContext.Provider value={own.screen}>
       <ShProvider pluginId={PLUGIN_ID} ui={screen.ui} surface={surface} css={SCREEN_CSS}>
         <Guarded>{children}</Guarded>
-        {layer ? <Layer layer={layer} /> : null}
+        {layer && owner ? <Layer layer={layer} owner={owner} /> : null}
       </ShProvider>
     </ScreenContext.Provider>
   );

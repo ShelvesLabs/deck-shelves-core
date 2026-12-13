@@ -1,5 +1,7 @@
 // The rows' and cards' stylesheet, as text for the root that holds it. The measures and the corner
-// come in as variables on each row; a theme that sets the same --ds-* names keeps winning.
+// come in as variables on each row; a theme that sets the same --ds-* names keeps winning. A font is
+// set by its parts: a shorthand holding a variable is dropped whole when the variable falls back to a
+// keyword such as inherit.
 export const shelfCss = `
 .deck-shelves-root { background: transparent; }
 
@@ -170,7 +172,10 @@ button.ds-shelf-title {
   border-radius: var(--ds-new-badge-radius, var(--sh-corner, 0px));
   background: var(--ds-new-badge-bg, var(--sh-accent));
   color: var(--ds-new-badge-color, #fff);
-  font: 700 10px/20px var(--sh-font, inherit);
+  font-family: var(--sh-font, inherit);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 20px;
   letter-spacing: 0.5px;
   text-transform: uppercase;
   box-shadow: rgb(37, 53, 83) 0 1px 8px 0;
@@ -375,7 +380,10 @@ button.ds-shelf-title {
 .ds-decoration-img[data-ds-fit="cover"] { object-fit: cover; }
 .ds-decoration-text {
   padding: 0 12px;
-  font: 600 14px/1.3 var(--sh-font, inherit);
+  font-family: var(--sh-font, inherit);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
   text-align: center;
   white-space: normal;
   overflow-wrap: anywhere;

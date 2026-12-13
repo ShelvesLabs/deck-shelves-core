@@ -1,4 +1,5 @@
-// Copying a text from a screen: the page's clipboard, else a hidden field copied the older way.
+// Copying from a screen: a text through the page's clipboard, else a hidden field copied the older
+// way; a picture as PNG.
 export async function copyText(
   text: string,
   doc: Document | undefined = globalDocument(),

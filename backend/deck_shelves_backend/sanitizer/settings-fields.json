@@ -233,11 +233,6 @@
     "historyEnabled": { "category": "data", "classes": ["localOnly"] },
     "rewindSeasonalEntry": { "category": "data" },
     "rewindReducedMotion": { "category": "data" },
-    "rewindOrientation": {
-      "category": "data",
-      "classes": ["deviceLocal", "localOnly"],
-      "values": ["horizontal", "vertical"]
-    },
     "recoveryWarnMegabytes": { "category": "data", "min": 50, "max": 2000 },
     "schemaVersion": { "category": "behavior", "classes": ["bookkeeping"] },
     "syncTombstones": {

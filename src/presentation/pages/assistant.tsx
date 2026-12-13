@@ -21,6 +21,7 @@ import {
 import { localNow } from "../../local-time";
 import { suggestionsOf } from "../../usage/statistics";
 import { RECIPE_ICONS, TEMPLATE_ICONS } from "../editor/template-icons";
+import type { Presentation } from "../facade";
 import {
   BatteryIcon,
   BookmarkIcon,
@@ -494,7 +495,8 @@ function Tour(p: { close: () => void; firstRun: boolean }) {
 // One dot per screen: the tour's, then the last one with the choices.
 const SCREENS = [...TOUR.map((steps) => steps.map(([step]) => step).join("-")), "final"];
 
-const touring = new WeakSet<Screen>();
+// By the activation's facade, which every surface's screen shares.
+const touring = new WeakSet<Presentation>();
 
 /** The tour again, without the first run's choices. */
 export function openTour(screen: Screen): void {
@@ -506,8 +508,8 @@ export function useFirstRunTour(): void {
   const screen = useScreen();
   const doc = useDoc();
   useEffect(() => {
-    if (!doc || doc.showcaseSeen === true || touring.has(screen)) return;
-    touring.add(screen);
+    if (!doc || doc.showcaseSeen === true || touring.has(screen.facade)) return;
+    touring.add(screen.facade);
     screen.open((close) => <Tour close={close} firstRun />);
   }, [screen, doc]);
 }

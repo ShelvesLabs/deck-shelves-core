@@ -1,8 +1,8 @@
 // The edition the story and the archive draw, read from the archive once per opening, and what
-// both share: the user's words, the layout they chose, and whether pictures can be saved.
-import { useEffect, useState } from "react";
+// both share: the user's words, the layout of the screen, and whether pictures can be saved.
+import { type RefObject, useEffect, useLayoutEffect, useState } from "react";
 import type { Edition } from "../../rewind/edition";
-import { PREVIEW, useDoc } from "../pages/page";
+import { PREVIEW } from "../pages/page";
 import type { Presentation } from "../facade";
 import { useScreen, useTexts } from "../screen";
 import type { Wording } from "./figures";
@@ -62,19 +62,18 @@ export function useOffered(): boolean {
   return offered;
 }
 
-export const ORIENTATION_FIELD = "rewindOrientation";
+// Wide on a screen at least as wide as it is tall, such as the Deck's or a desktop's.
+function screenOrientation(el: Element | null): Orientation {
+  const view = el?.ownerDocument.defaultView;
+  return view && view.innerHeight > view.innerWidth ? "vertical" : "horizontal";
+}
 
-/** The layout the user last chose on this device, and the switch that keeps it. */
-export function useOrientation(): [Orientation, (next: Orientation) => void] {
-  const { facade } = useScreen();
-  const kept: Orientation =
-    useDoc()?.[ORIENTATION_FIELD] === "vertical" ? "vertical" : "horizontal";
-  // Shown at once, before the document is saved.
-  const [chosen, setChosen] = useState<Orientation>();
-  useEffect(() => setChosen(undefined), [kept]);
-  const choose = (next: Orientation) => {
-    setChosen(next);
-    void facade.preferences.set(ORIENTATION_FIELD, next);
-  };
-  return [chosen ?? kept, choose];
+/** The layout of the screen the element is drawn on, until the user switches it. */
+export function useOrientation(
+  root: RefObject<Element | null>,
+): [Orientation, (next: Orientation) => void] {
+  const [orientation, setOrientation] = useState<Orientation>("horizontal");
+  // Read before the first paint, so a tall screen never shows the wide layout.
+  useLayoutEffect(() => setOrientation(screenOrientation(root.current)), [root]);
+  return [orientation, setOrientation];
 }

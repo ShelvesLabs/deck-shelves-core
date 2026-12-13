@@ -36,7 +36,7 @@ function ground(context: Context, plan: PicturePlan, c: Colors) {
   fill.addColorStop(0.7, c.ink);
   context.fillStyle = fill;
   context.fillRect(0, 0, plan.width, plan.height);
-  const wash = context.createRadialGradient(
+  const tint = context.createRadialGradient(
     plan.width,
     0,
     0,
@@ -44,10 +44,10 @@ function ground(context: Context, plan: PicturePlan, c: Colors) {
     0,
     Math.max(plan.width, plan.height) * 0.7,
   );
-  wash.addColorStop(0, c.tone);
-  wash.addColorStop(1, "transparent");
+  tint.addColorStop(0, c.tone);
+  tint.addColorStop(1, "transparent");
   context.globalAlpha = 0.3;
-  context.fillStyle = wash;
+  context.fillStyle = tint;
   context.fillRect(0, 0, plan.width, plan.height);
   context.globalAlpha = 1;
 }

@@ -235,6 +235,12 @@ describe("settings model", () => {
     expect(parse(kept).forceThemeCss).toBe(true);
   });
 
+  it("keeps an undeclared field as an unknown one, on both sides", () => {
+    const raw = { schemaVersion: 3, rewindOrientation: "vertical" };
+    expect(parse(raw).rewindOrientation).toBe("vertical");
+    expect((sanitizeInBackend([raw])[0] as Doc).rewindOrientation).toBe("vertical");
+  });
+
   it("turns a shelf on the recent tab into a filter source on both sides", () => {
     const raw = { shelves: [shelf("s", { source: { type: "tab", tab: "recent" } })] };
     const recent = { type: "filter", filter: { sort: "recent" } };
