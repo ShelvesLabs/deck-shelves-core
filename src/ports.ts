@@ -142,6 +142,8 @@ export interface DeviceReadings {
   /** The paired Bluetooth devices, for the user to pick one. */
   readonly bluetoothPaired?: readonly { readonly address: string; readonly name: string }[];
   readonly headphones?: boolean;
+  /** Whether the device reaches a network now. */
+  readonly networkUp?: boolean;
 }
 
 /** The operating system the client runs on. */
@@ -159,8 +161,11 @@ export interface EnvironmentPort {
   };
   readonly clock: {
     now(): number;
-    /** Minutes the local time is ahead of UTC; 0 when the place does not say. */
-    offsetMinutes?(): number;
+    /** Minutes the local time is ahead of UTC at an instant, now without one; the device's own
+     *  offset when the place does not say. */
+    offsetMinutes?(at?: number): number;
+    /** The time zone's IANA name, as "Europe/Lisbon"; local days follow the offset without it. */
+    timeZoneName?(): string;
   };
   /** Runs `run` once after `ms`; the result cancels it. */
   readonly timers: { set(ms: number, run: () => void): () => void };
@@ -475,6 +480,86 @@ export interface ClientSettingsPort {
   writeIdle(timeouts: IdleTimeouts): Promise<void>;
   /** Whether the client's own screensaver shows now. */
   screensaverShown?(): boolean;
+}
+
+/** The client's own Quick Access tabs, in the strip's order. */
+export const QAM_TABS = [
+  "notifications",
+  "friends",
+  "quick-settings",
+  "performance",
+  "soundtrack",
+  "help",
+] as const;
+
+export type QamTab = (typeof QAM_TABS)[number];
+
+/** A place among a tab's rows: below what the tab keeps in place, after the control that sets the
+ *  performance overlay's level, or after the last row. */
+export type QamSectionAnchor = "top" | "after-overlay-level" | "end";
+
+/** Each tab's anchors in on-screen order. */
+export const QAM_SECTION_ANCHORS: Readonly<Record<QamTab, readonly QamSectionAnchor[]>> = {
+  notifications: ["top", "end"],
+  friends: ["top", "end"],
+  "quick-settings": ["top", "end"],
+  performance: ["top", "after-overlay-level", "end"],
+  soundtrack: ["top", "end"],
+  help: ["top", "end"],
+};
+
+/** Why an anchor is not offered on this device. */
+export type QamAnchorReason =
+  | "unsupported"
+  | "not-found"
+  | "conflict"
+  | "turned-off"
+  | "paused"
+  | "failed"
+  | "pending";
+
+/** What one tab offers now: the anchors in on-screen order, and why each other one is not. */
+export interface QamAnchors {
+  readonly anchors: readonly QamSectionAnchor[];
+  readonly reasons: Readonly<Partial<Record<QamSectionAnchor, QamAnchorReason>>>;
+}
+
+/** Either status ends the section. */
+export type QamSectionStatus =
+  | {
+      readonly kind: "failed";
+      readonly failure: "thrown" | "not-found" | "other";
+      readonly detail: string;
+    }
+  | { readonly kind: "unavailable" };
+
+/** One of the plugin's sections inside a client tab, under a title the place draws from `label`. */
+export interface QamSection {
+  readonly id: string;
+  readonly tab: QamTab;
+  readonly anchor: QamSectionAnchor;
+  readonly label: string;
+  /** A node, or a function giving one, called only while the section shows. */
+  readonly content: unknown;
+  readonly ready?: boolean;
+  onStatus?(status: QamSectionStatus): void;
+}
+
+export interface QamSectionHandle {
+  /** Replaces the content; false once the section ended. */
+  update(content: unknown): boolean;
+  markReady(): void;
+  /** Takes the section out; later calls do nothing. */
+  remove(): void;
+}
+
+export interface TabSectionsPort {
+  /** The tab's offered anchors and a reason for each other one; never throws. */
+  anchors(tab: QamTab): QamAnchors;
+  /** Hears each change of a tab's answer. */
+  onChange(listener: (tab: QamTab, answer: QamAnchors) => void): () => void;
+  /** Adds a section; throws when the anchor is not offered or the section is refused. */
+  add(section: QamSection): QamSectionHandle;
 }
 
 /** One of the plugin's tabs in the column beside the Quick Access menu. */

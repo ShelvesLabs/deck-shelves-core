@@ -71,6 +71,10 @@ class Disk(Protocol):
         """Gives a file the modification time `at`, in seconds since the epoch."""
         ...
 
+    def link(self, source: str, target: str) -> bool:
+        """Gives a file a second name without copying its bytes; False where it cannot."""
+        ...
+
     def make_folder(self, path: str) -> None: ...
 
 
@@ -113,6 +117,15 @@ class LocalDisk:
 
     def set_modified(self, path: str, at: float) -> None:
         os.utime(path, (at, at))
+
+    def link(self, source: str, target: str) -> bool:
+        if os.path.islink(source):
+            return False
+        try:
+            os.link(source, target)
+        except OSError:
+            return False
+        return True
 
     def make_folder(self, path: str) -> None:
         os.makedirs(path, exist_ok=True)

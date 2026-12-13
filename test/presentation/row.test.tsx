@@ -6,6 +6,7 @@ import english from "../../texts/en-US.json";
 import { presentation } from "../../src/presentation/facade";
 import { screenOf, Surface } from "../../src/presentation/screen";
 import { ShelfRow } from "../../src/presentation/shelf/row";
+import { shelfCss } from "../../src/presentation/shelf/styles";
 import { liveTexts } from "../../src/presentation/texts";
 import { byName, drawHome, focusProps, games } from "../support/rows";
 import { settled } from "../support/settle";
@@ -226,6 +227,27 @@ describe("the row", () => {
     const none = await draw(home(byName("a")));
     expect(none.shelfOf("a").getAttribute("style")).not.toContain("--ds-card-radius");
     expect(none.cards("a")[0]?.className).toBe("sh-focusable ds-card");
+  });
+});
+
+describe("the card's corner", () => {
+  it("rounds the art with the card's corner, through every box between them", async () => {
+    const h = await draw(home(byName("a")));
+    const style = document.head.appendChild(document.createElement("style"));
+    style.textContent = shelfCss;
+    const rules = Array.from(style.sheet?.cssRules ?? []).filter(
+      (rule): rule is CSSStyleRule => "selectorText" in rule,
+    );
+    const corner = (el: Element) =>
+      rules.filter((rule) => el.matches(rule.selectorText) && rule.style.borderRadius).at(-1)?.style
+        .borderRadius;
+    const card = h.cards("a")[0] as HTMLElement;
+    const boxes: string[] = [];
+    for (let el = card.querySelector(".ds-card-art"); el && el !== card; el = el.parentElement)
+      boxes.push(`${el.className} ${corner(el)}`);
+    expect(boxes).toEqual(["ds-card-art inherit", "ds-card-frame inherit"]);
+    expect(corner(card)).toBe("var(--ds-card-radius, var(--sh-corner, 0px))");
+    style.remove();
   });
 });
 

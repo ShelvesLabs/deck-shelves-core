@@ -5,9 +5,11 @@ import {
   ShButtonSet,
   ShFocusable,
   ShDropdownRow,
+  ShIcon,
   ShKeyValue,
   ShLogLine,
   type ShLogLevel,
+  ShRow,
   ShToggleRow,
 } from "@shelveslabs/ui";
 import { ShBarList, ShMeter } from "@shelveslabs/ui/charts";
@@ -24,11 +26,14 @@ import {
   GaugeIcon,
   PlayIcon,
   RefreshIcon,
+  SparkleIcon,
   TrashIcon,
 } from "../icons";
+import { openAlertsPreview } from "../alerts/preview";
+import { openRewind } from "../rewind/entries";
 import { useReading, useScreen, useTexts } from "../screen";
 import { toast } from "../toast";
-import { PageSection, PrefToggle, useDoc } from "./page";
+import { PageSection, PREVIEW, PrefToggle, useDoc } from "./page";
 
 type Doc = Record<string, unknown>;
 
@@ -367,6 +372,38 @@ function Log() {
   );
 }
 
+// This year's recap from the history now, opened at once; the edition held stays as it is.
+function RewindPreview() {
+  const screen = useScreen();
+  const t = useTexts();
+  const open = async () => {
+    if (await screen.facade.rewind.preview()) openRewind(screen, PREVIEW);
+    else toast(screen, "info", t("dev_rewind_preview_empty"));
+  };
+  return (
+    <ShRow
+      icon={<SparkleIcon size={14} />}
+      label={t("dev_rewind_preview_title")}
+      description={t("dev_rewind_preview_desc")}
+      action={{ label: t("dev_rewind_preview_open"), onActivate: () => void open() }}
+    />
+  );
+}
+
+// The Alerts tab, the bell and the dialog over sample alerts, with sample toasts; nothing is kept.
+function AlertsPreview() {
+  const screen = useScreen();
+  const t = useTexts();
+  return (
+    <ShRow
+      icon={<ShIcon name="bell" />}
+      label={t("dev_alerts_preview_title")}
+      description={t("dev_alerts_preview_desc")}
+      action={{ label: t("dev_alerts_preview_open"), onActivate: () => openAlertsPreview(screen) }}
+    />
+  );
+}
+
 export function DeveloperTab() {
   const t = useTexts();
   const doc = useDoc() ?? {};
@@ -380,6 +417,8 @@ export function DeveloperTab() {
       {doc.debugOverlayEnabled === true ? <OverlayOptions /> : null}
       <Performance />
       <DeviceSimulation />
+      <RewindPreview />
+      <AlertsPreview />
       <Inspector />
       <Log />
     </>

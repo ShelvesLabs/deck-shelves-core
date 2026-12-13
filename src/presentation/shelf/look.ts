@@ -177,8 +177,14 @@ export function showsMore(shelf: Doc, doc: Doc, total: number | undefined): bool
 
 const NEW_WINDOW_MS = 14 * 86_400_000;
 
-export const isNewToLibrary = (app: LibraryApp, now: number) =>
-  app.added !== undefined && app.added > 0 && now - app.added < NEW_WINDOW_MS;
+// A game arrives when it is bought; a shortcut, which has no purchase, by the client's last
+// activity on it, else when it was added.
+const arrival = (app: LibraryApp) => app.purchased || app.recentActivity || app.added || 0;
+
+export const isNewToLibrary = (app: LibraryApp, now: number) => {
+  const at = arrival(app);
+  return at > 0 && now - at < NEW_WINDOW_MS;
+};
 
 export function formatPlaytime(minutes: number | undefined): string | undefined {
   if (!minutes || minutes <= 0) return undefined;

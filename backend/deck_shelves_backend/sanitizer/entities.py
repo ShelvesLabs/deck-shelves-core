@@ -4,9 +4,11 @@ import re
 from collections.abc import Callable
 from typing import Any
 
+from .conditions import read_condition
 from .shelves import read_hours, read_id, read_smart_params, read_week_days
 from .sorting import read_reverse, read_sort_keys
-from .table import FIELDS, LIMITS, fields_of
+from .sources import read_source
+from .table import ALERT, FIELDS, LIMITS, fields_of
 from .trees import Trees
 from .values import (
     PROTO,
@@ -65,6 +67,27 @@ def _entity(fields: dict[str, Read], required: tuple[str, ...]) -> Callable[[Any
     return read
 
 
+PREVIEW_KINDS = ("collection", "tab", "wishlist", "store")
+
+
+def _description(value: Any) -> str | None:
+    return read_name(value, LIMITS["descriptionLength"])
+
+
+def _preview_source(trees: Trees) -> Read:
+    """The source a saved filter previews: one of four kinds, never with a child filter of its
+    own."""
+
+    def read(value: Any) -> dict[str, Any] | None:
+        source = read_source(value, trees)
+        if not isinstance(source, dict) or source is value or source["type"] not in PREVIEW_KINDS:
+            return None
+        source.pop("childFilter", None)
+        return source
+
+    return read
+
+
 def saved_filter_reader(trees: Trees) -> Callable[[Any], Any]:
     """The reader of a saved filter, for documents whose trees have this shape."""
     key = trees.saved_filter_key
@@ -73,6 +96,8 @@ def saved_filter_reader(trees: Trees) -> Callable[[Any], Any]:
         "updatedAt": read_clock,
         "name": _name,
         key: trees.tree,
+        "description": _description,
+        "source": _preview_source(trees),
     }
     required = ("id", "name", key) if trees.saved_filter_needs_tree else ("id", "name")
     return _entity(fields, required)
@@ -98,6 +123,35 @@ def saved_smart_filter_reader(trees: Trees) -> Callable[[Any], Any]:
 
 
 read_profile = _entity(PROFILE, ("id", "name", "snapshot"))
+
+TARGET_KINDS = ("shelf", "smartShelf", "savedFilter", "savedSmartFilter")
+
+
+def _target(value: Any) -> dict[str, Any] | None:
+    """What an alert follows: a shelf, a smart shelf, a saved filter or a saved smart filter."""
+    if not isinstance(value, dict) or value.get("kind") not in TARGET_KINDS:
+        return None
+    target_id = read_id(value.get("id"))
+    return {"kind": value["kind"], "id": target_id} if target_id is not None else None
+
+
+ALERT_FIELDS: dict[str, Read] = {
+    "id": read_id,
+    "updatedAt": read_clock,
+    "name": _name,
+    "enabled": read_flag,
+    "target": _target,
+    "condition": read_condition,
+    "leaving": read_flag,
+}
+
+
+def read_alert(value: Any) -> dict[str, Any] | None:
+    """An alert; one without an id or a target it can follow is dropped."""
+    if not isinstance(value, dict):
+        return None
+    alert = read_fields(value, ALERT_FIELDS, ALERT)
+    return alert if "id" in alert and "target" in alert else None
 
 
 def _read_buckets(buckets: dict[str, Any]) -> dict[str, Any]:

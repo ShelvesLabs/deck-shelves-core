@@ -85,7 +85,7 @@ export function kit() {
       return true;
     },
     keep_account_salt: ({ salt }) => ({ salt }),
-    create_safety_snapshot: () => true,
+    create_safety_snapshot: () => ({ ok: true, backups: [] }),
     create_backup: () => ({ ok: true, backups: [] }),
     earlier_import_marker: () => undefined,
     export_settings: ({ dest_path }) => dest_path !== "/full/disk.json",

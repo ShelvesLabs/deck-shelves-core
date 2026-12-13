@@ -129,6 +129,11 @@ describe("a card's facts", () => {
     expect(isNewToLibrary({ appId: 1, name: "a", added: now - 13 * day }, now)).toBe(true);
     expect(isNewToLibrary({ appId: 1, name: "a", added: now - 15 * day }, now)).toBe(false);
     expect(isNewToLibrary({ appId: 1, name: "a" }, now)).toBe(false);
+    expect(isNewToLibrary({ appId: 1, name: "a", purchased: now - 2 * day }, now)).toBe(true);
+    expect(
+      isNewToLibrary({ appId: 1, name: "a", purchased: now - 90 * day, added: now - day }, now),
+    ).toBe(false);
+    expect(isNewToLibrary({ appId: 1, name: "a", recentActivity: now - 3 * day }, now)).toBe(true);
   });
 
   it("binds X, Y and View by default, follows a single-button binding and leaves combos and the off ones out", () => {

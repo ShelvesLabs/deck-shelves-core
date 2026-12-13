@@ -437,12 +437,16 @@ describe("the plugins' types and fields", () => {
     ],
   };
 
-  it("offers a plugin's filter types by id and only its game fields for filters", () => {
+  it("offers a plugin's filter types by id, its game fields for filters and for sorts", () => {
     const { choices } = registrations([{ kind: "dataProvider", d: provider }]);
     expect(choices.pluginFilters()).toEqual(["acme.short", "acme.joined"]);
+    const acme = { id: "acme", name: "Acme" };
     expect(choices.conditionFields()).toEqual([
-      { id: "acme.score", name: "Score", type: "number" },
-      { id: "acme.time", name: "Time", type: "duration", unit: "min" },
+      { id: "acme.score", name: "Score", provider: acme, type: "number" },
+      { id: "acme.time", name: "Time", provider: acme, type: "duration", unit: "min" },
+    ]);
+    expect(choices.pluginSorts()).toEqual([
+      { id: "acme.sorted", label: { name: "Sorted" }, provider: acme },
     ]);
     expect(choices.knowsFilter("acme.short")).toBe(true);
     expect(choices.knowsFilter("acme.gone")).toBe(false);

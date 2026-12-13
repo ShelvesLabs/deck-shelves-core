@@ -278,6 +278,17 @@ describe("the triggers at work", () => {
     expect(h.shown()).toMatchObject({ globalLogoSize: 100, profileTriggersEnabled: false });
   });
 
+  it("names the profile a trigger holds while they run", async () => {
+    const h = harness({ ...base }, { externalDisplay: false });
+    expect(h.triggers.held()).toBeUndefined();
+    await h.triggers.start();
+    expect(h.triggers.held()).toBeUndefined();
+    h.set("externalDisplay", true);
+    expect(h.triggers.held()).toBe("Docked");
+    h.triggers.stop();
+    expect(h.triggers.held()).toBeUndefined();
+  });
+
   it("stops without giving back and starts fresh", async () => {
     const h = harness({ ...base }, { externalDisplay: true });
     await h.triggers.start();

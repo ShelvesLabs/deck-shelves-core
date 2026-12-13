@@ -10,7 +10,7 @@ import type {
   NavigationPort,
 } from "../../ports";
 import type { Presentation } from "../facade";
-import { type Screen, Surface } from "../screen";
+import { FailWhen, type Screen, Surface } from "../screen";
 import { type HomeRows, HomeRowsContext, RowMenusContext, type RowMenus } from "../shelf/row";
 import { homeOverlays } from "../overlays/overlays";
 import { HomeArea, plainHiding, shelfShown } from "./area";
@@ -22,6 +22,7 @@ import {
   openOwnMenu,
   refocusing,
 } from "./menu";
+import { cardFocus } from "./focus";
 import { type FocusTarget, focusAfterLeaving } from "./leaving";
 import { homeTracker } from "./tracker";
 import { CARD_ACTIONS } from "../../bindings/bindings";
@@ -85,14 +86,29 @@ export function mountHome(home: HomePort, screen: Screen, facade: Presentation):
   // The overlays come with the area, outside Safe Mode.
   let overlays: ReturnType<typeof homeOverlays> | undefined;
   const reveals = new Map<string, (appId: number) => boolean>();
-  const rows: HomeRows = { heard: (button) => overlays?.heard(button), reveals };
-  // The row draws the card first, so the place finds it however far the row has scrolled.
-  const focusCard = (shelfId: string, appId: number) => {
-    reveals.get(shelfId)?.(appId);
-    navigation?.focusApp(shelfId, appId);
+  const cards = new Map<string, readonly number[]>();
+  const focuser = cardFocus({
+    navigation,
+    timers: facade.ports.environment?.timers,
+    reveals,
+    cards,
+    root: () => tracker.root(),
+    rows: () => tracker.view().drawn,
+  });
+  const rows: HomeRows = {
+    heard: (button) => overlays?.heard(button),
+    reveals,
+    cards,
+    step: focuser.step,
   };
+  const focusCard = focuser.focus;
+  // Back to the card the focus left the area from, as the client draws its Home again; with the
+  // focus inside the area at that moment, to the card that holds it.
   const refocusLast = () => {
-    const last = tracker.view().lastFocus;
+    const view = tracker.view();
+    const root = tracker.root();
+    const inside = root?.contains(root.ownerDocument.activeElement) === true;
+    const last = inside ? view.lastFocus : (view.leftFrom ?? view.lastFocus);
     if (last) focusCard(last.shelfId, last.appId);
   };
   const state: HomeState = {
@@ -180,7 +196,9 @@ export function mountHome(home: HomePort, screen: Screen, facade: Presentation):
             <RowMenusContext.Provider value={menus}>
               <CardActionsContext.Provider value={held}>
                 <HomeRowsContext.Provider value={rows}>
-                  <HomeArea tracker={tracker} />
+                  <FailWhen place="home">
+                    <HomeArea tracker={tracker} />
+                  </FailWhen>
                 </HomeRowsContext.Provider>
               </CardActionsContext.Provider>
             </RowMenusContext.Provider>

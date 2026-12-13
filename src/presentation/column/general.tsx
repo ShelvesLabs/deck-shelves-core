@@ -13,6 +13,7 @@ import {
 } from "../icons";
 import { dateTimeOf } from "../dates";
 import { useScreen } from "../screen";
+import { LevelRow } from "../panel/level";
 import { SyncHold } from "../panel/notices";
 import { Profiles } from "../panel/profiles";
 import {
@@ -598,6 +599,7 @@ export function GeneralTab() {
     Array.isArray(doc[field]) ? (doc[field] as unknown[]).length : 0;
   return (
     <div className="ds-general-tab">
+      <LevelRow />
       {listed("shelves") + listed("smartShelves") > 0 ? <Profiles /> : null}
       <Behavior />
       <Additional />

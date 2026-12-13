@@ -3,6 +3,7 @@
     "shelves",
     "smart",
     "saved_filters",
+    "alerts",
     "game_lists",
     "profiles",
     "button_bindings",
@@ -13,7 +14,8 @@
     "qam_visibility",
     "showcase",
     "screensaver",
-    "developer"
+    "developer",
+    "data"
   ],
   "fields": {
     "shelves": { "category": "shelves", "classes": ["account", "syncList"], "default": [] },
@@ -38,6 +40,8 @@
       "classes": ["account", "syncList"],
       "default": []
     },
+    "alerts": { "category": "alerts", "classes": ["account", "syncList"], "default": [] },
+    "alertsEnabled": { "category": "alerts", "default": true },
     "pinnedGames": {
       "category": "game_lists",
       "classes": ["account", "syncList"],
@@ -226,6 +230,15 @@
     "lastSetupApply": { "category": "behavior", "maxLength": 64, "maxItems": 64 },
     "cloudSyncEnabled": { "category": "behavior", "classes": ["localOnly"], "default": false },
     "cloudSyncLastSyncedAt": { "category": "behavior", "classes": ["localOnly"] },
+    "historyEnabled": { "category": "data", "classes": ["localOnly"] },
+    "rewindSeasonalEntry": { "category": "data" },
+    "rewindReducedMotion": { "category": "data" },
+    "rewindOrientation": {
+      "category": "data",
+      "classes": ["deviceLocal", "localOnly"],
+      "values": ["horizontal", "vertical"]
+    },
+    "recoveryWarnMegabytes": { "category": "data", "min": 50, "max": 2000 },
     "schemaVersion": { "category": "behavior", "classes": ["bookkeeping"] },
     "syncTombstones": {
       "category": "behavior",
@@ -308,6 +321,20 @@
       "category": "developer",
       "classes": ["deviceLocal", "localOnly"]
     },
+    "nativeIntegrationsEnabled": {
+      "classes": ["deviceLocal", "localOnly", "notExported"],
+      "default": false
+    },
+    "nativeIntegrationAreas": {
+      "classes": ["deviceLocal", "localOnly", "notExported"],
+      "default": [],
+      "maxLength": 32
+    },
+    "nativeIntegrationsConsented": {
+      "classes": ["deviceLocal", "localOnly", "notExported"],
+      "default": [],
+      "maxLength": 32
+    },
     "accountSettings": { "classes": ["deviceLocal", "localOnly", "notExported"], "maxItems": 16 }
   },
   "shelf": {
@@ -345,6 +372,10 @@
     "refreshIntervalMinutes": { "min": 1, "max": 43200 },
     "compositeModes": { "maxLength": 64, "maxItems": 5 }
   },
+  "alert": {
+    "enabled": { "default": true },
+    "leaving": { "default": false }
+  },
   "look": {
     "descriptionScale": { "min": 100, "max": 200 },
     "logoSize": { "min": 50, "max": 200 },
@@ -370,6 +401,7 @@
   "limits": {
     "idLength": 64,
     "savedFilterLimit": { "min": 1, "max": 100 },
+    "descriptionLength": 200,
     "unknownFields": { "maxKeys": 64, "maxKeyLength": 64, "maxBytes": 65536 },
     "visibility": { "maxRules": 20, "kindLength": 40, "maxListItems": 32 },
     "gameTags": { "tagLength": 40, "perGame": 20, "total": 1000 },

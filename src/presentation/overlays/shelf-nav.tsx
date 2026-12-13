@@ -13,8 +13,18 @@ const IDLE_MS = 30_000;
 // A shelf row that keeps the focus this long is picked.
 const DWELL_PICK_MS = 3_000;
 
+/** A row listed before the shelves, opening something of the plugin's own. */
+export interface NavLead {
+  readonly label: string;
+  readonly icon: ReactNode;
+  open(): void;
+}
+
+const LEAD = "lead";
+
 export interface ShelfNavProps {
   readonly rows: readonly NavRow[];
+  readonly lead?: NavLead;
   /** The row the menu opened on. */
   readonly current?: string;
   readonly entries: Promise<readonly SideMenuEntry[]>;
@@ -117,6 +127,7 @@ export function ShelfNav(p: ShelfNavProps) {
   // Up from the first row goes to the last one, down from the last to the first, the plugins'
   // entries under the shelves included.
   const ids = [
+    ...(p.lead ? [LEAD] : []),
     ...p.rows.map((r) => r.id),
     ...entries.filter((e) => !e.disabled).map((e) => `entry:${e.id}`),
   ];
@@ -145,7 +156,16 @@ export function ShelfNav(p: ShelfNavProps) {
 
   return (
     <div ref={backdrop} className="ds-sidenav">
-      <div className="ds-sidenav__column" role="menu" onFocus={keepAwake}>
+      <ShFocusable className="ds-sidenav__column" flow="vertical" role="menu" onFocus={keepAwake}>
+        {p.lead ? (
+          <Row
+            label={p.lead.label}
+            icon={p.lead.icon}
+            elementRef={kept(LEAD)}
+            onActivate={p.lead.open}
+            onPress={wrapping(LEAD)}
+          />
+        ) : null}
         {p.rows.length === 0 ? (
           <div className="ds-sidenav__hint">{t("sidenav_no_shelves")}</div>
         ) : (
@@ -184,7 +204,7 @@ export function ShelfNav(p: ShelfNavProps) {
             ))}
           </>
         ) : null}
-      </div>
+      </ShFocusable>
     </div>
   );
 }

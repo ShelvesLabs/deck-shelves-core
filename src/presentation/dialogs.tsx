@@ -3,6 +3,7 @@
 import { ShButton, ShButtonSet, ShModal, ShTextField, ShToggleRow } from "@shelveslabs/ui";
 import { type ReactNode, useId, useState } from "react";
 import { CATEGORIES } from "../settings/categories";
+import { Lines } from "./dialog-parts";
 import type { Screen } from "./screen";
 import { useScreen, useTexts } from "./screen";
 import { toast } from "./toast";
@@ -67,11 +68,17 @@ export function confirmAction(screen: Screen, o: ConfirmOptions): void {
 }
 
 /** Asks before deleting a shelf or smart shelf, named by its title. */
-export function confirmDelete(screen: Screen, title: string, remove: () => Promise<unknown>): void {
+/** Asks before deleting a shelf; `note` says what goes with it. */
+export function confirmDelete(
+  screen: Screen,
+  title: string,
+  remove: () => Promise<unknown>,
+  note?: string,
+): void {
   const t = screen.texts.current();
   screen.confirm({
     title: t("delete_shelf"),
-    description: title,
+    description: note ? <Lines lines={[title, note]} /> : title,
     confirmLabel: t("delete_shelf"),
     cancelLabel: t("cancel"),
     confirmHint: t("delete_shelf"),
@@ -128,6 +135,27 @@ export function confirmReset(screen: Screen, scope: ResetScope) {
         if (reset) toast(screen, "reset", t(done));
       }),
   });
+}
+
+function goOnWithoutRestorePoint(screen: Screen): Promise<boolean> {
+  const t = screen.texts.current();
+  return new Promise((resolve) => {
+    screen.confirm({
+      title: t("snapshot_title"),
+      description: t("snapshot_safety_failed"),
+      confirmLabel: t("snapshot_safety_continue"),
+      cancelLabel: t("cancel"),
+      destructive: true,
+      onConfirm: () => resolve(true),
+      onCancel: () => resolve(false),
+    });
+  });
+}
+
+/** Lets an import or a restore whose restore point could not be saved ask this screen whether to
+ *  go on. */
+export function answerRestorePoint(screen: Screen): () => void {
+  return screen.facade.restorePoint.answerWith(() => goOnWithoutRestorePoint(screen));
 }
 
 function RenameDialog(p: {

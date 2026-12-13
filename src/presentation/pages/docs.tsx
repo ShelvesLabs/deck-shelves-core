@@ -187,7 +187,7 @@ const SMART_GROUPS: readonly [string, readonly string[]][] = [
   ["docs_smart_group_deck_ready", ["deck_picks", "on_deck", "quick_play"]],
   [
     "docs_smart_group_discovery",
-    ["not_started", "best_unplayed", "interrupted", "rediscover", "forgotten"],
+    ["not_started", "best_unplayed", "interrupted", "rediscover", "forgotten", "most_played_like"],
   ],
   [
     "docs_smart_group_anything_goes",

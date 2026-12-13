@@ -6,7 +6,7 @@ import { entryOf, hintEntry, prices } from "../../src/online/prices";
 import { keptNames, perGame, whole } from "../../src/online/records";
 import { decodeSearched, storeSearch } from "../../src/online/search";
 import { decodeEntities, storeApi } from "../../src/online/store-api";
-import { playModesOf } from "@shelveslabs/game-criteria";
+import { playModesOf } from "@open-gaming-tools/game-criteria";
 import { memoryStorage } from "../support/fakes";
 import { fakeStore, SEARCHES, type StoreWorld } from "../support/store";
 

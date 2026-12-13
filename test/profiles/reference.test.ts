@@ -87,6 +87,7 @@ function run() {
     environment: { clock: { now: () => NOW }, random: () => (seed++ * 0.137) % 1 },
     snapshot: async (kind) => {
       snapshots.push(kind);
+      return true;
     },
     files: {
       async write(path, content) {

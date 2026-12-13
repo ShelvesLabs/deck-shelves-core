@@ -18,7 +18,8 @@ def imported_modules(source: str) -> set[str]:
 
 class StandardLibraryOnly(unittest.TestCase):
     def test_imports_only_the_standard_library(self):
-        allowed = set(sys.stdlib_module_names) | {PACKAGE.name}
+        # The data library's backend package is the one other package an edition embeds.
+        allowed = set(sys.stdlib_module_names) | {PACKAGE.name, "shelveslabs_data"}
         for path in sorted(PACKAGE.rglob("*.py")):
             with self.subTest(path=path.relative_to(PACKAGE.parent)):
                 foreign = imported_modules(path.read_text(encoding="utf-8")) - allowed

@@ -89,6 +89,8 @@ describe("the core's entries", () => {
       "EDITOR_IDS",
       "NETWORK_HOSTS",
       "NetworkError",
+      "QAM_SECTION_ANCHORS",
+      "QAM_TABS",
       "parseSettings",
     ]);
     expect(Object.keys(integrations).sort()).toEqual([
@@ -111,6 +113,7 @@ describe("the core's entries", () => {
       "presentation",
       "screens",
       "translator",
+      "useTexts",
     ]);
   });
 

@@ -21,6 +21,7 @@ import {
   withMode,
 } from "../../editor/decorations";
 import type { DecorationDraft } from "../../editor/shelf-draft";
+import { pickFile, useCanPick } from "../file-picker";
 import { useImage, useScreen, useTexts } from "../screen";
 import type { Translate } from "../texts";
 import { Hint } from "./fields";
@@ -55,7 +56,7 @@ function Closed(p: { card: DecorationDraft; at: number; open: () => void; t: Tra
   );
 }
 
-/** A picked image: its path or the hint, the browse button while the place has a picker, and the
+/** A picked image: its path or the hint, the browse button while a file can be picked, and the
  *  image itself. */
 function ImagePick(p: {
   value: string | undefined;
@@ -63,16 +64,15 @@ function ImagePick(p: {
   empty: string;
   onPick: (path: string) => void;
 }) {
-  const { facade } = useScreen();
+  const screen = useScreen();
   const t = useTexts();
   const [picking, setPicking] = useState(false);
-  const picker = facade.ports.filePicker;
+  const canPick = useCanPick();
   const browse = async () => {
-    if (!picker) return;
     setPicking(true);
     try {
-      const start = await facade.images.folder();
-      const path = await picker.pickFile({ start, extensions: IMAGE_EXTENSIONS });
+      const start = await screen.facade.images.folder();
+      const path = await pickFile(screen, { start, extensions: IMAGE_EXTENSIONS });
       if (path) p.onPick(path);
     } finally {
       setPicking(false);
@@ -82,7 +82,7 @@ function ImagePick(p: {
     <>
       <div className="ds-deco-pick">
         <span className="ds-deco-pick__path">{p.value ? p.value : p.hint}</span>
-        {picker ? (
+        {canPick ? (
           <ShButton busy={picking ? t("working") : undefined} onActivate={() => void browse()}>
             {t("decoration_image_browse")}
           </ShButton>

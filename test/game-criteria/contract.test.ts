@@ -1,8 +1,8 @@
 // The game criteria's contract fixture through the whole core: the registry, the broker and the
 // resolver, with the `game` provider over a world that gives the fixture's values.
 import type { DataProviderDescriptor } from "@deck-shelves/api";
-import { FIELDS } from "@shelveslabs/game-criteria";
-import { CONTRACT } from "@shelveslabs/game-criteria/contract";
+import { FIELDS } from "@open-gaming-tools/game-criteria";
+import { CONTRACT } from "@open-gaming-tools/game-criteria/contract";
 import { describe, expect, it } from "vitest";
 import { activate } from "../../src/activation";
 import type { Doc } from "../../src/settings/values";

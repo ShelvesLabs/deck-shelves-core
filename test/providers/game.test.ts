@@ -78,4 +78,44 @@ describe("the game and device providers", () => {
     });
     await core.teardown();
   });
+
+  it("say a game ran without a network only when the history knows it, and tell when it learns", async () => {
+    const env = manualEnvironment();
+    const offline = new Set([1]);
+    const listeners = new Set<() => void>();
+    const playedOffline = {
+      has: (app: number) => offline.has(app),
+      subscribe: (listener: () => void) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+    };
+    const library = fakeLibrary([
+      { appId: 1, name: "A" },
+      { appId: 2, name: "B" },
+    ]);
+    const core = activate({
+      host: fakeHost(),
+      environment: env,
+      library,
+      journal: journal(),
+      playedOffline,
+    });
+    const query = { scope: "game" as const, entities: ["1", "2"], fields: ["game.playedOffline"] };
+    const ask = async () => (await settled(env, core.broker.snapshot(query))).cells;
+    expect((await ask()).get("game.playedOffline")?.get("1")).toEqual({
+      state: "known",
+      value: true,
+    });
+    expect((await ask()).get("game.playedOffline")?.get("2")?.state).toBe("unknown");
+    const changed: unknown[] = [];
+    const stop = core.broker.subscribe(query, (c) => changed.push(...c));
+    offline.add(2);
+    for (const listener of listeners) listener();
+    await env.advance(0);
+    expect(changed.length).toBeGreaterThan(0);
+    expect((await ask()).get("game.playedOffline")?.get("2")?.state).toBe("known");
+    stop();
+    await core.teardown();
+  });
 });

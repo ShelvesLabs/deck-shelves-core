@@ -1,4 +1,4 @@
-"""Reads the earlier line's record, snapshots and salt by copy, and writes this line's first record
+"""Reads the earlier line's record and salt, keeps its snapshots, and writes this line's first record
 from them. Nothing in an earlier folder is ever created, changed or removed."""
 
 import json
@@ -11,7 +11,7 @@ from ..store.account_salt import AccountSalt, is_salt
 from ..store.folders import canonical_folder
 from ..store.records import FILE, PREVIOUS, Record, parse_record
 from ..store.settings_store import SettingsStore
-from ..store.snapshots import BACKUPS, CORRUPT, MAX_SNAPSHOTS
+from ..store.snapshots import BACKUPS, CORRUPT, EARLIER_KEPT
 
 MARKER = "earlier-import.json"
 # The earlier place's own configuration, which no place of this line reads.
@@ -116,12 +116,10 @@ class EarlierImport:
         ]
         area = self._store.area(self._store.folders.primary)
         copied = 0
-        for at, folder, name in sorted(found, reverse=True)[:MAX_SNAPSHOTS]:
+        for at, folder, name in sorted(found, reverse=True)[:EARLIER_KEPT]:
             try:
-                data = self._disk.read(self._disk.join(folder, BACKUPS, name))
-                if data is not None:
-                    area.take(data, "import", at)
-                    copied += 1
+                source = self._disk.join(folder, BACKUPS, name)
+                copied += area.adopt(source, "import", at) is not None
             except OSError as error:
                 self._host.log(
                     "warning", f"earlier import: a snapshot was not copied: {type(error).__name__}"
@@ -183,12 +181,16 @@ class EarlierImport:
             "profiles": count("profiles"),
         }
 
-    def again(self) -> dict[str, Any]:
+    def again(self, unprotected: bool = False) -> dict[str, Any]:
         """Replaces this line's document with the earlier one, keeping this device's own fields and
-        the game lists, after the import safety snapshot."""
+        the game lists, after the import safety snapshot; `unprotected` goes on without it, once
+        the user chose to."""
         chosen = self._chosen()
         if chosen is None:
             return {"ok": False, "error": "not_found"}
+        failure = self._store.safety_first("import", unprotected)
+        if failure:
+            return {"ok": False, "error": failure}
         state, _ = chosen
         current = self._store.read()
         kept = {
@@ -197,6 +199,6 @@ class EarlierImport:
             if name in current
         }
         document = {k: v for k, v in state.items() if k != PLACE_CONFIG and k not in kept}
-        if not self._store.write(sanitize({**document, **kept}), "import"):
+        if not self._store.write(sanitize({**document, **kept})):
             return {"ok": False, "error": "not_written"}
         return {"ok": True, "state": self._store.read()}

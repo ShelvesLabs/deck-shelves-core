@@ -83,6 +83,7 @@ describe("profiles", () => {
       environment: { clock: { now: () => 0 } },
       snapshot: async (kind) => {
         taken.push(kind);
+        return true;
       },
       files: { write: async () => true, read: async (path) => files.get(path) },
     });
@@ -91,5 +92,25 @@ describe("profiles", () => {
     expect(await actions.importFrom("/a.json", "replace")).toBe(0);
     expect(taken).toEqual(["import"]);
     expect(doc.activeProfileName).toBeNull();
+  });
+
+  it("imports nothing when the import snapshot was not kept", async () => {
+    let saved = 0;
+    const file = JSON.stringify({ profiles: [{ name: "New", snapshot: { enabled: true } }] });
+    const actions = profiles({
+      store: {
+        current: () => live,
+        save: async () => {
+          saved += 1;
+          return true;
+        },
+        requestSnapshot: () => {},
+      },
+      environment: { clock: { now: () => 0 } },
+      snapshot: async () => false,
+      files: { write: async () => true, read: async () => file },
+    });
+    expect(await actions.importFrom("/a.json")).toBe(0);
+    expect(saved).toBe(0);
   });
 });

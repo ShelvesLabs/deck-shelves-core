@@ -89,6 +89,10 @@ export function storeApi(
 }
 
 /** The value at `path` in a parsed answer. */
+/** The store country of the user's session in an address; without one, none, and the store answers
+ *  for where the request comes from. */
+export const countryParam = (country: string | undefined) => (country ? `&cc=${country}` : "");
+
 export function at(json: unknown, ...path: (string | number)[]): unknown {
   let value = json;
   for (const key of path) {

@@ -84,6 +84,15 @@ def read_texts(value: Any, rule: dict[str, Any] | None) -> list[str] | None:
     return texts[: rule["maxItems"]] if rule.get("maxItems") is not None else texts
 
 
+def read_id_list(value: Any, rule: dict[str, Any] | None) -> list[str] | None:
+    """Ids, each once; one of another kind or longer than the rule allows is dropped."""
+    if not isinstance(value, list):
+        return None
+    limit = (rule or {}).get("maxLength")
+    fits = [item for item in value if isinstance(item, str) and (limit is None or len(item) <= limit)]
+    return list(dict.fromkeys(fits))
+
+
 def read_app_ids(value: Any) -> list[int] | None:
     if not isinstance(value, list):
         return None

@@ -15,6 +15,7 @@ import type {
   StoragePort,
 } from "./ports";
 import { type FocusedCard, focusedCard } from "./home/focused-card";
+import { type FilterSearch, filterSearch } from "./home/filter-search";
 import { type ShelfSearch, shelfSearch } from "./home/search";
 import { gameOnline } from "./online/fields";
 import { type Online, SCORE_FIELDS } from "./online/online";
@@ -25,7 +26,9 @@ import { ownedApi } from "./public-api/api";
 import { contractVersionOf } from "./public-api/range";
 import { type DocumentSource, documentReads, environmentOf } from "./public-api/reads";
 import { type PluginTexts, pluginTexts } from "./public-api/translations";
+import { type HistoryAnswers, historyProvider } from "./history/provider";
 import { registerStatistics } from "./usage/providers";
+import type { ShelfHistoryDay } from "./usage/statistics";
 import {
   type Host,
   type Journal,
@@ -44,10 +47,11 @@ import { schemaOf } from "./shelves/schema";
 import { type ArtBook, artBook } from "./shelves/art";
 import { type FieldsInUse, fieldsInUse } from "./shelves/fields-in-use";
 import { judgedTrees, ruleFields } from "./visibility/judged";
-import { gatherer } from "./shelves/gather";
+import { type Gather, gatherer } from "./shelves/gather";
 import { type LiveShelves, liveShelves } from "./shelves/live";
 import { type ShelfResolver, shelfResolver } from "./shelves/resolve";
 import { type StoppedShelves, stoppedShelves } from "./shelves/stopped";
+import { registerSharing, type Sharing } from "./sharing/register";
 import { type Visibility, visibility } from "./visibility/visibility";
 
 // The version of the contract package the core is built with.
@@ -58,7 +62,7 @@ export const CONTRACT_VERSION = contractVersionOf(__CONTRACT_PACKAGE_VERSION__);
 export interface ActivationOptions
   extends Pick<
     OfficialSources,
-    "lists" | "tags" | "prices" | "friendsAllowed" | "ratingHere" | "online"
+    "lists" | "tags" | "prices" | "friendsAllowed" | "ratingHere" | "online" | "playedOffline"
   > {
   /** The global object the runtime installs its global on. */
   readonly host: Host;
@@ -98,6 +102,10 @@ export interface ActivationOptions
   readonly recentsShelf?: () => { readonly title: string; readonly games: readonly number[] };
   /** The online feature: the wishlist and store sources, and the prices and catalog. */
   readonly onlineData?: Online;
+  /** The shelves' days the history kept, for the statistics over time. */
+  readonly shelfDays?: () => Promise<readonly ShelfHistoryDay[]>;
+  /** What the history answers about a period, once it is open. */
+  readonly history?: () => HistoryAnswers | undefined;
   /** Whether this copy holds the public API's global, and its changes; held without it. */
   readonly publicApi?: RuntimeOptions["held"];
   readonly log?: Logger;
@@ -107,6 +115,8 @@ export interface Activation {
   readonly registry: Registry;
   readonly broker: Broker;
   readonly shelves: ShelfResolver;
+  /** One broker snapshot of the apps asked, as the shelves read them. */
+  readonly gather: Gather;
   readonly live: LiveShelves;
   /** The shelves stopped so they could not hold the client. */
   readonly stopped: StoppedShelves;
@@ -121,6 +131,9 @@ export interface Activation {
   readonly draws: RandomDraws;
   /** The core's search provider and the games the Home's rows publish to it. */
   readonly search: ShelfSearch;
+  /** The saved filters as the Home's search finds them. */
+  readonly filterSearch: FilterSearch;
+  readonly sharing: Sharing;
   /** The card of the Home's area that holds the focus, which the area tells. */
   readonly focusedCard: FocusedCard;
   /** The apps' art the cards draw, which the public API reads too. */
@@ -297,6 +310,7 @@ export function activate(options: ActivationOptions): Activation {
     document: () => document.current() as OwnedOptions | undefined,
   });
   registerStatistics(official.api, { ...o, document });
+  official.api.registerHistoryProvider(historyProvider(o.history, now));
   const search = shelfSearch({
     document: () => document.current() as Record<string, unknown> | undefined,
     recentsRow: o.recentsRow,
@@ -305,6 +319,15 @@ export function activate(options: ActivationOptions): Activation {
   });
   official.api.registerSearchProvider(search.provider);
   official.api.registerSearchProvider(search.rows);
+  const filters = filterSearch(() => document.current() as Record<string, unknown> | undefined);
+  official.api.registerSearchProvider(filters.provider);
+  const sharing = registerSharing(official.api, {
+    document: () => document.current() as Record<string, unknown> | undefined,
+    library: o.library,
+    registry,
+    random: o.environment.random ?? Math.random,
+    pluginVersion: () => o.shownVersion?.() ?? o.pluginVersion ?? "",
+  });
   const rules = visibility({ registry, broker, environment: o.environment });
   const runtime = startRuntime({
     host: o.host,
@@ -321,6 +344,7 @@ export function activate(options: ActivationOptions): Activation {
     registry,
     broker,
     shelves,
+    gather,
     live,
     stopped,
     fieldsInUse: inUse,
@@ -329,6 +353,8 @@ export function activate(options: ActivationOptions): Activation {
     answers,
     draws,
     search,
+    filterSearch: filters,
+    sharing,
     focusedCard: focused,
     art,
     texts,

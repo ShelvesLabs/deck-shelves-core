@@ -1,14 +1,16 @@
-// What both full pages share: opening them, the frame with the header, the tabs and the version
-// line, the sections that keep their open state, and a switch bound to a preference.
+// What both full pages share: opening them, the frame with the header and the tabs, the sections
+// that keep their open state, and a switch bound to a preference.
 import {
+  focusElement,
   type ShHeaderAction,
   ShCollapsible,
   ShFocusable,
   ShPageShell,
   ShPillTabs,
   ShToggleRow,
+  useSh,
 } from "@shelveslabs/ui";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { isUpdatePending } from "../../panel/notice";
 import { hostPageOpener } from "../host-page";
 import { DocsIcon, DownloadIcon, GearIcon } from "../icons";
@@ -30,29 +32,49 @@ type Doc = Record<string, unknown>;
 
 export const SETTINGS_PATH = "/deck-shelves/settings";
 export const DOCS_PATH = "/deck-shelves/about";
+export const REWIND_PATH = "/deck-shelves/rewind";
 
-export type PageName = "settings" | "docs";
+export type PageName = "settings" | "docs" | "rewind";
 
-/** Opens the pages through the Pages port; the settings page on a tab, once. */
+/** What the recap's page is opened on for the developer's preview, in place of a year. */
+export const PREVIEW = "preview";
+
+const PATHS: Readonly<Record<PageName, string>> = {
+  settings: SETTINGS_PATH,
+  docs: DOCS_PATH,
+  rewind: REWIND_PATH,
+};
+
+/** Opens the pages through the Pages port: the settings page on a tab and the recap on a year,
+ *  each taken once. */
 export interface PageOpener {
   open(page: PageName, tab?: string): void;
   back(): void;
   /** The tab asked for, taken once. */
   takeTab(): string | undefined;
+  /** The recap's year asked for, or its preview, taken once. */
+  takeYear(): number | typeof PREVIEW | undefined;
 }
 
 export function pageOpener(pages: { open(path: string): void; back(): void }): PageOpener {
-  let pending: string | undefined;
+  const pending: Partial<Record<PageName, string>> = {};
+  const take = (page: PageName) => {
+    const asked = pending[page];
+    delete pending[page];
+    return asked;
+  };
   return {
     open(page, tab) {
-      if (page === "settings") pending = tab;
-      pages.open(page === "settings" ? SETTINGS_PATH : DOCS_PATH);
+      pending[page] = tab;
+      pages.open(PATHS[page]);
     },
     back: () => pages.back(),
-    takeTab() {
-      const tab = pending;
-      pending = undefined;
-      return tab;
+    takeTab: () => take("settings"),
+    takeYear() {
+      const asked = take("rewind");
+      if (asked === PREVIEW) return PREVIEW;
+      const year = Number(asked);
+      return Number.isSafeInteger(year) ? year : undefined;
     },
   };
 }
@@ -80,7 +102,8 @@ export interface PageSearch {
   found(hit: Hit): Found;
 }
 
-// The field between the header and the tabs: a pick shows the target's tab, then opens its way.
+// The field in the header, between the title and the round buttons, so the header keeps the
+// height of a page without it: a pick shows the target's tab, then opens its way.
 function PageSearchField(p: {
   search: PageSearch;
   show: (tab: string) => void;
@@ -104,24 +127,53 @@ function PageSearchField(p: {
   );
 }
 
-function PageTabs(p: {
-  tabs: readonly PageTab[];
-  shown?: string;
-  search?: PageSearch;
-  show: (tab: string) => void;
-  seek: (seek: Seek | undefined) => void;
-}) {
+const searchStrip = (
+  search: PageSearch | undefined,
+  show: (tab: string) => void,
+  seek: (seek: Seek | undefined) => void,
+) => (search ? <PageSearchField search={search} show={show} seek={seek} /> : null);
+
+function PageTabs(p: { tabs: readonly PageTab[]; shown?: string; show: (tab: string) => void }) {
   return (
-    <>
-      {p.search ? <PageSearchField search={p.search} show={p.show} seek={p.seek} /> : null}
-      <ShPillTabs
-        tabs={p.tabs.map((tab) => ({ id: tab.id, label: tab.label, icon: tab.icon }))}
-        active={p.shown ?? ""}
-        onChange={p.show}
-        bumperMarks
-      />
-    </>
+    <ShPillTabs
+      tabs={p.tabs.map((tab) => ({ id: tab.id, label: tab.label, icon: tab.icon }))}
+      active={p.shown ?? ""}
+      onChange={p.show}
+      bumperMarks
+    />
   );
+}
+
+const SELECTED_TAB = '.sh-page__tabs [aria-selected="true"]';
+
+// The page opens with the focus on its tab, which the controller reaches from the header and the
+// content alike.
+function useTabFocus() {
+  const { ui } = useSh();
+  const page = useRef<HTMLElement>(null);
+  useEffect(() => {
+    focusElement(ui, page.current?.querySelector(SELECTED_TAB));
+  }, []);
+  return page;
+}
+
+// Another tab shows from its top, unless a search pick is taking it to a target, and the focus
+// that left with the old tab's content comes back to the tab strip.
+function startTab(ui: Screen["ui"], root: HTMLElement, seek: Seek | undefined) {
+  const body = root.querySelector(".sh-page__body");
+  if (body && !seek) body.scrollTop = 0;
+  if (!root.contains(root.ownerDocument.activeElement))
+    focusElement(ui, root.querySelector(SELECTED_TAB));
+}
+
+function useTabStart(page: { readonly current: HTMLElement | null }, shown?: string, seek?: Seek) {
+  const { ui } = useSh();
+  const first = useRef(true);
+  useEffect(() => {
+    const root = page.current;
+    if (root && !first.current) startTab(ui, root, seek);
+    first.current = false;
+  }, [shown]);
 }
 
 export function PageFrame(p: {
@@ -167,34 +219,25 @@ export function PageFrame(p: {
         onActivate: () => pages.open("settings"),
       },
     );
-  const version = useReading(facade.version);
   const back = () => pages?.back();
   const shown = p.tabs.find((tab) => tab.id === active) ?? p.tabs[0];
   const [seek, setSeek] = useState<Seek>();
   useSeekEnd(seek);
+  const page = useTabFocus();
+  useTabStart(page, shown?.id, seek);
   return (
-    <ShFocusable className="ds-page" onCancel={back}>
+    <ShFocusable className="ds-page" elementRef={page} onCancel={back}>
       <ShPageShell
         title={p.title}
         onBack={back}
         backLabel={t("setup_back")}
         actions={actions}
-        tabs={
-          <PageTabs
-            tabs={p.tabs}
-            shown={shown?.id}
-            search={p.search}
-            show={setActive}
-            seek={setSeek}
-          />
-        }
+        headerExtra={searchStrip(p.search, setActive, setSeek)}
+        tabs={<PageTabs tabs={p.tabs} shown={shown?.id} show={setActive} />}
       >
         <SeekContext.Provider value={seek}>
           <Target id={tabTarget(shown?.id ?? "")}>{shown?.content()}</Target>
         </SeekContext.Provider>
-        <div className="ds-version-line">
-          {t("about_version")}: {version}
-        </div>
       </ShPageShell>
     </ShFocusable>
   );
@@ -211,7 +254,9 @@ export function PageSection(p: {
   children: ReactNode;
 }) {
   const { sections } = useScreen();
-  const [open, setOpen] = useState(() => sections.open(p.id) ?? p.initialOpen ?? false);
+  const [open, setOpen] = useState(
+    () => sections.open(p.id) ?? p.initialOpen ?? (p.count ?? 0) > 0,
+  );
   const toggle = (next: boolean) => {
     setOpen(next);
     sections.keep(p.id, next);
@@ -224,6 +269,7 @@ export function PageSection(p: {
         icon={p.icon}
         title={p.title}
         count={p.count ? p.count : undefined}
+        countOnlyClosed
         after={p.after}
         open={open}
         onToggle={toggle}

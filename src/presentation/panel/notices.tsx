@@ -1,12 +1,14 @@
 // The boxes on top of the panel: another copy sending the saves, an update waiting, the first run,
-// the Home's failure, Safe Mode, the recents replacement's failure, the first smart shelf and the
-// sync waiting for the account.
+// the Home's failure, Safe Mode, the recents replacement's failure, the first smart shelf, the
+// sync waiting for the account and, once, what the play history keeps.
 import { ShBanner, ShButton, ShButtonSet } from "@shelveslabs/ui";
+import { useEffect, useState } from "react";
 import { isUpdatePending } from "../../panel/notice";
 import { confirmAction } from "../dialogs";
 import { openExportAndReset } from "../files";
 import { hostPageOpener } from "../host-page";
 import { askReport, canReport, reportSafeModeLine } from "../pages/diagnostics";
+import { openSettings } from "../pages/page";
 import { leaveSafeMode, recoveryEntries } from "../recovery";
 import { type Screen, useReading, useScreen } from "../screen";
 import { openRestore, openSnapshotPicker, useSnapshots } from "../snapshots";
@@ -56,6 +58,40 @@ export function UpdateNotice() {
           : undefined
       }
     />
+  );
+}
+
+/** Shown in one opening of the panel only: the history keeps play on this device, and where to
+ *  pause or remove it. */
+export function HistoryNotice() {
+  const screen = useScreen();
+  const { facade, t } = usePanelView();
+  const { notice } = facade.history;
+  const pending = useReading({ current: notice.pending, subscribe: notice.subscribe });
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    if (!pending) return;
+    setShown(true);
+    notice.seen();
+  }, [pending]);
+  if (!shown) return null;
+  return (
+    <div className="ds-wide-actions">
+      <ShBanner
+        state="info"
+        title={t("history_notice_title")}
+        action={{
+          label: t("history_notice_open"),
+          onActivate: () => {
+            setShown(false);
+            openSettings(screen, "backup");
+          },
+        }}
+        more={[{ label: t("dismiss"), onActivate: () => setShown(false) }]}
+      >
+        {t("history_notice")}
+      </ShBanner>
+    </div>
   );
 }
 

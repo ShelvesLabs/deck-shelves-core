@@ -1,7 +1,13 @@
 // The 3.4.2 reference world as a place would list it, for tests: each app as a Library port gives
 // it, a Library port over the world, and the world's game lists, prices and tags. The world's files
-// ship beside this entry, under `reference/fixtures/`.
+// ship beside this entry, under `reference/fixtures/`. Also an invented year of history and alerts in
+// every state, for a simulator or development build.
 import type { FriendsActivity, LibraryApp, LibraryList, LibraryPort } from "./ports";
+
+export { withSampleAlerts } from "./alerts/sample";
+export { type HistorySample, type SampleTarget, sampleYear } from "./history/sample";
+
+const NONE: readonly never[] = [];
 
 /** An app of the reference world, with the fields the fixture gives it. */
 export interface WorldApp {
@@ -92,8 +98,8 @@ export function fakeLibrary(
       return isLoaded;
     },
     apps: () => current,
-    collections: () => more.collections ?? [],
-    tabs: () => more.tabs ?? [],
+    collections: () => more.collections ?? NONE,
+    tabs: () => more.tabs ?? NONE,
     ...(more.friends ? { friends: () => more.friends as FriendsActivity } : {}),
     subscribe(listener) {
       listeners.add(listener);

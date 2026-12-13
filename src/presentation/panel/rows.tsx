@@ -9,10 +9,12 @@ import {
   ShToggleRow,
 } from "@shelveslabs/ui";
 import { createContext, type ReactNode, useContext, useState } from "react";
+import { hiddenRowKeys } from "../../settings/level";
 import type { ColumnControl } from "../column/column";
 import type { Presentation } from "../facade";
 import { Target, useOpenedBySeek } from "../search-field";
 import { EyeIcon, EyeOffIcon } from "../icons";
+import { useMeanwhile } from "../native/kept";
 import { useReading, useScreen, useTexts } from "../screen";
 import type { Translate } from "../texts";
 import { isRowTarget, rowTarget, sectionTarget } from "./targets";
@@ -39,11 +41,28 @@ export function hiddenWithParents(key: string, hidden: readonly string[]): boole
   return parent ? hiddenWithParents(parent, hidden) : false;
 }
 
+// A row the client's tab mirrors shows in the panel while that tab's section is away.
+const hiddenInPanel = (key: string, hidden: readonly string[], meanwhile: ReadonlySet<string>) =>
+  !meanwhile.has(key) && hiddenWithParents(key, hidden);
+
 /** How an edition's rows join the panel or the column: `row` leaves a row out of the panel while
  *  the user hid it, and gives it its eye in the column. */
 export interface PlaceRows {
   readonly column: boolean;
   row(key: string, node: ReactNode): ReactNode;
+  /** Asks one question the way the screen's own dialogs do; the answer closes it. */
+  confirm(question: PlaceQuestion): () => void;
+}
+
+/** A question an edition's row asks: plain texts, so an edition needs none of the UI library's
+ *  types. */
+export interface PlaceQuestion {
+  readonly title: string;
+  readonly description?: string;
+  readonly confirmLabel: string;
+  readonly cancelLabel?: string;
+  readonly confirmHint?: string;
+  readonly onConfirm: () => void;
 }
 
 /** A shelf editor's draft, field by field, for an edition's rows in it. */
@@ -143,8 +162,9 @@ export function usePanelDocument(column = false): PanelView | undefined {
     current: () => facade.mounts.failure("home"),
     subscribe: facade.mounts.subscribe,
   });
+  const meanwhile = useMeanwhile(facade);
   if (!doc) return undefined;
-  const hidden = Array.isArray(doc.qamHiddenToggles) ? (doc.qamHiddenToggles as string[]) : [];
+  const hidden = hiddenRowKeys(Array.isArray(doc.qamHiddenToggles) ? doc.qamHiddenToggles : []);
   return {
     facade,
     t,
@@ -153,7 +173,9 @@ export function usePanelDocument(column = false): PanelView | undefined {
     light: doc.lightModeEnabled === true,
     advanced: doc.advancedModeEnabled === true,
     column,
-    isHidden: column ? (key) => hidden.includes(key) : (key) => hiddenWithParents(key, hidden),
+    isHidden: column
+      ? (key) => hidden.includes(key)
+      : (key) => hiddenInPanel(key, hidden, meanwhile.keys),
     set: (field, value) => void facade.preferences.set(field, value),
   };
 }
@@ -204,14 +226,32 @@ export function Hideable({ hideKey, children }: { hideKey: string; children: Rea
 /** The rows a place of the edition draws with. */
 export function usePlaceRows(): PlaceRows {
   const view = usePanelView();
+  const screen = useScreen();
   return {
     column: view.column,
+    confirm: (question) => screen.confirm(question),
     row: (key, node) => (
       <Hideable key={key} hideKey={key}>
         {node}
       </Hideable>
     ),
   };
+}
+
+const sectionHidden = (doc: Doc, id: string) =>
+  Array.isArray(doc.qamHiddenSections) && (doc.qamHiddenSections as string[]).includes(id);
+
+/** A hidden section the panel draws while the client's tab lacks its section: only the rows that
+ *  tab mirrors. */
+function SectionRows({ id, children }: { id: string; children: ReactNode }) {
+  const view = useContext(ViewContext);
+  const meanwhile = useMeanwhile(useScreen().facade);
+  if (!view || view.column || !sectionHidden(view.doc, id)) return children;
+  return (
+    <ViewProvider value={{ ...view, isHidden: (key) => !meanwhile.keys.has(key) }}>
+      {children}
+    </ViewProvider>
+  );
 }
 
 export function Section(p: {
@@ -241,7 +281,7 @@ export function Section(p: {
         open={open}
         onToggle={toggle}
       >
-        {p.children}
+        <SectionRows id={p.id}>{p.children}</SectionRows>
       </ShCollapsible>
     </Target>
   );

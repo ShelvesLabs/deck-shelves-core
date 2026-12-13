@@ -1,6 +1,7 @@
 // The settings files the user exports and imports: the full export of the chosen categories, the
 // shelves and smart shelves files, the portable bundle and the bundle through another plugin's
-// handler. Every import takes the import safety snapshot before its save.
+// handler. Every import takes the import safety snapshot before its save, and stops when the snapshot
+// answers no.
 import {
   CATEGORIES,
   detectCategories,
@@ -9,6 +10,8 @@ import {
   type SettingsDocument,
 } from "../settings/model";
 import { SCHEMA_VERSION } from "../settings/model";
+import { TARGET_LISTS, type TargetKind } from "../alerts/targets";
+import { withCollection } from "../sharing/refs";
 
 /** What one of the panel's import and export buttons covers: everything, or one list. */
 export type FileScope = "all" | "shelves" | "smart";
@@ -34,6 +37,7 @@ export const BUNDLE_CONCEPTS = [
   "smartShelves",
   "savedFilters",
   "savedSmartFilters",
+  "alerts",
 ] as const;
 export type BundleConcept = (typeof BUNDLE_CONCEPTS)[number];
 
@@ -53,7 +57,8 @@ export interface FileHandler {
 export interface SettingsFilesOptions {
   readonly current: () => SettingsDocument | undefined;
   readonly save: (doc: SettingsDocument) => Promise<boolean>;
-  readonly snapshot: (kind: "import") => Promise<void>;
+  /** Takes the import safety snapshot; false when the import must not go on without it. */
+  readonly snapshot: (kind: "import") => Promise<boolean>;
   readonly writeJson: (path: string, content: string) => Promise<boolean>;
   readonly readJson: (path: string) => Promise<string | undefined>;
   readonly now: () => number;
@@ -118,16 +123,21 @@ export function applyBundle(
   return next;
 }
 
-/** One shelf or smart shelf of a handler's snapshot, as its preview lists it. */
+/** One entity of a handler's snapshot, as its preview lists it. */
 export interface PreviewItem {
   /** The list and the id, or the place in the list for an entry without an id. */
   readonly key: string;
+  readonly kind: BundleConcept;
   readonly title: string;
   readonly state: "shown" | "hidden" | "off";
-  /** Its title is an existing shelf's or smart shelf's. */
+  /** Its title is an existing entity's of its kind; shelves and smart shelves count as one. */
   readonly sameTitle: boolean;
   /** The report's lines for it. */
   readonly notes: readonly string[];
+  /** The collections it names that this library lacks, by the names the file gives them. */
+  readonly needs: readonly { readonly id: string; readonly name: string }[];
+  /** For an alert, the key of the item it follows: off, the alert is off too. */
+  readonly follows?: string;
 }
 
 /** A handler's snapshot before anything of it is created. */
@@ -138,13 +148,17 @@ export interface SnapshotPreview {
   readonly snapshot: Doc;
 }
 
-const PREVIEWED = ["shelves", "smartShelves"] as const;
+/** Per item, the collection picked in place of each one it lacks. */
+export type CollectionPicks = Readonly<Record<string, Readonly<Record<string, string>>>>;
 
 // A report line is a text in the user's language; anything else is left out.
 const linesOf = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((line): line is string => typeof line === "string") : [];
 
-const titleOf = (entity: Doc) => (typeof entity.title === "string" ? entity.title.trim() : "");
+const titleOf = (entity: Doc) => {
+  const title = typeof entity.title === "string" ? entity.title : entity.name;
+  return typeof title === "string" ? title.trim() : "";
+};
 
 function stateOf(entity: Doc): PreviewItem["state"] {
   if (entity.enabled === false) return "off";
@@ -154,45 +168,117 @@ function stateOf(entity: Doc): PreviewItem["state"] {
 const itemKey = (concept: string, entity: Doc, at: number) =>
   `${concept}:${entity.id == null ? `#${at}` : String(entity.id)}`;
 
-function entitiesOf(raw: Doc, concept: (typeof PREVIEWED)[number]): [Doc, string][] {
+function entitiesOf(raw: Doc, concept: BundleConcept): [Doc, string][] {
   const list = bundleList(raw, concept) ?? [];
   return list.flatMap((entity, at) =>
     isRecord(entity) ? [[entity, itemKey(concept, entity, at)] as [Doc, string]] : [],
   );
 }
 
+// Shelves and smart shelves share their titles; each filter list keeps its own names.
+const TITLE_GROUP: Readonly<Record<BundleConcept, readonly BundleConcept[]>> = {
+  shelves: ["shelves", "smartShelves"],
+  smartShelves: ["shelves", "smartShelves"],
+  savedFilters: ["savedFilters"],
+  savedSmartFilters: ["savedSmartFilters"],
+  alerts: ["alerts"],
+};
+
+function takenTitles(doc: SettingsDocument, concept: BundleConcept): Set<string> {
+  const existing = TITLE_GROUP[concept].flatMap((c) => (Array.isArray(doc[c]) ? doc[c] : []));
+  return new Set(existing.filter(isRecord).map(titleOf).filter(Boolean));
+}
+
+const recordAt = (value: unknown, key: string): Doc => {
+  const found = isRecord(value) ? value[key] : undefined;
+  return isRecord(found) ? found : {};
+};
+
+function needsOf(report: Doc, id: string) {
+  const names = recordAt(report, "collectionNames");
+  return linesOf(recordAt(report, "collections")[id]).map((needed) => ({
+    id: needed,
+    name: typeof names[needed] === "string" && names[needed] ? String(names[needed]) : needed,
+  }));
+}
+
+// The key of the item an alert follows in the same snapshot.
+function followed(entity: Doc): string | undefined {
+  const target = recordAt(entity, "target");
+  const list = TARGET_LISTS[target.kind as TargetKind];
+  return list ? `${list}:${String(target.id)}` : undefined;
+}
+
+function previewItem(
+  concept: BundleConcept,
+  entity: Doc,
+  key: string,
+  report: Doc,
+  taken: Set<string>,
+) {
+  const id = String(entity.id);
+  const notes = recordAt(report, "items")[id] ?? recordAt(report, "shelves")[id];
+  return {
+    key,
+    kind: concept,
+    title: titleOf(entity),
+    state: stateOf(entity),
+    sameTitle: taken.has(titleOf(entity)),
+    notes: linesOf(notes),
+    needs: needsOf(report, id),
+    ...(concept === "alerts" ? { follows: followed(entity) } : {}),
+  };
+}
+
 /** What a handler's snapshot would create, beside the document as it is. */
 export function previewOf(doc: SettingsDocument, raw: unknown): SnapshotPreview | undefined {
   if (!isRecord(raw)) return undefined;
-  const report = isRecord(raw.report) ? raw.report : {};
-  const byShelf = isRecord(report.shelves) ? report.shelves : {};
-  const existing = PREVIEWED.flatMap((concept) =>
-    Array.isArray(doc[concept]) ? doc[concept] : [],
-  );
-  const taken = new Set(existing.filter(isRecord).map(titleOf).filter(Boolean));
-  const items = PREVIEWED.flatMap((concept) =>
-    entitiesOf(raw, concept).map(([entity, key]) => ({
-      key,
-      title: titleOf(entity),
-      state: stateOf(entity),
-      sameTitle: taken.has(titleOf(entity)),
-      notes: linesOf(byShelf[String(entity.id)]),
-    })),
-  );
+  const report = recordAt(raw, "report");
+  const items = BUNDLE_CONCEPTS.flatMap((concept) => {
+    const taken = takenTitles(doc, concept);
+    return entitiesOf(raw, concept).map(([entity, key]) =>
+      previewItem(concept, entity, key, report, taken),
+    );
+  });
   return { notes: linesOf(report.file), items, snapshot: raw };
 }
 
-/** The snapshot with only the chosen shelves and smart shelves; its other lists as they come. */
-export function chosenOf(preview: SnapshotPreview, chosen: ReadonlySet<string>): Doc {
+// An entity with each picked collection in place of the one it lacked; a shelf the report
+// disabled for lack of one comes on once every one is picked.
+function picked(
+  entity: Doc,
+  item: PreviewItem,
+  picks: Readonly<Record<string, string>>,
+  report: Doc,
+) {
+  let next: Doc = entity;
+  for (const [from, to] of Object.entries(picks)) next = withCollection(next, from, to) as Doc;
+  const all = item.needs.every((need) => picks[need.id]);
+  return all && linesOf(report.enable).includes(String(entity.id))
+    ? { ...next, enabled: true }
+    : next;
+}
+
+/** The snapshot with only the chosen entities, each with the collections picked for it. */
+export function chosenOf(
+  preview: SnapshotPreview,
+  chosen: ReadonlySet<string>,
+  picks: CollectionPicks = {},
+): Doc {
+  const report = recordAt(preview.snapshot, "report");
+  const byKey = new Map(preview.items.map((item) => [item.key, item]));
+  const taken = (key: string) => {
+    const follows = byKey.get(key)?.follows;
+    return chosen.has(key) && (follows === undefined || chosen.has(follows));
+  };
   const state: Doc = {};
-  for (const concept of BUNDLE_CONCEPTS) {
-    const list = bundleList(preview.snapshot, concept);
-    if (list) state[concept] = list;
-  }
-  for (const concept of PREVIEWED)
+  for (const concept of BUNDLE_CONCEPTS)
     state[concept] = entitiesOf(preview.snapshot, concept)
-      .filter(([, key]) => chosen.has(key))
-      .map(([entity]) => entity);
+      .filter(([, key]) => taken(key))
+      .map(([entity, key]) => {
+        const item = byKey.get(key);
+        return item ? picked(entity, item, picks[key] ?? {}, report) : entity;
+      });
   return { state };
 }
 
@@ -240,7 +326,8 @@ export function settingsFiles(options: SettingsFilesOptions) {
   }
 
   async function importing(next: Doc): Promise<boolean> {
-    await snapshot("import").catch(() => {});
+    // Without a restore point the import changes nothing.
+    if (!(await snapshot("import").catch(() => false))) return false;
     return save(next).then(
       () => true,
       () => false,
@@ -306,6 +393,13 @@ export function settingsFiles(options: SettingsFilesOptions) {
           state,
         }),
       );
+    },
+    /** Merges the categories a full backup's settings hold, as a full export's import does; the
+     *  backup's import already took the restore point. */
+    mergeState(state: Doc): Promise<boolean> {
+      const doc = current();
+      if (!doc) return Promise.resolve(false);
+      return save(mergeCategories(doc, state, detectCategories(state))).catch(() => false);
     },
     /** Imports the chosen categories a file holds; all of them when none are chosen. */
     async importAll(path: string, categories?: readonly string[]): Promise<boolean> {
@@ -380,12 +474,20 @@ export function settingsFiles(options: SettingsFilesOptions) {
       const raw = await readJson(path);
       return raw === undefined ? undefined : previewThrough(handler, raw);
     },
-    /** Imports the chosen shelves and smart shelves of a preview after the existing ones. */
-    importPreview(preview: SnapshotPreview, chosen: readonly string[]): Promise<boolean> {
+    /** Imports the chosen entities of a preview after the existing ones. */
+    importPreview(
+      preview: SnapshotPreview,
+      chosen: readonly string[],
+      picks?: CollectionPicks,
+    ): Promise<boolean> {
       const doc = current();
       if (!doc) return Promise.resolve(false);
-      return importing(applyBundle(doc, chosenOf(preview, new Set(chosen)), "merge"));
+      return importing(applyBundle(doc, chosenOf(preview, new Set(chosen), picks), "merge"));
     },
+    /** A file's text, for a handler that reads it. */
+    readText: (path: string) => readJson(path),
+    /** Writes a handler's text to a file. */
+    writeText: (path: string, text: string) => writeJson(path, text),
     async importThrough(
       handler: FileHandler,
       path: string,

@@ -10,9 +10,9 @@ by the author's 3.4.2 table, and the reference fixtures come from running the au
 on invented inputs. The official smart recipes, the client's own tabs and the built-in lists
 follow the author's 3.4.2 code, rewritten to read the official fields. The official filter types
 and sort keys keep the meaning and defaults of the author's 3.4.2 code: the common ones, with the
-field readings and the client's status groups, come from `@shelveslabs/game-criteria`, and the game
-lists' tags and the stored groups are written as the `game` provider's own aliases; the data
-broker, the public registry and the API runtime are written from the core's specifications. The
+field readings and the client's status groups, come from `@open-gaming-tools/game-criteria`, and
+the game lists' tags and the stored groups are written as the `game` provider's own aliases; the
+data broker, the public registry and the API runtime are written from the core's specifications. The
 public API's reads (the catalogs, the focused card, the art, the integrations, the plugins' texts
 and the environment) keep what the author's 3.4.2 API answered, written from the core's
 specifications over its own tables and ports.

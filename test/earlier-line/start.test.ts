@@ -2,7 +2,6 @@
 // copied, a count made right away joins it, and a later start brings nothing back.
 import { describe, expect, it } from "vitest";
 import { startCore } from "../../src/start";
-import type { UsageRecord } from "../../src/usage/usage";
 import { fakeHost } from "../support/host";
 import { kit } from "../support/kit";
 import { settled } from "../support/settle";
@@ -33,17 +32,28 @@ function featuresOf(start: ReturnType<typeof startCore>) {
 }
 
 describe("the earlier line's records on the first start", () => {
-  it("keep the earlier statistics when the plugin counts right away", async () => {
+  it("keep the earlier statistics apart until they are joined, beside a count made right away", async () => {
     const device = updatedDevice();
     const start = device.start();
     const features = featuresOf(start);
     features.usage.featureUsed("search");
     await settled(device.env, features.started, 1_000);
     await device.env.advance(4_000);
-    const stored = device.bindings.storage.entries.get("usage-v1") as UsageRecord;
-    expect(Object.keys(stored.days).sort()).toEqual(["2026-10-14", "2026-10-15"]);
-    expect(stored.days["2026-10-15"]?.featureUse).toEqual({ search: 1 });
-    expect(features.usage.summary().shelfViews).toEqual({ couch: 2 });
+    expect(await settled(device.env, features.history.unassigned.pending(), 1_000)).toBe(true);
+    expect(features.usage.summary().shelfViews).toEqual({});
+    let joined = 0;
+    features.history.unassigned.joined(() => {
+      joined += 1;
+    });
+    expect(await settled(device.env, features.history.unassigned.join(), 1_000)).toBe(true);
+    expect(joined).toBe(1);
+    await device.env.advance(0);
+    expect(Object.keys(features.usage.record().days).sort()).toEqual(["2026-10-14", "2026-10-15"]);
+    expect(features.usage.summary()).toMatchObject({
+      shelfViews: { couch: 2 },
+      featureUse: { search: 1 },
+    });
+    expect(device.bindings.storage.entries.get("usage-v1")).toEqual(EARLIER.ds_usage_v1);
     await start.teardown();
   });
 

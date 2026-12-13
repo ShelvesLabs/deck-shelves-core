@@ -19,7 +19,7 @@ async function startedBeside(registry: object) {
     get_settings: () => ({ ok: true, state: FILE, rev: 1 }),
     set_settings: () => true,
     keep_account_salt: ({ salt }) => ({ salt }),
-    create_safety_snapshot: () => true,
+    create_safety_snapshot: () => ({ ok: true, backups: [] }),
     earlier_import_marker: () => undefined,
     was_settings_recovered: () => false,
     write_json_file: ({ path, content }) => {

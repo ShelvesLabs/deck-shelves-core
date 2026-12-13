@@ -32,7 +32,7 @@ import type {
   Request,
   Sort,
 } from "@santojon/resolver";
-import type { FILTERS, GameField, SORTS } from "@shelveslabs/game-criteria";
+import type { FILTERS, GameField, SORTS } from "@open-gaming-tools/game-criteria";
 import { describe, expectTypeOf, it } from "vitest";
 import { engineType } from "../../src/broker/catalog";
 

@@ -93,7 +93,7 @@ export async function drawPanel(fields: Doc = BASE, options: PanelOptions = {}) 
       return true;
     },
     keep_account_salt: ({ salt }) => ({ salt }),
-    create_safety_snapshot: () => true,
+    create_safety_snapshot: () => ({ ok: true, backups: [] }),
     create_backup: () => ({ ok: true, backups: options.snapshots ?? [] }),
     list_backups: () => ({ ok: true, backups: options.snapshots ?? [] }),
     restore_backup: () => ({ ok: true, state: file }),

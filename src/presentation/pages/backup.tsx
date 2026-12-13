@@ -7,13 +7,15 @@ import { isPerAccount } from "../../accounts/buckets";
 import type { BackupEntry } from "../../backups/backups";
 import { sizeText } from "../../diagnostics/caches";
 import type { EarlierView } from "../../earlier-line/records";
+import { recoveryWarnBytes } from "../../settings/data";
 import type { SettingsDocument } from "../../settings/model";
 import { openAccountChoice } from "../announcements";
 import { confirmAction } from "../dialogs";
+import { pickFile, pickFolder, useCanPick } from "../file-picker";
 import {
   FALLBACK_FOLDER,
   type HandlerEntry,
-  joinPath,
+  handlerName,
   openExport,
   openExportCategories,
   openHandlerExport,
@@ -21,6 +23,7 @@ import {
   openImport,
   openImportCategories,
 } from "../files";
+import { joinPath } from "../folders";
 import {
   BookmarkIcon,
   DownloadIcon,
@@ -38,7 +41,15 @@ import { type Screen, useReading, useScreen, useTexts } from "../screen";
 import type { Translate } from "../texts";
 import { openSnapshotPicker, snapshotOrigin } from "../snapshots";
 import { toast } from "../toast";
+import { importShared } from "../sharing/import-shared";
+import { openShareDialog } from "../sharing/share-dialog";
+import { SHARE_ID } from "../../sharing/register";
+import { DataSections, useLoaded } from "./data";
+import { useRegistrationChanges } from "./integrations";
 import { PageSection, useDoc } from "./page";
+
+// The shared items' handlers open the share dialogs.
+const shared = (h: HandlerEntry) => h.id === SHARE_ID;
 
 const UNITS: readonly [Intl.RelativeTimeFormatUnit, number][] = [
   ["day", 86_400],
@@ -225,6 +236,7 @@ export function BackupTab() {
   useEffect(() => {
     void facade.backups.defaultFolder().then((f) => setFolder(f || FALLBACK_FOLDER));
   }, [facade]);
+  useRegistrationChanges(facade);
   const handlers = (kind: "exportHandler" | "importHandler") =>
     facade.registrations.list<HandlerEntry>(kind);
   return (
@@ -268,28 +280,36 @@ export function BackupTab() {
         onExport={() => openExportCategories(screen)}
         onImport={() => openImportCategories(screen)}
       />
+      <DataSections />
       <EarlierGroup view={earlier} reload={reloadEarlier} />
       {handlers("exportHandler").map((h) => (
         <FileGroup
           key={`exp-${h.id}`}
-          title={h.displayName}
+          title={shared(h) ? t("share_title") : handlerName(t, h)}
           description={`.${h.fileExtension || "json"}`}
-          onExport={() => openHandlerExport(screen, h)}
+          onExport={() => (shared(h) ? openShareDialog(screen) : openHandlerExport(screen, h))}
         />
       ))}
       {handlers("importHandler").map((h) => (
         <FileGroup
           key={`imp-${h.id}`}
-          title={h.displayName}
+          title={shared(h) ? t("share_import_title") : handlerName(t, h)}
           description={`.${h.fileExtension || "json"}`}
-          onImport={() => openHandlerImport(screen, h)}
+          onImport={() => (shared(h) ? void importShared(screen) : openHandlerImport(screen, h))}
         />
       ))}
     </>
   );
 }
 
-function ask(screen: Screen, title: string, body: string, run: () => void) {
+// `choice` puts a switch under the text, whose value the run is handed.
+function ask(
+  screen: Screen,
+  title: string,
+  body: string,
+  run: (chosen: boolean) => void,
+  choice?: { toggleLabel: string; toggleDesc: string },
+) {
   const t = screen.texts.current();
   confirmAction(screen, {
     title,
@@ -297,7 +317,44 @@ function ask(screen: Screen, title: string, body: string, run: () => void) {
     okText: t("confirm_continue"),
     cancelText: t("cancel"),
     onConfirm: run,
+    ...choice,
   });
+}
+
+/** The switch that also restores the history, for a snapshot that holds one. */
+const historyChoice = (t: Translate, entry: BackupEntry) =>
+  entry.history
+    ? { toggleLabel: t("snapshot_restore_history"), toggleDesc: t("snapshot_restore_history_desc") }
+    : undefined;
+
+const snapshotStart = async (screen: Screen) =>
+  (await screen.facade.backups.defaultFolder()) || FALLBACK_FOLDER;
+
+async function exportSnapshot(screen: Screen, name: string) {
+  const t = screen.texts.current();
+  const folder = await pickFolder(screen, { start: await snapshotStart(screen) });
+  if (!folder) return;
+  const done = await screen.facade.backups.exportSnapshot(name, joinPath(folder, name));
+  toast(
+    screen,
+    done ? "export" : "error",
+    t(done ? "snapshot_exported" : "snapshot_export_failed"),
+  );
+}
+
+async function importSnapshot(
+  screen: Screen,
+  setBusy: (busy: boolean) => void,
+  show: (list: BackupEntry[]) => void,
+) {
+  const t = screen.texts.current();
+  const path = await pickFile(screen, { start: await snapshotStart(screen), extensions: ["json"] });
+  if (!path) return;
+  setBusy(true);
+  const next = await screen.facade.backups.importSnapshot(path);
+  setBusy(false);
+  toast(screen, "copy", t(next ? "snapshot_imported" : "snapshot_import_failed"));
+  if (next) show(next);
 }
 
 function SnapshotRow(p: {
@@ -308,26 +365,22 @@ function SnapshotRow(p: {
   const screen = useScreen();
   const { facade } = screen;
   const t = useTexts();
+  const canPick = useCanPick();
   const { entry } = p;
   const { shelves, smartShelves, profiles, filters } = entry.summary;
   const restore = () =>
-    ask(screen, t("snapshot_restore"), t("snapshot_restore_confirm"), () => {
-      void facade.backups.restore(entry.name).then((done) => {
-        toast(screen, "copy", t(done ? "snapshot_restored" : "snapshot_restore_failed"));
-        p.reload();
-      });
-    });
-  const exportTo = async () => {
-    const start = (await facade.backups.defaultFolder()) || FALLBACK_FOLDER;
-    const folder = await facade.ports.filePicker?.pickFolder({ start });
-    if (!folder) return;
-    const done = await facade.backups.exportSnapshot(entry.name, joinPath(folder, entry.name));
-    toast(
+    ask(
       screen,
-      done ? "export" : "error",
-      t(done ? "snapshot_exported" : "snapshot_export_failed"),
+      t("snapshot_restore"),
+      t("snapshot_restore_confirm"),
+      (history) => {
+        void facade.backups.restore(entry.name, history).then((done) => {
+          toast(screen, "copy", t(done ? "snapshot_restored" : "snapshot_restore_failed"));
+          p.reload();
+        });
+      },
+      historyChoice(t, entry),
     );
-  };
   const remove = () =>
     ask(screen, t("snapshot_delete"), t("snapshot_delete_confirm"), () => {
       void facade.backups.remove(entry.name).then((left) => {
@@ -364,12 +417,12 @@ function SnapshotRow(p: {
             icon={<RestoreIcon size={12} />}
             onActivate={restore}
           />
-          {facade.ports.filePicker ? (
+          {canPick ? (
             <ShButton
               shape="square"
               ariaLabel={t("snapshot_export")}
               icon={<UploadIcon size={12} />}
-              onActivate={() => void exportTo()}
+              onActivate={() => void exportSnapshot(screen, entry.name)}
             />
           ) : null}
           <ShButton
@@ -384,30 +437,56 @@ function SnapshotRow(p: {
   );
 }
 
+// A manual snapshot answers the new list, or nothing when it was not kept.
+function created(
+  screen: Screen,
+  t: Translate,
+  next: BackupEntry[] | undefined,
+  show: (list: BackupEntry[]) => void,
+) {
+  if (next) show(next);
+  toast(screen, next ? "copy" : "error", t(next ? "snapshot_created" : "toast_failed_save"));
+}
+
+/** Past the size the user set for snapshots and backups together; nothing is removed for it. */
+function SizeWarning() {
+  const { facade } = useScreen();
+  const t = useTexts();
+  const doc = useDoc() ?? {};
+  const size = useLoaded(() => facade.backups.listed().then((list) => list.size)) ?? 0;
+  if (size <= recoveryWarnBytes(doc)) return null;
+  return <div className="ds-page-hint">{t("snapshot_size_warning", { size: sizeText(size) })}</div>;
+}
+
+function SnapshotRows(p: {
+  items: readonly BackupEntry[] | undefined;
+  reload: () => void;
+  set: (l: BackupEntry[]) => void;
+}) {
+  const t = useTexts();
+  if (!p.items?.length)
+    return (
+      <div className="ds-page-empty">{p.items ? t("snapshot_empty") : t("snapshot_loading")}</div>
+    );
+  return p.items.map((entry) => (
+    <SnapshotRow key={entry.name} entry={entry} reload={p.reload} set={p.set} />
+  ));
+}
+
 export function SnapshotsSection() {
   const screen = useScreen();
   const { facade } = screen;
   const t = useTexts();
   const [items, load, setItems] = useBackupList();
   const [busy, setBusy] = useState(false);
+  const canPick = useCanPick();
   const list = items ?? [];
   const create = () => {
     setBusy(true);
     void facade.backups.create().then((next) => {
-      setItems(next);
       setBusy(false);
-      toast(screen, "copy", t("snapshot_created"));
+      created(screen, t, next, setItems);
     });
-  };
-  const importOne = async () => {
-    const start = (await facade.backups.defaultFolder()) || FALLBACK_FOLDER;
-    const path = await facade.ports.filePicker?.pickFile({ start, extensions: ["json"] });
-    if (!path) return;
-    setBusy(true);
-    const next = await facade.backups.importSnapshot(path);
-    setBusy(false);
-    toast(screen, "copy", t(next ? "snapshot_imported" : "snapshot_import_failed"));
-    if (next) setItems(next);
   };
   const clearAll = () =>
     ask(screen, t("snapshot_clear_all"), t("snapshot_clear_all_confirm"), () => {
@@ -431,13 +510,13 @@ export function SnapshotsSection() {
             icon={<PlusCircleIcon size={12} />}
             onActivate={create}
           />
-          {facade.ports.filePicker ? (
+          {canPick ? (
             <ShButton
               shape="square"
               ariaLabel={t("snapshot_import")}
               disabled={busy}
               icon={<DownloadIcon size={12} />}
-              onActivate={() => void importOne()}
+              onActivate={() => void importSnapshot(screen, setBusy, setItems)}
             />
           ) : null}
           <ShButton
@@ -457,14 +536,9 @@ export function SnapshotsSection() {
       }
     >
       <div className="ds-page-hint">{t("snapshot_desc")}</div>
+      <SizeWarning />
       <LastSnapshot items={items} />
-      {list.length === 0 ? (
-        <div className="ds-page-empty">{items ? t("snapshot_empty") : t("snapshot_loading")}</div>
-      ) : (
-        list.map((entry) => (
-          <SnapshotRow key={entry.name} entry={entry} reload={load} set={setItems} />
-        ))
-      )}
+      <SnapshotRows items={items} reload={load} set={setItems} />
     </PageSection>
   );
 }

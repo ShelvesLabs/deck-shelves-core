@@ -1,7 +1,7 @@
 // The Home overlays' stylesheet, as text for the root that holds it: the search's field, the side
 // menu's column and the screensaver's slides.
 export const overlayCss = `
-.ds-search {
+.ds-search-overlay {
   position: fixed;
   top: 38%;
   left: 50%;
@@ -74,12 +74,12 @@ export const overlayCss = `
   border-left: 2px solid transparent;
   cursor: pointer;
 }
-.ds-sidenav-row.sh-focus,
-.ds-sidenav-row:focus-visible {
+.ds-sidenav .ds-sidenav-row:is(.sh-focus, .gpfocus, :focus-visible) {
   color: white;
   border-left-color: var(--ds-accent);
   background: linear-gradient(90deg, color-mix(in srgb, var(--ds-accent) 40%, transparent) 0%, transparent 100%);
   outline: none;
+  box-shadow: none;
 }
 .ds-sidenav-row[aria-disabled="true"] { opacity: 0.45; cursor: default; }
 .ds-sidenav-row__content {
@@ -88,8 +88,7 @@ export const overlayCss = `
   gap: 0.5em;
   min-width: 0;
 }
-.ds-sidenav-row.sh-focus .ds-sidenav-row__content,
-.ds-sidenav-row:focus-visible .ds-sidenav-row__content {
+.ds-sidenav .ds-sidenav-row:is(.sh-focus, .gpfocus, :focus-visible) .ds-sidenav-row__content {
   transform: scale(1.1);
   transform-origin: 12% 50%;
 }

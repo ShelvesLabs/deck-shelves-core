@@ -8,7 +8,7 @@ describe("the editors' ids as data", () => {
   it("lists the built-in sources, the recipes and the retired ones apart", () => {
     expect(EDITOR_IDS.builtInSources).toEqual(BUILT_IN_LISTS.map((choice) => choice.id));
     expect(EDITOR_IDS.builtInSources).toHaveLength(5);
-    expect(EDITOR_IDS.smartRecipes).toHaveLength(33);
+    expect(EDITOR_IDS.smartRecipes).toHaveLength(34);
     expect(EDITOR_IDS.smartRecipes).toContain("custom");
     expect(SMART_RECIPES.every((id) => EDITOR_IDS.smartRecipes.includes(id))).toBe(true);
     expect(EDITOR_IDS.retiredSmartRecipes).toEqual([

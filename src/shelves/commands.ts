@@ -1,5 +1,6 @@
 // The commands that change shelves and smart shelves, each one save through the store, and the
 // event each saved command raises. A command that changes nothing saves nothing.
+import { kindOfList, withoutAlertsOn } from "../alerts/targets";
 import type { EnvironmentPort } from "../ports";
 import { resetCategories } from "../settings/categories";
 import type { SettingsDocument, Shelf } from "../settings/model";
@@ -175,8 +176,10 @@ export function shelfCommands(options: ShelfCommandsOptions) {
       const doc = store.current();
       const list = doc && listHolding(doc, id);
       if (!doc || !list) return false;
+      // The alerts that follow the shelf go in the same save.
+      const kept = withoutAlertsOn(doc, kindOfList(list), id);
       return commit(
-        { ...doc, [list]: rowsOf(doc, list).filter((s) => s.id !== id) },
+        { ...kept, [list]: rowsOf(doc, list).filter((s) => s.id !== id) },
         { shelf: id, change: "removed" },
       );
     },

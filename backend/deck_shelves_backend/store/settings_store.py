@@ -10,6 +10,7 @@ from typing import Any
 from ..host import Disk, Host
 from ..sanitizer import fields_of, sanitize
 from .folders import Folders, store_folders
+from .points import AreaPoints, Points
 from .records import (
     FILE,
     MAX_SIZE,
@@ -22,6 +23,9 @@ from .records import (
     record_bytes,
 )
 from .snapshots import SnapshotArea, sweep
+
+# What an action answers when it stopped for lack of its restore point.
+NO_RESTORE_POINT = "no_restore_point"
 
 
 def _same(a: dict[str, Any], b: dict[str, Any]) -> bool:
@@ -53,7 +57,14 @@ class SettingsStore:
         self._first_record = first_record
         self._lock = threading.RLock()
         self._recovered = False
+        # Whether the last start read the settings back from a copy; kept for the Recovery line.
+        self.recovered_at_start = False
         self.folders: Folders = store_folders(host, disk)
+        self.points: Points = AreaPoints(self.area(self.folders.primary), self.exists)
+
+    def keep_points_in(self, points: Points) -> None:
+        """Takes the restore points through `points` from now on."""
+        self.points = points
 
     def all_folders(self) -> list[str]:
         shared = self.folders.shared
@@ -96,19 +107,20 @@ class SettingsStore:
         return previous.record.rev + 1 if current.unreadable and previous.record else 1
 
     def _set_aside(self, current: Found, snapshot: str | None) -> None:
-        area = self.area(self.folders.primary)
         if current.unreadable:
             if current.data is not None:
-                area.quarantine(current.data)
+                self.area(self.folders.primary).quarantine(current.data)
             return
         if current.record is None or current.data is None:
             return
-        area.take_daily(current.data)
+        self.points.daily(current.data)
         if snapshot is not None:
             try:
-                area.take_safety(snapshot, current.data)
+                failure = self.points.safety(snapshot, current.data)
             except OSError as error:
-                self._host.log("warning", f"settings: the safety snapshot failed: {error}")
+                failure = str(error)
+            if failure:
+                self._host.log("warning", f"settings: the safety snapshot failed: {failure}")
         self._put(self.folders.primary, current.data, PREVIOUS)
 
     def _mirror(self, record: Record, data: bytes) -> None:
@@ -186,6 +198,7 @@ class SettingsStore:
     def _recover(self, found: Found) -> dict[str, Any]:
         area = self.area(self.folders.primary)
         self._recovered = True
+        self.recovered_at_start = True
         self._host.log("warning", "settings: the record did not read; restored from a copy")
         try:
             if found.data is not None:
@@ -195,7 +208,7 @@ class SettingsStore:
         previous = self._find(self._disk.join(self.folders.primary, PREVIOUS))
         if previous.record is not None:
             return sanitize(previous.record.state)
-        return sanitize(area.newest_state() or {})
+        return sanitize(self.points.newest_state() or {})
 
     def read(self) -> dict[str, Any]:
         """The document after reconciling the folders, recovered when the record does not read."""
@@ -237,29 +250,62 @@ class SettingsStore:
         except OSError:
             return False
 
-    def _current_bytes(self) -> bytes | None:
+    def current_bytes(self) -> bytes | None:
+        """The record's bytes as they are on disk; None without a readable record."""
         found = self._record_in(self.folders.primary)
         return found.data if found.record is not None else None
 
-    def snapshot_now(self, kind: str) -> None:
-        """A snapshot of the record as it is, of a user-made kind; nothing without a record."""
+    def snapshot_now(self, kind: str) -> str | None:
+        """A snapshot of the record as it is, of a user-made kind; nothing without a record.
+        Answers why it was not kept, or None."""
         with self._lock:
-            data = self._current_bytes()
-            try:
-                if data is not None:
-                    self.area(self.folders.primary).take(data, kind)
-            except OSError as error:
-                self._host.log("warning", f"settings: the snapshot failed: {error}")
+            return self._keep("the snapshot", lambda points, data: points.take(kind, data))
 
-    def safety_now(self, requested: str) -> None:
-        """The safety snapshot a risky action asks for, before it."""
+    def safety_now(self, requested: str) -> str | None:
+        """The safety snapshot a risky action asks for, before it; answers as `snapshot_now`."""
         with self._lock:
-            data = self._current_bytes()
-            try:
-                if data is not None:
-                    self.area(self.folders.primary).take_safety(requested, data)
-            except OSError as error:
-                self._host.log("warning", f"settings: the safety snapshot failed: {error}")
+            return self._keep(
+                "the safety snapshot", lambda points, data: points.safety(requested, data)
+            )
+
+    def safety_first(self, requested: str, unprotected: bool = False) -> str | None:
+        """The safety snapshot before an action that stops without it: `no_restore_point` when it
+        was not kept, unless the user chose to go on without it."""
+        if unprotected:
+            return None
+        return NO_RESTORE_POINT if self.safety_now(requested) else None
+
+    def _keep(self, what: str, take: Callable[[Points, bytes], str | None]) -> str | None:
+        # Without a record there is nothing a restore point would bring back.
+        data = self.current_bytes()
+        if data is None:
+            return None
+        try:
+            failure = take(self.points, data)
+        except OSError as error:
+            self._host.log("warning", f"settings: {what} failed: {error}")
+            return "write_failed"
+        if failure:
+            self._host.log("warning", f"settings: {what} was not kept: {failure}")
+        return failure
+
+    def record_sizes(self) -> list[int]:
+        """The bytes of the record and its previous copy in every store folder."""
+        sizes = []
+        for folder in self.all_folders():
+            for name in (FILE, PREVIOUS):
+                data = self._find(self._disk.join(folder, name)).data
+                sizes.append(len(data) if data else 0)
+        return sizes
+
+    def erase(self) -> int:
+        """Removes the record and its previous copy in every store folder; answers how many went."""
+        with self._lock:
+            names = (FILE, PREVIOUS)
+            paths = [
+                self._disk.join(folder, name) for folder in self.all_folders() for name in names
+            ]
+            return sum(self.remove(path) for path in paths)
 
     def was_recovered(self) -> bool:
         """Whether a read recovered the settings since the last time this was asked."""

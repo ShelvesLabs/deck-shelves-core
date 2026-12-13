@@ -3,7 +3,7 @@
 import { useContext } from "react";
 import { NOTIFICATION_AREAS } from "../../settings/preferences";
 import { TABLE } from "../../settings/table";
-import { confirmAction, openOnlinePrivacy } from "../dialogs";
+import { openOnlinePrivacy } from "../dialogs";
 import { CloudIcon, OnlineIcon, PlusCircleIcon, SearchIcon, SlidersIcon, WandIcon } from "../icons";
 import { dateTimeOf } from "../dates";
 import { useScreen } from "../screen";
@@ -130,50 +130,19 @@ export function Behavior({
 }
 
 export function Additional() {
-  const screen = useScreen();
-  const { t, doc, set } = usePanelView();
+  const { t, doc } = usePanelView();
   const updatesOn = doc.updateNotifyEnabled !== false;
-  // Light and advanced modes leave each other off; turning one on over the other asks first.
-  const switchMode = (field: string, other: string, body: string) => (value: boolean) => {
-    if (!value || doc[other] !== true) return set(field, value);
-    confirmAction(screen, {
-      title: t("mode_switch_title"),
-      body: t(body),
-      okText: t("confirm_continue"),
-      cancelText: t("cancel"),
-      onConfirm: () => set(field, true),
-    });
-  };
   return (
     <Section
       id="additional"
       icon={<PlusCircleIcon />}
       title={t("section_additional_features")}
-      count={counted(
-        updatesOn,
-        doc.lightModeEnabled === true,
-        doc.advancedModeEnabled === true,
-        doc.offlineModeEnabled === true,
-      )}
+      count={counted(updatesOn, doc.offlineModeEnabled === true)}
     >
       <Toggle field="updateNotifyEnabled" label={t("check_for_updates")} checked={updatesOn} />
       {updatesOn ? (
         <Toggle field="betaChannelEnabled" label={t("beta_channel_label")} failedOff indent={1} />
       ) : null}
-      <Toggle
-        field="lightModeEnabled"
-        label={t("light_mode_enabled")}
-        onChange={switchMode("lightModeEnabled", "advancedModeEnabled", "mode_switch_light_body")}
-      />
-      <Toggle
-        field="advancedModeEnabled"
-        label={t("advanced_mode_enabled")}
-        onChange={switchMode(
-          "advancedModeEnabled",
-          "lightModeEnabled",
-          "mode_switch_advanced_body",
-        )}
-      />
       <Toggle field="offlineModeEnabled" label={t("offline_mode_enabled")} />
     </Section>
   );

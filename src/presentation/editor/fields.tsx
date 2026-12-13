@@ -10,11 +10,18 @@ import {
   type ShChoiceOption,
 } from "@shelveslabs/ui";
 import { type ReactNode, useId, useState } from "react";
-import { FOLLOW_SHELF, type Named, SINGLE_KEYS } from "../../editor/choices";
+import {
+  FOLLOW_SHELF,
+  type Named,
+  type PluginChoice,
+  SINGLE_KEYS,
+  SORT_KEYS,
+} from "../../editor/choices";
+import type { ProviderName } from "../../editor/conditions";
 import { primarySortKey, RANDOM_HOLDS, type Reverse, type Sort } from "../../editor/shelf-draft";
 import type { SavedFilterList } from "../../shelves/saved-filters";
-import { SaveIcon, SortDownIcon, SortUpIcon, XIcon } from "../icons";
-import { useReading, useScreen, useTexts } from "../screen";
+import { OnlineIcon, SaveIcon, SortDownIcon, SortUpIcon, XIcon } from "../icons";
+import { type Screen, useReading, useScreen, useTexts } from "../screen";
 import type { Translate } from "../texts";
 import { toast } from "../toast";
 
@@ -29,6 +36,48 @@ export function nameOf(t: Translate, label: Named, id?: string): string {
     if (named !== key) return named;
   }
   return label.name;
+}
+
+/** A plugin's entry in the user's language, after the name of the data provider it comes from. */
+export function pluginName(t: Translate, label: Named, id: string, provider?: ProviderName) {
+  const name = nameOf(t, label, id);
+  if (!provider) return name;
+  return t("plugin_entry_name", {
+    provider: nameOf(t, { name: provider.name }, provider.id),
+    name,
+  });
+}
+
+/** The plugins' sorts in the user's language, by name. */
+export function pluginSortOptions(t: Translate, sorts: readonly PluginChoice[], language: string) {
+  const collator = new Intl.Collator(language);
+  return sorts
+    .map((s) => ({ id: s.id, label: pluginName(t, s.label, s.id, s.provider) }))
+    .sort((a, b) => collator.compare(a.label, b.label));
+}
+
+/** The plugins' sorts in the place's language, by name. */
+export function pluginSortsOf(screen: Screen, t: Translate) {
+  const language = screen.facade.ports.environment?.locale?.current() ?? "en-US";
+  return pluginSortOptions(t, screen.facade.choices.pluginSorts(), language);
+}
+
+export const onlineMark = (): ShChoiceOption<string>["icon"] => <OnlineIcon size={14} />;
+
+/** The sort keys a list offers, with the plugins' after them. */
+export function sortOptions(
+  t: Translate,
+  plugins: readonly { id: string; label: string }[],
+  keep: (key: (typeof SORT_KEYS)[number]) => boolean,
+): ShChoiceOption<string>[] {
+  return [
+    ...SORT_KEYS.filter(keep).map((k) => ({
+      value: k.id,
+      label: nameOf(t, k.label),
+      icon: k.online ? onlineMark() : undefined,
+    })),
+    ...plugins.map((p) => ({ value: p.id, label: p.label })),
+  ];
 }
 
 /** The options of a list with an unset or unknown value named as unavailable. */

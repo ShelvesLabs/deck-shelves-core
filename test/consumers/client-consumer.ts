@@ -1,8 +1,48 @@
 // Reference consumer B: a plugin that registers through the package's lifecycle client, before
 // Deck Shelves has loaded.
-import { type DeckShelvesPublicAPI, register } from "@deck-shelves/api";
+import {
+  type DeckShelvesPublicAPI,
+  type HistoryProviderDescriptor,
+  type HistoryResult,
+  type PeriodQuery,
+  register,
+} from "@deck-shelves/api";
 
 export const METACRITIC: Readonly<Record<string, number>> = { 1: 71, 2: 93, 3: 85, 5: 60 };
+export const LOG_START = Date.parse("2026-10-10T00:00:00Z");
+export const SESSIONS = 4;
+
+// Its log starts on the 10th, so any earlier period is only partly covered.
+async function playLog(query: PeriodQuery): Promise<HistoryResult[]> {
+  const from = Math.max(query.from, LOG_START);
+  const status = from > query.from ? "partial" : "known";
+  const covered = from < query.to ? [{ from, to: query.to }] : [];
+  return query.metrics.map((id) => ({
+    id,
+    status,
+    value: SESSIONS,
+    covered,
+    revision: "1",
+    observedAt: query.to,
+    provenance: "Play log",
+  }));
+}
+
+const PLAY_LOG: HistoryProviderDescriptor = {
+  id: "refbplay",
+  displayName: "Play log",
+  metrics: [
+    {
+      id: "refbplay.sessions",
+      displayName: "Sessions",
+      kind: "count",
+      unit: "sessions",
+      schemaVersion: 1,
+      scopes: ["signed-in"],
+    },
+  ],
+  resolve: playLog,
+};
 
 export interface ConsumerB {
   api?: DeckShelvesPublicAPI;
@@ -55,6 +95,7 @@ export function startConsumerB(): ConsumerB {
           { id: "scored", label: "Scored games", value: Object.keys(METACRITIC).length },
         ],
       });
+      api.registerHistoryProvider(PLAY_LOG);
       api.registerWidgetProvider({ id: "refb.badge", displayName: "Badge", render: () => null });
       api.getShelves();
       api.refreshShelf("s-scored");

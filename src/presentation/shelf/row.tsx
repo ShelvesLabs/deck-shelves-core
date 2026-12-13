@@ -59,11 +59,13 @@ export interface RowMenus {
 
 export const RowMenusContext = createContext<RowMenus | undefined>(undefined);
 
-/** What the Home's rows share with the overlays: their cards' presses, and the way each row brings
- *  a game's card into its window. */
+/** What the Home's rows share with the overlays: their cards' presses, the way each row brings a
+ *  game's card into its window, each row's cards in order, and the move to the row above or below. */
 export interface HomeRows {
   heard(button: ShPressButton): void;
   readonly reveals: Map<string, (appId: number) => boolean>;
+  readonly cards: Map<string, readonly number[]>;
+  step(shelfId: string, appId: number, down: boolean): boolean;
 }
 
 export const HomeRowsContext = createContext<HomeRows | undefined>(undefined);
@@ -135,6 +137,32 @@ function useManualOnly(shelf: Doc, smart: boolean, preview: boolean): ReadonlySe
   }, [asked, facade]);
   return outside;
 }
+
+// The row's cards in order, for the Home's moves up and down; none while it is collapsed.
+function useStepTargets(
+  rows: HomeRows | undefined,
+  id: string,
+  items: readonly Item[],
+  open: boolean,
+) {
+  useEffect(() => {
+    if (!rows) return;
+    const ids = open ? items.filter(isCard).map(cardId) : [];
+    rows.cards.set(id, ids);
+    return () => {
+      if (rows.cards.get(id) === ids) rows.cards.delete(id);
+    };
+  }, [rows, id, items, open]);
+}
+
+const homeOnly = (rows: HomeRows | undefined, preview: boolean) => (preview ? undefined : rows);
+
+// Whether the row's cards are on the page: open, held open, or collapsed without a title to show.
+const cardsShown = (locked: boolean, look: RowLook, byUser: boolean, byRule: () => boolean) =>
+  locked || look.hideShelfTitle || !(byUser || byRule());
+
+const stepIn = (rows: HomeRows | undefined, id: string) =>
+  rows ? (appId: number, down: boolean) => rows.step(id, appId, down) : undefined;
 
 const heights = new Map<string, number>();
 
@@ -357,6 +385,10 @@ export function ShelfRow({
   const onHome = !!homeRows && !preview;
   const [near, setNear] = useState(eager);
   const onNear = useCallback(() => setNear(true), []);
+  // The Home asks a far row to draw once the focus reaches the row above it.
+  useEffect(() => {
+    if (eager) setNear(true);
+  }, [eager]);
   const [dimmed, setDimmed] = useState(false);
   const [focusedItem, setFocusedItem] = useState<string>();
   const scroller = useRef<HTMLDivElement>(null);
@@ -367,6 +399,13 @@ export function ShelfRow({
     [shelf, doc, result, apps, limit],
   );
   useOutsideGames(facade, items);
+  const stepRows = homeOnly(homeRows, preview);
+  useStepTargets(
+    stepRows,
+    id,
+    items,
+    cardsShown(locked, look, collapsedByUser, () => facade.home.collapsed(shelf)),
+  );
   const pool = useMemo(() => result?.ids ?? [], [result]);
   const featured = useMemo(
     () => highlighted(shelf, pool, look.highlightRandom),
@@ -533,10 +572,12 @@ export function ShelfRow({
     sourceKind: (shelf.source as Doc | undefined)?.type as string | undefined,
     openAddress: facade.ports.hostPage?.openAddress?.bind(facade.ports.hostPage),
     usage: facade.usage,
+    launches: facade.history,
     heard: onHome ? homeRows?.heard : undefined,
     discount: discountsOf(facade, shelf, preview, look),
     badgeModes: badgeModes(doc, shelf),
     language: languageOf(environment),
+    step: stepIn(stepRows, id),
     remove: (appId) => void facade.commands.removeGame(id, appId),
     toggleHidden: (appId) =>
       void facade.commands.change(id, {

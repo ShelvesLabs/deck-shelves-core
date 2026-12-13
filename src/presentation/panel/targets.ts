@@ -1,6 +1,7 @@
 // The panel's sections and rows as the search finds them: each with its text, the section and row
 // above it and what it needs on to be drawn. The panel marks each one it draws with the same id.
 import type { Target } from "../../search/search";
+import { type InterfaceLevel, isLevelField, LEVEL_ROW, levelShowing } from "../../settings/level";
 
 type Doc = Record<string, unknown>;
 
@@ -103,8 +104,11 @@ const ROWS: readonly RowDeclared[] = [
     label: "beta_channel_label",
     needs: [["updateNotifyEnabled", true]],
   },
-  { key: "lightModeEnabled", section: "additional", label: "light_mode_enabled" },
-  { key: "advancedModeEnabled", section: "additional", label: "advanced_mode_enabled" },
+  {
+    key: LEVEL_ROW,
+    label: "interface_level",
+    keywords: "search_keywords_interface_level",
+  },
   { key: "offlineModeEnabled", section: "additional", label: "offline_mode_enabled" },
   { key: "contextSearchEnabled", section: "navigation", label: "context_search_toggle" },
   {
@@ -271,11 +275,25 @@ function needsOf(target: Target): readonly Need[] {
   return [...(sectionOf(sectionIdOf(target))?.needs ?? []), ...(row?.needs ?? [])];
 }
 
+const unmetNeeds = (doc: Doc, target: Target) =>
+  needsOf(target).filter(([field, on]) => isOn(doc, field) !== on);
+
 /** The row that controls a target the document leaves undrawn: the first need that does not
- *  hold. */
+ *  hold, unless the interface level holds it back first. */
 export function controllingRow(doc: Doc, target: Target): string | undefined {
-  const unmet = needsOf(target).find(([field, on]) => isOn(doc, field) !== on);
-  return unmet && rowTarget(unmet[0]);
+  const [first] = unmetNeeds(doc, target);
+  return first && !isLevelField(first[0]) ? rowTarget(first[0]) : undefined;
+}
+
+/** The interface level that draws a target, when the level is the first thing that holds it
+ *  back. */
+export function levelFor(doc: Doc, target: Target): InterfaceLevel | undefined {
+  const unmet = unmetNeeds(doc, target);
+  if (!unmet[0] || !isLevelField(unmet[0][0])) return undefined;
+  return levelShowing(
+    unmet.filter(([field]) => isLevelField(field)),
+    doc,
+  );
 }
 
 const pathOf = (row: RowDeclared) =>

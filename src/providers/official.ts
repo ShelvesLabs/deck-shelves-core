@@ -2,6 +2,7 @@
 // `game` and `device` data providers, the built-in lists and the smart recipes.
 import type { DeckShelvesPublicAPI, ShelfResolveContext } from "@deck-shelves/api";
 import type { ItemId, Clock } from "@santojon/resolver";
+import { localNow } from "../local-time";
 import type { EnvironmentPort, LibraryPort } from "../ports";
 import { OFFICIAL_LISTS } from "../registry/official";
 import type { Gather } from "../shelves/gather";
@@ -40,6 +41,9 @@ const RECIPE_PARAMS: Readonly<
   batteryThresholdPct: { min: 5, max: 100, step: 5, unit: "%" },
   minAchievementPct: { min: 0, max: 100, step: 5, unit: "%" },
   includeRecentlyPlayed: { min: 0, max: 1, step: 1 },
+  topGames: { min: 3, max: 20, step: 1 },
+  lookbackDays: { min: 30, max: 730, step: 30, unit: "days" },
+  minShared: { min: 1, max: 6, step: 1 },
 };
 
 const label = (id: string) => id.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
@@ -48,9 +52,7 @@ const label = (id: string) => id.replace(/_/g, " ").replace(/^./, (c) => c.toUpp
 const friendsOf = (s: OfficialSources) => () =>
   s.friendsAllowed?.() === false ? undefined : s.library.friends?.();
 
-export function clockOf(environment: EnvironmentPort): Clock {
-  return { now: environment.clock.now(), offsetMinutes: environment.clock.offsetMinutes?.() ?? 0 };
-}
+export const clockOf = (environment: EnvironmentPort): Clock => localNow(environment);
 
 export function registerOfficial(api: DeckShelvesPublicAPI, s: OfficialSources): void {
   api.registerDataProvider(gameProvider(s));

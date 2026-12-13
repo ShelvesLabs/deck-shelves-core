@@ -2,10 +2,19 @@
 // present has its shape, reads answer, subscriptions deliver and stop, Earlier records cannot
 // write, Account keeps its id across two starts, Network refuses a host off its list, Coexistence
 // never lists this copy among the others and lists a copy of the earlier line acting and active,
-// the screens' ports give back what they take, and the
+// the screens' ports give back what they take, Tab sections answers every tab whole and ends a
+// removed section once, and the
 // stated ports version has the core's major. Nothing here opens a page, a menu, the store or a
 // game.
 import { incomplete, PORTS, type PortBindings, type PortName, PORTS_VERSION } from "./port-set";
+import {
+  QAM_SECTION_ANCHORS,
+  QAM_TABS,
+  type QamAnchors,
+  type QamSectionAnchor,
+  type QamTab,
+  type TabSectionsPort,
+} from "./ports";
 import type {
   AccountPort,
   AppMenuPort,
@@ -182,6 +191,7 @@ const SUBSCRIPTIONS = [
   ["recents", "statuses"],
   ["coexistence", "subscribe"],
   ["quickAccess", "subscribeShown"],
+  ["tabSections", "onChange"],
 ] as const;
 
 function subscription([name, member]: (typeof SUBSCRIPTIONS)[number]): Check {
@@ -309,6 +319,54 @@ function tabsTakenBack(sidecar: SidecarPort): Outcome {
   return givesBack(sidecar.tabs([tab], { backLabel: "port-kit-check" }), "putting the tabs");
 }
 
+// Every anchor of the tab either offered or given a reason, and nothing else.
+function answeredWhole(tab: QamTab, answer: QamAnchors): boolean {
+  const own = QAM_SECTION_ANCHORS[tab];
+  const once = own.every((a) => answer.anchors.includes(a) !== (answer.reasons[a] !== undefined));
+  return once && answer.anchors.every((a) => own.includes(a));
+}
+
+function tabsAnswered(sections: TabSectionsPort): Outcome {
+  const wrong = QAM_TABS.filter((tab) => !answeredWhole(tab, sections.anchors(tab)));
+  return wrong.length === 0 || `not answered whole: ${wrong.join(", ")}`;
+}
+
+const KIT_SECTION = { id: "port-kit-check", label: "port-kit-check", content: () => null };
+
+function anchorWhere(sections: TabSectionsPort, offered: boolean) {
+  for (const tab of QAM_TABS) {
+    const answer = sections.anchors(tab);
+    const anchor = QAM_SECTION_ANCHORS[tab].find((a) => answer.anchors.includes(a) === offered);
+    if (anchor) return { tab, anchor };
+  }
+  return undefined;
+}
+
+function refusesUnoffered(sections: TabSectionsPort): Outcome {
+  const at = anchorWhere(sections, false);
+  if (!at) return true;
+  try {
+    sections.add({ ...KIT_SECTION, ...at }).remove();
+  } catch {
+    return true;
+  }
+  return `added at ${at.tab} ${at.anchor}, which it does not offer`;
+}
+
+function removedOnce(sections: TabSectionsPort, at: { tab: QamTab; anchor: QamSectionAnchor }) {
+  let statuses = 0;
+  const handle = sections.add({ ...KIT_SECTION, ...at, onStatus: () => statuses++ });
+  handle.remove();
+  handle.remove();
+  if (handle.update(null)) return "the removed section still takes content";
+  return statuses === 0 || "a removed section was given a status";
+}
+
+function endsRemoved(sections: TabSectionsPort): Outcome {
+  const at = anchorWhere(sections, true);
+  return at ? removedOnce(sections, at) : true;
+}
+
 function showsAndHides(keyboard: Partial<Record<keyof OnScreenKeyboard, unknown>>): Outcome {
   const wrong: string[] = ["show", "hide"].filter(
     (m) => typeof keyboard[m as keyof OnScreenKeyboard] !== "function",
@@ -402,7 +460,20 @@ async function digestsAbc(environment: EnvironmentPort): Promise<Outcome> {
 
 function clockReads(environment: EnvironmentPort): Outcome {
   const now: unknown = environment.clock.now();
-  return (typeof now === "number" && Number.isFinite(now)) || "now is not a number";
+  if (typeof now !== "number" || !Number.isFinite(now)) return "now is not a number";
+  return zoneNamed(environment.clock.timeZoneName?.()) || "the time zone is no IANA name";
+}
+
+// Left out, or a name the platform's zone data knows.
+function zoneNamed(name: unknown): boolean {
+  if (name === undefined) return true;
+  if (typeof name !== "string" || name === "") return false;
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: name });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 const CHECKS: readonly Check[] = [
@@ -489,6 +560,15 @@ const CHECKS: readonly Check[] = [
       deviceTakesFieldsInUse,
     ),
   (ports) => when(ports.sidecar, "sidecar takes its tabs back", tabsTakenBack),
+  (ports) =>
+    when(
+      ports.tabSections,
+      "tab sections answer every tab with a reason for each other anchor",
+      tabsAnswered,
+    ),
+  (ports) =>
+    when(ports.tabSections, "tab sections refuse an anchor they do not offer", refusesUnoffered),
+  (ports) => when(ports.tabSections, "tab sections end a removed section once", endsRemoved),
   (ports) =>
     when(ports.home?.recentsRow && ports.home, "home recents row lists app ids", (home) =>
       appIds(home.recentsRow?.()),

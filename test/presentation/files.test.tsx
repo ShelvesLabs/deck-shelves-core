@@ -87,6 +87,30 @@ describe("the import dialogs", () => {
     await p.close();
   });
 
+  it("asks before importing without a restore point, and imports only once the user goes on", async () => {
+    const path = `${DOWNLOADS}/deck-shelves-shelves.json`;
+    const p = await drawPanel(BASE, {
+      files: { [path]: json({ state: { shelves: [SHELF] } }) },
+      methods: {
+        create_safety_snapshot: () => ({ ok: false, error: "write_failed", backups: [] }),
+      },
+    });
+    await p.openAll();
+    const importing = async () => {
+      await p.click(p.button(t("import_shelves"), p.container));
+      await p.click(p.button(t("import_shelves"), p.dialog()));
+      await p.flush();
+      expect(p.dialog().textContent).toContain(t("snapshot_safety_failed"));
+    };
+    await importing();
+    await p.click(p.button(t("cancel"), p.dialog()));
+    expect(p.saved().shelves).toBeUndefined();
+    await importing();
+    await p.click(p.button(t("snapshot_safety_continue"), p.dialog()));
+    expect((p.saved().shelves as Doc[]).map((s: Doc) => s.id)).toEqual(["s1"]);
+    await p.close();
+  });
+
   it("offers another known export in the folder when the file is missing", async () => {
     const p = await drawPanel(BASE, {
       files: { [`${DOWNLOADS}/deck-shelves.json`]: json({ state: { shelves: [SHELF] } }) },
@@ -262,6 +286,32 @@ describe("the failure notice's files and snapshots", () => {
     await p.close();
   });
 
+  it("exports a full backup and asks before resetting without the restore point", async () => {
+    const written: unknown[] = [];
+    const p = await drawPanel(BASE, {
+      methods: {
+        data_status: () => ({ on: true, reason: "" }),
+        data_protocol: () => ({ ok: true, protocol: 1, version: "0.1.0" }),
+        export_full_backup: ({ dest_path }) => written.push(dest_path) > 0 && { ok: true },
+        create_safety_snapshot: () => ({ ok: false, error: "write_failed" }),
+      },
+    });
+    p.start.features?.mounts.report("home", true, "broke");
+    await p.flush();
+    await p.click(p.button(t("mount_crash_export_and_reset"), p.container));
+    await p.click(p.button(t("save"), p.dialog()));
+    await p.flush();
+    expect(written).toHaveLength(1);
+    expect(String(written[0])).toMatch(/\/deck-shelves-\d{4}-\d{2}-\d{2}\.slvault$/);
+    expect(p.dialog().textContent).toContain(t("snapshot_safety_failed"));
+    await p.click(p.button(t("snapshot_safety_continue"), p.dialog()));
+    await p.flush();
+    const kinds = p.backend.calls.filter((c) => c.method === "create_safety_snapshot");
+    expect(kinds.map((c) => c.args.kind)).toEqual(["reset"]);
+    expect(p.saved().shelves).toEqual([]);
+    await p.close();
+  });
+
   it("lists the snapshots with origin and counts, and restores one", async () => {
     const none = await drawPanel(BASE);
     none.start.features?.mounts.report("home", true, "broke");
@@ -280,6 +330,53 @@ describe("the failure notice's files and snapshots", () => {
     await p.click(p.button(t("snapshot_recovery_restore"), p.dialog()));
     expect(p.backend.calls.some((c) => c.method === "restore_backup")).toBe(true);
     expect(p.toasts.at(-1)?.body).toBe(t("snapshot_recovery_restored"));
+    await p.close();
+  });
+
+  it("restores without its restore point only once the user goes on", async () => {
+    const p = await drawPanel(BASE, {
+      snapshots: SNAPSHOTS,
+      methods: {
+        restore_backup: ({ unprotected }) =>
+          unprotected ? { ok: true, state: BASE } : { ok: false, error: "no_restore_point" },
+      },
+    });
+    p.start.features?.mounts.report("home", true, "broke");
+    await p.flush();
+    await p.click(p.button(t("snapshot_recovery_button"), p.container));
+    await p.click(p.button(t("snapshot_recovery_restore"), p.dialog()));
+    await p.flush();
+    expect(p.dialog().textContent).toContain(t("snapshot_safety_failed"));
+    await p.click(p.button(t("snapshot_safety_continue"), p.dialog()));
+    const restores = p.backend.calls.filter((c) => c.method === "restore_backup");
+    expect(restores.map((c) => c.args.unprotected)).toEqual([false, true]);
+    expect(p.toasts.at(-1)?.body).toBe(t("snapshot_recovery_restored"));
+    await p.close();
+  });
+
+  it("puts the history back too only for a snapshot that holds it, when asked", async () => {
+    const point = {
+      name: "snapshot-20261021-120000-manual-0123456789abcdef",
+      mtime: 1_760_100_000,
+      size: 10,
+      summary: { shelves: 1, smartShelves: 0, profiles: 0, filters: 0 },
+      history: true,
+    };
+    const plain = await drawPanel(BASE, { snapshots: SNAPSHOTS });
+    plain.start.features?.mounts.report("home", true, "broke");
+    await plain.flush();
+    await plain.click(plain.button(t("snapshot_recovery_button"), plain.container));
+    expect(plain.dialog().textContent).not.toContain(t("snapshot_restore_history"));
+    await plain.close();
+    const p = await drawPanel(BASE, { snapshots: [point, ...SNAPSHOTS] });
+    p.start.features?.mounts.report("home", true, "broke");
+    await p.flush();
+    await p.click(p.button(t("snapshot_recovery_button"), p.container));
+    await p.click(switchIn(p.dialog(), t("snapshot_restore_history")));
+    await p.click(p.button(t("snapshot_recovery_restore"), p.dialog()));
+    await p.flush();
+    const [restore] = p.backend.calls.filter((c) => c.method === "restore_backup");
+    expect(restore?.args).toMatchObject({ name: point.name, history: true });
     await p.close();
   });
 

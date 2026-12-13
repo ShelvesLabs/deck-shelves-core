@@ -115,6 +115,22 @@ describe("a preference", () => {
     expect(await p.setValues({ globalLogoSize: null, globalLogoTopOffset: null })).toBe(true);
     expect(store.doc().globalLogoSize).toBeNull();
   });
+
+  it("saves several fields at once, and nothing when one is refused or all are already there", async () => {
+    const store = memoryStore();
+    const p = preferences(store);
+    const accepted = {
+      nativeIntegrationsEnabled: true,
+      nativeIntegrationAreas: ["notifications"],
+      nativeIntegrationsConsented: ["quick-settings", "notifications"],
+    };
+    expect(await p.setFields(accepted)).toBe(true);
+    expect(await p.setFields(accepted)).toBe(false);
+    expect(await p.setFields({ ...accepted, nativeIntegrationsEnabled: "yes" })).toBe(false);
+    expect(await p.setFields({ ...accepted, noSuchField: 1 })).toBe(false);
+    expect(store.saves).toHaveLength(1);
+    expect(store.doc()).toMatchObject(accepted);
+  });
 });
 
 describe("the panel's lists of hidden rows and silenced areas", () => {

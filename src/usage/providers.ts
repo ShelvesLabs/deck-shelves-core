@@ -1,9 +1,9 @@
 // The core's two statistics providers, registered through the public calls a plugin makes: the
 // library's counts and the shelves', with one entry of the shelf history a day.
 import type { DeckShelvesPublicAPI } from "@deck-shelves/api";
+import { localClock, localDay } from "../local-time";
 import type { EnvironmentPort, LibraryPort, StoragePort } from "../ports";
 import type { DocumentSource } from "../public-api/reads";
-import { dayKey } from "./usage";
 import {
   HISTORY_KEY,
   historyDayOf,
@@ -20,6 +20,8 @@ export interface StatisticsSources {
   readonly environment: EnvironmentPort;
   readonly storage?: StoragePort;
   readonly document: DocumentSource;
+  /** The days the history kept of the shelves, oldest first; the Storage's list without it. */
+  readonly shelfDays?: () => Promise<readonly ShelfHistoryDay[]>;
 }
 
 async function history(storage: StoragePort | undefined): Promise<ShelfHistoryDay[]> {
@@ -40,7 +42,11 @@ export function registerStatistics(api: DeckShelvesPublicAPI, s: StatisticsSourc
     category: "shelves",
     async resolve() {
       const doc = (s.document.current() ?? {}) as Record<string, unknown>;
-      const today = historyDayOf(doc, dayKey(s.environment.clock.now()));
+      const today = historyDayOf(
+        doc,
+        localDay(localClock(s.environment.clock), s.environment.clock.now()),
+      );
+      if (s.shelfDays) return shelfStatistics(doc, withToday(await s.shelfDays(), today));
       const days = withToday(await history(s.storage), today);
       await s.storage?.write(HISTORY_KEY, days).catch(() => {});
       return shelfStatistics(doc, days);

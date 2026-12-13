@@ -1,6 +1,7 @@
 // Saved filters, saved smart filters, profiles and the document's other structured fields.
 import { readReverse, readSortKeys } from "./sorting";
 import { readHours, readId, readSmartParams, readWeekDays } from "./shelves";
+import { readSource } from "./sources";
 import { type FieldRule, fieldsOf, TABLE } from "./table";
 import type { Trees } from "./trees";
 import {
@@ -19,6 +20,7 @@ import {
   readTexts,
   readWhole,
 } from "./values";
+import { readCondition } from "./conditions";
 import { readTree } from "./visibility";
 
 const ACCOUNT_KEY = /^[0-9a-f]{16}$/;
@@ -49,10 +51,35 @@ function entity(fields: Readonly<Record<string, Read>>, required: readonly strin
   };
 }
 
+const PREVIEW_KINDS = ["collection", "tab", "wishlist", "store"];
+
+const description: Read = (value, at, issues) =>
+  readName(value, TABLE.limits.descriptionLength, at, issues);
+
+// The source a saved filter previews: one of four kinds, never with a child filter of its own.
+function previewSource(trees: Trees): Read {
+  return (value, at, issues) => {
+    const source = readSource(value, at, issues, trees);
+    if (!isRecord(source) || source === value || !PREVIEW_KINDS.includes(String(source.type)))
+      return dropped(value, at, issues);
+    if (source.childFilter === undefined) return source;
+    const { childFilter: _, ...kept } = source;
+    issues.push(`${at}.childFilter`);
+    return kept;
+  };
+}
+
 // The reader of a saved filter, for documents whose trees have this shape.
 export function savedFilterReader(trees: Trees) {
   const tree = trees.keys.savedFilter;
-  const fields = { id: readId, updatedAt: readClock, name, [tree]: trees.tree };
+  const fields = {
+    id: readId,
+    updatedAt: readClock,
+    name,
+    [tree]: trees.tree,
+    description,
+    source: previewSource(trees),
+  };
   return entity(fields, trees.savedFilterNeedsTree ? ["id", "name", tree] : ["id", "name"]);
 }
 
@@ -76,6 +103,36 @@ export function savedSmartFilterReader(trees: Trees) {
 }
 
 export const readProfile = entity(PROFILE, ["id", "name", "snapshot"]);
+
+const TARGET_KINDS = ["shelf", "smartShelf", "savedFilter", "savedSmartFilter"];
+
+// What an alert follows: a shelf, a smart shelf, a saved filter or a saved smart filter, by id.
+const readTarget: Read = (value, at, issues) => {
+  if (!isRecord(value) || !TARGET_KINDS.includes(String(value.kind)))
+    return dropped(value, at, issues);
+  const id = readId(value.id, `${at}.id`, issues);
+  return id === undefined ? dropped(value, at, issues) : { kind: value.kind, id };
+};
+
+const ALERT: Readonly<Record<string, Read>> = {
+  id: readId,
+  updatedAt: readClock,
+  name,
+  enabled: readFlag,
+  target: readTarget,
+  condition: readCondition,
+  leaving: readFlag,
+};
+
+/** An alert; one without an id or a target it can follow is dropped. */
+export function readAlert(value: unknown, at: string, issues: Issues): Doc | undefined {
+  const read = isRecord(value) ? readFields(value, ALERT, TABLE.alert, at, issues) : {};
+  if (read.id === undefined || read.target === undefined) {
+    issues.push(at);
+    return undefined;
+  }
+  return read;
+}
 
 // The per-account record, by shape: never an account's id, only its key and fields.
 export function readAccountRecord(value: unknown, at: string, issues: Issues): Doc | undefined {

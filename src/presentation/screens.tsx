@@ -5,15 +5,19 @@ import { keepsDefaultButton } from "../bindings/bindings";
 import { listenBindings } from "../bindings/input";
 import { whileHeld } from "../coexistence/copies";
 import { takeIdleTimeouts } from "../home/screensaver";
+import { SECTIONS_KEY } from "../panel/sections";
 import type { PanelMark, StoragePort } from "../ports";
 import type { CoreBindings, Screens } from "../start";
 import { type Presentation, presentation } from "./facade";
 import { announce } from "./announcements";
+import { answerRestorePoint } from "./dialogs";
+import { askSharedText } from "./sharing/import-shared";
 import { Column, type ColumnControl, columnControl, GENERAL_TAB } from "./column/column";
 import { TAB_ICON_MARKUP, TabIcon } from "./icons";
 import { Panel, TitleRow } from "./panel/panel";
 import { type KeptSections, PanelContext, type PanelPlaces, type PanelState } from "./panel/rows";
 import {
+  FailWhen,
   PLUGIN_ID,
   SCREEN_CSS,
   type Screen,
@@ -23,9 +27,12 @@ import {
   useReading,
 } from "./screen";
 import { mountHome } from "./home/mount";
+import { placeNative } from "./native/place";
 import { pageOpener } from "./pages/page";
 import { registerPages } from "./pages/register";
 import { toastNewSuggestions } from "./pages/suggestions";
+import { toastNewEditions } from "./rewind/entries";
+import { followHighlight, rewindMark, useHighlight } from "./rewind/highlight";
 import { type CatalogLoader, liveTexts, type Translate } from "./texts";
 
 export interface ScreensOptions extends Omit<ScreenEdition, "pages"> {
@@ -34,8 +41,6 @@ export interface ScreensOptions extends Omit<ScreenEdition, "pages"> {
   /** Reads a language's catalog from the package's `texts` folder; without it, English only. */
   readonly catalogs?: CatalogLoader;
 }
-
-const SECTIONS_KEY = "qam-sections-v1";
 
 function keptSections(storage: StoragePort | undefined): KeptSections {
   let kept: Record<string, boolean> = {};
@@ -83,16 +88,12 @@ export function markOf(facade: Presentation, t: Translate): PanelMark | undefine
 function MarkedTabIcon({ screen }: { screen: Screen }) {
   const { facade, texts } = screen;
   useReading(facade.notice);
+  useHighlight(screen);
   const t = useReading(texts);
-  const mark = markOf(facade, t);
+  const mark = (markOf(facade, t) as ShIconMark | undefined) ?? rewindMark(screen, t);
   return (
     <ShProvider pluginId={PLUGIN_ID} ui={screen.ui} surface="strip" css={SCREEN_CSS}>
-      <ShMarkedIcon
-        icon={<TabIcon />}
-        size="strip"
-        mark={mark as ShIconMark | undefined}
-        labelInName
-      />
+      <ShMarkedIcon icon={<TabIcon />} size="strip" mark={mark} labelInName />
     </ShProvider>
   );
 }
@@ -152,6 +153,11 @@ export function screens(options: ScreensOptions = {}): Screens {
     if (!facade || !ui) return () => {};
     const texts = liveTexts(bindings.environment?.locale, options.catalogs, facade.texts);
     facade.search.subtitleRows(() => texts.current()("search_row_subtitle"));
+    facade.filterSearch.subtitles((list) =>
+      texts.current()(
+        list === "savedFilters" ? "saved_filters_section" : "saved_smart_filters_section",
+      ),
+    );
     const sections = keptSections(bindings.storage);
     const { places, catalogs: _catalogs, ...given } = options;
     const pages = bindings.pages && pageOpener(bindings.pages);
@@ -165,10 +171,18 @@ export function screens(options: ScreensOptions = {}): Screens {
     const stops: (() => void)[] = [
       () => texts.stop(),
       announce(screen),
+      answerRestorePoint(screen),
+      facade.sharing.answerWith(() => askSharedText(screen)),
+      facade.sharing.speakWith((key, values) => screen.texts.current()(key, values)),
       toastNewSuggestions(screen),
       facade.document.subscribe(verbose),
     ];
-    if (bindings.pages) stops.push(registerPages(bindings.pages, screen));
+    if (bindings.pages)
+      stops.push(
+        registerPages(bindings.pages, screen),
+        toastNewEditions(screen),
+        followHighlight(screen),
+      );
     const column = columnControl(bindings.sidecar);
     if (column) stops.push(column.stop, columnBindings(screen, column, bindings));
     const panel: PanelState = {
@@ -217,9 +231,11 @@ export function screens(options: ScreensOptions = {}): Screens {
           ),
           content: () => (
             <Surface screen={screen} surface="qam" dialogs>
-              <PanelContext.Provider value={panel}>
-                <Panel />
-              </PanelContext.Provider>
+              <FailWhen place="panel">
+                <PanelContext.Provider value={panel}>
+                  <Panel />
+                </PanelContext.Provider>
+              </FailWhen>
             </Surface>
           ),
         }),
@@ -231,6 +247,7 @@ export function screens(options: ScreensOptions = {}): Screens {
         stops.push(facade.notice.subscribe(show), texts.subscribe(show), () => mark(undefined));
       }
     }
+    stops.push(placeNative(screen, bindings.tabSections, () => start.features?.triggers.held()));
     const { home, clientSettings, environment } = bindings;
     // The Home and the entries of the app menu belong to the copy that holds them.
     if (home) stops.push(whileHeld(facade.copies, "home", () => mountHome(home, screen, facade)));

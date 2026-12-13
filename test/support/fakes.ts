@@ -96,7 +96,7 @@ export function manualEnvironment(start = 0): ManualEnvironment {
   let next = 0;
   const timers = new Map<number, { due: number; run: () => void }>();
   return {
-    clock: { now: () => now },
+    clock: { now: () => now, offsetMinutes: () => 0 },
     timers: {
       set(ms, run) {
         const id = next++;

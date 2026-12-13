@@ -206,6 +206,7 @@ export const SMART_TEMPLATES: readonly SmartTemplate[] = [
   smart("couch_gaming", "status"),
   smart("coop_ready", "status"),
   smart("party_games", "status"),
+  smart("most_played_like", "other"),
   smart("friends_playing", "status"),
 ];
 

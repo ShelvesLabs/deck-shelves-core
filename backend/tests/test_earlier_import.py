@@ -8,6 +8,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from deck_shelves_backend.methods import settings_methods
 
@@ -102,6 +103,19 @@ class EarlierImport(unittest.TestCase):
             sorted(p.name for p in (self.root / "own" / "backups").iterdir()), snapshots
         )
 
+    def test_keeps_the_earlier_snapshots_as_the_same_files_and_copies_where_it_cannot(self):
+        self.start()
+        own = sorted((self.root / "own" / "backups").glob("settings-*-import*.json"))
+        earlier = {p.stat().st_ino for p in (self.root / "earlier").glob("*/backups/settings-*")}
+        self.assertTrue(own and all(p.stat().st_ino in earlier for p in own))
+        self.assertEqual(digest(self.root / "earlier"), self.before)
+        shutil.rmtree(self.root / "own")
+        with mock.patch("os.link", side_effect=OSError("no links here")):
+            self.start()
+        copies = sorted((self.root / "own" / "backups").glob("settings-*-import*.json"))
+        self.assertEqual([p.name for p in copies], [p.name for p in own])
+        self.assertTrue(all(p.stat().st_ino not in earlier for p in copies))
+
     def test_imported_snapshots_keep_the_times_the_earlier_line_lists(self):
         earlier = sorted((self.root / "earlier").glob("*/backups/settings-*.json"))
         days_ago = 1_791_000_000
@@ -165,6 +179,18 @@ class EarlierImport(unittest.TestCase):
                 for p in (self.root / "own" / "backups").iterdir()
             )
         )
+
+    def test_importing_again_changes_nothing_without_its_snapshot_until_asked_to_go_on(self):
+        methods, store = self.start()
+        store.write({**store.read(), "shelves": []})
+        before = (self.root / "own" / "settings.json").read_bytes()
+        with mock.patch.object(store, "safety_now", return_value="write_failed"):
+            again = self.call(methods, "import_earlier_settings")
+            self.assertEqual(again, {"ok": False, "error": "no_restore_point"})
+            self.assertEqual((self.root / "own" / "settings.json").read_bytes(), before)
+            again = self.call(methods, "import_earlier_settings", True)
+        self.assertTrue(again["ok"])
+        self.assertEqual(len(again["state"]["shelves"]), 1)
 
 
 if __name__ == "__main__":

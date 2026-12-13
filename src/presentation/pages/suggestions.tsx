@@ -10,8 +10,10 @@ import {
   useState,
 } from "react";
 import { shelfDraftOf, smartDraftOf, templateById } from "../../editor/templates";
+import { localNow } from "../../local-time";
 import { removals, type Suggestion, suggestionsOf } from "../../usage/statistics";
 import { confirmAction } from "../dialogs";
+import { DiscoverSection } from "./discover";
 import { RECIPE_ICONS, TEMPLATE_ICONS } from "../editor/template-icons";
 import type { StatisticsGroup } from "../facade";
 import {
@@ -112,7 +114,7 @@ function Tiles(p: {
   const t = useTexts();
   if (p.items.length === 0) return null;
   return (
-    <ShTileGrid minWidth={130}>
+    <ShTileGrid className="ds-tiles" minWidth={120}>
       {p.items.map((s) => {
         const applied = p.done.has(s.id);
         const removing = !!s.removeShelfId;
@@ -156,7 +158,7 @@ export function SuggestionsTab() {
   const [done, setDone] = useState<ReadonlySet<string>>(new Set());
   // Frozen for the visit, so a mark does not vanish while it is shown.
   const fresh = useRef(new Set<string>()).current;
-  const now = facade.ports.environment?.clock.now() ?? 0;
+  const now = localNow(facade.ports.environment);
   const items = groups ? suggestionsOf(groups, doc, now) : [];
   const summary = facade.usage.summary();
   const shelves = [
@@ -188,6 +190,7 @@ export function SuggestionsTab() {
   };
   return (
     <>
+      <DiscoverSection />
       <div className="ds-page-hint">{t("settings_suggestions_desc")}</div>
       <PageSection
         id="sg-create"
@@ -230,7 +233,7 @@ export function useCreationSuggestions(smart: boolean): readonly Suggestion[] {
     let alive = true;
     void facade.statistics().then((groups) => {
       if (!alive) return;
-      const now = facade.ports.environment?.clock.now() ?? 0;
+      const now = localNow(facade.ports.environment);
       const doc = (facade.document.current() ?? {}) as Doc;
       setItems(
         suggestionsOf(groups, doc, now, { max: 5, ...(smart ? { smartEnabled: true } : {}) }),
@@ -251,7 +254,7 @@ export function toastNewSuggestions(screen: Screen): () => void {
       const doc = (facade.document.current() ?? {}) as Doc;
       if (doc.templateSuggestionsEnabled !== true || doc.lightModeEnabled === true) return;
       void Promise.all([facade.statistics(), facade.suggestionsSeen.loaded]).then(([groups]) => {
-        const now = facade.ports.environment?.clock.now() ?? 0;
+        const now = localNow(facade.ports.environment);
         const all = suggestionsOf(groups, (facade.document.current() ?? {}) as Doc, now);
         const fresh = all.filter((s) => facade.suggestionsSeen.isNew(s.id));
         facade.suggestionsSeen.mark(all.map((s) => s.id));

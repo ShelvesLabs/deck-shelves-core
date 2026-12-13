@@ -475,14 +475,21 @@ export function removals(
     }));
 }
 
-/** The day number the suggestion window turns on. */
-export const suggestionSeed = (now: number) => Math.floor(now / DAY_MS);
+/** The local time now, which turns the suggestion window at the local day's start. */
+export interface LocalNow {
+  readonly now: number;
+  readonly offsetMinutes: number;
+}
+
+/** The local day's number, which the suggestion window turns on. */
+export const suggestionSeed = (at: LocalNow) =>
+  Math.floor((at.now + at.offsetMinutes * 60_000) / DAY_MS);
 
 /** The suggestions over the two providers' entries, without the templates the document covers. */
 export function suggestionsOf(
   groups: readonly { readonly id: string; readonly entries: readonly StatisticsEntry[] }[],
   doc: Doc,
-  now: number,
+  now: LocalNow,
   context: SuggestionContext = {},
 ): Suggestion[] {
   const entries = (id: string) => groups.find((g) => g.id === id)?.entries ?? [];

@@ -1,4 +1,4 @@
-// The settings page: nine tabs, which the light, advanced and developer modes and the plugins'
+// The settings page: ten tabs, which the light, advanced and developer modes and the plugins'
 // registrations show or leave out.
 import {
   BookmarkIcon,
@@ -12,7 +12,9 @@ import {
   ToolsIcon,
 } from "../icons";
 import { useScreen, useTexts } from "../screen";
+import { ShIcon } from "@shelveslabs/ui";
 import { AdvancedTab } from "./advanced";
+import { AlertsTab } from "./alerts";
 import { BackupTab } from "./backup";
 import { BindingsTab } from "./bindings";
 import { DeveloperTab } from "./developer";
@@ -45,6 +47,11 @@ export function SettingsPage({ initial }: { initial?: string }) {
       label: t("settings_card_profiles_title"),
       icon: <PersonIcon />,
       content: () => <ProfilesTab />,
+    },
+    alerts: {
+      label: t("settings_card_alerts_title"),
+      icon: <ShIcon name="bell" />,
+      content: () => <AlertsTab />,
     },
     integrations: {
       label: t("settings_card_integrations_title"),

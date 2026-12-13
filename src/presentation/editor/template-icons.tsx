@@ -531,6 +531,14 @@ const FriendPlay = mk(
   </>,
 );
 
+const Alike = mk(
+  <>
+    <rect x="2" y="3" width="7" height="9" rx="1.5" stroke="currentColor" strokeWidth="1.3" />
+    <rect x="7" y="4.5" width="7" height="9" rx="1.5" stroke="currentColor" strokeWidth="1.3" />
+    <path d="M9.5 8h2.5M9.5 10h2.5" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+  </>,
+);
+
 export const RECIPE_ICONS: Record<string, ReactElement> = {
   daily_pick: CalDot,
   deck_picks: Shield,
@@ -559,5 +567,6 @@ export const RECIPE_ICONS: Record<string, ReactElement> = {
   couch_gaming: TwoPads,
   coop_ready: Coop,
   party_games: Party,
+  most_played_like: Alike,
   friends_playing: FriendPlay,
 };

@@ -96,13 +96,13 @@ describe("the fields a recipe reads", () => {
     for (const id of Object.keys(RECIPES)) {
       const asked = new Set<string>();
       const cells = new Map(world.cells);
-      const watched = {
+      const counted = {
         get: (field: string) => {
           asked.add(field);
           return cells.get(field);
         },
       } as Snapshot["cells"];
-      RECIPES[id]?.pick(contextOf({ ...world, cells: watched }), {});
+      RECIPES[id]?.pick(contextOf({ ...world, cells: counted }), {});
       const declared = new Set(recipeReads(id));
       expect(
         [...asked].filter((field) => !declared.has(field)),

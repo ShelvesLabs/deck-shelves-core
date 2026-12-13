@@ -1,6 +1,7 @@
 // What the Diagnostics section reads of the system through the backend, as the section and the
 // copied text write it, and the configuration summary. The summary stays in English so a copied
 // one reads the same in every language.
+import { hideState, NATIVE_AREAS, nativeOn, switchedOn } from "../native/areas";
 import type { BackendPort } from "../ports";
 
 type Doc = Record<string, unknown>;
@@ -157,8 +158,44 @@ const LOOK_HIDDEN: readonly [string, string][] = [
   ["globalHideRefreshCard", "refresh-card"],
 ];
 
+/** How many alerts are behind and how many could not check, for the summary. */
+export interface AlertCounts {
+  readonly behind: number;
+  readonly unavailable: number;
+}
+
+const NO_ALERTS: AlertCounts = { behind: 0, unavailable: 0 };
+
+/** The counts of alert states the summary gives. */
+export function alertCounts(states: Iterable<{ readonly kind: string }>): AlertCounts {
+  const kinds = [...states].map((state) => state.kind);
+  const count = (kind: string) => kinds.filter((k) => k === kind).length;
+  return { behind: count("behind"), unavailable: count("unavailable") };
+}
+
+function alertsLine(doc: Doc, counts: AlertCounts): string {
+  const alerts = Array.isArray(doc.alerts) ? (doc.alerts as Doc[]) : [];
+  const enabled = alerts.filter((a) => a.enabled !== false).length;
+  return `Alerts: ${onOff(doc.alertsEnabled !== false)} · enabled ${enabled} · behind ${counts.behind} · unavailable ${counts.unavailable}`;
+}
+
+// Each area: whether it is on, hidden from the panel, and its section's status (a dash without
+// the Tab sections port).
+function nativeLine(doc: Doc, statuses: Readonly<Record<string, string>> | undefined): string {
+  const areas = NATIVE_AREAS.map(
+    (area) =>
+      `${area} ${onOff(switchedOn(doc, area))}, hidden ${hideState(doc, area)}, ${statuses?.[area] ?? DASH}`,
+  );
+  return `Native integrations: ${onOff(nativeOn(doc))} · ${areas.join(" · ")}`;
+}
+
 /** The configuration in a few lines; whether another account signed in, never which one. */
-export function configSummary(doc: Doc, otherAccountSeen: boolean): string[] {
+export function configSummary(
+  doc: Doc,
+  otherAccountSeen: boolean,
+  alerts: AlertCounts = NO_ALERTS,
+  native?: Readonly<Record<string, string>>,
+): string[] {
   const recents = doc.recentsReplaceSource ? "replaced" : doc.hideRecents ? "hidden" : "default";
   const active = doc.activeProfileName ? ` · active "${doc.activeProfileName}"` : "";
   const profiles = Array.isArray(doc.profiles) ? (doc.profiles as Doc[]) : [];
@@ -176,6 +213,7 @@ export function configSummary(doc: Doc, otherAccountSeen: boolean): string[] {
     `Shelves: ${len(doc.shelves)} · smart ${len(doc.smartShelves)} (${onOff(doc.smartShelvesEnabled)})`,
     `Profiles: ${profiles.length}${active} · auto-switch ${onOff(doc.profileTriggersEnabled)} (${withRules} with triggers)`,
     `Saved filters: ${len(doc.savedFilters)} · smart ${len(doc.savedSmartFilters)}`,
+    alertsLine(doc, alerts),
     `Modes: Light ${onOff(doc.lightModeEnabled)} · Advanced ${onOff(doc.advancedModeEnabled)} · Developer ${onOff(doc.devModeEnabled)}`,
     `Recents: ${recents} · Home tabs: ${doc.hideHomeTabs ? "hidden" : "shown"} · Debug overlay: ${onOff(doc.debugOverlayEnabled)}`,
     `Cloud sync: ${onOff(doc.cloudSyncEnabled)} · Steam account switch seen: ${otherAccountSeen ? "yes" : "no"}`,
@@ -183,5 +221,6 @@ export function configSummary(doc: Doc, otherAccountSeen: boolean): string[] {
     `Global visual on: ${on.length ? on.join(", ") : "none"}`,
     `Global visual hidden: ${hidden.length ? hidden.join(", ") : "none"}`,
     `Global visual values: desc-scale ${val(doc.globalDescriptionScale, "%")} · logo ${val(doc.globalLogoPosition)}/${val(doc.globalLogoSize, "%")}/${val(doc.globalLogoTopOffset, "%")} · desc ${val(doc.globalDescriptionPosition)}/h${val(doc.globalDescriptionHeight)}/gap ${val(doc.globalDescriptionLogoGap, "px")} · icon ${val(doc.globalIconVerticalAlign)} · title ${val(doc.globalShelfTitlePosition)} · name ${val(doc.globalGameNamePosition)} · playtime ${val(doc.globalPlaytimePosition)}`,
+    nativeLine(doc, native),
   ];
 }

@@ -18,13 +18,40 @@ import {
   dayKey,
   emptyUsage,
   summarize,
-  USAGE_KEY,
+  type UsageDay,
+  type UsageRecord,
+  type UsageSource,
   usageCounts,
 } from "../../src/usage/usage";
 import { manualEnvironment, memoryStorage } from "../support/fakes";
 
 const DAY = 86_400_000;
 const NOW = Date.parse("2026-11-20T12:00:00Z");
+
+function fakeSource(stored?: UsageRecord, kept?: UsageRecord) {
+  const listeners = new Set<() => void>();
+  const source = {
+    counts: [] as [string, string, number][],
+    cleared: 0,
+    read: async () => stored,
+    cached: async () => kept,
+    counted(bucket: string, key: string, at: number) {
+      source.counts.push([bucket, key, at]);
+    },
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    tell: () => {
+      for (const listener of listeners) listener();
+    },
+    flush() {},
+    async clear() {
+      source.cleared++;
+    },
+  };
+  return source satisfies UsageSource;
+}
 
 describe("the usage", () => {
   it("counts a launch by its kind and the shelf once a minute", async () => {
@@ -57,67 +84,66 @@ describe("the usage", () => {
     });
   });
 
-  it("writes four seconds after the last count, keeps 120 days and clears", async () => {
-    const env = manualEnvironment(NOW);
-    const days: Record<string, unknown> = {};
+  it("hands each count to the history, keeps 120 days and clears", async () => {
+    const days: Record<string, UsageDay> = {};
     for (let back = 0; back < 130; back++)
       days[dayKey(NOW - (back + 1) * DAY)] = {
         shelfViews: {},
         cardLaunches: { game: 1 },
         featureUse: {},
       };
-    const storage = memoryStorage({ [USAGE_KEY]: { v: 1, days } });
-    const usage = usageCounts({ storage, environment: env });
+    const source = fakeSource({ v: 1, days });
+    const usage = usageCounts({ source, environment: manualEnvironment(NOW) });
     await usage.loaded;
     usage.featureUsed("search");
-    await env.advance(3_999);
-    expect(storage.calls.filter((c) => c.startsWith("write"))).toEqual([]);
-    await env.advance(1);
-    const written = storage.entries.get(USAGE_KEY) as { days: Record<string, unknown> };
-    expect(Object.keys(written.days)).toHaveLength(120);
-    expect(written.days[dayKey(NOW)]).toBeDefined();
+    expect(source.counts).toEqual([["featureUse", "search", NOW]]);
+    expect(Object.keys(usage.record().days)).toHaveLength(120);
+    expect(usage.record().days[dayKey(NOW)]).toBeDefined();
     await usage.clear();
-    expect(storage.entries.has(USAGE_KEY)).toBe(false);
+    expect(source.cleared).toBe(1);
     expect(usage.summary().totalDays).toBe(0);
   });
 
-  it("keeps the counts made before the stored record was read", async () => {
-    const storage = memoryStorage({
-      [USAGE_KEY]: {
-        v: 1,
-        days: { [dayKey(NOW)]: { shelfViews: {}, cardLaunches: {}, featureUse: { search: 2 } } },
-      },
-    });
-    const usage = usageCounts({ storage, environment: manualEnvironment(NOW) });
+  it("shows a count before the history answers, then the days it answers, which hold it", async () => {
+    const stored = {
+      v: 1 as const,
+      days: { [dayKey(NOW)]: { shelfViews: {}, cardLaunches: {}, featureUse: { search: 3 } } },
+    };
+    const usage = usageCounts({ source: fakeSource(stored), environment: manualEnvironment(NOW) });
     usage.featureUsed("search");
+    expect(usage.summary().featureUse).toEqual({ search: 1 });
     await usage.loaded;
     expect(usage.summary().featureUse).toEqual({ search: 3 });
   });
 
-  it("reads the stored record after the earlier line's copy and writes nothing before it", async () => {
-    const env = manualEnvironment(NOW);
-    const storage = memoryStorage();
-    let copied = () => {};
-    const usage = usageCounts({
-      storage,
-      environment: env,
-      readAfter: new Promise<void>((resolve) => (copied = resolve)),
-    });
-    let told = 0;
-    usage.subscribe(() => told++);
+  it("keeps the counts made before when the history has nothing to answer", async () => {
+    const usage = usageCounts({ source: fakeSource(), environment: manualEnvironment(NOW) });
     usage.featureUsed("search");
-    await env.advance(4_000);
-    expect(storage.calls).toEqual([]);
-    const earlier = { shelfViews: { couch: 2 }, cardLaunches: {}, featureUse: {} };
-    storage.entries.set(USAGE_KEY, { v: 1, days: { [dayKey(NOW - DAY)]: earlier } });
-    copied();
     await usage.loaded;
-    await env.advance(0);
-    const written = storage.entries.get(USAGE_KEY) as { days: Record<string, unknown> };
-    expect(Object.keys(written.days)).toEqual([dayKey(NOW - DAY), dayKey(NOW)]);
-    expect(storage.calls.filter((c) => c.startsWith("write"))).toHaveLength(1);
-    expect(usage.summary().shelfViews).toEqual({ couch: 2 });
-    expect(told).toBe(2);
+    expect(usage.summary().featureUse).toEqual({ search: 1 });
+  });
+
+  it("shows the kept days until the history answers, and reads again when told", async () => {
+    const day = (couch: number): UsageDay => ({
+      shelfViews: { couch },
+      cardLaunches: {},
+      featureUse: {},
+    });
+    let answer = (_: UsageRecord) => {};
+    const source = fakeSource(undefined, { v: 1, days: { [dayKey(NOW - DAY)]: day(1) } });
+    source.read = () => new Promise((resolve) => (answer = resolve));
+    const usage = usageCounts({ source, environment: manualEnvironment(NOW) });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(usage.summary().shelfViews).toEqual({ couch: 1 });
+    answer({ v: 1, days: { [dayKey(NOW - DAY)]: day(4) } });
+    await usage.loaded;
+    expect(usage.summary().shelfViews).toEqual({ couch: 4 });
+    source.read = async () => emptyUsage();
+    source.tell();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(usage.summary().totalDays).toBe(0);
   });
 
   it("sums the kept days and gives each of the last days its totals", () => {
@@ -138,7 +164,7 @@ describe("the usage", () => {
       totalCardLaunches: 3,
       totalFeatureUse: 1,
     });
-    const totals = dailyTotals(record, NOW, 14);
+    const totals = dailyTotals(record, day(0), 14);
     expect(totals).toHaveLength(14);
     expect(totals.at(-1)).toEqual({ date: day(0), launches: 1, views: 2, features: 0 });
     expect(totals.at(-4)).toEqual({ date: day(3), launches: 2, views: 0, features: 1 });
@@ -336,7 +362,9 @@ describe("the derivations", () => {
       { id: "deck-shelves.shelf-stats", entries: lib({ shelves_total: 1 }) },
     ];
     const doc = { shelves: [{ id: "f", source: { type: "tab", tab: "favorites" } }] };
-    expect(suggestionsOf(groups, doc, NOW).map((s) => s.id)).toEqual(["recent"]);
+    expect(suggestionsOf(groups, doc, { now: NOW, offsetMinutes: 0 }).map((s) => s.id)).toEqual([
+      "recent",
+    ]);
   });
 
   it("suggest removing the shelves never used, once five days are counted", () => {

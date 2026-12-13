@@ -194,7 +194,7 @@ export async function drawHome(fields: Doc, options: HomeOptions = {}) {
       return true;
     },
     keep_account_salt: ({ salt }) => ({ salt }),
-    create_safety_snapshot: () => true,
+    create_safety_snapshot: () => ({ ok: true, backups: [] }),
     create_backup: () => ({ ok: true, backups: [] }),
     earlier_import_marker: () => undefined,
     was_settings_recovered: () => false,

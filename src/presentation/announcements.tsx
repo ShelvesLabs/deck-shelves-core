@@ -1,10 +1,13 @@
 // What the features tell the user while the plugin runs: the toasts at the start and those of the
-// profiles, their triggers, the sync and the account, and the account's question as a dialog.
+// profiles, their triggers, the sync, the alerts and the account, and the account's question as a
+// dialog.
 import { ShButton, ShButtonSet, ShModal } from "@shelveslabs/ui";
 import type { AccountChoice, AccountQuestion } from "../accounts/buckets";
+import type { AlertToast } from "../alerts/telling";
 import { isUpdatePending } from "../panel/notice";
 import { FACTORY_PROFILE_NAME } from "../profiles/profiles";
 import type { CoreNotice } from "../start";
+import { toastBody } from "./alerts/words";
 import { confirmAction } from "./dialogs";
 import { hostPageOpener } from "./host-page";
 import { openSettings } from "./pages/page";
@@ -28,22 +31,47 @@ function profileName(screen: Screen, name: string): string {
   return screen.texts.current()("profile_factory_name") || "Default";
 }
 
-function told(screen: Screen, { area, notice }: CoreNotice): void {
-  const t = screen.texts.current();
-  if (area === "profiles") {
+type Telling = {
+  readonly [A in CoreNotice["area"]]: (
+    screen: Screen,
+    notice: Extract<CoreNotice, { area: A }>["notice"],
+  ) => void;
+};
+
+const text = (screen: Screen) => screen.texts.current();
+
+const TELLING: Telling = {
+  profiles(screen, notice) {
     const [kind, key] = PROFILE_TOASTS[notice];
-    toast(screen, kind, t(key), "profiles");
-  } else if (area === "triggers") {
+    toast(screen, kind, text(screen)(key), "profiles");
+  },
+  triggers(screen, notice) {
     const key =
       notice.kind === "switched" ? "profile_trigger_toast" : "profile_trigger_deactivated";
-    toast(screen, "profile", t(key, { name: profileName(screen, notice.name) }), "triggers");
-  } else if (area === "sync") {
-    if (notice === "applied") toast(screen, "import", t("cloud_sync_applied"), "cloudSync");
-  } else {
-    toast(screen, "info", t("earlier_import_toast"), undefined, {
+    const body = text(screen)(key, { name: profileName(screen, notice.name) });
+    toast(screen, "profile", body, "triggers");
+  },
+  sync(screen, notice) {
+    if (notice === "applied")
+      toast(screen, "import", text(screen)("cloud_sync_applied"), "cloudSync");
+  },
+  alerts(screen, notice) {
+    toast(screen, "info", toastBody(text(screen), notice), "alerts", {
+      onActivate: () => openSettings(screen, "alerts"),
+    });
+  },
+  earlier(screen) {
+    toast(screen, "info", text(screen)("earlier_import_toast"), undefined, {
       onActivate: () => openSettings(screen, "backup"),
     });
-  }
+  },
+};
+
+/** Shows an alert's toast as a check shows it. */
+export const tellAlert = (screen: Screen, notice: AlertToast) => TELLING.alerts(screen, notice);
+
+function told(screen: Screen, { area, notice }: CoreNotice): void {
+  (TELLING[area] as (screen: Screen, notice: unknown) => void)(screen, notice);
 }
 
 function AccountChoiceDialog(p: { question: AccountQuestion; close: () => void }) {

@@ -82,8 +82,6 @@
         "src/presentation/editor/look-tabs.tsx",
         "src/presentation/editor/preview.tsx",
         "src/presentation/editor/rules.tsx",
-        "src/presentation/editor/shelf-editor.tsx",
-        "src/presentation/editor/smart-editor.tsx",
         "src/presentation/files.tsx",
         "src/presentation/home/area.tsx",
         "src/presentation/home/debug.tsx",
@@ -206,11 +204,11 @@
               "level": "error",
               "options": {
                 "paths": {
-                  "@shelveslabs/game-criteria": "The game criteria are read through the providers, which wrap them for the core."
+                  "@open-gaming-tools/game-criteria": "The game criteria are read through the providers, which wrap them for the core."
                 },
                 "patterns": [
                   {
-                    "group": ["@shelveslabs/game-criteria/**"],
+                    "group": ["@open-gaming-tools/game-criteria/**"],
                     "message": "The game criteria are read through their entry; the contract fixture is for the tests."
                   }
                 ]
@@ -230,7 +228,7 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["@shelveslabs/game-criteria/**"],
+                    "group": ["@open-gaming-tools/game-criteria/**"],
                     "message": "The game criteria are read through their entry; the contract fixture is for the tests."
                   }
                 ]

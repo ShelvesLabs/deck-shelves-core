@@ -178,7 +178,7 @@ describe("the drafts a template opens", () => {
   });
 
   it("offer the smart templates in order, friends playing only while online is on", () => {
-    expect(offeredSmartTemplates(true)).toHaveLength(28);
+    expect(offeredSmartTemplates(true)).toHaveLength(29);
     expect(offeredSmartTemplates(false).map((t) => t.recipe)).not.toContain("friends_playing");
     expect(offeredSmartTemplates(false)[0]).toEqual({ recipe: "daily_pick", category: "time" });
   });

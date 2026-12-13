@@ -488,10 +488,17 @@ export function secondsOf(raw: string): number {
   return Number.isFinite(ms) ? Math.floor(ms / 1000) : 0;
 }
 
+/** The data provider a plugin's field or sort comes from, by the name it registered. */
+export interface ProviderName {
+  readonly id: string;
+  readonly name: string;
+}
+
 /** A plugin's field a condition can test, as the type list offers it. */
 export interface ConditionField {
   readonly id: string;
   readonly name: string;
+  readonly provider?: ProviderName;
   readonly type: string;
   readonly values?: readonly string[];
   readonly unit?: string;

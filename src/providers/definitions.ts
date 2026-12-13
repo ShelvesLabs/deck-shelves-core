@@ -3,10 +3,10 @@
 // stores in its options.
 import type { AliasCondition, FilterAlias, SortAlias } from "@deck-shelves/api";
 import type { FilterDefinition, SortDefinition } from "@santojon/resolver";
-import { FILTERS, SORTS } from "@shelveslabs/game-criteria";
+import { FILTERS, SORTS } from "@open-gaming-tools/game-criteria";
 
 // The game criteria's fields as the Engine reads a schema, for the shelves' requests.
-export { SCHEMA as CRITERIA_SCHEMA } from "@shelveslabs/game-criteria";
+export { SCHEMA as CRITERIA_SCHEMA } from "@open-gaming-tools/game-criteria";
 
 const PASSES: AliasCondition = { match: "all", conditions: [] };
 

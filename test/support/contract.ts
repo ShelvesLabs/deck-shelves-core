@@ -1,7 +1,7 @@
 // A world whose `game` provider gives the values of the game criteria's contract fixture: each game
 // as the Library port lists it, with the friends' activity, the collections, the prices and the
 // rating for this device's family beside it.
-import type { ContractFixture, ContractGame } from "@shelveslabs/game-criteria/contract";
+import type { ContractFixture, ContractGame } from "@open-gaming-tools/game-criteria/contract";
 import type { FriendsActivity, LibraryApp, LibraryList } from "../../src/ports";
 import type { Price } from "../../src/providers/game";
 

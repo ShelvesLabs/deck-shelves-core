@@ -44,8 +44,8 @@ export interface ProfileFiles {
 export interface ProfilesOptions {
   readonly store: ProfilesStore;
   readonly environment: Pick<EnvironmentPort, "clock" | "random">;
-  /** Takes the import safety snapshot at once. */
-  readonly snapshot: (kind: "import") => Promise<void>;
+  /** Takes the import safety snapshot at once; false when the import must not go on without it. */
+  readonly snapshot: (kind: "import") => Promise<boolean>;
   readonly files?: ProfileFiles;
   /** The word duplicates and colliding imports take, in the user's language. */
   readonly copyWord?: () => string;
@@ -56,6 +56,35 @@ type Doc = Record<string, unknown>;
 
 const profilesOf = (doc: SettingsDocument): Profile[] =>
   Array.isArray(doc.profiles) ? [...doc.profiles] : [];
+
+// The profiles a file lists, bare or under `profiles`; none when it is not JSON or holds no list.
+function profilesInFile(raw: string | undefined): unknown[] | undefined {
+  if (!raw) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    const list = (parsed as { profiles?: unknown } | null)?.profiles ?? parsed;
+    return Array.isArray(list) ? list : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+// The document after an import and how many profiles it adds; none when a merge adds nothing.
+function afterImport(
+  live: SettingsDocument,
+  incoming: unknown[] | undefined,
+  mode: ImportMode,
+  imported: (raw: unknown, seen: Set<string>) => Profile | undefined,
+): { doc: Doc; added: number } | undefined {
+  if (!incoming) return undefined;
+  const replacing = mode === "replace";
+  const current = replacing ? [] : profilesOf(live);
+  const seen = new Set(current.map((p) => p.name.trim().toLowerCase()));
+  const added = incoming.flatMap((p) => imported(p, seen) ?? []);
+  if (added.length === 0 && !replacing) return undefined;
+  const fields = replacing ? { activeProfileName: null } : {};
+  return { doc: { ...live, profiles: [...current, ...added], ...fields }, added: added.length };
+}
 
 function copyFields(next: Doc, from: SettingsDocument, fields: readonly string[]): void {
   for (const field of fields) {
@@ -361,28 +390,12 @@ export function profiles(options: ProfilesOptions) {
 
     async importFrom(path: string, mode: ImportMode = "merge"): Promise<number> {
       const live = store.current();
-      if (!live || !options.files) return 0;
-      const raw = await options.files.read(path);
-      if (!raw) return 0;
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(raw);
-      } catch {
-        return 0;
-      }
-      const incoming = (parsed as { profiles?: unknown } | null)?.profiles ?? parsed;
-      if (!Array.isArray(incoming)) return 0;
-      const current = mode === "replace" ? [] : profilesOf(live);
-      const seen = new Set(current.map((p) => p.name.trim().toLowerCase()));
-      const added = incoming.flatMap((p) => imported(p, seen) ?? []);
-      if (added.length === 0 && mode === "merge") return 0;
-      await options.snapshot("import").catch(() => {});
-      await persist(
-        withProfiles(live, [...current, ...added], {
-          activeProfileName: mode === "replace" ? null : live.activeProfileName,
-        }),
-      );
-      return added.length;
+      const raw = live && (await options.files?.read(path));
+      const next = live && afterImport(live, profilesInFile(raw), mode, imported);
+      // Without a restore point the import changes nothing.
+      if (!next || !(await options.snapshot("import").catch(() => false))) return 0;
+      await persist(next.doc);
+      return next.added;
     },
   };
 }

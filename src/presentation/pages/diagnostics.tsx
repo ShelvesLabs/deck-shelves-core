@@ -3,6 +3,7 @@
 import { ShButton, ShFocusable, ShKeyValue, ShTag, ShValueRow } from "@shelveslabs/ui";
 import { ShMeter } from "@shelveslabs/ui/charts";
 import { useEffect, useState } from "react";
+import type { DataState } from "../../backups/full-backup";
 import { copyLines } from "../../diagnostics/copies";
 import type { MeasuresSnapshot } from "../../diagnostics/measures";
 import {
@@ -20,6 +21,7 @@ import {
   safeModeValue,
 } from "../../diagnostics/safe-mode";
 import {
+  alertCounts,
   configSummary,
   cpuText,
   DASH,
@@ -44,10 +46,12 @@ import {
   StackIcon,
   ToolsIcon,
 } from "../icons";
+import { nativeStatuses } from "../native/kept";
 import { Recovery } from "../recovery";
 import { type Screen, useReading, useScreen, useTexts } from "../screen";
 import type { Translate } from "../texts";
 import { toast } from "../toast";
+import { useLoaded } from "./data";
 import { PageSection, useDoc } from "./page";
 
 type Doc = Record<string, unknown>;
@@ -102,11 +106,17 @@ async function diagnosticLines(screen: Screen, hw: HardwareInfo | undefined, sys
     `${t("diag_version")}: ${facade.version.current()}`,
     `${t("diag_os")}: ${systemLine(sys)}`,
     safeModeLine(safeModeState(facade.safeMode), safeModeWords(t)),
+    `${t("diag_data")}: ${dataLine(t, await facade.backups.full.state())}`,
     ...copyLines(facade.copies.others()),
     ...extra,
     ...performanceLines(facade.measures.snapshot(), t, facade.stoppedShelves().length),
     `${t("diag_config")}:`,
-    ...configSummary(doc, facade.accounts.switchSeen()).map((line) => `  ${line}`),
+    ...configSummary(
+      doc,
+      facade.accounts.switchSeen(),
+      alertCounts(facade.alerts.states().values()),
+      nativeStatuses(facade),
+    ).map((line) => `  ${line}`),
   ];
 }
 
@@ -144,7 +154,12 @@ async function reportLines(screen: Screen, hardware: boolean) {
     // A count above 0 means the settings file was unreadable at some point (copies kept aside).
     `Unreadable settings copies kept: ${quarantined}`,
     "Config:",
-    ...configSummary(doc, facade.accounts.switchSeen()).map((line) => `  ${line}`),
+    ...configSummary(
+      doc,
+      facade.accounts.switchSeen(),
+      alertCounts(facade.alerts.states().values()),
+      nativeStatuses(facade),
+    ).map((line) => `  ${line}`),
   ];
   return { lines, sys };
 }
@@ -213,6 +228,17 @@ function SafeModeRow({ facade }: { facade: Presentation }) {
   useReading({ current: safeMode.current, subscribe: safeMode.subscribe });
   const value = safeModeValue(safeModeState(safeMode), safeModeWords(t));
   return <ShValueRow label={t("diag_safe_mode")} value={value} focusable />;
+}
+
+const dataLine = (t: Translate, state: DataState) =>
+  state.on ? t("diag_data_on") : t("diag_data_off", { reason: state.reason });
+
+/** Whether the data library keeps the restore points and the full backup, and why not. */
+function DataRow({ facade }: { facade: Presentation }) {
+  const t = useTexts();
+  const state = useLoaded<DataState>(() => facade.backups.full.state());
+  if (!state) return null;
+  return <ShValueRow label={t("diag_data")} value={dataLine(t, state)} focusable />;
 }
 
 function Hardware({ hw }: { hw: HardwareInfo }) {
@@ -335,6 +361,7 @@ export function DiagnosticsSection() {
         </div>
         <ShValueRow label={t("diag_os")} value={systemLine(sys)} focusable />
         <SafeModeRow facade={facade} />
+        <DataRow facade={facade} />
         {places.diagnosticsSoftware?.(facade, tick)}
         <OtherCopies facade={facade} />
       </div>
@@ -360,7 +387,12 @@ export function DiagnosticsSection() {
         </div>
         <ShValueRow label={t("diag_version")} value={version} focusable />
         <div className="ds-diag-config">
-          {configSummary(doc, facade.accounts.switchSeen()).map((line) => (
+          {configSummary(
+            doc,
+            facade.accounts.switchSeen(),
+            alertCounts(facade.alerts.states().values()),
+            nativeStatuses(facade),
+          ).map((line) => (
             <span key={line}>{line}</span>
           ))}
         </div>

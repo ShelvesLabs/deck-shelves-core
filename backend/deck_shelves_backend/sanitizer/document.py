@@ -8,6 +8,7 @@ from typing import Any
 from .entities import (
     read_account_record,
     read_actions,
+    read_alert,
     read_bindings,
     read_flag_map,
     read_profile,
@@ -25,6 +26,7 @@ from .values import (
     keep_unknown,
     read_clock,
     read_flag,
+    read_id_list,
     read_one_of,
     read_text,
     read_texts,
@@ -78,6 +80,7 @@ FLAGS = (
     "smartShelvesEnabled",
     "smartShelvesAtBottom",
     "smartSurpriseMe",
+    "alertsEnabled",
     "updateNotifyEnabled",
     "betaChannelEnabled",
     "verboseLoggingEnabled",
@@ -125,6 +128,10 @@ FLAGS = (
     "screensaverDescriptionEnabled",
     "screensaverDescriptionAboveLogo",
     "cloudSyncEnabled",
+    "historyEnabled",
+    "rewindSeasonalEntry",
+    "rewindReducedMotion",
+    "nativeIntegrationsEnabled",
 )
 
 NUMBERS = (
@@ -146,6 +153,7 @@ NUMBERS = (
     "screensaverLogoOffset",
     "screensaverShelfBatchSize",
     "screensaverDescriptionLogoGap",
+    "recoveryWarnMegabytes",
 )
 
 CHOICES = (
@@ -159,6 +167,7 @@ CHOICES = (
     "discountBadgeFocusMode",
     "debugOverlayCorner",
     "screensaverLogoPosition",
+    "rewindOrientation",
 )
 
 TEXTS = ("updateNotifyDismissedVersion", "activeProfileName")
@@ -169,6 +178,7 @@ TEXT_LISTS = (
     "allShelvesOrder",
     "notificationsDisabledAreas",
 )
+ID_LISTS = ("nativeIntegrationAreas", "nativeIntegrationsConsented")
 CLOCKS = ("schemaVersion", "cloudSyncLastSyncedAt", "preferencesUpdatedAt")
 
 
@@ -192,6 +202,7 @@ def _field_readers(trees: Trees) -> dict[str, FieldRead]:
         **_each(CHOICES, lambda value, rule: read_one_of(value, rule.get("values"))),
         **_each(TEXTS, lambda value, rule: read_text(value, rule.get("maxLength"))),
         **_each(TEXT_LISTS, read_texts),
+        **_each(ID_LISTS, read_id_list),
         **_each(CLOCKS, lambda value, _rule: read_clock(value)),
         "featureToggles": read_flag_map,
         "integrationsEnabled": read_flag_map,
@@ -207,6 +218,7 @@ def _field_readers(trees: Trees) -> dict[str, FieldRead]:
         "smartShelves": _list(smart_shelf_reader(trees)),
         "savedFilters": _list(saved_filter_reader(trees)),
         "savedSmartFilters": _list(saved_smart_filter_reader(trees)),
+        "alerts": _list(read_alert),
         "profiles": _list(read_profile),
         "pinnedGames": ranked_list("pinnedGames"),
         "gameQueue": ranked_list("gameQueue"),

@@ -15,6 +15,7 @@ export type Kind =
   | "smartSource"
   | "orderProvider"
   | "dataProvider"
+  | "historyProvider"
   | "savedFilter"
   | "importType"
   | "exportHandler"

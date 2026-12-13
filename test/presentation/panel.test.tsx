@@ -1,13 +1,21 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import english from "../../texts/en-US.json";
 import { sharedCoexistence } from "../../src/coexistence/shared";
 import { SCREEN_CSS } from "../../src/presentation/screen";
+import { LANGUAGES } from "../../src/presentation/texts";
 import { focusProps } from "../support/rows";
 import { BASE, drawPanel } from "../support/screens";
 import type { Doc } from "../../src/settings/values";
+
+const catalogOf = (language: string): Record<string, string> =>
+  JSON.parse(
+    readFileSync(join(import.meta.dirname, "..", "..", "texts", `${language}.json`), "utf8"),
+  );
 
 const t = (key: string) => (english as Record<string, string>)[key] ?? key;
 
@@ -107,6 +115,12 @@ const withScreensaver = {
   clientSettings: { readIdle: async () => ({}), writeIdle: async () => {} },
 };
 
+// The interface level's row, a choice that opens a list.
+const levelRow = (p: Awaited<ReturnType<typeof drawPanel>>) =>
+  Array.from(p.container.querySelectorAll<HTMLElement>('[aria-haspopup="listbox"]')).find((row) =>
+    row.textContent?.startsWith(t("interface_level")),
+  ) as HTMLElement;
+
 describe("the panel", () => {
   it("registers once with its title, icon, title row and body, and goes at the teardown", async () => {
     const p = await drawPanel();
@@ -122,6 +136,16 @@ describe("the panel", () => {
     const p = await drawPanel(BASE, { focus: true, pages: true });
     const title = p.container.querySelector(".ds-title-row") as Element;
     expect(focusProps(title)["flow-children"]).toBe("row");
+    await p.close();
+  });
+
+  it("tells once what the history keeps, and counts it seen in that opening", async () => {
+    const p = await drawPanel();
+    await p.flush();
+    expect(p.text()).toContain(t("history_notice"));
+    expect(p.start.features?.history.notice.pending()).toBe(false);
+    await p.click(p.button(t("dismiss"), p.container));
+    expect(p.text()).not.toContain(t("history_notice"));
     await p.close();
   });
 
@@ -226,14 +250,103 @@ describe("the panel", () => {
     await q.close();
   });
 
-  it("asks before light mode takes advanced mode's place", async () => {
-    const p = await drawPanel({ ...BASE, advancedModeEnabled: true });
-    await p.click(p.row(t("light_mode_enabled")));
+  it("saves the interface level in the two mode fields, one of them on at most", async () => {
+    const p = await drawPanel(BASE);
+    await p.openAll();
+    const level = () => levelRow(p);
+    expect(level().textContent).toContain(t("interface_level_normal"));
+    const picks: [string, boolean, boolean][] = [
+      ["interface_level_light", true, false],
+      ["interface_level_advanced", false, true],
+      ["interface_level_normal", false, false],
+    ];
+    for (const [name, light, advanced] of picks) {
+      await p.click(level());
+      await p.click(p.button(t(name)));
+      expect([p.saved().lightModeEnabled, p.saved().advancedModeEnabled]).toEqual([
+        light,
+        advanced,
+      ]);
+      expect(level().textContent).toContain(t(name));
+    }
+    expect(p.text()).not.toContain(t("confirm_continue"));
+    await p.close();
+  });
+
+  it("reads a file with both modes on as Advanced, and a pick writes one of them back", async () => {
+    const p = await drawPanel({ ...BASE, lightModeEnabled: true, advancedModeEnabled: true });
+    await p.openAll();
+    expect(levelRow(p).textContent).toContain(t("interface_level_advanced"));
     expect(p.written).toHaveLength(0);
-    expect(p.text()).toContain(t("mode_switch_light_body"));
-    await p.click(p.button(t("confirm_continue"), p.dialog()));
+    await p.click(levelRow(p));
+    await p.click(p.button(t("interface_level_light")));
     expect([p.saved().lightModeEnabled, p.saved().advancedModeEnabled]).toEqual([true, false]);
     await p.close();
+  });
+
+  it("tags the title row with the level, and leaves it plain at Normal", async () => {
+    const tagOf = (q: Awaited<ReturnType<typeof drawPanel>>) =>
+      q.container.querySelector(".ds-title-row .sh-tag")?.textContent;
+    const normal = await drawPanel(BASE);
+    expect(tagOf(normal)).toBeUndefined();
+    await normal.close();
+    for (const [fields, name] of [
+      [{ lightModeEnabled: true }, "interface_level_light"],
+      [{ advancedModeEnabled: true }, "interface_level_advanced"],
+    ] as const) {
+      const p = await drawPanel({ ...BASE, ...fields });
+      expect(tagOf(p)).toBe(t(name));
+      await p.openAll();
+      await p.click(levelRow(p));
+      await p.click(p.button(t("interface_level_normal")));
+      expect(tagOf(p)).toBeUndefined();
+      await p.close();
+    }
+  });
+
+  it("shows the level whole where it fits, its short form where not, and nothing narrower", async () => {
+    // What each observer was told to follow, and what it tells.
+    const laidOut = new Map<Element, () => void>();
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(readonly tell: () => void) {}
+        observe(el: Element) {
+          laidOut.set(el, this.tell);
+        }
+        disconnect() {}
+      },
+    );
+    const p = await drawPanel({ ...BASE, advancedModeEnabled: true });
+    const room = p.container.querySelector(".ds-title-row .ds-level-tag") as HTMLElement;
+    const [whole, short] = Array.from(room.children) as HTMLElement[];
+    expect([whole?.textContent, short?.textContent]).toEqual(["Advanced", "ADV"]);
+    Object.defineProperty(whole, "offsetWidth", { value: 83 });
+    Object.defineProperty(short, "offsetWidth", { value: 40 });
+    const formAt = async (width: number) => {
+      Object.defineProperty(room, "clientWidth", { value: width, configurable: true });
+      await act(async () => laidOut.get(room)?.());
+      return room.getAttribute("data-ds-form");
+    };
+    expect([await formAt(90), await formAt(60), await formAt(30)]).toEqual([
+      "full",
+      "short",
+      "none",
+    ]);
+    await p.close();
+    vi.unstubAllGlobals();
+  });
+
+  it("has a short form of each level in every language, of four characters at most", () => {
+    for (const language of LANGUAGES) {
+      const texts = catalogOf(language);
+      const forms = ["light", "advanced"].map((level) => texts[`interface_level_${level}_short`]);
+      expect([language, forms.every((form) => form && Array.from(form).length <= 4)]).toEqual([
+        language,
+        true,
+      ]);
+    }
+    expect(catalogOf("pt-BR").interface_level_advanced_short).toBe("ADV");
   });
 
   it("asks for the privacy notice before the online features turn on", async () => {
@@ -264,11 +377,11 @@ describe("the panel", () => {
     await p.close();
   });
 
-  it("silences the notification areas and lists all six when they go off with none", async () => {
+  it("silences the notification areas and lists all seven when they go off with none", async () => {
     const p = await drawPanel();
     await p.openAll();
     await p.click(p.row(t("notifications_disabled_label")));
-    expect(p.saved().notificationsDisabledAreas).toHaveLength(6);
+    expect(p.saved().notificationsDisabledAreas).toHaveLength(7);
     await p.close();
   });
 

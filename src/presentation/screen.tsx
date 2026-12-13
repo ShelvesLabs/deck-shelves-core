@@ -64,6 +64,20 @@ export interface ScreenEdition {
   readonly caches?: Partial<Record<EditionCacheId, CacheGroup>>;
   /** Lines the edition adds to the copied diagnostics and the report. */
   readonly diagnosticLines?: () => readonly string[] | Promise<readonly string[]>;
+  /** The places a development build draws to fail, to show their guards. */
+  readonly failing?: readonly FailingPlace[];
+}
+
+export type FailingPlace = "panel" | "home";
+
+function Failing(): never {
+  throw new Error("drawn to fail");
+}
+
+/** The children, or a part that throws while the edition asks this place to fail. */
+export function FailWhen({ place, children }: { place: FailingPlace; children: ReactNode }) {
+  const { edition } = useScreen();
+  return edition.failing?.includes(place) ? <Failing /> : children;
 }
 
 export interface Screen {

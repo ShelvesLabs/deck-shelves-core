@@ -3,7 +3,7 @@
 import { cx, ShFocusable, type ShPress, type ShPressButton } from "@shelveslabs/ui";
 import { useRef, useState } from "react";
 import { DiscountBadge, type Discounted } from "./badge";
-import { type CardRow, footer, useArtChain } from "./cards";
+import { type CardRow, footer, useArtChain, verticalSteps } from "./cards";
 
 const PRESS_GAP_MS = 400;
 
@@ -130,6 +130,7 @@ export function OutsideCard({ appId, name, discount, row, featured, index }: Out
       data-ds-outside="true"
       onActivate={open}
       onPress={press}
+      onDirection={verticalSteps(row, appId)}
       onContextMenu={(e) => {
         e.preventDefault();
         menu();
