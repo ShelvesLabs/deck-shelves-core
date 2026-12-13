@@ -9,6 +9,7 @@ import {
   ShTile,
   ShTileGrid,
 } from "@shelveslabs/ui";
+import { ShSlideStrip } from "@shelveslabs/ui/slides";
 import { type ComponentType, type ReactNode, useEffect, useState } from "react";
 import {
   type Pack,
@@ -17,6 +18,7 @@ import {
   previewPack,
   recommendedPacks,
 } from "../../editor/packs";
+import { localNow } from "../../local-time";
 import { suggestionsOf } from "../../usage/statistics";
 import { RECIPE_ICONS, TEMPLATE_ICONS } from "../editor/template-icons";
 import {
@@ -110,7 +112,7 @@ function useRecommended(): readonly string[] {
   useEffect(() => {
     let alive = true;
     void facade.statistics().then((groups) => {
-      const now = facade.ports.environment?.clock.now() ?? 0;
+      const now = localNow(facade.ports.environment);
       const hints = suggestionsOf(groups, (facade.document.current() ?? {}) as Doc, now, {
         max: 12,
       });
@@ -131,7 +133,8 @@ function Choose(p: { pick: (pack: Pack) => void; undo: () => void; close: () => 
     <ShModal
       title={t("setup_wizard_title")}
       description={t("setup_wizard_desc")}
-      size="wide"
+      size="full"
+      strip={<Steps step="choose" />}
       onCancel={p.close}
       closeModal={p.close}
       actions={
@@ -140,9 +143,8 @@ function Choose(p: { pick: (pack: Pack) => void; undo: () => void; close: () => 
         </ShButton>
       }
     >
-      <Steps step="choose" />
       <ShTileGrid
-        minWidth={150}
+        className="ds-tiles ds-tiles--thirds"
         groups={GROUPS.map((group) => {
           const Icon = GROUP_ICONS[group];
           return {
@@ -185,52 +187,32 @@ function tileIcon(icon: ReactNode | undefined, Fallback: Glyph): ReactNode {
   return icon ?? <Fallback size={16} />;
 }
 
-function Review(p: { pack: Pack; apply: () => void; back: () => void }) {
+type Preview = ReturnType<typeof previewPack>;
+
+// What the pack adds, a tag per kind that has any.
+function Counts({ preview }: { preview: Preview }) {
   const t = useTexts();
-  const doc = useDoc() ?? {};
-  const preview = previewPack(doc, p.pack);
-  const shelves = preview.shelves.filter((s) => !s.already).length;
-  const smart = preview.recipes.filter((s) => !s.already).length;
-  const settings = preview.settings.length;
-  const nothing = shelves + smart + settings === 0;
-  const have = (
-    <span className="ds-assistant-have">
-      <CheckIcon size={12} color="currentColor" />
-      {t("setup_preview_have")}
-    </span>
-  );
+  const counts = [
+    ["setup_count_shelves", preview.shelves.filter((s) => !s.already).length],
+    ["setup_count_smart", preview.recipes.filter((s) => !s.already).length],
+    ["setup_count_settings", preview.settings.length],
+  ] as const;
   return (
-    <ShModal
-      title={t("setup_wizard_title")}
-      size="wide"
-      onCancel={p.back}
-      onConfirm={nothing ? undefined : p.apply}
-      confirmHint={t("setup_apply")}
-      closeModal={p.back}
-      actions={
-        <ShButtonSet fill>
-          <ShButton shape="wide" onActivate={p.back}>
-            {t("setup_back")}
-          </ShButton>
-          <ShButton shape="wide" variant="primary" disabled={nothing} onActivate={p.apply}>
-            {t("setup_apply")}
-          </ShButton>
-        </ShButtonSet>
-      }
-    >
-      <Steps step="review" />
-      <div className="ds-assistant-hero">
-        <PackIcon pack={p.pack} size={30} />
-        <div className="ds-assistant-hero__title">{t(`setup_pack_${p.pack.id}_title`)}</div>
-        <div className="ds-assistant-hero__desc">{t(`setup_pack_${p.pack.id}_desc`)}</div>
-      </div>
-      <div className="ds-assistant-counts">
-        <ShTag label={t("setup_count_shelves", { count: shelves })} />
-        <ShTag label={t("setup_count_smart", { count: smart })} />
-        <ShTag label={t("setup_count_settings", { count: settings })} />
-      </div>
-      {nothing ? <div className="ds-page-hint">{t("setup_nothing_to_add")}</div> : null}
-      <div className="ds-page-hint">{t("setup_preview_title")}</div>
+    <div className="ds-assistant-counts">
+      {counts
+        .filter(([, count]) => count > 0)
+        .map(([key, count]) => (
+          <ShTag key={key} label={t(key, { count })} />
+        ))}
+    </div>
+  );
+}
+
+function PreviewRows({ preview }: { preview: Preview }) {
+  const t = useTexts();
+  const have = <ShTag tone="ok" label={t("setup_preview_have")} />;
+  return (
+    <>
       {preview.shelves.map((s) => (
         <ShRow
           key={s.templateId}
@@ -259,6 +241,47 @@ function Review(p: { pack: Pack; apply: () => void; back: () => void }) {
           label={t("setup_preview_setting", { name: t(SETTING_TEXTS[c.key] ?? c.key) })}
         />
       ))}
+    </>
+  );
+}
+
+const addsNothing = (preview: Preview) =>
+  [...preview.shelves, ...preview.recipes].every((s) => s.already) && preview.settings.length === 0;
+
+function Review(p: { pack: Pack; apply: () => void; back: () => void }) {
+  const t = useTexts();
+  const doc = useDoc() ?? {};
+  const preview = previewPack(doc, p.pack);
+  const nothing = addsNothing(preview);
+  return (
+    <ShModal
+      title={t("setup_wizard_title")}
+      size="full"
+      strip={<Steps step="review" />}
+      onCancel={p.back}
+      onConfirm={nothing ? undefined : p.apply}
+      confirmHint={t("setup_apply")}
+      closeModal={p.back}
+      actions={
+        <ShButtonSet fill>
+          <ShButton shape="wide" onActivate={p.back}>
+            {t("setup_back")}
+          </ShButton>
+          <ShButton shape="wide" variant="primary" disabled={nothing} onActivate={p.apply}>
+            {t("setup_apply")}
+          </ShButton>
+        </ShButtonSet>
+      }
+    >
+      <div className="ds-assistant-hero">
+        <PackIcon pack={p.pack} size={30} />
+        <div className="ds-assistant-hero__title">{t(`setup_pack_${p.pack.id}_title`)}</div>
+        <div className="ds-assistant-hero__desc">{t(`setup_pack_${p.pack.id}_desc`)}</div>
+      </div>
+      <Counts preview={preview} />
+      {nothing ? <div className="ds-page-hint">{t("setup_nothing_to_add")}</div> : null}
+      <div className="ds-page-hint">{t("setup_preview_title")}</div>
+      <PreviewRows preview={preview} />
     </ShModal>
   );
 }
@@ -268,6 +291,8 @@ function Done(p: { undo: () => void; close: () => void }) {
   return (
     <ShModal
       title={t("setup_wizard_title")}
+      size="full"
+      strip={<Steps step="done" />}
       onCancel={p.close}
       closeModal={p.close}
       actions={
@@ -276,7 +301,6 @@ function Done(p: { undo: () => void; close: () => void }) {
         </ShButton>
       }
     >
-      <Steps step="done" />
       <div className="ds-assistant-hero">
         <CheckIcon size={36} color="currentColor" />
         <div className="ds-assistant-hero__title">{t("setup_done_title")}</div>
@@ -384,9 +408,55 @@ function TourStep(p: { step: string; Icon?: Glyph }) {
   );
 }
 
-function Tour(p: { close: () => void; firstRun: boolean }) {
+function TourButtons(p: { at: number; go: (at: number) => void; next: () => void }) {
+  const t = useTexts();
+  const last = p.at === TOUR.length;
+  return (
+    <ShButtonSet fill>
+      {last ? null : (
+        <ShButton shape="wide" onActivate={() => p.go(TOUR.length)}>
+          {t("showcase_skip")}
+        </ShButton>
+      )}
+      {p.at > 0 ? (
+        <ShButton shape="wide" onActivate={() => p.go(p.at - 1)}>
+          {t("showcase_back")}
+        </ShButton>
+      ) : null}
+      <ShButton shape="wide" variant="primary" onActivate={p.next}>
+        {last ? t("showcase_finish") : t("showcase_next")}
+      </ShButton>
+    </ShButtonSet>
+  );
+}
+
+// The last screen: the first run offers how to start, a later visit only closes.
+function TourFinal(p: { firstRun: boolean; choose: (then?: () => void) => void }) {
   const screen = useScreen();
-  const { facade } = screen;
+  const t = useTexts();
+  const { packs } = screen.facade;
+  return (
+    <div className="ds-tour-final">
+      <div className="ds-tour-step__body">{t("showcase_final_body")}</div>
+      {p.firstRun ? (
+        <>
+          <ShButton onActivate={() => p.choose(() => openAssistant(screen))}>
+            {t("showcase_choice_configure")}
+          </ShButton>
+          <ShButton
+            onActivate={() => p.choose(() => void packs.addDefaults((tpl) => t(tpl.title)))}
+          >
+            {t("showcase_choice_default")}
+          </ShButton>
+        </>
+      ) : null}
+      <ShButton onActivate={() => p.choose()}>{t("showcase_choice_scratch")}</ShButton>
+    </div>
+  );
+}
+
+function Tour(p: { close: () => void; firstRun: boolean }) {
+  const { facade } = useScreen();
   const t = useTexts();
   const [at, setAt] = useState(0);
   const last = at === TOUR.length;
@@ -399,7 +469,6 @@ function Tour(p: { close: () => void; firstRun: boolean }) {
     end();
     then?.();
   };
-  const total = SCREENS.length;
   return (
     <ShModal
       title={last ? t("showcase_final_title") : ""}
@@ -407,53 +476,16 @@ function Tour(p: { close: () => void; firstRun: boolean }) {
       onConfirm={next}
       confirmHint={last ? t("showcase_finish") : t("showcase_next")}
       closeModal={end}
-      actions={
-        <ShButtonSet fill>
-          {last ? null : (
-            <ShButton shape="wide" onActivate={() => setAt(TOUR.length)}>
-              {t("showcase_skip")}
-            </ShButton>
-          )}
-          {at > 0 ? (
-            <ShButton shape="wide" onActivate={() => setAt(at - 1)}>
-              {t("showcase_back")}
-            </ShButton>
-          ) : null}
-          <ShButton shape="wide" variant="primary" onActivate={next}>
-            {last ? t("showcase_finish") : t("showcase_next")}
-          </ShButton>
-        </ShButtonSet>
-      }
+      actions={<TourButtons at={at} go={setAt} next={next} />}
     >
       {last ? (
-        <div className="ds-tour-final">
-          <div className="ds-tour-step__body">{t("showcase_final_body")}</div>
-          {p.firstRun ? (
-            <>
-              <ShButton onActivate={() => choose(() => openAssistant(screen))}>
-                {t("showcase_choice_configure")}
-              </ShButton>
-              <ShButton
-                onActivate={() =>
-                  choose(() => void facade.packs.addDefaults((tpl) => t(tpl.title)))
-                }
-              >
-                {t("showcase_choice_default")}
-              </ShButton>
-            </>
-          ) : null}
-          <ShButton onActivate={() => choose()}>{t("showcase_choice_scratch")}</ShButton>
-        </div>
+        <TourFinal firstRun={p.firstRun} choose={choose} />
       ) : (
         TOUR[at]?.map(([step, Icon]) => <TourStep key={step} step={step} Icon={Icon} />)
       )}
       <div className="ds-tour-progress">
-        <span className="ds-tour-dots" aria-hidden="true">
-          {SCREENS.map((id, i) => (
-            <span key={id} className={i === at ? "ds-tour-dot ds-tour-dot--on" : "ds-tour-dot"} />
-          ))}
-        </span>
-        <span>{t("showcase_progress", { current: at + 1, total })}</span>
+        <ShSlideStrip count={SCREENS.length} index={at} variant="dots" />
+        <span>{t("showcase_progress", { current: at + 1, total: SCREENS.length })}</span>
       </div>
     </ShModal>
   );

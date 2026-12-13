@@ -11,6 +11,7 @@ import { type CellState, type FieldType, type FieldValue, OPERATORS } from "@san
 import type { AccountPort, EnvironmentPort } from "../ports";
 import type { Registry } from "../registry/registry";
 import { engineType, fitValue } from "./catalog";
+import { createPeriodQueries, type PeriodQueries } from "./periods";
 
 export type Scope = "game" | "device";
 
@@ -85,6 +86,8 @@ export interface Broker {
   suspend(): void;
   resume(): void;
   diagnostics(): readonly ProviderDiagnostics[];
+  /** What the history providers answer about a period. */
+  readonly periods: PeriodQueries;
   teardown(): void;
 }
 
@@ -256,6 +259,12 @@ export function createBroker(options: BrokerOptions): Broker {
   let accountKey = account?.current() ?? "";
   let suspended = false;
   let ended = false;
+  const periods = createPeriodQueries({
+    registry,
+    environment: env,
+    account,
+    callTimeout: options.callTimeout,
+  });
 
   const accountFor = (field: CatalogField) => (field.descriptor.dependsOnAccount ? accountKey : "");
   const cellKey = (field: CatalogField, entity: string) =>
@@ -803,9 +812,11 @@ export function createBroker(options: BrokerOptions): Broker {
       });
       return [...live, ...refused];
     },
+    periods,
     teardown() {
       if (ended) return;
       ended = true;
+      periods.teardown();
       flushTimer?.();
       noticeTimer?.();
       stopAccount?.();

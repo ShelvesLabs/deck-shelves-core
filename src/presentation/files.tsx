@@ -1,17 +1,20 @@
 // The dialogs that write and read settings files: export and import of one list or of everything,
 // the full export and import by category, reset by category, and export and reset.
-import { ShButton, ShButtonSet, ShModal, ShTextField, ShToggleRow } from "@shelveslabs/ui";
+import { ShModal, ShTextField, ShToggleRow } from "@shelveslabs/ui";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import {
   type FileHandler,
   type FileScope,
   type ImportRead,
-  type PreviewItem,
-  type SnapshotPreview,
   scopeCategories,
 } from "../backups/files";
 import { CATEGORIES } from "../settings/categories";
+import { nowOf } from "./dates";
 import { confirmAction } from "./dialogs";
+import { Browse, DialogButtons, FolderRow, useBusy } from "./dialog-parts";
+import { pickFile } from "./file-picker";
+import { joinPath } from "./folders";
+import { openSnapshotPreview } from "./import-preview";
 import { type Screen, useScreen, useTexts } from "./screen";
 import type { Translate } from "./texts";
 import { toast } from "./toast";
@@ -39,28 +42,24 @@ const STATUS_TEXTS: Readonly<Record<ImportRead["kind"], string>> = {
   empty: "import_status_empty",
 };
 
-/** A file name as the exports write it: no spaces or odd characters, ending in `.json`. */
-export function jsonFileName(name: string): string {
+/** A file name as the exports write it: no spaces or odd characters, ending in the extension. */
+export function exportFileName(name: string, extension: string): string {
   const base =
     name
       .trim()
       .replace(/\s+/g, "-")
       .replace(/[^a-zA-Z0-9._-]/g, "")
       .replace(/-+/g, "-") || "deck-shelves";
-  return base.toLowerCase().endsWith(".json") ? base : `${base}.json`;
+  return base.toLowerCase().endsWith(extension) ? base : `${base}${extension}`;
 }
+
+export const jsonFileName = (name: string) => exportFileName(name, ".json");
 
 export function splitPath(path: string): { readonly folder: string; readonly name: string } {
   const at = path.replace(/\\/g, "/").lastIndexOf("/");
   return at < 0
     ? { folder: "", name: path }
     : { folder: path.slice(0, at), name: path.slice(at + 1) };
-}
-
-export function joinPath(folder: string, name: string): string {
-  if (!folder) return name;
-  const separator = folder.includes("\\") && !folder.includes("/") ? "\\" : "/";
-  return folder.endsWith(separator) ? `${folder}${name}` : `${folder}${separator}${name}`;
 }
 
 /** A category's name in the lists of the export, import and reset dialogs. */
@@ -70,94 +69,10 @@ export function categoryLabel(t: Translate, category: string): string {
 
 const baseName = (path: string) => splitPath(path).name;
 
-function useBusy(): [busy: boolean, run: (work: () => Promise<unknown>) => void] {
-  const [busy, setBusy] = useState(false);
-  return [
-    busy,
-    (work) => {
-      setBusy(true);
-      void work().finally(() => setBusy(false));
-    },
-  ];
-}
-
-function DialogButtons(p: {
-  cancel: string;
-  confirm: string;
-  busy?: boolean;
-  destructive?: boolean;
-  onCancel: () => void;
-  onConfirm: () => void;
-}) {
-  return (
-    <ShButtonSet fill>
-      <ShButton shape="wide" onActivate={p.onCancel}>
-        {p.cancel}
-      </ShButton>
-      <ShButton
-        shape="wide"
-        variant={p.destructive ? "danger" : "primary"}
-        busy={p.busy ? p.confirm : undefined}
-        onActivate={p.onConfirm}
-      >
-        {p.confirm}
-      </ShButton>
-    </ShButtonSet>
-  );
-}
-
-/** A browse button for a place with a file picker; without one, the path is typed. */
-function Browse(p: {
-  label: string;
-  pick: () => Promise<string | undefined>;
-  done: (path: string) => void;
-  autoFocus?: boolean;
-}) {
-  const screen = useScreen();
-  const t = useTexts();
-  const [busy, run] = useBusy();
-  if (!screen.facade.ports.filePicker) return null;
-  return (
-    <ShButton
-      autoFocus={p.autoFocus}
-      busy={busy ? t("loading") : undefined}
-      onActivate={() =>
-        run(() =>
-          p.pick().then(
-            (path) => {
-              if (path) p.done(path);
-            },
-            (error) => toast(screen, "error", String(error)),
-          ),
-        )
-      }
-    >
-      {p.label}
-    </ShButton>
-  );
-}
-
 function NameField(p: { value: string; onChange: (name: string) => void }) {
   const t = useTexts();
   const id = useId();
   return <ShTextField id={id} label={t("file_name")} value={p.value} onChange={p.onChange} />;
-}
-
-function FolderRow(p: { folder: string; onChange: (folder: string) => void }) {
-  const { facade } = useScreen();
-  const t = useTexts();
-  return (
-    <div className="ds-folder">
-      <span className="ds-folder__path">{p.folder}</span>
-      <Browse
-        label={t("browse")}
-        pick={() =>
-          facade.ports.filePicker?.pickFolder({ start: p.folder }) ?? Promise.resolve(undefined)
-        }
-        done={p.onChange}
-      />
-    </div>
-  );
 }
 
 /** What the file at `path` holds for the scope, read again whenever the path changes. */
@@ -208,7 +123,7 @@ function ImportSource(p: {
   onPick: (path: string) => void;
   onName: (name: string) => void;
 }) {
-  const { facade } = useScreen();
+  const screen = useScreen();
   const t = useTexts();
   const path = joinPath(p.folder, p.name);
   return (
@@ -216,10 +131,7 @@ function ImportSource(p: {
       <Browse
         autoFocus
         label={t("import_choose_file")}
-        pick={() =>
-          facade.ports.filePicker?.pickFile({ start: path, extensions: ["json"] }) ??
-          Promise.resolve(undefined)
-        }
+        pick={() => pickFile(screen, { start: path, extensions: ["json"] })}
         done={p.onPick}
       />
       <NameField value={p.name} onChange={p.onName} />
@@ -369,7 +281,8 @@ function ExportDialog(p: {
   );
 }
 
-const inFolder = (screen: Screen, open: (folder: string) => void) =>
+/** Opens a dialog on the folder the exports start in. */
+export const inFolder = (screen: Screen, open: (folder: string) => void) =>
   void screen.facade.backups.defaultFolder().then((folder) => open(folder || FALLBACK_FOLDER));
 
 /** Imports one list, or everything, from a file the dialog reads before the import. */
@@ -410,13 +323,21 @@ export interface HandlerEntry extends FileHandler {
 
 const extensionOf = (handler: HandlerEntry) => handler.fileExtension || "json";
 
+/** A handler's name in the user's language: the text `integration_<id>` the plugin gave, else
+ *  the name it registered. */
+export function handlerName(t: Translate, handler: Pick<HandlerEntry, "id" | "displayName">) {
+  const key = `integration_${handler.id}`;
+  const text = t(key);
+  return text === key ? handler.displayName : text;
+}
+
 /** Exports everything through a plugin's handler, to a file of its extension. */
 export function openHandlerExport(screen: Screen, handler: HandlerEntry): void {
   const ext = extensionOf(handler);
   inFolder(screen, (folder) =>
     screen.open((close) => (
       <ExportDialog
-        title={handler.displayName}
+        title={handlerName(screen.texts.current(), handler)}
         name="deck-shelves"
         folder={folder}
         fileName={(name) => (name.endsWith(`.${ext}`) ? name : `${name}.${ext}`)}
@@ -427,77 +348,24 @@ export function openHandlerExport(screen: Screen, handler: HandlerEntry): void {
   );
 }
 
-const STATE_TEXTS: Readonly<Record<PreviewItem["state"], string>> = {
-  shown: "import_preview_shown",
-  hidden: "import_preview_hidden",
-  off: "import_preview_off",
-};
-
-function Lines({ lines }: { lines: readonly string[] }) {
-  return (
-    <>
-      {lines.map((line, at) => (
-        <span key={`${at}:${line}`} className="ds-preview-line">
-          {line}
-        </span>
-      ))}
-    </>
-  );
-}
-
-function previewChoice(t: Translate, item: PreviewItem): ChoosableItem {
-  const lines = [t(STATE_TEXTS[item.state])];
-  if (item.sameTitle) lines.push(t("import_preview_same_title"));
-  return {
-    id: item.key,
-    label: item.title || "—",
-    hint: <Lines lines={[...lines, ...item.notes]} />,
-  };
-}
-
-/** Shows what a handler's snapshot would create; only the shelves left on are imported. Without
- *  a snapshot, the failure names `source`: the file, or the handler without one. */
-export function openSnapshotPreview(
-  screen: Screen,
-  title: string,
-  found: SnapshotPreview | undefined,
-  source = title,
-): void {
-  const t = screen.texts.current();
-  if (!found) {
-    toast(screen, "error", t("import_error_failed", { path: source }));
-    return;
-  }
-  openChooseItems(screen, {
-    title,
-    items: found.items.map((item) => previewChoice(t, item)),
-    header: found.notes.length ? <Lines lines={found.notes} /> : undefined,
-    confirmLabel: t("settings_backup_import"),
-    act: async (chosen, close) => {
-      const done = await screen.facade.files.importPreview(found, chosen);
-      toast(screen, done ? "import" : "error", t(done ? "toast_imported" : "toast_failed_save"));
-      close();
-    },
-  });
-}
-
 function HandlerImportDialog(p: { handler: HandlerEntry; start: string; close: () => void }) {
   const screen = useScreen();
   const t = useTexts();
   const file = useFilePath(p.start);
+  const name = handlerName(t, p.handler);
   const go = () => {
     p.close();
     void screen.facade.files
       .previewFile(p.handler, file.path)
-      .then((found) => openSnapshotPreview(screen, p.handler.displayName, found, file.path));
+      .then((found) => openSnapshotPreview(screen, name, found, file.path));
   };
   return (
     <ShModal
-      title={p.handler.displayName}
+      title={name}
       description={file.folder}
       onCancel={p.close}
       onConfirm={go}
-      confirmHint={p.handler.displayName}
+      confirmHint={name}
       closeModal={p.close}
       actions={
         <DialogButtons
@@ -511,12 +379,7 @@ function HandlerImportDialog(p: { handler: HandlerEntry; start: string; close: (
       <Browse
         autoFocus
         label={t("import_choose_file")}
-        pick={() =>
-          screen.facade.ports.filePicker?.pickFile({
-            start: file.path,
-            extensions: [extensionOf(p.handler)],
-          }) ?? Promise.resolve(undefined)
-        }
+        pick={() => pickFile(screen, { start: file.path, extensions: [extensionOf(p.handler)] })}
         done={file.pick}
       />
       <NameField value={file.name} onChange={file.setName} />
@@ -537,21 +400,40 @@ export function openHandlerImport(screen: Screen, handler: HandlerEntry): void {
   );
 }
 
-/** Writes the whole document, then resets everything once the file is written. */
+/** Writes a full backup, or the whole document where the data library keeps nothing, then
+ *  resets everything once the file is written and its restore point kept. */
 export function openExportAndReset(screen: Screen): void {
   const t = screen.texts.current();
-  inFolder(screen, (folder) =>
+  const { facade } = screen;
+  const open = (full: boolean, folder: string) =>
     screen.open((close) => (
       <ExportDialog
         title={t("mount_crash_export_and_reset")}
-        name="deck-shelves-backup"
+        {...(full ? fullBackupFile(nowOf(facade)) : { name: "deck-shelves-backup" })}
         folder={folder}
         destructive
-        write={(path) => screen.facade.exportAndReset(path)}
+        write={(path) => facade.exportAndReset(path)}
         close={close}
       />
-    )),
-  );
+    ));
+  void facade.backups.full
+    .state()
+    .then((data) => inFolder(screen, (folder) => open(data.on, folder)));
+}
+
+const fullBackupFile = (now: number) => ({
+  name: backupName(now),
+  fileName: (name: string) => exportFileName(name, ".slvault"),
+});
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/** `deck-shelves-<YYYY-MM-DD>` on the device's date, with `-partial` for a file that names what
+ *  it lacks. */
+export function backupName(ms: number, partial = false): string {
+  const d = new Date(ms);
+  const day = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return `deck-shelves-${day}${partial ? "-partial" : ""}`;
 }
 
 export interface ChoosableItem {

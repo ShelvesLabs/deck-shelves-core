@@ -1,6 +1,7 @@
 // The settings a screen row changes one at a time, checked against the table, with the fields a few
 // of them change along. Each change saves the whole document once; a value equal to the shown one
 // saves nothing.
+import { hiddenRowKeys, LEVEL_ROW, levelRowHidden } from "./level";
 import type { SettingsDocument } from "./model";
 import { TABLE } from "./table";
 
@@ -17,6 +18,7 @@ export const NOTIFICATION_AREAS = [
   "triggers",
   "cloudSync",
   "update",
+  "alerts",
 ] as const;
 
 type Doc = Record<string, unknown>;
@@ -75,7 +77,15 @@ function alongWith(doc: Doc, field: string, value: unknown): Doc | undefined {
   }
 }
 
+const listedIn = (doc: Doc, field: string): string[] =>
+  Array.isArray(doc[field]) ? (doc[field] as string[]) : [];
+
 const KEPT_BINDINGS = new Set(["navSearch", "navSideNav"]);
+
+const unchanged = (doc: Doc, patch: Doc) =>
+  Object.entries(patch).every(
+    ([field, value]) => JSON.stringify(doc[field]) === JSON.stringify(value),
+  );
 
 const sameList = (a: readonly unknown[], b: readonly unknown[]) =>
   a.length === b.length && a.every((item, i) => item === b[i]);
@@ -93,6 +103,14 @@ export function preferences(store: PreferencesStore) {
     if (current.includes(item) === listed) return Promise.resolve(false);
     const next = listed ? [...current, item] : current.filter((x) => x !== item);
     return save({ [field]: next });
+  }
+
+  function hideLevelRow(hidden: boolean): Promise<boolean> {
+    const doc = store.current();
+    const current = doc ? listedIn(doc, "qamHiddenToggles") : [];
+    if (!doc || hiddenRowKeys(current).includes(LEVEL_ROW) === hidden)
+      return Promise.resolve(false);
+    return save({ qamHiddenToggles: levelRowHidden(current, hidden) });
   }
 
   return {
@@ -114,6 +132,19 @@ export function preferences(store: PreferencesStore) {
       return save(values);
     },
 
+    /** Several fields in one save, each checked as `set` checks it; nothing when one is refused
+     *  or all are equal. */
+    setFields(values: Readonly<Record<string, unknown>>): Promise<boolean> {
+      const doc = store.current() as Doc | undefined;
+      const allowed = Object.entries(values).map(([field, value]) => ({
+        field,
+        ok: checked(field, value),
+      }));
+      if (!doc || allowed.some(({ ok }) => !ok)) return Promise.resolve(false);
+      const patch = Object.fromEntries(allowed.map(({ field, ok }) => [field, ok?.value]));
+      return unchanged(doc, patch) ? Promise.resolve(false) : save(patch);
+    },
+
     /** Silences one notification area, or lets it toast again. */
     silence(area: string, silenced: boolean): Promise<boolean> {
       const doc = store.current();
@@ -125,8 +156,12 @@ export function preferences(store: PreferencesStore) {
     },
 
     /** Hides a panel row by its key; the Enabled row stays. */
-    hideRow: (key: string, hidden: boolean) =>
-      key === "enabled" ? Promise.resolve(false) : toggleListed("qamHiddenToggles", key, hidden),
+    hideRow(key: string, hidden: boolean): Promise<boolean> {
+      if (key === "enabled") return Promise.resolve(false);
+      return key === LEVEL_ROW
+        ? hideLevelRow(hidden)
+        : toggleListed("qamHiddenToggles", key, hidden);
+    },
 
     hideSection: (id: string, hidden: boolean) => toggleListed("qamHiddenSections", id, hidden),
 

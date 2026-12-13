@@ -91,6 +91,24 @@ class Sanitizer(unittest.TestCase):
         self.assertEqual(doc["savedFilters"], [saved])
         self.assertEqual(doc["savedSmartFilters"], [saved_smart])
 
+    def test_alerts_keep_their_target_and_drop_without_one(self):
+        alert = {
+            "id": "al_1",
+            "updatedAt": 8,
+            "name": "Deals",
+            "enabled": False,
+            "target": {"kind": "savedFilter", "id": "f"},
+            "condition": {"filter": "installed"},
+            "leaving": True,
+        }
+        dropped = [{"target": {"kind": "shelf", "id": "s"}}, {"id": "x", "target": {"kind": "tab"}}]
+        doc = sanitize({"alerts": [alert, *dropped], "alertsEnabled": False})
+        self.assertEqual(doc["alerts"], [alert])
+        self.assertIs(doc["alertsEnabled"], False)
+        self.assertEqual(
+            sanitize({"alerts": [{**alert, "name": "n" * 90}]})["alerts"][0]["name"], "n" * 64
+        )
+
     def test_field_conditions_and_composite_conditions_are_kept(self):
         condition = {
             "match": "any",
@@ -426,6 +444,47 @@ class GameLists(unittest.TestCase):
         kept = sanitize({"gameTags": tagged})["gameTags"]
         self.assertEqual(len(kept), 250)
         self.assertEqual(kept[0]["appId"], 71)
+
+
+CONDITION = {"filter": "installed"}
+PREVIEW_SOURCES = {
+    "collection": {"type": "collection", "collectionId": "favorite"},
+    "tab": {"type": "tab", "tab": "installed"},
+    "wishlist": {"type": "wishlist"},
+    "store": {"type": "store"},
+    "filter": {"type": "filter", "filter": {"condition": CONDITION}},
+    "composite": {"type": "composite", "sources": [{"type": "tab", "tab": "all"}]},
+    "smart": {"type": "smart", "mode": "quick_play"},
+}
+
+
+def saved(filter_id: str, **fields):
+    return {"id": filter_id, "name": filter_id, "condition": CONDITION, **fields}
+
+
+class SavedFilterFields(unittest.TestCase):
+    def test_the_description_is_cut_and_only_four_preview_kinds_are_kept(self):
+        child = {**PREVIEW_SOURCES["store"], "childFilter": CONDITION}
+        doc = sanitize(
+            {
+                "schemaVersion": 3,
+                "savedFilters": [
+                    saved("long", description="d" * 250),
+                    saved("blank", description="   "),
+                    *(saved(kind, source=s) for kind, s in PREVIEW_SOURCES.items()),
+                    saved("child", source=child),
+                ],
+            }
+        )
+        by_id = {f["id"]: f for f in doc["savedFilters"]}
+        self.assertEqual(by_id["long"]["description"], "d" * 200)
+        self.assertNotIn("description", by_id["blank"])
+        for kind in ("collection", "tab", "wishlist", "store"):
+            self.assertEqual(by_id[kind]["source"], PREVIEW_SOURCES[kind])
+        for kind in ("filter", "composite", "smart"):
+            self.assertNotIn("source", by_id[kind])
+        self.assertEqual(by_id["child"]["source"], PREVIEW_SOURCES["store"])
+        self.assertEqual(sanitize(doc), doc)
 
 
 if __name__ == "__main__":

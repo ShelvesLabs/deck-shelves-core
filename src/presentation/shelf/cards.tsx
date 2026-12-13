@@ -1,6 +1,13 @@
 // The cards of a row: a game's, with its art, badges and the text under it; the Refresh and View
 // more cards at the end; and the shelf's decoration cards.
-import { cx, ShFocusable, type ShHints, type ShPress, type ShPressButton } from "@shelveslabs/ui";
+import {
+  cx,
+  type ShDirection,
+  ShFocusable,
+  type ShHints,
+  type ShPress,
+  type ShPressButton,
+} from "@shelveslabs/ui";
 import {
   type ReactNode,
   useCallback,
@@ -83,6 +90,8 @@ export interface CardRow {
   readonly sourceKind?: string;
   /** Counts a launch from a card and the features a card uses. */
   readonly usage?: Pick<UsageCounts, "cardLaunched" | "featureUsed">;
+  /** Keeps a launch from a card in the history. */
+  readonly launches?: { cardLaunched(appId: number, shelfId?: string): void };
   /** Hears every press on the row's cards, for the Home's combinations. */
   readonly heard?: (button: ShPressButton) => void;
   /** A game's discount, where the row draws the discount badge. */
@@ -90,6 +99,15 @@ export interface CardRow {
   readonly badgeModes: BadgeModes;
   /** The user's language, for the badge's own percent format. */
   readonly language: string;
+  /** Moves the focus to the row above or below, at the card in the same place; true when it did. */
+  readonly step?: (appId: number, down: boolean) => boolean;
+}
+
+/** Up and down from a card on the Home go to the next row's card in the same place. */
+export function verticalSteps(row: CardRow, appId: number) {
+  const { step } = row;
+  if (!step) return undefined;
+  return (dir: ShDirection) => (dir === "up" || dir === "down") && step(appId, dir === "down");
 }
 
 // Two presses within this time are one: the place can deliver A both as a press and an activation.
@@ -168,21 +186,23 @@ function useDescription(row: CardRow, appId: number): string | undefined {
   return useShortDescription(wanted ? appId : undefined, row.describe, row.timers);
 }
 
+// A handheld seen from the front: the screen in the middle, a stick on each side of it.
 function HandheldMark() {
   return (
     <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
       <rect
-        x="2"
-        y="5"
-        width="16"
-        height="10"
+        x="1.5"
+        y="5.5"
+        width="17"
+        height="9"
         rx="3"
         fill="none"
         stroke="currentColor"
-        strokeWidth="1.6"
+        strokeWidth="1.5"
       />
-      <circle cx="6" cy="10" r="1.6" fill="currentColor" />
-      <circle cx="14" cy="10" r="1.6" fill="currentColor" />
+      <rect x="6.2" y="7.6" width="7.6" height="4.8" rx="0.8" fill="currentColor" />
+      <circle cx="4.1" cy="8.6" r="1" fill="currentColor" />
+      <circle cx="15.9" cy="8.6" r="1" fill="currentColor" />
     </svg>
   );
 }
@@ -391,6 +411,7 @@ export function GameCard({
     if (preview) return;
     library?.openApp?.(appId);
     row.usage?.cardLaunched(launchKind(row.sourceKind, app), row.shelfId);
+    row.launches?.cardLaunched(appId, row.shelfId);
   };
   const openMenu = () => {
     if (!preview) row.openMenu?.(appId, index);
@@ -468,6 +489,7 @@ export function GameCard({
       {...libraryHooks(app, failed)}
       onActivate={activate}
       onPress={press}
+      onDirection={verticalSteps(row, appId)}
       onContextMenu={(e) => {
         e.preventDefault();
         openMenu();

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { activate } from "../../src/activation";
 import { dataProviderReason } from "../../src/broker/catalog";
 import type { DataProviderDescriptor, FilterAlias, RuleAlias, SortAlias } from "@deck-shelves/api";
-import { FIELDS, FILTERS, SORTS } from "@shelveslabs/game-criteria";
+import { FIELDS, FILTERS, SORTS } from "@open-gaming-tools/game-criteria";
 import {
   OFFICIAL_ALIASES,
   OFFICIAL_FILTER_TYPES,
@@ -173,11 +173,22 @@ describe("the official providers", () => {
     });
     const owners = new Set(core.registry.owned("core").map((e) => e.kind));
     expect(owners).toEqual(
-      new Set(["dataProvider", "source", "smartSource", "statisticsProvider", "searchProvider"]),
+      new Set([
+        "dataProvider",
+        "source",
+        "smartSource",
+        "statisticsProvider",
+        "historyProvider",
+        "searchProvider",
+        "exportHandler",
+        "importHandler",
+        "importType",
+      ]),
     );
     expect(core.registry.list("searchProvider").map((d) => d.id)).toEqual([
       "deck-shelves.shelves",
       "deck-shelves.rows",
+      "deck-shelves.saved-filters",
     ]);
     expect(core.registry.list("source").map((d) => d.id)).toEqual(OFFICIAL_LISTS);
     expect(core.registry.list("smartSource").map((d) => d.id)).toEqual(OFFICIAL_RECIPES);
@@ -186,7 +197,7 @@ describe("the official providers", () => {
       "deck-shelves.library",
       "deck-shelves.shelf-stats",
     ]);
-    expect(OFFICIAL_RECIPES).toHaveLength(33);
+    expect(OFFICIAL_RECIPES).toHaveLength(34);
     expect(OFFICIAL_FILTER_TYPES).toHaveLength(55);
     expect(OFFICIAL_SORT_KEYS).toHaveLength(24);
     expect(OFFICIAL_FILTER_TYPES).not.toContain("merge");
@@ -226,6 +237,7 @@ describe("the official providers", () => {
     expect(Object.entries(SORTS).filter(([key, d]) => parts.get(key) !== d.parts)).toEqual([]);
     const common = new Set(FIELDS.map((f) => f.id));
     expect(GAME_FIELDS.filter((f) => !common.has(f.id)).map((f) => f.id)).toEqual([
+      "game.playedOffline",
       "game.pricesKnown",
       "game.customTags",
     ]);
@@ -241,7 +253,7 @@ describe("the official providers", () => {
     });
     const fields = core.broker.fields();
     const of = (id: string) => fields.get(id)?.descriptor;
-    expect(fields.size).toBe(82);
+    expect(fields.size).toBe(83);
     expect(of("game.name")?.uses).toEqual(["filter"]);
     expect(of("game.inLibrary")).toMatchObject({ type: "boolean", uses: ["filter"] });
     expect(of("game.sortName")?.uses).toEqual(["sort"]);
@@ -269,6 +281,7 @@ describe("the official providers", () => {
         "game.friendsPlayingNow",
         "game.friendsTrend",
         "game.originalPrice",
+        "game.playedOffline",
         "game.price",
         "game.pricesKnown",
       ].sort(),

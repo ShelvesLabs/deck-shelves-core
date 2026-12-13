@@ -12,6 +12,7 @@ const NOT_LIGHT: Mode = ["lightModeEnabled", false];
 const TABS: readonly (readonly [id: string, label: string, needs: readonly Mode[]])[] = [
   ["shelves", "settings_card_shelves_title", []],
   ["profiles", "settings_card_profiles_title", []],
+  ["alerts", "settings_card_alerts_title", [NOT_LIGHT]],
   ["integrations", "settings_card_integrations_title", [ADVANCED]],
   ["bindings", "settings_card_bindings_title", [NOT_LIGHT]],
   ["backup", "settings_card_backup_title", []],
@@ -25,11 +26,13 @@ const GROUPS: readonly (readonly [id: string, label: string, tab: string])[] = [
   ["profiles-list", "settings_profiles_list_title", "profiles"],
   ["bindings-card", "settings_card_bindings_group", "bindings"],
   ["bindings-nav", "settings_nav_bindings_title", "bindings"],
+  ["sg-discover", "settings_discover_title", "suggestions"],
   ["sg-create", "settings_suggestions_creation", "suggestions"],
   ["sg-removal", "settings_suggestions_cleanup", "suggestions"],
   ["stat-trends", "settings_statistics_trends", "statistics"],
   ["stat-library", "settings_statistics_library_trends", "statistics"],
   ["stat-usage", "settings_statistics_usage", "statistics"],
+  ["stat-rewind", "rewind_section", "statistics"],
   ["adv-cache", "cache_management_title", "advanced"],
   ["adv-diagnostics", "diagnostics_title", "advanced"],
   ["adv-snapshots", "snapshot_title", "advanced"],
@@ -49,6 +52,7 @@ interface Modes {
 // Integrations show for the plugins' settings too, outside light mode.
 const SHOWN: Readonly<Record<string, (m: Modes) => boolean>> = {
   integrations: (m) => m.advanced || (m.plugins && !m.light),
+  alerts: (m) => !m.light,
   bindings: (m) => !m.light,
   suggestions: (m) => !m.light,
   statistics: (m) => !m.light,
@@ -71,6 +75,7 @@ export function settingsTabs(doc: Doc, plugins: boolean): string[] {
 const ROWS: readonly (readonly [field: string, label: string, tab: string, within?: string])[] = [
   ["unifiedListEnabled", "unified_list_enabled", "shelves"],
   ["profileTriggersEnabled", "settings_profile_triggers_label", "profiles", "group:profiles-list"],
+  ["alertsEnabled", "alerts_enabled", "alerts"],
   [
     "cardActionShortcutsEnabled",
     "card_action_shortcuts_enabled",
@@ -89,6 +94,8 @@ const ROWS: readonly (readonly [field: string, label: string, tab: string, withi
     "suggestions",
     "group:sg-removal",
   ],
+  ["rewindSeasonalEntry", "rewind_seasonal_entry", "statistics", "group:stat-rewind"],
+  ["rewindReducedMotion", "rewind_reduced_motion", "statistics", "group:stat-rewind"],
   ["devModeEnabled", "dev_mode_title", "advanced"],
   ["debugOverlayEnabled", "dev_overlay_title", "developer"],
   ...(
@@ -106,6 +113,9 @@ const ROWS: readonly (readonly [field: string, label: string, tab: string, withi
 ];
 
 const DESCRIPTIONS: Readonly<Record<string, string>> = {
+  alertsEnabled: "alerts_enabled_desc",
+  rewindSeasonalEntry: "rewind_seasonal_entry_desc",
+  rewindReducedMotion: "rewind_reduced_motion_desc",
   debugOverlayEnabled: "dev_overlay_desc",
   verboseLoggingEnabled: "settings_advanced_verbose_desc",
 };
@@ -116,6 +126,18 @@ export const isPrefTarget = (field: string) => PREFS.has(prefTarget(field));
 
 export const tabTarget = (id: string) => `tab:${id}`;
 export const groupTarget = (id: string) => `group:${id}`;
+export const alertTarget = (id: string) => `alert:${id}`;
+
+/** Each alert by its name, on the Alerts tab. */
+export function alertTargets(doc: Doc): Target[] {
+  const alerts = Array.isArray(doc.alerts) ? (doc.alerts as Doc[]) : [];
+  return alerts.flatMap((alert) => {
+    const name = typeof alert.name === "string" ? alert.name.trim() : "";
+    if (typeof alert.id !== "string" || !name) return [];
+    const id = alertTarget(alert.id);
+    return [{ id, name, path: [tabTarget("alerts")], focus: id }];
+  });
+}
 
 /** The settings page's tabs, groups and switches. */
 export function settingsTargets(): Target[] {
@@ -142,11 +164,12 @@ export function settingsTargets(): Target[] {
 export const tabOf = (target: Pick<Target, "id" | "path">) =>
   [target.id, ...target.path].find((id) => id.startsWith("tab:"))?.slice(4);
 
-/** The mode that hides a target's tab, when the modes hide it: the first the tab needs that is
- *  not as it needs. */
-export function hidingMode(doc: Doc, target: Target, plugins: boolean): Mode | undefined {
+/** The modes that hide a target's tab, when the modes hide it: those the tab needs that are not
+ *  as it needs. */
+export function hidingModes(doc: Doc, target: Target, plugins: boolean): readonly Mode[] {
   const tab = tabOf(target);
-  if (!tab || settingsTabs(doc, plugins).includes(tab)) return undefined;
+  if (!tab || settingsTabs(doc, plugins).includes(tab)) return [];
   const needs = TABS.find(([id]) => id === tab)?.[2] ?? [];
-  return needs.find(([field, on]) => (doc[field] === true) !== on) ?? needs[0];
+  const unmet = needs.filter(([field, on]) => (doc[field] === true) !== on);
+  return unmet.length > 0 ? unmet : needs.slice(0, 1);
 }

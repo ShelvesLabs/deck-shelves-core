@@ -16,6 +16,7 @@ import {
   stamp,
   TABLE,
 } from "../../src/settings/model";
+import { KEPT_ON_APPLY } from "../../src/profiles/profiles";
 import { sanitizeInBackend } from "../support/backend";
 import type { Doc, Stored } from "../../src/settings/values";
 
@@ -91,6 +92,7 @@ describe("settings model", () => {
       "smartShelves",
       "savedFilters",
       "savedSmartFilters",
+      "alerts",
       "pinnedGames",
       "gameQueue",
       "gameTags",
@@ -102,7 +104,12 @@ describe("settings model", () => {
     expect(fieldsOf("localOnly")).toEqual(
       expect.arrayContaining(["setupWizardSeen", "betaChannelEnabled", ...fieldsOf("deviceLocal")]),
     );
-    expect(fieldsOf("notExported")).toEqual(["accountSettings"]);
+    expect(fieldsOf("notExported")).toEqual([
+      "nativeIntegrationsEnabled",
+      "nativeIntegrationAreas",
+      "nativeIntegrationsConsented",
+      "accountSettings",
+    ]);
     expect(fieldsOf("bookkeeping")).toEqual([
       "schemaVersion",
       "syncTombstones",
@@ -363,6 +370,28 @@ describe("settings model", () => {
     ]);
     expect((doc.smartShelves as Doc[])[0].title).toBe("Shelf");
     expect(parse(sanitizeInBackend([raw])[0])).toEqual(doc);
+  });
+
+  it("keeps the native areas as short unique texts, alike on both sides, and never exports them", () => {
+    const raw = {
+      nativeIntegrationsEnabled: 1,
+      nativeIntegrationAreas: ["notifications", "notifications", 3, "x".repeat(40)],
+      nativeIntegrationsConsented: "quick-settings",
+    };
+    const { document, issues } = parseSettings(raw);
+    const doc = document as Doc;
+    expect(doc.nativeIntegrationsEnabled).toBe(true);
+    expect(doc.nativeIntegrationAreas).toEqual(["notifications"]);
+    expect(doc.nativeIntegrationsConsented).toEqual([]);
+    expect(issues.length).toBeGreaterThan(0);
+    expect(parse(sanitizeInBackend([raw])[0])).toEqual(doc);
+    for (const field of [
+      "nativeIntegrationsEnabled",
+      "nativeIntegrationAreas",
+      "nativeIntegrationsConsented",
+    ])
+      expect(fieldsOf("notExported")).toContain(field);
+    expect(KEPT_ON_APPLY).toContain("nativeIntegrationsConsented");
   });
 
   it("keeps a shelf's own discount badge modes only as one of the four, alike on both sides", () => {

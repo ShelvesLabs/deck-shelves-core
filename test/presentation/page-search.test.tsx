@@ -72,6 +72,12 @@ const focusedIn = (id: string) => {
   return !!(focused?.closest(mark) ?? focused?.querySelector(mark));
 };
 
+// The selectors of the theme's rule that gives a child of the page row its half.
+const halfSelectors = () => {
+  const rule = /([^{}]*\.ds-page-row[^{}]*)\{\s*flex: 1 1 0;/.exec(themeCss)?.[1] ?? "";
+  return rule.replaceAll(/:where\(\[data-sh-plugin="[^"]+"\]\) /g, "").trim();
+};
+
 describe("the settings page's search", () => {
   it("shows the tab a pick names and puts the focus inside it", async () => {
     const p = await settings(BASE);
@@ -109,13 +115,26 @@ describe("the settings page's search", () => {
     await p.close();
   });
 
-  it("marks a tab the modes hide with the mode it waits for, and leaves it alone", async () => {
+  it("marks a tab the level hides with the level that shows it, and a pick switches to it", async () => {
     const p = await settings({ ...BASE, lightModeEnabled: true });
     await search(p, "shortcuts");
     const [first] = results(p);
-    expect(first?.textContent).toContain("Needs Light mode off");
+    expect(first?.textContent).toContain("Available in Normal");
+    expect(first?.getAttribute("aria-disabled")).not.toBe("true");
+    await p.click(first as HTMLElement);
+    expect([p.saved().lightModeEnabled, p.saved().advancedModeEnabled]).toEqual([false, false]);
+    expect(selectedTab(p)).toBe(t("settings_card_bindings_title"));
+    await p.close();
+  });
+
+  it("names the mode a tab also waits for, and leaves it alone", async () => {
+    const p = await settings(BASE);
+    await search(p, t("settings_advanced_verbose_title"));
+    const [first] = results(p);
+    expect(first?.textContent).toContain("Needs Developer mode on");
     expect(first?.getAttribute("aria-disabled")).toBe("true");
     await p.click(first as HTMLElement);
+    expect(p.written).toHaveLength(0);
     expect(selectedTab(p)).toBe(t("settings_card_shelves_title"));
     await p.close();
   });
@@ -132,17 +151,28 @@ describe("the settings page's search", () => {
     await p.close();
   });
 
-  it("keeps the field on a line of its own above the tabs, in a page that scrolls by itself", async () => {
+  it("keeps the field in the header beside the title, over a body that scrolls by itself", async () => {
     const p = await settings(BASE);
-    const tabs = p.page.querySelector(".sh-page__tabs");
-    expect(tabs?.firstElementChild?.classList).toContain("ds-search");
+    const field = p.page.querySelector(".sh-page__header > .sh-page__extra > .ds-search");
+    expect(field).not.toBeNull();
+    expect(p.page.querySelector(".sh-page__strip .ds-search")).toBeNull();
+    expect(p.page.querySelector(".sh-page__tabs .ds-search")).toBeNull();
     const rule = (selector: string) => {
       const at = themeCss.indexOf(`${selector} {`);
       return themeCss.slice(at, themeCss.indexOf("}", at));
     };
-    expect(rule(".ds-page .ds-search")).toContain("flex: 1 0 100%");
-    expect(rule(".ds-page .sh-page__tabs")).toContain("flex-wrap: wrap");
-    expect(rule(".ds-page")).toMatch(/height: 100%;\s*overflow-y: auto/);
+    expect(rule('[data-sh-surface="page"])')).toContain("height: 100%");
+    expect(rule(".ds-page")).toContain("overflow: hidden");
+    expect(rule(".ds-page .sh-page__body")).toContain("overflow-y: auto");
+    expect(getComputedStyle(field as HTMLElement).position).not.toBe("fixed");
+    await p.close();
+  });
+
+  it("opens with the focus on the tab it shows", async () => {
+    const p = await settings(BASE);
+    const focused = document.activeElement;
+    expect(focused?.getAttribute("aria-selected")).toBe("true");
+    expect(focused?.textContent?.trim()).toBe(selectedTab(p));
     await p.close();
   });
 
@@ -150,10 +180,11 @@ describe("the settings page's search", () => {
   it("splits the add button's line in halves through the unified list switch's mark", async () => {
     const p = await settings(BASE);
     const line = p.page.querySelector(".ds-page-row");
-    expect(line?.querySelector(":scope > .ds-target > .sh-row")).not.toBeNull();
-    expect(themeCss).toMatch(
-      /\.ds-page-row > :is\(:not\(\.ds-target\), \.ds-target > \*\) \{\s*flex: 1 1 0;/,
-    );
+    const halves = [
+      ...(line?.querySelectorAll(":scope > .sh-btn-set, :scope > .ds-target > .sh-row") ?? []),
+    ];
+    expect(halves).toHaveLength(2);
+    for (const half of halves) expect(half.matches(halfSelectors())).toBe(true);
     await p.close();
   });
 

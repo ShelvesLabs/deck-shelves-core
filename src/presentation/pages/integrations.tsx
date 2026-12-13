@@ -1,7 +1,7 @@
 // The Integrations tab: every registration of the public registry by group, the core's own marked
 // built in, each with the switch `integrationsEnabled` keeps.
 import { ShTag, ShToggleRow } from "@shelveslabs/ui";
-import { useSyncExternalStore } from "react";
+import { useEffect, useReducer, useSyncExternalStore } from "react";
 import { BUILT_IN_LISTS, SORT_KEYS } from "../../editor/choices";
 import { TYPE_TEXTS } from "../../editor/conditions";
 import { CORE } from "../../registry/official";
@@ -40,12 +40,10 @@ const LIST_TEXTS = new Map(
 );
 const SORT_TEXTS = new Map(SORT_KEYS.map((k) => [k.id, "text" in k.label ? k.label.text : ""]));
 
+// The first of the registry text, the core's own text and the registration's names that is there.
 function nameOf(t: Translate, d: Named, own?: string): string {
-  const key = `integration_${d.id}`;
-  const text = t(key);
-  if (text !== key) return text;
-  if (own) return t(own);
-  return d.displayName || d.label || d.id;
+  const named = (key: string | undefined) => (key && t(key) !== key ? t(key) : undefined);
+  return named(`integration_${d.id}`) ?? named(own) ?? (d.displayName || d.label || d.id);
 }
 
 const versioned = (d: Named) => (d.version !== undefined ? `v${d.version}` : undefined);
@@ -87,7 +85,7 @@ export function integrationGroups(facade: Presentation, t: Translate): Integrati
       "settings_integration_smart",
       of("smartSource").map((d) => {
         const own = owned("smartSource", d.id);
-        const name = own ? t(`smart_template_${d.id}`) : nameOf(t, d);
+        const name = nameOf(t, d, own ? `smart_template_${d.id}` : undefined);
         return { id: d.id, name, builtIn: own, meta: d.category };
       }),
     ],
@@ -176,6 +174,13 @@ export function useRegistrations(facade: Presentation): number {
     () =>
       facade.registrations.list("dataProvider").length + facade.registrations.list("source").length,
   );
+}
+
+/** Draws again whenever a plugin registers or drops anything, as one that comes after the screen
+ *  drew. */
+export function useRegistrationChanges(facade: Presentation): void {
+  const [, heard] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => facade.registrations.subscribe(heard), [facade]);
 }
 
 export function IntegrationsTab() {

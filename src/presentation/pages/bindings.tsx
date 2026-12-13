@@ -26,8 +26,9 @@ import {
 } from "../../bindings/bindings";
 import { type CaptureEnd, capture } from "../../bindings/input";
 import { confirmAction } from "../dialogs";
-import { GamepadIcon, RefreshIcon, TargetIcon } from "../icons";
+import { BanIcon, CheckIcon, GamepadIcon, RefreshIcon, TargetIcon, TrashIcon } from "../icons";
 import { type Screen, useScreen, useTexts } from "../screen";
+import type { Translate } from "../texts";
 import { PageSection, PrefToggle, useDoc } from "./page";
 
 type Doc = Record<string, unknown>;
@@ -156,6 +157,17 @@ function openCapture(
   ));
 }
 
+// Switching a combination off or back on, drawn as the mark of what it will do.
+function offAction(t: Translate, off: boolean, onActivate: () => void, disabled?: boolean) {
+  return {
+    id: "off",
+    label: t(off ? "binding_enable" : "binding_disable"),
+    icon: off ? <CheckIcon size={16} /> : <BanIcon size={16} />,
+    disabled,
+    onActivate,
+  };
+}
+
 function BindingRow(p: { action: BindingAction; doc: Doc; off: boolean; collides: boolean }) {
   const screen = useScreen();
   const { facade } = screen;
@@ -209,18 +221,22 @@ function BindingRow(p: { action: BindingAction; doc: Doc; off: boolean; collides
         unsetLabel={unset(off, null)}
         actions={[
           ...(canCapture
-            ? [{ id: "capture", label: t("binding_capture"), onActivate: captureButtons }]
+            ? [
+                {
+                  id: "capture",
+                  label: t("binding_capture"),
+                  icon: <TargetIcon size={16} />,
+                  onActivate: captureButtons,
+                },
+              ]
             : []),
-          {
-            id: "off",
-            label: t(buttonsOff ? "binding_enable" : "binding_disable"),
-            onActivate: () => void prefs.setBindingOff(action, !buttonsOff),
-          },
+          offAction(t, buttonsOff, () => void prefs.setBindingOff(action, !buttonsOff)),
           ...(CARD.has(action)
             ? [
                 {
                   id: "delete",
                   label: t("binding_delete"),
+                  icon: <TrashIcon size={16} />,
                   disabled: !saved[action],
                   onActivate: () => void prefs.setBinding(action, null),
                 },
@@ -229,6 +245,7 @@ function BindingRow(p: { action: BindingAction; doc: Doc; off: boolean; collides
           {
             id: "reset",
             label: t("binding_reset"),
+            icon: <RefreshIcon size={16} />,
             onActivate: () => {
               void prefs.setBinding(action, DEFAULT_BUTTONS[action]);
               if (buttonsOff) void prefs.setBindingOff(action, false);
@@ -244,17 +261,20 @@ function BindingRow(p: { action: BindingAction; doc: Doc; off: boolean; collides
         unsetLabel={unset(keyOff, keyCombo)}
         actions={[
           ...(canCapture
-            ? [{ id: "capture", label: t("binding_capture"), onActivate: captureKeys }]
+            ? [
+                {
+                  id: "capture",
+                  label: t("binding_capture"),
+                  icon: <TargetIcon size={16} />,
+                  onActivate: captureKeys,
+                },
+              ]
             : []),
-          {
-            id: "off",
-            label: t(keysOff ? "binding_enable" : "binding_disable"),
-            disabled: !keyCombo,
-            onActivate: () => void prefs.setBindingOff(action, !keysOff, true),
-          },
+          offAction(t, keysOff, () => void prefs.setBindingOff(action, !keysOff, true), !keyCombo),
           {
             id: "delete",
             label: t("binding_delete"),
+            icon: <TrashIcon size={16} />,
             disabled: !keyCombo,
             onActivate: () => void prefs.setBinding(action, null, true),
           },

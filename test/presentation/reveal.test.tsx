@@ -56,6 +56,7 @@ describe("a focus request on a card", () => {
     const h = await draw(forty());
     await focusFarAndLeave(h);
     await h.rebuild();
+    await h.flush();
     expect(drawn(h, FAR)).toBe(true);
     expect(h.calls).toContain(`focus a ${FAR}`);
   });

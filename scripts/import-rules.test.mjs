@@ -31,7 +31,7 @@ function refused(path, from) {
 
 describe("import rules", () => {
   it("keep the game criteria behind the providers", () => {
-    const from = "@shelveslabs/game-criteria";
+    const from = "@open-gaming-tools/game-criteria";
     const elsewhere = ["src/shelves/sample.ts", "src/presentation/sample.tsx", "src/sample.ts"];
     expect(elsewhere.filter((at) => !refused(at, from))).toEqual([]);
     expect(refused("src/providers/sample.ts", from)).toBe(false);
@@ -39,10 +39,10 @@ describe("import rules", () => {
 
   it("reach the game criteria by their entry, and their contract fixture only from the tests", () => {
     const deep = [
-      "@shelveslabs/game-criteria/contract",
-      "@shelveslabs/game-criteria/dist/index.js",
+      "@open-gaming-tools/game-criteria/contract",
+      "@open-gaming-tools/game-criteria/dist/index.js",
     ];
     expect(deep.filter((from) => !refused("src/providers/sample.ts", from))).toEqual([]);
-    expect(refused("test/sample.ts", "@shelveslabs/game-criteria/contract")).toBe(false);
+    expect(refused("test/sample.ts", "@open-gaming-tools/game-criteria/contract")).toBe(false);
   }, 30_000);
 });

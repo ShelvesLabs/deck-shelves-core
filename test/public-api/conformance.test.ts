@@ -5,7 +5,7 @@ import { type ActivationOptions, activate } from "../../src/activation";
 import type { LibraryApp } from "../../src/ports";
 import { parseSettings, type SettingsDocument } from "../../src/settings/model";
 import type { Stored } from "../../src/settings/values";
-import { startConsumerB } from "../consumers/client-consumer";
+import { LOG_START, SESSIONS, startConsumerB } from "../consumers/client-consumer";
 import { earlierShape } from "../consumers/earlier-shape";
 import { startConsumerA } from "../consumers/global-consumer";
 import { manualEnvironment } from "../support/fakes";
@@ -100,6 +100,7 @@ const nonOfficial = (core: ReturnType<typeof activate>) =>
       "smartSource",
       "orderProvider",
       "dataProvider",
+      "historyProvider",
       "statisticsProvider",
       "widgetProvider",
     ] as const
@@ -157,7 +158,7 @@ describe("reference consumer B, through the client", () => {
     delete g[QUEUE];
   });
 
-  it("selects and orders by its field, unites its source with a collection, lists its providers and releases all four", async () => {
+  it("selects and orders by its field, unites its source with a collection, lists its providers and releases them all", async () => {
     const target = new EventTarget();
     const g = globalThis as Record<PropertyKey, unknown>;
     g.addEventListener = target.addEventListener.bind(target);
@@ -177,6 +178,24 @@ describe("reference consumer B, through the client", () => {
       "refb.stats",
     ]);
     expect(b.api?.getRegisteredWidgetProviders().map((p) => p.id)).toEqual(["refb.badge"]);
+    const histories = b.api?.getRegisteredHistoryProviders() ?? [];
+    expect(histories.map((p) => p.id)).toEqual(["deck-shelves.history", "refbplay"]);
+    const history = histories[1];
+    const october = {
+      from: Date.parse("2026-10-01T03:00:00Z"),
+      to: Date.parse("2026-11-01T03:00:00Z"),
+      timeZone: "America/Sao_Paulo",
+      metrics: ["refbplay.sessions"],
+      scope: "signed-in",
+    } as const;
+    expect(await history?.resolve(october, new AbortController().signal)).toMatchObject([
+      {
+        id: "refbplay.sessions",
+        status: "partial",
+        value: SESSIONS,
+        covered: [{ from: LOG_START, to: october.to }],
+      },
+    ]);
     expect(w.refreshed).toEqual(["s-scored"]);
     b.cancel();
     await w.env.advance(0);

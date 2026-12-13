@@ -40,6 +40,7 @@ export const OFFICIAL_RECIPES: readonly string[] = [
   "couch_gaming",
   "coop_ready",
   "party_games",
+  "most_played_like",
   "custom",
 ];
 

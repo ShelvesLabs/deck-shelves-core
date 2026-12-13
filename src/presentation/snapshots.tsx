@@ -1,6 +1,6 @@
 // Restoring a snapshot: the list with each one's time, origin and counts, and the way to it from a
 // screen that failed to draw.
-import { ShButton, ShButtonSet, ShModal, ShRow } from "@shelveslabs/ui";
+import { ShButton, ShButtonSet, ShModal, ShRow, ShToggleRow } from "@shelveslabs/ui";
 import { useEffect, useState } from "react";
 import { type BackupEntry, snapshotKind } from "../backups/backups";
 import { dateTimeOf } from "./dates";
@@ -20,9 +20,10 @@ function RestoreDialog(p: { snapshots: readonly BackupEntry[]; close: () => void
   const screen = useScreen();
   const t = useTexts();
   const dateTime = dateTimeOf(screen.facade);
-  const restore = (name: string) => {
+  const [history, setHistory] = useState(false);
+  const restore = (s: BackupEntry) => {
     p.close();
-    void screen.facade.backups.restore(name).then((restored) => {
+    void screen.facade.backups.restore(s.name, history && s.history === true).then((restored) => {
       if (restored) toast(screen, "success", t("snapshot_recovery_restored"));
     });
   };
@@ -41,6 +42,14 @@ function RestoreDialog(p: { snapshots: readonly BackupEntry[]; close: () => void
         </ShButtonSet>
       }
     >
+      {p.snapshots.some((s) => s.history) ? (
+        <ShToggleRow
+          label={t("snapshot_restore_history")}
+          description={t("snapshot_restore_history_desc")}
+          checked={history}
+          onChange={setHistory}
+        />
+      ) : null}
       {p.snapshots.map((s) => {
         const { shelves, smartShelves, profiles, filters } = s.summary;
         return (
@@ -54,7 +63,7 @@ function RestoreDialog(p: { snapshots: readonly BackupEntry[]; close: () => void
                 <span>{[shelves, smartShelves, profiles, filters].join(" · ")}</span>
               </>
             }
-            action={{ label: t("snapshot_recovery_restore"), onActivate: () => restore(s.name) }}
+            action={{ label: t("snapshot_recovery_restore"), onActivate: () => restore(s) }}
           />
         );
       })}

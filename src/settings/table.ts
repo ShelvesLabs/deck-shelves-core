@@ -28,11 +28,13 @@ interface Table {
   readonly fields: Rules;
   readonly shelf: Rules;
   readonly smartShelf: Rules;
+  readonly alert: Rules;
   readonly look: Rules;
   readonly card: Rules;
   readonly limits: {
     readonly idLength: number;
     readonly savedFilterLimit: FieldRule;
+    readonly descriptionLength: number;
     readonly unknownFields: { maxKeys: number; maxKeyLength: number; maxBytes: number };
     readonly visibility: { maxRules: number; kindLength: number; maxListItems: number };
     readonly gameTags: { tagLength: number; perGame: number; total: number };

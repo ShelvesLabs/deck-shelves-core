@@ -3,7 +3,7 @@ import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { LibraryApp } from "../../src/ports";
 import { documentRows, firstShown } from "../../src/home/shelf-nav";
-import { byName, drawHome, games, type OpenedOverlay, pressOn } from "../support/rows";
+import { byName, drawHome, focusProps, games, type OpenedOverlay, pressOn } from "../support/rows";
 import type { Doc } from "../../src/settings/values";
 
 type Home = Awaited<ReturnType<typeof drawHome>>;
@@ -77,6 +77,20 @@ const rowNamed = (h: Home, label: string) =>
   ) as HTMLElement;
 
 describe("the search", () => {
+  it("opens a saved filter's preview when the Home's search picks it", async () => {
+    const h = await draw(
+      onHome({ schemaVersion: 3, savedFilters: [{ id: "f", name: "Couch co-op" }] }),
+    );
+    const [hit] = (await h.start.activation?.filterSearch.provider.search("couch", 5)) ?? [];
+    expect(hit?.title).toBe("Couch co-op");
+    await act(async () => {
+      hit?.onActivate?.();
+    });
+    await h.flush();
+    const layer = Array.from(document.querySelectorAll(".ds-dialog-layer")).at(-1);
+    expect(layer?.textContent).toContain("Couch co-op");
+  });
+
   it("opens by its combination on a card, once, and lands on the hit's card two seconds after typing", async () => {
     const h = await draw(onHome(), { input: true });
     const card = focusCard(h, "b", 102);
@@ -247,6 +261,8 @@ describe("the shelf nav", () => {
     expect(rowLabels(h)).toEqual(["Recents", "A", "B", "C", "Shelf"]);
     expect(rowNamed(h, "C").getAttribute("data-ds-current")).toBe("true");
     expect(h.start.features?.usage.summary().featureUse.sidenav).toBe(1);
+    const column = h.overlayBox.querySelector(".ds-sidenav__column") as Element;
+    expect(focusProps(column)["flow-children"]).toBe("column");
   });
 
   it("names the recents row by the shelf it shows, and leaves it out while hidden", async () => {
@@ -607,13 +623,13 @@ describe("the screensaver", () => {
     });
     await pressBoth(h, focusCard(h, "a", 102), "BUMPER_LEFT", "BUMPER_RIGHT");
     await h.drawOverlay();
-    expect(h.overlayBox.querySelector(".ds-search input")).not.toBeNull();
+    expect(h.overlayBox.querySelector(".ds-search-overlay input")).not.toBeNull();
     await later(h, 61_000);
     expect(h.overlays).toHaveLength(2);
     expect(h.overlays[0]?.open).toBe(false);
     expect(h.overlays[1]).toMatchObject({ open: true, dismissOnInput: true });
     await h.drawOverlay();
-    expect(h.overlayBox.querySelector(".ds-search input")).toBeNull();
+    expect(h.overlayBox.querySelector(".ds-search-overlay input")).toBeNull();
     expect(h.overlayBox.querySelector(".ds-screensaver__art")).not.toBeNull();
     await later(h, 180);
     expect(h.calls).not.toContain("focus a 102");

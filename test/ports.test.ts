@@ -3,13 +3,14 @@ import { describe, expect, it } from "vitest";
 import * as integrations from "../src/integrations";
 import { kitPassed, runPortKit } from "../src/port-kit";
 import { incomplete, PORTS, PORTS_VERSION, unavailable } from "../src/port-set";
-import { type InputEvent, NETWORK_HOSTS, NetworkError } from "../src/ports";
+import { type InputEvent, NETWORK_HOSTS, NetworkError, type QamSection } from "../src/ports";
 import { startCore } from "../src/start";
 import { backendHosts } from "./support/backend";
 import { manualEnvironment, memoryStorage } from "./support/fakes";
 import { fakeHost } from "./support/host";
 import { fakeLibrary } from "./support/library";
 import { fakeCoexistence, fakeNetwork } from "./support/network";
+import { fakeTabSections } from "./support/tab-sections";
 
 function bindings() {
   const roaming = new Map<string, string>();
@@ -84,12 +85,13 @@ function screenPorts() {
     },
     notifications: { toast: () => {}, log },
     hostPage: { open: () => {}, pages: ["updates" as const] },
+    tabSections: fakeTabSections().port,
   };
 }
 
 describe("the port set", () => {
-  it("declares the 24 ports, Lifecycle and Environment required", () => {
-    expect(Object.keys(PORTS)).toHaveLength(24);
+  it("declares the 25 ports, Lifecycle and Environment required", () => {
+    expect(Object.keys(PORTS)).toHaveLength(25);
     const required = Object.entries(PORTS)
       .filter(([, rule]) => "required" in rule)
       .map(([name]) => name);
@@ -219,6 +221,46 @@ describe("the port kit", () => {
     ]);
   });
 
+  it("checks that tab sections answer each tab whole, refuse what they do not offer and end once", async () => {
+    const b = bindings();
+    const failed = async (tabSections: object) =>
+      (await runPortKit({ ...b, tabSections }, { statedVersion: PORTS_VERSION }))
+        .filter((r) => !r.ok)
+        .map((r) => r.check);
+    const some = fakeTabSections();
+    some.set("performance", "after-overlay-level", "not-found");
+    expect(await failed(some.port)).toEqual([]);
+    expect(await failed(fakeTabSections("unsupported").port)).toEqual([]);
+    const silent = { ...some.port, anchors: () => ({ anchors: [], reasons: {} }) };
+    expect(await failed(silent)).toEqual([
+      "tab sections answer every tab with a reason for each other anchor",
+      "tab sections refuse an anchor they do not offer",
+    ]);
+    const taking = {
+      ...some.port,
+      add: () => ({ update: () => true, markReady() {}, remove() {} }),
+    };
+    expect(await failed(taking)).toEqual([
+      "tab sections refuse an anchor they do not offer",
+      "tab sections end a removed section once",
+    ]);
+    const telling = {
+      ...some.port,
+      add(section: QamSection) {
+        const handle = some.port.add(section);
+        const remove = () => {
+          handle.remove();
+          section.onStatus?.({ kind: "unavailable" });
+        };
+        return { ...handle, remove };
+      },
+    };
+    expect(await failed(telling)).toEqual(["tab sections end a removed section once"]);
+    expect(await failed({ ...some.port, onChange: () => undefined })).toEqual([
+      "tabSections subscription stops",
+    ]);
+  });
+
   it("checks the art of the library's first app, each kind a list of addresses", async () => {
     const b = bindings();
     const art = (kinds: object) => {
@@ -231,6 +273,18 @@ describe("the port kit", () => {
     expect(kitPassed(await art(full))).toBe(true);
     const failedChecks = (await art({ portrait: "p" })).filter((r) => !r.ok);
     expect(failedChecks).toMatchObject([{ check: "library art lists each kind's addresses" }]);
+  });
+
+  it("checks the clock's time zone name only when the place gives one", async () => {
+    const b = bindings();
+    const zone = async (timeZoneName: () => string) => {
+      const environment = { ...b.environment, clock: { ...b.environment.clock, timeZoneName } };
+      const results = await runPortKit({ ...b, environment }, { statedVersion: PORTS_VERSION });
+      return results.filter((r) => !r.ok).map((r) => r.check);
+    };
+    expect(await zone(() => "America/Recife")).toEqual([]);
+    expect(await zone(() => "Not/AZone")).toEqual(["environment clock"]);
+    expect(await zone(() => "")).toEqual(["environment clock"]);
   });
 
   it("checks the library folders and the Steam feature names when the place gives them", async () => {

@@ -3,7 +3,7 @@
 import { act } from "react";
 import { describe, expect, it } from "vitest";
 import english from "../../texts/en-US.json";
-import { openSmartEditor } from "../../src/presentation/editor/smart-editor";
+import { openEditor } from "../../src/presentation/editor/editor";
 import { fakeLibrary } from "../support/library";
 import { games } from "../support/rows";
 import { BASE, drawPanel } from "../support/screens";
@@ -238,6 +238,48 @@ describe("the shelf editor", () => {
     await p.close();
   });
 
+  it("orders by a plugin's field declared for sorting, named after its provider", async () => {
+    const p = await withEditor({ shelves: [shelf("a", { source: { type: "tab", tab: "all" } })] });
+    p.start.activation?.runtime.global.api.registerDataProvider({
+      id: "acme",
+      displayName: "Acme",
+      fields: [
+        {
+          id: "acme.rating",
+          displayName: "Rating",
+          scope: "game",
+          type: "number",
+          uses: ["sort"],
+          dependsOnAccount: false,
+        },
+        {
+          id: "acme.tag",
+          displayName: "Tag",
+          scope: "game",
+          type: "string",
+          uses: ["filter"],
+          dependsOnAccount: false,
+        },
+      ],
+      resolve: async () => ({ cells: {}, complete: true }),
+    });
+    await p.flush();
+    await openEdit(p);
+    const rating = t("plugin_entry_name", { provider: "Acme", name: "Rating" });
+    const order = Array.from(p.dialog().querySelectorAll<HTMLElement>(".sh-row__label"))
+      .find((el) => el.textContent === t("filter_mode"))
+      ?.closest(".sh-row")
+      ?.querySelector<HTMLElement>("[aria-haspopup]");
+    await p.click(order as HTMLElement);
+    await p.click(p.button(rating, p.dialog()));
+    expect(p.dialog().textContent).not.toContain(
+      t("plugin_entry_name", { provider: "Acme", name: "Tag" }),
+    );
+    await p.click(p.button(t("save"), p.dialog()));
+    expect((p.saved().shelves as Doc[])[0]).toMatchObject({ sort: "acme.rating" });
+    await p.close();
+  });
+
   it("offers how long a random order holds only under a random order, and saves the choice", async () => {
     const tab = { type: "tab", tab: "all" };
     const recent = await withEditor({ shelves: [shelf("a", { source: tab, sort: "recent" })] });
@@ -295,7 +337,7 @@ describe("the smart shelf editor", () => {
   it("draws the recipe's parameters, and starts another recipe's over", async () => {
     const p = await withEditor({});
     const smart = { id: "quick", title: "Quick", mode: "quick_play", enabled: true };
-    await act(async () => openSmartEditor(p.screen(), smart, { mode: "edit" }));
+    await act(async () => openEditor(p.screen(), smart, { kind: "smart", mode: "edit" }));
     await p.resolve();
     expect(p.tabs()).toEqual([
       t("edit_tab_source"),

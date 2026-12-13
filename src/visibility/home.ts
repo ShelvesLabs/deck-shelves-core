@@ -2,6 +2,7 @@
 // with each new document, each change of the device's readings and at the next hour any of them
 // can change; each shelf's pin and collapse rules, judged when asked; and the Home's order over
 // them.
+import { localClock } from "../local-time";
 import type { EnvironmentPort } from "../ports";
 import type { DocumentSource } from "../public-api/reads";
 import type { SmartEntry, Visibility } from "./visibility";
@@ -139,14 +140,16 @@ export function homeVisibility(o: HomeVisibilityOptions): HomeVisibility {
     });
   }
 
+  function surpriseOf(doc: Doc): string[] {
+    if (doc.smartShelvesEnabled !== true || doc.smartSurpriseMe !== true) return [];
+    const now = o.environment.clock.now();
+    const offset = localClock(o.environment.clock).offsetMinutes(now);
+    return surpriseModes(doc.smartSurpriseMeCount, now, offset);
+  }
+
   function judge(tell = false): void {
     const doc = o.document.current() as Doc;
-    const now = o.environment.clock.now();
-    const offset = (o.environment.clock as { offsetMinutes?: () => number }).offsetMinutes?.() ?? 0;
-    const drawn =
-      doc.smartShelvesEnabled === true && doc.smartSurpriseMe === true
-        ? surpriseModes(doc.smartSurpriseMeCount, now, offset)
-        : [];
+    const drawn = surpriseOf(doc);
     const surprised = drawn.join() !== surprise.join();
     surprise = drawn;
     const next = new Set(

@@ -9,8 +9,11 @@ export const EFFECTS = [
   "ownTab",
   "appMenu",
   "publicApi",
+  "nativeSections",
   "settings",
   "sync",
+  "alerts",
+  "history",
 ] as const;
 
 export type Effect = (typeof EFFECTS)[number];
@@ -22,6 +25,7 @@ export const CLIENT_EFFECTS: ReadonlySet<Effect> = new Set([
   "ownTab",
   "appMenu",
   "publicApi",
+  "nativeSections",
 ]);
 
 /** How long a copy waits on a releasing one before it says the teardown went unconfirmed. */

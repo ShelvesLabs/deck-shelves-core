@@ -1,5 +1,7 @@
 // The core's own stylesheet, as text for the root that holds it: its names over the library's
 // tokens, and the few pieces of its screens the library does not draw.
+import { rewindCss } from "./rewind/style";
+
 export const themeCss = `
 /* Under :where(:root), with zero specificity, so a theme that already sets --ds-* on :root keeps
  * winning for the plugin's own rules. */
@@ -66,6 +68,20 @@ export const themeCss = `
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-nameplate__summary {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  color: var(--ds-text-dim);
+}
+/* A saved filter's line in the panel, inside the panel's margins with its menu at the end. */
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-saved-row {
+  padding: 6px var(--sh-pad-x);
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-saved-row > .ds-nameplate__name {
+  flex: 1 1 auto;
+}
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-note {
   display: flex;
   gap: 6px;
@@ -78,29 +94,113 @@ export const themeCss = `
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-target {
   display: contents;
 }
+/* In the panel the field stays small, so the rows below it start about where they did in 3.4.2,
+ * which had none. */
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-search > .sh-search {
+  --sh-btn-h: 32px;
+  margin-block: 0 4px;
   margin-inline: var(--sh-pad-x);
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-search .sh-search__input {
+  font-size: 13px;
 }
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-search-results {
   padding-bottom: 8px;
 }
-/* The pages hold their own scroll, so the client's top bar and footer stay; the field takes a
- * line of its own above the tabs, its results under it. */
-:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-page {
+/* A result the level leaves undrawn carries its mark. Where the row has no room for the mark beside
+ * the name, the mark goes under it, so the name keeps its words whole. */
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-search-results .sh-row:has(> .sh-row__control > .sh-row__meta) {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-search-results .sh-row__text:has(~ .sh-row__control > .sh-row__meta) {
+  flex-basis: 150px;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-search-results .sh-row__control:has(> .sh-row__meta) {
+  flex: 0 1 auto;
+  max-width: 100%;
+  margin-inline-start: auto;
+}
+/* A page holds its own scroll, as the 3.4.2 pages did under their tabs: the root fills the place
+ * the client gives the page, the header and the tabs stay, and only the body scrolls. Moving the
+ * focus down then never scrolls the client's window, which would take its top bar off screen and
+ * open its dialogs out of place. */
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"][data-sh-surface="page"]) {
   height: 100%;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+}
+/* The page paints nothing of its own, as the 3.4.2 pages did: the client's background, or a
+ * theme's, shows under it. */
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-page > .sh-page {
+  flex: 1 1 auto;
+  min-height: 0;
+  background: none;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-page .sh-page__body {
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
 }
-:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-page .sh-page__tabs {
-  flex-wrap: wrap;
-  row-gap: 10px;
+/* The body starts under the tabs and 24 px from the sides, its rows as tall as the client's fields
+ * on the 3.4.2 pages. */
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-page .sh-page__body {
+  --sh-row-h: 46px;
+  padding: 0 24px 40px;
 }
-:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-page .ds-search {
-  flex: 1 0 100%;
+/* The header at the 3.4.2 size: its round buttons, its title and its room above for the client's
+ * top bar. */
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-page .sh-page__header {
+  gap: 12px;
+  padding: calc(env(safe-area-inset-top, 0px) + 64px) 16px 16px;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-page .sh-page__header .sh-circle-btn {
+  width: 40px;
+  height: 40px;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-page .sh-page__title {
+  font-size: clamp(18px, 2.2vw, 22px);
+  line-height: 1.3;
+  letter-spacing: 0.2px;
+}
+/* The search sits in the header beside the title, a field as tall as the buttons, and its results
+ * drop over the page under it. */
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-page .sh-page__extra {
+  display: flex;
+  flex: 0 1 280px;
+  min-width: 0;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-page .sh-page__extra > .ds-search {
+  position: relative;
+  flex: 1 1 auto;
   min-width: 0;
 }
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-page .ds-search > .sh-search {
-  margin-inline: 0;
+  --sh-btn-h: 40px;
+  margin: 0;
 }
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-page .ds-search .sh-search__input {
+  font-size: var(--sh-fs-md);
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-page .ds-search-results {
+  position: absolute;
+  top: calc(100% + var(--sh-gap-lg));
+  right: 0;
+  z-index: 4;
+  width: min(520px, 90vw);
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: 4px 0;
+  border-radius: var(--ds-radius-md);
+  border: 1px solid var(--ds-border-strong);
+  background: var(--ds-page-bg);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+}
+${rewindCss}
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-note--center {
   justify-content: center;
   padding: 4px 12px 8px;
@@ -109,10 +209,77 @@ export const themeCss = `
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-preview-line {
   display: block;
 }
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-preview-group {
+  padding: 10px 16px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--ds-text-dim);
+}
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-error-text {
   font-size: 11px;
   opacity: 0.6;
   word-break: break-word;
+}
+/* In the panel a notice's buttons take the panel's whole width, one under the other. */
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-wide-actions .sh-banner__content {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-wide-actions .sh-btn-set {
+  flex-direction: column;
+  align-items: stretch;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-wide-actions .sh-btn {
+  width: 100%;
+}
+/* The panel's list tools stay on one line of small buttons, as in 3.4.2, instead of stacking at
+ * the width of an action. */
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-tool-row {
+  padding: 6px var(--sh-pad-x);
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-tool-row > .sh-btn-set {
+  gap: 6px;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-tool-row > .sh-btn-set > .sh-btn {
+  min-width: 0;
+  height: 32px;
+  min-height: 32px;
+}
+/* The row that opens the column at the 3.4.2 size, its label on one line in the panel. */
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-column-row {
+  --sh-row-h: 40px;
+  padding-block: 6px;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-column-row .sh-row__label {
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The active profile's list sits at the end of its row, as in 3.4.2, not under its label. */
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-profile-pick .sh-row__control:has(> .sh-pill) {
+  flex: 0 1 auto;
+}
+/* A section's own buttons sit before its arrow, small and round, as in 3.4.2. */
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .sh-collapsible__header:has(> .sh-collapsible__after) .sh-collapsible__main > .sh-collapsible__chevron {
+  display: none;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .sh-collapsible__header:has(> .sh-collapsible__after)::after {
+  content: "▼" / "";
+  flex: 0 0 12px;
+  font-size: 9px;
+  opacity: 0.75;
+  text-align: center;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .sh-collapsible[data-sh-open="true"] > .sh-collapsible__header:has(> .sh-collapsible__after)::after {
+  content: "▲" / "";
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .sh-collapsible__after .sh-btn[data-sh-shape="square"] {
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  border-radius: var(--sh-radius-round);
 }
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-title-row {
   display: flex;
@@ -121,13 +288,35 @@ export const themeCss = `
   min-width: 0;
   padding: 4px 16px;
   font-size: 18px;
+  font-weight: 700;
 }
+/* The name and the buttons keep their size, and the buttons end where the panel's rows end. */
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-title-row__name {
-  flex: 1 1 auto;
+  flex: none;
+  margin-right: auto;
+  white-space: nowrap;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-title-row > .sh-btn {
+  flex: none;
+}
+/* The level takes the room between them, in the tag's own size: the whole name or its short form,
+ * whichever fits, the other one measured out of sight (and out of the screen reader's way). */
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-level-tag {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
   min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-level-tag > * {
+  flex: none;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-level-tag[data-ds-form="full"] > :last-child,
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-level-tag[data-ds-form="short"] > :first-child,
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-level-tag[data-ds-form="none"] > * {
+  position: absolute;
+  visibility: hidden;
 }
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-loading {
   padding: 16px;
@@ -194,6 +383,13 @@ export const themeCss = `
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-editor-header {
   padding-bottom: 8px;
 }
+/* The name's label in small capitals, as the client's field label in 3.4.2's editor. */
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-editor-header .sh-field__label {
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-editor-count {
   padding: 4px 0 0;
   font-size: 12px;
@@ -241,14 +437,42 @@ export const themeCss = `
   flex-shrink: 0;
   margin-inline-start: auto;
 }
+/* The way and each condition sit in cards, as in 3.4.2's editor; the ways' labels wrap rather than
+ * widen their buttons. */
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-condition-match {
+  margin-top: 6px;
+  padding: 4px 16px 12px;
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-surface);
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-condition-match > .sh-row {
+  padding-inline: 0;
+}
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-condition-match__ways {
   display: flex;
   gap: 8px;
-  padding-bottom: 4px;
 }
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-condition-match__ways > * {
   flex: 1 1 0;
   min-width: 0;
+  height: auto;
+  min-height: 44px;
+  padding-block: 6px;
+  text-align: center;
+  white-space: normal;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-condition {
+  margin-top: 6px;
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-surface);
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-condition > .sh-collapsible__header .sh-collapsible__title {
+  font-size: inherit;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: inherit;
 }
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-condition-actions {
   display: flex;
@@ -428,10 +652,112 @@ export const themeCss = `
   flex: 0 0 auto;
   gap: 4px;
 }
+/* A list row's actions are the compact square buttons, so the row stays one line tall. */
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-row-buttons > .sh-btn[data-sh-shape="square"] {
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  font-size: 12px;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-page .sh-collapsible--box {
+  margin-block-end: var(--sh-gap-lg);
+}
+/* A group that does not fold sits in a card, as the 3.4.2 sections did: its title, the description
+ * under it, then the rest in the order written, rows a search can reach included. Inside a folding
+ * section a group stays plain; a dialog's sections take the same cards. */
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) :is(.ds-page, .ds-sections) .sh-section[data-sh-variant="page"]:not(.sh-collapsible__content *) {
+  gap: 8px;
+  margin-block-end: var(--sh-gap-lg);
+  padding: 12px 14px;
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-lg);
+  background: var(--ds-surface);
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) :is(.ds-page, .ds-sections) .sh-section[data-sh-variant="page"]:not(.sh-collapsible__content *) > .sh-section__header {
+  min-height: 0;
+  padding: 0;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) :is(.ds-page, .ds-sections) .sh-section[data-sh-variant="page"]:not(.sh-collapsible__content *) .sh-section__title {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) :is(.ds-page, .ds-sections) .sh-section[data-sh-variant="page"]:not(.sh-collapsible__content *) > :not(.sh-section__header, .sh-section__note),
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) :is(.ds-page, .ds-sections) .sh-section[data-sh-variant="page"]:not(.sh-collapsible__content *) > .ds-target > * {
+  order: 1;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) :is(.ds-page, .ds-sections) .sh-section[data-sh-variant="page"]:not(.sh-collapsible__content *) > .sh-section__note {
+  margin-top: -4px;
+  padding: 0;
+}
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-page-hint {
   margin: 2px 0 8px;
   font-size: 12px;
   opacity: 0.6;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-stat-kpis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sh-gap-lg);
+}
+/* The Statistics blocks sit side by side from the Deck's width up, as the 3.4.2 tab laid them,
+ * where the library would stack them until a wider page; a row with room left widens its blocks
+ * to the edge. */
+@container sh-page (min-width: 600px) {
+  :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-page .sh-block-grid {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-page .sh-block {
+    flex: 1 1 100%;
+  }
+  :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-page .sh-block[data-sh-span="half"] {
+    flex-basis: calc(50% - var(--sh-gap-lg));
+  }
+  :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-page .sh-block[data-sh-span="third"] {
+    flex-basis: calc(33.333% - var(--sh-gap-lg));
+  }
+  :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-stat-kpis {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+/* Each chart or list of the Statistics sits in its own card, as in the 3.4.2 tab, so the blocks of a
+ * row line up and stand apart; columns are square at both ends. */
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-page .sh-block > .sh-section {
+  box-sizing: border-box;
+  height: 100%;
+  padding: 6px 4px;
+  border-radius: var(--ds-radius-lg);
+  background: var(--ds-surface);
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-page .sh-block > .sh-section > .sh-section__header .sh-section__title {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--ds-text);
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-page .sh-block > .sh-section > .sh-section__header > .sh-hairline {
+  display: none;
+}
+/* Fourteen days in a third of the page: every day's number shows whole, a little smaller. */
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-page .sh-trend-chart .sh-column-chart__label {
+  overflow: visible;
+  text-overflow: clip;
+  font-size: 10px;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-page :is(.sh-column-chart__bar, .sh-column-chart__part:last-child) {
+  border-radius: 0;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-stat-mark > .sh-btn {
+  border-radius: 50%;
+}
+/* A chart keeps to its title's inset, and a block's rows stand apart, as in the rest of the page. */
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-page .sh-block > .sh-section > :is(.sh-chart, .sh-meter) {
+  padding-inline: var(--sh-pad-x);
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-page .sh-block .sh-kv {
+  gap: var(--sh-gap-sm);
 }
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-page-empty {
   padding: 8px;
@@ -444,9 +770,23 @@ export const themeCss = `
   align-items: center;
   gap: 12px;
 }
-:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-page-row > :is(:not(.ds-target), .ds-target > *) {
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-page-row > :not(.ds-target),
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-page-row > .ds-target > * {
   flex: 1 1 0;
   min-width: 0;
+}
+/* The add button is as tall as the switch row beside it, and keeps the same room below. */
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-page-row > .sh-btn-set {
+  align-self: stretch;
+  margin-block-end: var(--sh-row-gap-page);
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-page-row > .sh-btn-set .sh-btn {
+  min-height: 0;
+  align-self: stretch;
+}
+/* A square button beside a field keeps its size; the field takes the rest. */
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-page-row > .sh-btn[data-sh-shape="square"] {
+  flex: 0 0 auto;
 }
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-version-line {
   padding: 8px 12px;
@@ -454,16 +794,49 @@ export const themeCss = `
   font-size: 11px;
   opacity: 0.6;
 }
+/* The shelves sit in a card, as the 3.4.2 lists did: the rows close under its title, each a lighter
+ * panel with its type in the 3.4.2 colors, and the two lists side by side. */
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-shelf-columns > .sh-columns {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-shelf-list .sh-reorder {
+  gap: 4px;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-shelf-list .sh-row {
+  gap: 10px;
+  min-height: 0;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--ds-radius-md);
+  background-color: var(--ds-surface);
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-shelf-list .sh-tag {
+  height: auto;
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  color: rgba(120, 180, 255, 0.95);
+  background: rgba(120, 180, 255, 0.16);
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-shelf-list .sh-tag[data-sh-tone="warning"] {
+  color: rgba(255, 200, 90, 0.95);
+  background: rgba(255, 200, 90, 0.16);
+}
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-shelf-line {
   display: flex;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
+  line-height: 1.3;
 }
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-shelf-line__title {
   display: flex;
   align-items: center;
   gap: 8px;
+  font-size: 13px;
   font-weight: 600;
 }
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-shelf-line__source,
@@ -520,6 +893,27 @@ export const themeCss = `
   border: 1px solid var(--ds-border);
   border-radius: 8px;
 }
+/* The tiles of a card: the icon over the name, whole, and the mark in the corner, as in 3.4.2. */
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-diag-card .sh-tile {
+  align-items: center;
+  gap: 4px;
+  padding: 8px 6px;
+  text-align: center;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-diag-card .sh-tile__head {
+  justify-content: center;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-diag-card .sh-tile__title {
+  overflow: visible;
+  white-space: normal;
+  font-size: 12px;
+  font-weight: 400;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-diag-card .sh-tile__check {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+}
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-diag-card__title {
   display: flex;
   align-items: center;
@@ -549,9 +943,119 @@ export const themeCss = `
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-suggestion__why {
   display: block;
 }
+/* Choice cards: centered, the title wrapping instead of being cut, the description in small type
+ * under it. */
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-tiles .sh-tile {
+  align-items: center;
+  gap: 5px;
+  padding: 12px 8px 10px;
+  text-align: center;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-tiles .sh-tile__body {
+  align-items: center;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-tiles .sh-tile__head {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-tiles .sh-tile__head > .sh-tag {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-tiles .sh-tile__title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  line-height: 1.2;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-tiles .sh-tile__desc {
+  -webkit-line-clamp: 3;
+  font-size: 10px;
+  line-height: 1.3;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-tiles--thirds.sh-tile-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+/* The assistant's cards show their whole description, their mark in small type clear of the icon,
+ * and focus as the 3.4.2 cards did: a thin accent border. */
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-tiles--thirds .sh-tile__desc {
+  display: block;
+  overflow: visible;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-tiles--thirds .sh-tile {
+  padding-top: 20px;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-tiles--thirds .sh-tile:is(.sh-focus, .gpfocus, :focus-visible) {
+  box-shadow: 0 0 0 1px var(--ds-accent);
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-tiles--thirds .sh-tile__head > .sh-tag {
+  top: 4px;
+  right: 4px;
+  height: 16px;
+  padding: 0 6px;
+  font-size: 10px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-tiles--thirds .sh-tile-grid__title {
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+/* The editor's tabs are a little tighter than a page's, so the strip holds them on one line
+ * wherever the dialog has the room. */
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-editor-header ~ .sh-pill-tabs .sh-pill-tabs__list {
+  gap: 4px;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-editor-header ~ .sh-pill-tabs .sh-pill-tab {
+  gap: 6px;
+  padding: 0 12px;
+}
+/* The templates are buttons two by two, the icon beside a label that wraps. */
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-templates .sh-tile-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-templates .sh-tile {
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 6px;
+  text-align: center;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-templates > .sh-tile {
+  margin-bottom: 12px;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-templates .sh-tile__icon {
+  width: auto;
+  height: auto;
+  background: none;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-templates .sh-tile__title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+}
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-suggestion__why {
   font-size: 10px;
   opacity: 0.55;
+}
+/* The guide's reading text at the 3.4.2 size, each block as far from the next as its rows were. */
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-page .sh-text-block:not([data-sh-kind="heading"], [data-sh-kind="subheading"]) {
+  padding-block: 15px;
+  font-size: 13px;
+  line-height: 19px;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-page .sh-text-block > .sh-text-body {
+  font-size: inherit;
+  line-height: inherit;
 }
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-doc-note {
   font-size: 11px;
@@ -577,6 +1081,16 @@ export const themeCss = `
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+/* The assistant's steps sit together in the middle of the dialog, as the 3.4.2 ones did. */
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .sh-steps {
+  justify-content: center;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .sh-steps__step {
+  flex: 0 1 auto;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .sh-steps__step:not(:last-child)::after {
+  flex: 0 0 48px;
 }
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-assistant-hero,
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-tour-step,
@@ -605,12 +1119,6 @@ export const themeCss = `
   justify-content: center;
   gap: 6px;
 }
-:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-assistant-have {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 10px;
-}
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-tour-step__icon {
   display: flex;
   color: var(--ds-accent);
@@ -622,18 +1130,5 @@ export const themeCss = `
   gap: 8px;
   font-size: 11px;
   opacity: 0.6;
-}
-:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-tour-dots {
-  display: inline-flex;
-  gap: 5px;
-}
-:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-tour-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.25);
-}
-:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-tour-dot--on {
-  background: var(--ds-accent);
 }
 `;

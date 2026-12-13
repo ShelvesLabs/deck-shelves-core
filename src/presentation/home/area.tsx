@@ -3,6 +3,7 @@
 import type { Result } from "@santojon/resolver";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { HomeRow } from "../../visibility/home";
+import { RewindCard } from "../rewind/highlight";
 import { useReading, useScreen, useTexts } from "../screen";
 import type { HeroPlace } from "../shelf/hero";
 import { LiveShelfRow, ShelfRow } from "../shelf/row";
@@ -11,7 +12,8 @@ import { DebugPanel } from "./debug";
 import type { HomeTracker } from "./tracker";
 import type { Stored } from "../../settings/values";
 
-// The first rows draw their cards at once; the others when they come near.
+// The first rows draw their cards at once; the others when they come near, or when the focus
+// reaches the row above.
 const EAGER_ROWS = 2;
 const FIRST_PICK_MS = 3_000;
 const IDLE_MS = 60_000;
@@ -51,6 +53,27 @@ function useResults(rows: readonly HomeRow[]): ReadonlyMap<string, Result | unde
     };
   }, [readings]);
   return new Map(readings.map(([id, reading]) => [id, reading.current()]));
+}
+
+const eagerAt = (index: number, reached: number) => index < EAGER_ROWS || index <= reached + 1;
+
+// The furthest row the focus has reached, by its place in the Home's order.
+function useReached(root: { readonly current: HTMLElement | null }, order: readonly string[]) {
+  const [reached, setReached] = useState(-1);
+  const ids = useRef(order);
+  ids.current = order;
+  useEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const into = (e: Event) => {
+      const row = (e.target as HTMLElement).closest?.(".ds-shelf[data-shelfid]");
+      const at = ids.current.indexOf(row?.getAttribute("data-shelfid") ?? "");
+      setReached((was) => Math.max(was, at));
+    };
+    el.addEventListener("focusin", into);
+    return () => el.removeEventListener("focusin", into);
+  }, [root]);
+  return reached;
 }
 
 // A row draws while it has no result yet or has games.
@@ -107,6 +130,10 @@ export function HomeArea({ tracker }: { tracker: HomeTracker }) {
     index === firstAt ? "first" : firstAt >= 0 && index === firstAt + 1 ? "after-first" : "plain";
   const games = rows.some((r) => (results.get(r.id)?.ids.length ?? 0) > 0);
   const drawn = ordered.filter((r) => (results.get(r.id)?.ids.length ?? 0) > 0).map((r) => r.id);
+  const reached = useReached(
+    root,
+    ordered.map((r) => r.id),
+  );
 
   useEffect(() => {
     tracker.drew(on && rows.length > 0, games, drawn, first);
@@ -176,12 +203,13 @@ export function HomeArea({ tracker }: { tracker: HomeTracker }) {
       data-ds-client-recents={clientRecents(plain, filled)}
       hidden={rows.length === 0}
     >
+      <RewindCard />
       {ordered.map((row, index) =>
         row.mode !== undefined ? (
           <SurpriseRow
             key={row.id}
             row={row}
-            eager={index < EAGER_ROWS}
+            eager={eagerAt(index, reached)}
             layer={ordered.length - index}
           />
         ) : (
@@ -189,7 +217,7 @@ export function HomeArea({ tracker }: { tracker: HomeTracker }) {
             key={row.id}
             shelfId={row.id}
             smart={row.smart}
-            eager={index < EAGER_ROWS}
+            eager={eagerAt(index, reached)}
             locked={plain && row.id === first}
             place={placeOf(index)}
             layer={ordered.length - index}

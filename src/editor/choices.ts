@@ -7,7 +7,7 @@ import type { Descriptor, Entry, Kind } from "../registry/registry";
 import { CORE } from "../registry/official";
 import { definitionsOf } from "../shelves/aliases";
 import { schemaOf } from "../shelves/schema";
-import { type ConditionField, holdsOnly, rowFindings } from "./conditions";
+import { type ConditionField, holdsOnly, type ProviderName, rowFindings } from "./conditions";
 
 export type SourceType =
   | "collection"
@@ -33,6 +33,11 @@ export type Named = { readonly text: string } | { readonly name: string };
 export interface Choice {
   readonly id: string;
   readonly label: Named;
+}
+
+/** A plugin's choice, with the data provider it comes from when it is a field. */
+export interface PluginChoice extends Choice {
+  readonly provider?: ProviderName;
 }
 
 export interface SortChoice extends Choice {
@@ -113,6 +118,7 @@ export const SMART_RECIPES: readonly string[] = [
   "couch_gaming",
   "coop_ready",
   "party_games",
+  "most_played_like",
   "friends_playing",
   "travel_mode",
   "recent_hidden_installs",
@@ -153,6 +159,8 @@ const SORT_OF_RECIPE: Readonly<Record<string, string>> = {
   couch_gaming: "recent",
   coop_ready: "recent",
   party_games: "recent",
+  // The recipe ranks by the play modes shared, which no sort key reads.
+  most_played_like: "source_order",
   custom: "alphabetical",
 };
 
@@ -266,6 +274,15 @@ const OFFICIAL_PARAMS: Readonly<Record<string, OfficialParam>> = {
       { value: 1, label: { text: "smart_param_recently_played_yes" } },
     ],
   },
+  topGames: { label: "smart_param_top_games", min: 3, max: 20, step: 1 },
+  lookbackDays: {
+    label: "smart_param_days_ago",
+    unit: "smart_unit_days",
+    min: 30,
+    max: 730,
+    step: 30,
+  },
+  minShared: { label: "smart_param_min_shared", min: 1, max: 6, step: 1 },
 };
 
 /** What the choices read of the public registry. */
@@ -318,6 +335,45 @@ const DURATION_UNITS: Readonly<Record<string, string>> = {
 
 const nameOf = (d: NamedDescriptor): Named => ({ name: d.displayName || d.label || d.id });
 
+const providerOf = (p: ProviderDescriptor): ProviderName => ({
+  id: p.id,
+  name: p.displayName || p.id,
+});
+
+/** A provider's fields offered for one use; the game's only, as the editors' lists are. */
+const fieldsFor = (p: ProviderDescriptor, use: string) =>
+  (p.fields ?? []).filter((f) => f.scope === "game" && f.uses?.includes(use));
+
+const unitOf = (f: FieldDescriptor) =>
+  f.type === "duration" ? { unit: DURATION_UNITS[f.unit ?? ""] } : f.unit ? { unit: f.unit } : {};
+
+function conditionField(f: FieldDescriptor, provider: ProviderName): ConditionField {
+  return {
+    id: f.id,
+    name: f.displayName || f.id,
+    provider,
+    type: f.type,
+    ...(f.values ? { values: f.values } : {}),
+    ...unitOf(f),
+    ...(typeof f.renderEditor === "function" ? { editor: f.renderEditor } : {}),
+  };
+}
+
+/** A provider's sorts: its sort keys, then its fields declared for sorting. */
+function providerSorts(p: ProviderDescriptor): PluginChoice[] {
+  const provider = providerOf(p);
+  return [
+    ...(p.aliases ?? []).flatMap((a) =>
+      a.sortKey ? [{ id: a.sortKey, label: { name: a.sortKey } }] : [],
+    ),
+    ...fieldsFor(p, "sort").map((f) => ({
+      id: f.id,
+      label: { name: f.displayName || f.id },
+      provider,
+    })),
+  ];
+}
+
 export interface RecipeChoice extends Choice {
   readonly official: boolean;
 }
@@ -327,8 +383,9 @@ export interface EditorChoices {
   sources(): readonly (Choice & { readonly needsFocus: boolean })[];
   /** The official recipes the editors offer, then the plugins', in their order of registration. */
   recipes(): readonly RecipeChoice[];
-  /** The plugins' sorts: their order providers, then their providers' sort keys. */
-  pluginSorts(): readonly Choice[];
+  /** The plugins' sorts: their order providers, then their providers' sort keys and the fields
+   *  they declare for sorting. */
+  pluginSorts(): readonly PluginChoice[];
   isOfficialRecipe(id: string): boolean;
   /** The recipe's parameters as it starts; a copy. */
   recipeDefaults(id: string): Record<string, number>;
@@ -378,11 +435,7 @@ export function editorChoices(registrations: ChoiceRegistrations): EditorChoices
     ],
     pluginSorts: () => [
       ...foreign<NamedDescriptor>("orderProvider").map((d) => ({ id: d.id, label: nameOf(d) })),
-      ...foreign<ProviderDescriptor>("dataProvider").flatMap((p) =>
-        (p.aliases ?? []).flatMap((a) =>
-          a.sortKey ? [{ id: a.sortKey, label: { name: a.sortKey } }] : [],
-        ),
-      ),
+      ...foreign<ProviderDescriptor>("dataProvider").flatMap(providerSorts),
     ],
     isOfficialRecipe,
     recipeDefaults: (id) => ({ ...(recipe(id)?.descriptor.defaultParams ?? {}) }),
@@ -433,20 +486,7 @@ export function editorChoices(registrations: ChoiceRegistrations): EditorChoices
       ),
     conditionFields: () =>
       foreign<ProviderDescriptor>("dataProvider").flatMap((p) =>
-        (p.fields ?? [])
-          .filter((f) => f.scope === "game" && f.uses?.includes("filter"))
-          .map((f) => ({
-            id: f.id,
-            name: f.displayName || f.id,
-            type: f.type,
-            ...(f.values ? { values: f.values } : {}),
-            ...(f.type === "duration"
-              ? { unit: DURATION_UNITS[f.unit ?? ""] }
-              : f.unit
-                ? { unit: f.unit }
-                : {}),
-            ...(typeof f.renderEditor === "function" ? { editor: f.renderEditor } : {}),
-          })),
+        fieldsFor(p, "filter").map((f) => conditionField(f, providerOf(p))),
       ),
     recipeSort: (id) =>
       isOfficialRecipe(id) ? (SORT_OF_RECIPE[id] ?? "alphabetical") : "source_order",

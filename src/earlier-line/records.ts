@@ -1,26 +1,61 @@
 // The one-time copy of the Deck Shelves 3.4.x device records (dated 2026-11), and the Backup
 // screen's view of the earlier line's settings. It reads the earlier line's records through a port
 // that cannot write, and the folder goes as a whole when the earlier line is no longer read.
+import { goingOnWithout, stateOf } from "../backups/restore-point";
 import { HISTORY_KEY, listHistoryKey } from "../game-lists/lists";
 import type { BackendPort, EarlierRecordsPort, StoragePort } from "../ports";
+import { SECTIONS_KEY } from "../panel/sections";
 import { ENTRY_PREFIX, cleanTags } from "../settings/game-lists";
 import { parseSettings, type SettingsDocument, TABLE } from "../settings/model";
 import type { SaveOptions } from "../settings/store";
 import { SEEN_KEY } from "../usage/seen";
+import { HISTORY_KEY as SHELF_HISTORY_KEY, type ShelfHistoryDay } from "../usage/statistics";
 import { USAGE_KEY } from "../usage/usage";
 
 export const MARKER_KEY = "earlier-import-v1";
 const NOTICE_KEY = "earlier-import-notice-v1";
 /** The earlier line's cloud copy, read once as the first sync pass's remote. */
 export const EARLIER_SYNC_KEY = "deck-shelves-settings-sync-v2";
+/** The earlier line's counts of device signals, kept as they were for the history to take in. */
+export const EARLIER_DEVICE_HISTORY_KEY = "earlier-device-history-v1";
 const SALT = /^[0-9a-f]{32}$/;
 const KEY = /^[0-9a-f]{16}$/;
+const UTC_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-// The records the usage and the seen marks read, copied before they are read. The device history
-// is left behind: nothing in this line reads it.
-const LEDGERS: readonly [string, string][] = [
-  ["ds_usage_v1", USAGE_KEY],
-  ["ds-notified-suggestions", SEEN_KEY],
+const asItIs = (value: unknown) => value;
+
+const isShelfDay = (entry: unknown): entry is ShelfHistoryDay => {
+  const day = entry as Partial<ShelfHistoryDay> | null;
+  return (
+    typeof day?.date === "string" &&
+    UTC_DAY.test(day.date) &&
+    Number.isFinite(day.shelves) &&
+    Number.isFinite(day.games)
+  );
+};
+
+// One entry a UTC day, the later of two, in the order they were kept.
+function shelfDays(value: unknown): ShelfHistoryDay[] {
+  if (!Array.isArray(value)) return [];
+  const days = new Map<string, ShelfHistoryDay>();
+  for (const { date, shelves, games } of value.filter(isShelfDay))
+    days.set(date, { date, shelves, games });
+  return [...days.values()];
+}
+
+// Which sections were open: only the entries that say open or closed.
+const openStates = (value: unknown) =>
+  value && typeof value === "object"
+    ? Object.fromEntries(Object.entries(value).filter(([, open]) => typeof open === "boolean"))
+    : undefined;
+
+// The records copied first, before the usage, the seen marks or the shelf history are read.
+const LEDGERS: readonly [string, string, (value: unknown) => unknown][] = [
+  ["ds_usage_v1", USAGE_KEY, asItIs],
+  ["ds-notified-suggestions", SEEN_KEY, asItIs],
+  ["ds_stats_history", SHELF_HISTORY_KEY, shelfDays],
+  ["ds_device_history_v1", EARLIER_DEVICE_HISTORY_KEY, asItIs],
+  ["ds-qam-sections", SECTIONS_KEY, openStates],
 ];
 const LISTS = ["pinnedGames", "gameQueue", "gameTags"] as const;
 
@@ -40,7 +75,8 @@ export interface EarlierListsStore {
 }
 
 export interface EarlierImport {
-  /** Settles once the usage and the suggestions ledger are copied, or there is nothing to copy. */
+  /** Settles once the usage, the suggestions ledger and the two histories are copied, or there is
+   *  nothing to copy. */
   readonly ledgers: Promise<void>;
   /** The account record, then the play history under the key `historyKey` answers, asked after the
    *  account record is copied so the account can settle on it first. */
@@ -135,10 +171,11 @@ function emptyHere(doc: Doc, found: Record<ListName, Doc[]>): Partial<Record<Lis
 }
 
 /**
- * The earlier line's device records, copied once: the usage and the suggestions ledger at once,
- * the account record and the play history while the account settles, the lists after the store's
- * file read. A record or list of this line that holds data is kept. The marker goes once all three
- * parts ran, so a start cut short copies the rest the next time and a finished one nothing again.
+ * The earlier line's device records, copied once: the usage, the suggestions ledger, the shelf
+ * history and the device history at once, the account record and the play history while the
+ * account settles, the lists after the store's file read. A record or list of this line that holds
+ * data is kept. The marker goes once all three parts ran, so a start cut short copies the rest the
+ * next time and a finished one nothing again.
  */
 export function earlierImport(o: EarlierImportOptions): EarlierImport {
   if (o.fixtureBuild || !o.earlier || !o.storage) return NOTHING;
@@ -169,7 +206,7 @@ function importer(earlier: EarlierRecordsPort, storage: StoragePort): EarlierImp
 
   return {
     ledgers: step("ledgers", async () => {
-      for (const [from, to] of LEDGERS) await copy(to, await readJson(earlier, from));
+      for (const [from, to, read] of LEDGERS) await copy(to, read(await readJson(earlier, from)));
       return true;
     }),
     records: (historyKey) =>
@@ -205,16 +242,20 @@ async function copyLists(
   return saved;
 }
 
-/** The import the backend made, once, for the notice that opens the Backup screen. */
+/** The import the backend made, once per import, for the notice that opens the Backup screen: the
+ *  notice keeps the time of the import it told, so a new import after the backend's folder went is
+ *  told again. */
 export async function earlierImportNotice(o: {
   readonly backend: BackendPort;
   readonly storage?: StoragePort;
 }): Promise<EarlierRecord | undefined> {
-  if (!o.storage || (await o.storage.read(NOTICE_KEY).catch(() => undefined)) !== undefined)
-    return undefined;
+  if (!o.storage) return undefined;
   const marker = await ask(o.backend, "earlier_import_marker");
   if (!marker) return undefined;
-  await o.storage.write(NOTICE_KEY, true).catch(() => {});
+  const told = await o.storage.read(NOTICE_KEY).catch(() => undefined);
+  const at = marker.at ?? true;
+  if (told === at) return undefined;
+  await o.storage.write(NOTICE_KEY, at).catch(() => {});
   return importedFrom(marker);
 }
 
@@ -237,9 +278,13 @@ export interface EarlierView {
   readonly found?: EarlierFound;
 }
 
-async function ask(backend: BackendPort, method: string): Promise<Doc | undefined> {
+async function ask(
+  backend: BackendPort,
+  method: string,
+  args: Record<string, unknown> = {},
+): Promise<Doc | undefined> {
   try {
-    const answer = await backend.call(method, {});
+    const answer = await backend.call(method, args);
     return typeof answer === "object" && answer !== null ? (answer as Doc) : undefined;
   } catch {
     return undefined;
@@ -274,6 +319,8 @@ export function earlierSettings(o: {
   readonly backend: BackendPort;
   readonly show: (doc: SettingsDocument) => void;
   readonly fixtureBuild?: boolean;
+  /** Whether the import goes on after its restore point could not be saved; it stops without. */
+  readonly goOnWithout?: () => Promise<boolean>;
 }) {
   return {
     async read(): Promise<EarlierView> {
@@ -285,9 +332,12 @@ export function earlierSettings(o: {
       return { imported: importedFrom(marker), found: foundIn(summary) };
     },
     async importAgain(): Promise<SettingsDocument | undefined> {
-      const answer = o.fixtureBuild ? undefined : await ask(o.backend, "import_earlier_settings");
-      if (answer?.ok !== true || answer.state === undefined) return undefined;
-      const next = parseSettings(answer.state).document;
+      if (o.fixtureBuild) return undefined;
+      const run = (unprotected: boolean) =>
+        ask(o.backend, "import_earlier_settings", { unprotected });
+      const state = stateOf(await goingOnWithout(run, o.goOnWithout ?? (async () => false)));
+      if (state === undefined) return undefined;
+      const next = parseSettings(state).document;
       o.show(next);
       return next;
     },

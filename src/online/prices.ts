@@ -2,7 +2,7 @@
 // hints, which a price request replaces. Prices are kept in cents, as the store sends them.
 import type { StoragePort } from "../ports";
 import { AGES, type PerGame, perGame } from "./records";
-import { at, type StoreApi } from "./store-api";
+import { at, countryParam, type StoreApi } from "./store-api";
 
 export interface PriceEntry {
   /** Cents; 0 when free. */
@@ -108,7 +108,7 @@ export function prices(
   storage: StoragePort | undefined,
   api: StoreApi,
   now: () => number,
-  country: () => string,
+  country: () => string | undefined,
 ): Prices {
   const record = perGame(storage, "online-prices-v1", AGES.prices, decode);
 
@@ -127,7 +127,7 @@ export function prices(
   };
 
   async function askGroup(ids: readonly number[]): Promise<boolean> {
-    const path = `/api/appdetails?appids=${ids.join(",")}&filters=price_overview&cc=${country()}`;
+    const path = `/api/appdetails?appids=${ids.join(",")}&filters=price_overview${countryParam(country())}`;
     const fetched = await api.get(path, REQUEST_MS, true);
     if (!("json" in fetched)) return false;
     await record.put(

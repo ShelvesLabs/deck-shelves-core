@@ -133,11 +133,27 @@ describe("the system", () => {
     expect(lines[0]).toBe("Master: on");
     expect(lines[1]).toBe("Shelves: 2 · smart 1 (on)");
     expect(lines[2]).toBe('Profiles: 2 · active "Night" · auto-switch off (1 with triggers)');
-    expect(lines[5]).toContain("Recents: hidden");
-    expect(lines[6]).toBe("Cloud sync: off · Steam account switch seen: yes");
-    expect(lines[8]).toBe("Global visual on: highlight-first");
-    expect(lines[9]).toBe("Global visual hidden: see-more");
-    expect(lines[10]).toContain("logo —/80%/—");
+    expect(lines[4]).toBe("Alerts: on · enabled 0 · behind 0 · unavailable 0");
+    expect(lines[6]).toContain("Recents: hidden");
+    expect(lines[7]).toBe("Cloud sync: off · Steam account switch seen: yes");
+    expect(lines[9]).toBe("Global visual on: highlight-first");
+    expect(lines[10]).toBe("Global visual hidden: see-more");
+    expect(lines[11]).toContain("logo —/80%/—");
+    expect(lines[12]).toBe(
+      "Native integrations: off · quick-settings off, hidden off, — · notifications off, hidden off, —",
+    );
+  });
+
+  it("sums up each native area: on, hidden from the panel and its section's status", () => {
+    const doc = {
+      nativeIntegrationsEnabled: true,
+      nativeIntegrationAreas: ["notifications"],
+      qamHiddenToggles: ["profileDropdown"],
+    };
+    const native = { "quick-settings": "off", notifications: "waiting" };
+    expect(configSummary(doc, false, undefined, native).at(-1)).toBe(
+      "Native integrations: on · quick-settings off, hidden partial, off · notifications on, hidden off, waiting",
+    );
   });
 
   it("writes the cache sizes as the section does", () => {

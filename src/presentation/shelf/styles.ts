@@ -71,6 +71,8 @@ button.ds-shelf-title {
   overflow: visible;
   cursor: pointer;
   background: var(--ds-card-bg, rgba(50, 50, 55, 0.55));
+  scroll-margin-top: 90px;
+  scroll-margin-bottom: 52px;
   scroll-margin-inline-end: 2.8vw;
   transition:
     filter 0.4s cubic-bezier(0, 0.73, 0.48, 1),
@@ -98,7 +100,7 @@ button.ds-shelf-title {
 .ds-card--shadow-on-focus.sh-focus,
 .ds-card--shadow-on-focus:hover { box-shadow: 0 8px 16px rgba(0, 0, 0, 0.5); }
 
-.ds-card-frame { position: relative; height: var(--ds-card-art-h, 100%); }
+.ds-card-frame { position: relative; height: var(--ds-card-art-h, 100%); border-radius: inherit; }
 .ds-card-art {
   position: absolute;
   inset: 0;

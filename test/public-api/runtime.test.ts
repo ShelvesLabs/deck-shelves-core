@@ -358,4 +358,45 @@ describe("the API runtime", () => {
     await core.teardown();
     expect(host.deckShelves).toBeUndefined();
   });
+
+  it("lists the core's history provider before any plugin's, and ends a plugin's with its mount", async () => {
+    const { host, env, core } = start();
+    expect(core.broker.periods.providers().map((p) => p.id)).toEqual(["deck-shelves.history"]);
+    const signals: AbortSignal[] = [];
+    const late: ((results: never[]) => void)[] = [];
+    const counter = integration("counter", {
+      onMount(api) {
+        api.registerHistoryProvider({
+          id: "counter",
+          displayName: "Counter",
+          metrics: [
+            {
+              id: "counter.sessions",
+              displayName: "Sessions",
+              kind: "count",
+              unit: "sessions",
+              schemaVersion: 1,
+              scopes: ["signed-in"],
+            },
+          ],
+          resolve: (_q, signal) => {
+            signals.push(signal);
+            return new Promise((resolve) => late.push(resolve));
+          },
+        });
+      },
+    });
+    const cancel = host.deckShelves?.register(counter.value);
+    await env.advance(0);
+    const asking = core.broker.periods.query({ from: 0, to: 86_400_000, providers: ["counter"] });
+    await env.advance(0);
+    cancel?.();
+    await env.advance(0);
+    expect(signals[0]?.aborted).toBe(true);
+    late[0]?.([]);
+    expect((await asking).providers[0]?.results[0]?.status).toBe("unknown");
+    expect(core.broker.periods.providers().map((p) => p.id)).toEqual(["deck-shelves.history"]);
+    expect(core.broker.periods.diagnostics().find((p) => p.id === "counter")).toBeUndefined();
+    await core.teardown();
+  });
 });

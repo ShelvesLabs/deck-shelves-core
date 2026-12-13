@@ -545,6 +545,8 @@ describe("plugins' conditions", () => {
     },
   ];
 
+  const acme = (name: string) => t("plugin_entry_name", { provider: "Acme", name });
+
   async function withPlugin(condition: Doc, fields: Doc[] = FIELDS) {
     const p = await withFilters(condition);
     p.start.activation?.runtime.global.api.registerDataProvider(provider(fields) as never);
@@ -581,7 +583,7 @@ describe("plugins' conditions", () => {
     const p = await withPlugin({ match: "all", conditions: [{ filter: "installed" }] });
     await p.click(p.headers()[0] as HTMLElement);
     const pick = (name: string) => p.choose(t("filter_condition_type"), name);
-    await pick("Minutes");
+    await pick(acme("Minutes"));
     expect(p.dialog().textContent).toContain(`${t("filter_min")} (min)`);
     await p.type("5", 1);
     await p.type("30", 2);
@@ -598,14 +600,44 @@ describe("plugins' conditions", () => {
       ) as HTMLElement,
     );
     await p.click(p.headers()[0] as HTMLElement);
-    expect(p.title(p.headers()[0] as HTMLElement)).toBe("Minutes");
-    await pick("Done");
-    await p.click(p.row("Done"));
-    await pick("Tier");
+    expect(p.title(p.headers()[0] as HTMLElement)).toBe(acme("Minutes"));
+    await pick(acme("Done"));
+    await p.click(p.row(acme("Done")));
+    await pick(acme("Tier"));
     await p.click(p.row("gold"));
-    await pick("Day");
+    await pick(acme("Day"));
     await p.choose(t("filter_compare"), t("filter_date_unknown"));
     expect((await p.save()).conditions[0]).toEqual({ field: "acme.day", operator: "isUnknown" });
+    await p.close();
+  });
+
+  it("lists a plugin's types and fields after the official ones, named by the plugin", async () => {
+    const p = await withFilters({ match: "all", conditions: [{ filter: "installed" }] });
+    const api = p.start.activation?.runtime.global.api;
+    // As a plugin does on its mount: its texts first, then its provider.
+    api?.registerTranslations("en-US", {
+      "integration_acme.short": "Short games",
+      "integration_acme.done": "Finished",
+    });
+    api?.registerDataProvider(provider(FIELDS) as never);
+    await p.flush();
+    await p.click(p.headers()[0] as HTMLElement);
+    await p.click(p.listRow(t("filter_condition_type")));
+    const names = Array.from(p.dialog().querySelectorAll<HTMLElement>("[role='option']")).map(
+      (o) => o.textContent?.replace(/^✓/, "").trim() ?? "",
+    );
+    const plugin = [
+      acme("Day"),
+      acme("Finished"),
+      acme("Labels"),
+      acme("Minutes"),
+      acme("Note"),
+      acme("Tier"),
+      "Short games",
+    ].sort(new Intl.Collator("en-US").compare);
+    expect(names.slice(-plugin.length)).toEqual(plugin);
+    expect(names).toContain(t("filter_type_installed"));
+    expect(names.indexOf(t("filter_type_installed"))).toBeLessThan(names.length - plugin.length);
     await p.close();
   });
 

@@ -52,7 +52,7 @@ import type { LibraryList } from "../../ports";
 import { AddIcon, CheckIcon, NegateIcon, OnlineIcon, TrashIcon, XIcon } from "../icons";
 import { useReading, useScreen, useTexts } from "../screen";
 import { ConditionFields, type Editing, EditingContext, useEditing } from "./condition-fields";
-import { Hint, SavedFilterBar } from "./fields";
+import { Hint, nameOf, pluginName, SavedFilterBar } from "./fields";
 
 type Doc = Record<string, unknown>;
 type Match = "all" | "any";
@@ -65,7 +65,7 @@ interface Gates {
   readonly only?: readonly string[];
 }
 
-function useEditingValue(): Editing {
+export function useEditingValue(): Editing {
   const { facade } = useScreen();
   const t = useTexts();
   const doc = (useReading(facade.document) ?? {}) as Doc;
@@ -82,7 +82,11 @@ function useEditingValue(): Editing {
   const online = doc.onlineFeaturesEnabled === true;
   return useMemo(() => {
     void registered;
-    const fields = new Map(facade.choices.conditionFields().map((f) => [f.id, f]));
+    const fields = new Map(
+      facade.choices
+        .conditionFields()
+        .map((f) => [f.id, { ...f, name: pluginName(t, { name: f.name }, f.id, f.provider) }]),
+    );
     return {
       t,
       language,
@@ -261,16 +265,22 @@ function ConditionList(p: {
 
 /** A type's name in the user's words; one nothing names reads as unavailable. */
 export function typeName(editing: Editing, condition: Condition): string {
-  const { t } = editing;
   const type = rowType(condition);
-  if (type.kind === "field") {
-    const field = editing.fields.get(type.id);
-    return field ? field.name : t("filter_type_unavailable", { type: type.id });
-  }
-  if (type.kind === "other") return t("filter_type_unavailable", { type: "?" });
-  const known = type.id === "group" || editing.knows(type.id);
-  if (known && TYPE_TEXTS[type.id]) return t(TYPE_TEXTS[type.id] as string);
-  return known ? type.id : t("filter_type_unavailable", { type: type.id });
+  if (type.kind === "field") return fieldName(editing, type.id);
+  if (type.kind === "other") return editing.t("filter_type_unavailable", { type: "?" });
+  return filterTypeName(editing, type.id);
+}
+
+function fieldName(editing: Editing, id: string): string {
+  return editing.fields.get(id)?.name ?? editing.t("filter_type_unavailable", { type: id });
+}
+
+/** An official type by its text, a plugin's by the text it gave for its id, else by the id. */
+function filterTypeName(editing: Editing, id: string): string {
+  const { t } = editing;
+  if (id !== "group" && !editing.knows(id)) return t("filter_type_unavailable", { type: id });
+  const text = TYPE_TEXTS[id];
+  return text ? t(text) : nameOf(t, { name: id }, id);
 }
 
 /** A closed row's title: the name, negated or not, and the value of the text and list types. */
@@ -305,6 +315,27 @@ interface TypeChoice {
   readonly start: (from: Condition) => Condition;
 }
 
+/** The plugins' filter types and fields, named by the plugin. */
+function pluginChoices(editing: Editing): TypeChoice[] {
+  const types = editing.pluginFilters.map((id) => ({
+    key: `type:${id}`,
+    name: typeName(editing, conditionOf(id)),
+    online: false,
+    start: (from: Condition) => withType(from, id),
+  }));
+  const fields = [...editing.fields.values()].map((field) => ({
+    key: `field:${field.id}`,
+    name: field.name,
+    online: false,
+    start: (from: Condition) =>
+      rowType(from).kind === "field" && (from as FieldCondition).field === field.id
+        ? from
+        : fieldCondition(field, from.negate === true),
+  }));
+  return [...types, ...fields];
+}
+
+/** The official types by name, then the plugins' by name; a saved type nothing offers last. */
 function typeChoices(editing: Editing, condition: Condition, gates: Gates): TypeChoice[] {
   const current = rowType(condition);
   const currentId = current.kind === "type" ? current.id : undefined;
@@ -313,41 +344,31 @@ function typeChoices(editing: Editing, condition: Condition, gates: Gates): Type
     onlineFeaturesOn: editing.onlineFeaturesOn,
     only: gates.only,
   });
-  const choices: TypeChoice[] = official.map((id) => ({
-    key: `type:${id}`,
-    name: typeName(editing, conditionOf(id)),
-    online: isOnlineType(id),
-    start: (from) => withType(from, id),
-  }));
-  if (!gates.only) {
-    for (const id of editing.pluginFilters)
-      choices.push({
+  const collator = new Intl.Collator(editing.language);
+  const byName = (choices: TypeChoice[]) =>
+    choices.sort((a, b) => collator.compare(a.name, b.name));
+  const choices = [
+    ...byName(
+      official.map((id) => ({
         key: `type:${id}`,
-        name: id,
-        online: false,
-        start: (from) => withType(from, id),
-      });
-    for (const field of editing.fields.values())
-      choices.push({
-        key: `field:${field.id}`,
-        name: field.name,
-        online: false,
-        start: (from) =>
-          rowType(from).kind === "field" && (from as FieldCondition).field === field.id
-            ? from
-            : fieldCondition(field, from.negate === true),
-      });
-  }
+        name: typeName(editing, conditionOf(id)),
+        online: isOnlineType(id),
+        start: (from: Condition) => withType(from, id),
+      })),
+    ),
+    ...byName(gates.only ? [] : pluginChoices(editing)),
+  ];
   const key = typeKey(current);
-  if (!choices.some((c) => c.key === key))
-    choices.push({
+  if (choices.some((c) => c.key === key)) return choices;
+  return [
+    ...choices,
+    {
       key,
       name: typeName(editing, condition),
       online: currentId ? isOnlineType(currentId) : false,
       start: (from) => from,
-    });
-  const collator = new Intl.Collator(editing.language);
-  return choices.sort((a, b) => collator.compare(a.name, b.name));
+    },
+  ];
 }
 
 function TypePicker(p: {

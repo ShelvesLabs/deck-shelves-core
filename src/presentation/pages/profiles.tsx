@@ -14,7 +14,8 @@ import { type ReactNode, useId, useState } from "react";
 import { FACTORY_PROFILE_ID, FACTORY_PROFILE_NAME } from "../../profiles/profiles";
 import type { Profile } from "../../settings/model";
 import { confirmAction } from "../dialogs";
-import { FALLBACK_FOLDER, joinPath } from "../files";
+import { FALLBACK_FOLDER } from "../files";
+import { joinPath } from "../folders";
 import { openTriggerDialog } from "../editor/rules";
 import {
   CheckIcon,

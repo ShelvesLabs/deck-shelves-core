@@ -31,6 +31,8 @@ import type {
   OverlayFocus,
 } from "../../ports";
 import type { Presentation, Reading } from "../facade";
+import { openFilterDetails } from "../filters/filter-details";
+import { rewindNavLead } from "../rewind/highlight";
 import { type Screen, Surface } from "../screen";
 import { Screensaver, type ScreensaverView } from "./screensaver";
 import { MIN_CHARS, SearchField } from "./search";
@@ -324,6 +326,9 @@ export function homeOverlays(
     } else navigation?.focusRecents?.(landing.appId);
   }
   stops.push(facade.search.subscribe(land));
+  stops.push(
+    facade.filterSearch.subscribe((pick) => openFilterDetails(screen, pick.list, pick.filter)),
+  );
 
   // The shelf nav.
 
@@ -405,6 +410,7 @@ export function homeOverlays(
     const overlay = show("nav", () => (
       <ShelfNav
         rows={rows}
+        lead={rewindNavLead(screen, () => closeNav(false))}
         current={anchor}
         entries={entries}
         timers={timers}

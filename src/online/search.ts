@@ -2,7 +2,14 @@
 // their names and price hints.
 import type { PriceHint, Prices } from "./prices";
 import { AGES, type PerGame, type Whole } from "./records";
-import { at, decodeEntities, type Failure, type Fetched, type StoreApi } from "./store-api";
+import {
+  at,
+  countryParam,
+  decodeEntities,
+  type Failure,
+  type Fetched,
+  type StoreApi,
+} from "./store-api";
 
 // No one search catches every game on sale or free.
 const SEARCHES = [
@@ -67,12 +74,12 @@ interface SearchParts {
   readonly prices: Prices;
   readonly names: PerGame<string>;
   readonly now: () => number;
-  readonly country: () => string;
+  readonly country: () => string | undefined;
 }
 
 async function search(o: SearchParts): Promise<SearchAnswer> {
   const answers = await Promise.all(
-    SEARCHES.map((q) => o.api.get(`/search/results/?${q}&cc=${o.country()}`, REQUEST_MS)),
+    SEARCHES.map((q) => o.api.get(`/search/results/?${q}${countryParam(o.country())}`, REQUEST_MS)),
   );
   const h = harvestAll(answers);
   if (!h.ids.size) return { failure: failureOf(answers) };

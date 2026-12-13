@@ -24,8 +24,7 @@ import {
   type TemplateOrigin,
 } from "../../editor/templates";
 import { type Screen, useReading, useScreen, useTexts } from "../screen";
-import { openShelfEditor } from "./shelf-editor";
-import { openSmartEditor } from "./smart-editor";
+import { openEditor } from "./editor";
 import { RECIPE_ICONS, TEMPLATE_ICONS } from "./template-icons";
 import { SparkleIcon } from "../icons";
 import { useCreationSuggestions } from "../pages/suggestions";
@@ -42,7 +41,8 @@ const random = (screen: Screen) => screen.facade.ports.environment?.random ?? Ma
 
 function openTemplate(screen: Screen, tpl: ShelfTemplate, source: Doc) {
   const t = screen.texts.current();
-  openShelfEditor(screen, shelfDraftOf(t(tpl.title), source, random(screen), tpl.sort), {
+  openEditor(screen, shelfDraftOf(t(tpl.title), source, random(screen), tpl.sort), {
+    kind: "shelf",
     mode: "create",
   });
 }
@@ -125,14 +125,17 @@ function Templates({ close }: { close: () => void }) {
   };
   const blank = () => {
     close();
-    openShelfEditor(screen, blankShelfDraft(t("new_shelf"), random(screen)), { mode: "create" });
+    openEditor(screen, blankShelfDraft(t("new_shelf"), random(screen)), {
+      kind: "shelf",
+      mode: "create",
+    });
   };
   const suggested = useCreationSuggestions(false).flatMap((s) => {
     const tpl = s.templateId ? all.find((x) => x.id === s.templateId) : undefined;
     return tpl ? [tpl] : [];
   });
   return (
-    <>
+    <div className="ds-templates">
       <ShTile title={t("template_blank")} icon={TEMPLATE_ICONS.blank} onActivate={blank} />
       {suggested.length ? (
         <ShCollapsible title={<SuggestedTitle />} defaultOpen>
@@ -166,7 +169,7 @@ function Templates({ close }: { close: () => void }) {
           </ShCollapsible>
         );
       })}
-    </>
+    </div>
   );
 }
 
@@ -177,7 +180,8 @@ function SmartTemplates({ close }: { close: () => void }) {
   const all = offeredSmartTemplates(doc.onlineFeaturesEnabled === true);
   const open = (recipe: string) => {
     close();
-    openSmartEditor(screen, smartDraftOf(recipe, t(`smart_template_${recipe}`), random(screen)), {
+    openEditor(screen, smartDraftOf(recipe, t(`smart_template_${recipe}`), random(screen)), {
+      kind: "smart",
       mode: "create",
     });
   };
@@ -186,7 +190,7 @@ function SmartTemplates({ close }: { close: () => void }) {
     return tpl ? [tpl] : [];
   });
   return (
-    <>
+    <div className="ds-templates">
       <ShTile
         title={t("smart_template_custom")}
         icon={TEMPLATE_ICONS.blank}
@@ -224,7 +228,7 @@ function SmartTemplates({ close }: { close: () => void }) {
           </ShCollapsible>
         );
       })}
-    </>
+    </div>
   );
 }
 

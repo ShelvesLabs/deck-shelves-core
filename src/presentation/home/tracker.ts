@@ -19,6 +19,8 @@ export interface HomeView {
   readonly drawn: ReadonlySet<string>;
   readonly first?: string;
   readonly lastFocus?: { readonly shelfId: string; readonly appId: number };
+  /** The card that held the focus when it last went out of the area. */
+  readonly leftFrom?: { readonly shelfId: string; readonly appId: number };
   /** One of the area's cards holds the focus. */
   readonly holding: boolean;
 }
@@ -56,7 +58,7 @@ export function homeTracker(hooks: {
       hooks.holding?.(view.lastFocus);
     },
     left() {
-      view = { ...view, holding: false };
+      view = { ...view, holding: false, leftFrom: view.holding ? view.lastFocus : view.leftFrom };
       hooks.holding?.(undefined);
     },
   };

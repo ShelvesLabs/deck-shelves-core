@@ -88,6 +88,13 @@ describe("the whole start", () => {
     expect(await features.store.save(FILE)).toBe(false);
   });
 
+  it("keeps a line in its log once every part started", async () => {
+    const s = await started();
+    await s.env.advance(0);
+    const lines = s.start.log.current().filter((e) => e.message === "start: every part started");
+    expect(lines).toMatchObject([{ level: "info" }]);
+  });
+
   it("gives the lists and runs the triggers before the account settles", async () => {
     const k = kit();
     const start = startCore(k.bindings, { host: fakeHost() });
@@ -172,7 +179,7 @@ describe("the whole start", () => {
     await start.teardown();
   });
 
-  it("exports and resets this line's records and every account's history, keeping the account's, the device id and the earlier marks", async () => {
+  it("exports and resets this line's records and every account's history, keeping the account's, the device id, the earlier marks and the earlier line's copy", async () => {
     const s = await started();
     const storage = s.bindings.storage;
     const key = s.features.accounts.currentKey();
@@ -191,6 +198,9 @@ describe("the whole start", () => {
       "account-v1",
       "device-id-v1",
       "earlier-import-v1",
+      "history-migrated-v1",
+      "history-v1/",
+      "history-v1/ds.earlier",
       "settings-cache-v1",
       "settings-last-save-ok",
     ]);

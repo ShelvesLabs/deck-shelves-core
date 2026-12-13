@@ -20,9 +20,11 @@ const converted = (doc: Doc): Doc =>
   migrate({ ...doc, schemaVersion: Math.min((doc.schemaVersion as number | undefined) ?? 0, 2) });
 
 // Where this line reads every reference document differently, on purpose: the bindings default
-// from the one table, the game lists that now live in the document, and each field the reference read as
-// null left unset.
+// from the one table, the game lists that now live in the document, the alerts and the native
+// integrations this line adds, and each field the reference read as null left unset.
 const CORRECTED = [
+  "alerts",
+  "alertsEnabled",
   "buttonBindings.cardHideRemove",
   "buttonBindings.cardHighlightToggle",
   "buttonBindings.cardQuickLaunch",
@@ -30,6 +32,9 @@ const CORRECTED = [
   "buttonBindings.navSideNav",
   "gameQueue",
   "gameTags",
+  "nativeIntegrationAreas",
+  "nativeIntegrationsConsented",
+  "nativeIntegrationsEnabled",
   "pinnedGames",
 ];
 // And past the bounds the backend keeps, unknown fields and an empty visibility tree left out.

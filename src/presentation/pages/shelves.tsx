@@ -12,7 +12,7 @@ import {
 import { unifiedShelfIds } from "../../shelves/commands";
 import type { SettingsDocument } from "../../settings/model";
 import { confirmDelete } from "../dialogs";
-import { openCreate, openEditor } from "../editor/open";
+import { kindOf, openCreate, openEditor } from "../editor/open";
 import { PencilIcon, PlusCircleIcon, TrashIcon } from "../icons";
 import { reorderTexts } from "../panel/lists";
 import { useScreen, useTexts } from "../screen";
@@ -77,7 +77,7 @@ function RowActions(p: {
         shape="square"
         ariaLabel={t("settings_edit_action")}
         icon={<PencilIcon size={14} />}
-        onActivate={() => openEditor(screen, p.row, p.row.smart)}
+        onActivate={() => openEditor(screen, p.row, { kind: kindOf(p.row.smart), mode: "edit" })}
       />
       <ShButton
         shape="square"
@@ -94,6 +94,7 @@ function Rows(p: {
   move: (id: string, dir: -1 | 1) => void;
   reorder: (ids: string[]) => void;
 }) {
+  const screen = useScreen();
   const t = useTexts();
   if (p.rows.length === 0)
     return <div className="ds-page-empty">{t("settings_empty_shelves")}</div>;
@@ -115,6 +116,9 @@ function Rows(p: {
         </span>
       )}
       renderActions={(r) => <RowActions row={r} ids={ids} move={p.move} />}
+      grabButton="x"
+      rowAction={(r) => openEditor(screen, r, { kind: kindOf(r.smart), mode: "edit" })}
+      rowActionText={t("settings_edit_action")}
       onReorder={p.reorder}
       texts={reorderTexts(t)}
       pointer
@@ -157,7 +161,7 @@ export function ShelvesTab() {
     return (
       <>
         {add}
-        <ShSection variant="page" title={t("settings_tab_shelves")}>
+        <ShSection variant="page" className="ds-shelf-list" title={t("settings_tab_shelves")}>
           <Rows rows={rows} move={swap} reorder={save} />
         </ShSection>
       </>
@@ -166,26 +170,28 @@ export function ShelvesTab() {
   return (
     <>
       {add}
-      <ShColumns
-        left={
-          <ShSection variant="page" title={t("settings_tab_shelves")}>
-            <Rows
-              rows={shelves}
-              move={(id, dir) => void facade.commands.move(id, dir)}
-              reorder={(ids) => void facade.commands.reorder(ids)}
-            />
-          </ShSection>
-        }
-        right={
-          <ShSection variant="page" title={t("smart_section_header")}>
-            <Rows
-              rows={smart}
-              move={(id, dir) => void facade.commands.moveSmart(id, dir)}
-              reorder={(ids) => void facade.commands.reorderSmart(ids)}
-            />
-          </ShSection>
-        }
-      />
+      <div className="ds-shelf-columns">
+        <ShColumns
+          left={
+            <ShSection variant="page" className="ds-shelf-list" title={t("settings_tab_shelves")}>
+              <Rows
+                rows={shelves}
+                move={(id, dir) => void facade.commands.move(id, dir)}
+                reorder={(ids) => void facade.commands.reorder(ids)}
+              />
+            </ShSection>
+          }
+          right={
+            <ShSection variant="page" className="ds-shelf-list" title={t("smart_section_header")}>
+              <Rows
+                rows={smart}
+                move={(id, dir) => void facade.commands.moveSmart(id, dir)}
+                reorder={(ids) => void facade.commands.reorderSmart(ids)}
+              />
+            </ShSection>
+          }
+        />
+      </div>
     </>
   );
 }

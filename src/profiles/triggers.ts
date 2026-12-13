@@ -338,6 +338,8 @@ export function profileTriggers(options: TriggersOptions) {
       stops = [store.subscribe(() => evaluate()), rules.subscribe(() => evaluate())];
       evaluate();
     },
+    /** The name of the profile a trigger holds now. */
+    held: (): string | undefined => (running && last ? last : undefined),
     /** Drops every subscription and the timer and forgets the last profile, giving nothing back. */
     stop(): void {
       running = false;

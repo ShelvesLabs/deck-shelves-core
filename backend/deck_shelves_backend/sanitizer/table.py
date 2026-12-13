@@ -11,6 +11,7 @@ TABLE: dict[str, Any] = json.loads(
 FIELDS: dict[str, dict[str, Any]] = TABLE["fields"]
 SHELF: dict[str, dict[str, Any]] = TABLE["shelf"]
 SMART_SHELF: dict[str, dict[str, Any]] = TABLE["smartShelf"]
+ALERT: dict[str, dict[str, Any]] = TABLE["alert"]
 LOOK: dict[str, dict[str, Any]] = TABLE["look"]
 CARD: dict[str, dict[str, Any]] = TABLE["card"]
 LIMITS: dict[str, Any] = TABLE["limits"]

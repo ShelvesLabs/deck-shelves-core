@@ -2,9 +2,18 @@
 // and a pick that opens the way to the row and focuses it.
 import { useContext, useEffect, useMemo, useRef } from "react";
 import { type Hit, type SearchIndex, searchIndex, type Target } from "../../search/search";
+import { hiddenRowKeys, levelFields } from "../../settings/level";
 import { englishTexts, type Found, SearchField, type Seek, seekTo } from "../search-field";
 import { hiddenWithParents, PanelContext, type PanelView, usePanelView } from "./rows";
-import { controllingRow, developerMode, hideKeysOf, panelEntities, panelTargets } from "./targets";
+import { levelFound } from "./level";
+import {
+  controllingRow,
+  developerMode,
+  hideKeysOf,
+  levelFor,
+  panelEntities,
+  panelTargets,
+} from "./targets";
 
 const MOST = 8;
 
@@ -18,21 +27,30 @@ function hiddenInPanel(doc: Doc, target: Target): boolean {
   const { section, row } = hideKeysOf(target);
   const sectionHidden = section !== undefined && listed(doc, "qamHiddenSections").includes(section);
   return (
-    sectionHidden || (row !== undefined && hiddenWithParents(row, listed(doc, "qamHiddenToggles")))
+    sectionHidden ||
+    (row !== undefined && hiddenWithParents(row, hiddenRowKeys(listed(doc, "qamHiddenToggles"))))
   );
 }
 
-// A hidden target is reached in the column; one whose row is not drawn, through the row that
-// controls it.
-function foundOf(hit: Hit, view: PanelView, index: SearchIndex, column: boolean): Found {
-  const { doc, t } = view;
-  if (hiddenInPanel(doc, hit.target))
-    return { hit, mark: t("search_in_column"), reachable: column };
-  const control = controllingRow(doc, hit.target);
+// A target whose row is not drawn lands on the row that controls it.
+function drawnOrControlled(hit: Hit, view: PanelView, index: SearchIndex): Found {
+  const control = controllingRow(view.doc, hit.target);
   const lands = control ? index.find(control) : hit;
-  const mark = control ? t("search_needs", { row: lands?.label ?? "" }) : undefined;
+  const mark = control ? view.t("search_needs", { row: lands?.label ?? "" }) : undefined;
   const seek = lands && { path: lands.target.path, target: lands.target.focus };
   return { hit, mark, seek };
+}
+
+// A hidden target is reached in the column; one the interface level leaves out, by switching to
+// the level that draws it, then as a pick at that level lands.
+function foundOf(hit: Hit, view: PanelView, index: SearchIndex, column: boolean): Found {
+  const { doc, t, facade } = view;
+  if (hiddenInPanel(doc, hit.target))
+    return { hit, mark: t("search_in_column"), reachable: column };
+  const level = levelFor(doc, hit.target);
+  if (!level) return drawnOrControlled(hit, view, index);
+  const there = { ...view, doc: { ...doc, ...levelFields(level) } };
+  return levelFound(hit, t, facade, level, drawnOrControlled(hit, there, index).seek);
 }
 
 // The index lives while the language does; a kind's entities are read again when its list changes.

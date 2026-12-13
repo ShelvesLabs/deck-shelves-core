@@ -132,6 +132,21 @@ export function readTexts(
   return texts;
 }
 
+/** Ids, each once; one of another kind or longer than the rule allows is dropped. */
+export function readIdList(
+  value: unknown,
+  rule: FieldRule | undefined,
+  at: string,
+  issues: Issues,
+): string[] | undefined {
+  if (!Array.isArray(value)) return dropped(value, at, issues);
+  const limit = rule?.maxLength ?? Number.POSITIVE_INFINITY;
+  const fits = (item: unknown): item is string => typeof item === "string" && item.length <= limit;
+  const ids = [...new Set(value.filter(fits))];
+  if (ids.length !== value.length) issues.push(at);
+  return ids;
+}
+
 export function readAppIds(value: unknown, at: string, issues: Issues): number[] | undefined {
   if (!Array.isArray(value)) return dropped(value, at, issues);
   const ids = value.filter(isAppId);

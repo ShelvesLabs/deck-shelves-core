@@ -34,7 +34,7 @@ describe("the screens' facade", () => {
     expect(facade.rules.holds({ rules: [{ kind: "charging" }] })).toBe(false);
     expect(facade.rules.known("charging")).toBe(true);
     expect(facade.rules.known("moonPhase")).toBe(false);
-    expect(facade.registrations.list("smartSource").length).toBe(33);
+    expect(facade.registrations.list("smartSource").length).toBe(34);
     expect(facade.fields().has("device.charging")).toBe(true);
     expect(facade.ports).toBe(s.bindings);
     expect(facade.diagnostics().activationId).toBe("a1");

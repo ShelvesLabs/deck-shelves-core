@@ -10,9 +10,9 @@ import type { Profile } from "../../settings/model";
 import { confirmAction, openRename, openSaveProfile } from "../dialogs";
 import { openTriggerDialog } from "../editor/rules";
 import { CheckIcon, PersonIcon, StackIcon } from "../icons";
-import { type Screen, useScreen } from "../screen";
+import { type Screen, useScreen, useTexts } from "../screen";
 import type { Translate } from "../texts";
-import { Nameplate, RowMenu, reorderTexts } from "./lists";
+import { ColumnFirst, Nameplate, RowMenu, reorderTexts } from "./lists";
 import { Target } from "../search-field";
 import { Hideable, Note, Section, Toggle, usePanelView } from "./rows";
 import { entityTarget } from "./targets";
@@ -100,12 +100,10 @@ function profileMenu(screen: Screen, t: Translate, profile: Profile, triggersOn:
   return actions;
 }
 
-function ActiveProfile({ profiles, active }: { profiles: readonly Profile[]; active?: string }) {
-  const screen = useScreen();
-  const { facade, t } = usePanelView();
-  const visible = profiles.filter((p) => !p.hidden);
+function profileOptions(t: Translate, visible: readonly Profile[], withSave?: boolean) {
+  const save = { value: SAVE, label: `+ ${t("profile_add_action") || "Save current"}` };
   const options: ShChoiceOption<string>[] = [
-    { value: SAVE, label: `+ ${t("profile_add_action") || "Save current"}` },
+    ...(withSave ? [save] : []),
     { value: FACTORY_PROFILE_ID, label: t("profile_factory_name") || FACTORY_PROFILE_NAME },
     { value: NONE, label: t("profile_none_option") || "None" },
     ...visible.map((p) => ({
@@ -113,6 +111,22 @@ function ActiveProfile({ profiles, active }: { profiles: readonly Profile[]; act
       label: p.linkShelves ? `${p.name} · ${t("profile_includes_shelves")}` : p.name,
     })),
   ];
+  return options;
+}
+
+/** The active profile's choice; with `withSave`, a first option that saves the current settings
+ *  as a new profile. */
+export function ProfileChoice(p: {
+  profiles: readonly Profile[];
+  active?: string;
+  withSave?: boolean;
+}) {
+  const { profiles, active } = p;
+  const screen = useScreen();
+  const { facade } = screen;
+  const t = useTexts();
+  const visible = profiles.filter((p) => !p.hidden);
+  const options = profileOptions(t, visible, p.withSave);
   const picked = active ? (visible.find((p) => p.name === active)?.id ?? NONE) : NONE;
   const pick = (value: string) => {
     if (value === SAVE) return openSaveProfile(screen);
@@ -131,6 +145,7 @@ function ActiveProfile({ profiles, active }: { profiles: readonly Profile[]; act
   const label = t("profile_active_label") || "Active profile";
   return (
     <ShDropdownRow
+      className="ds-profile-pick"
       label={label}
       menuTitle={label}
       options={options}
@@ -181,7 +196,7 @@ export function Profiles() {
       initialOpen={false}
     >
       <Hideable hideKey="profileDropdown">
-        <ActiveProfile profiles={profiles} active={active} />
+        <ProfileChoice profiles={profiles} active={active} withSave />
       </Hideable>
       <Toggle
         field="profileTriggersEnabled"
@@ -198,17 +213,24 @@ export function Profiles() {
       ) : isHidden("profileList") ? null : profiles.length === 0 ? (
         <Note>{t("settings_profiles_empty")}</Note>
       ) : (
-        <ShReorderList<Profile>
-          items={profiles}
-          getId={(p) => p.id}
-          renderLabel={(p) => <ProfileLabel profile={p} active={active === p.name} />}
-          renderActions={(p) => (
-            <RowMenu title={p.name} actions={profileMenu(screen, t, p, triggersOn)} />
-          )}
-          onReorder={(ids) => void facade.profiles.setOrder(ids)}
-          texts={reorderTexts(t)}
-          pointer
-        />
+        <ColumnFirst>
+          <ShReorderList<Profile>
+            items={profiles}
+            getId={(p) => p.id}
+            renderLabel={(p) => <ProfileLabel profile={p} active={active === p.name} />}
+            renderActions={(p) => (
+              <RowMenu title={p.name} actions={profileMenu(screen, t, p, triggersOn)} />
+            )}
+            grabButton="x"
+            rowMenu={(p) => profileMenu(screen, t, p, triggersOn)}
+            rowMenuTitle={(p) => p.name}
+            rowActionText={t("actions")}
+            rowMenuText={t("actions")}
+            onReorder={(ids) => void facade.profiles.setOrder(ids)}
+            texts={reorderTexts(t)}
+            pointer
+          />
+        </ColumnFirst>
       )}
     </Section>
   );

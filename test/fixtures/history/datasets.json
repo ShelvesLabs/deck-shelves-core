@@ -1,0 +1,173 @@
+{
+  "ids": [
+    "ds.usage",
+    "ds.launches",
+    "ds.playtime",
+    "ds.playtime.first",
+    "ds.shelves",
+    "ds.library",
+    "ds.discovery",
+    "ds.games",
+    "ds.external",
+    "ds.rewind",
+    "ds.earlier"
+  ],
+  "values": {
+    "ds.usage": {
+      "valid": [{ "records": [], "coverage": [], "tombstones": [] }],
+      "invalid": [{ "records": {} }, []]
+    },
+    "ds.shelves": {
+      "valid": [
+        { "events": [], "days": [] },
+        {
+          "events": [
+            { "at": 1765400000000, "kind": "created", "origin": "user", "shelf": "a", "title": "Couch" },
+            { "at": 1765400001000, "kind": "profile", "origin": "profile" }
+          ],
+          "days": [
+            {
+              "day": "2026-12-10",
+              "shelves": [
+                {
+                  "id": "a",
+                  "title": "Couch",
+                  "smart": false,
+                  "enabled": true,
+                  "hidden": false,
+                  "highlighted": true,
+                  "slots": 20,
+                  "games": 12
+                }
+              ]
+            },
+            { "day": "2026-11-02", "utc": true, "count": 4, "slots": 60 }
+          ]
+        }
+      ],
+      "invalid": [
+        { "events": [] },
+        { "events": [{ "at": "soon", "kind": "created", "origin": "user" }], "days": [] },
+        { "events": [], "days": [{ "day": "10/12/2026" }] },
+        { "events": [], "days": [{ "day": "2026-12-10", "count": -1 }] },
+        {
+          "events": [],
+          "days": [{ "day": "2026-12-10", "shelves": [{ "id": "a", "title": "A", "slots": 1 }] }]
+        }
+      ]
+    },
+    "ds.games": {
+      "valid": [
+        { "apps": {} },
+        { "apps": { "620": { "name": "Portal 2", "steam": true, "day": "2026-12-10" } } }
+      ],
+      "invalid": [
+        {},
+        { "apps": { "620": { "name": "Portal 2", "steam": "yes", "day": "2026-12-10" } } },
+        { "apps": { "620": { "name": "Portal 2", "steam": true } } }
+      ]
+    },
+    "ds.external": {
+      "valid": [
+        { "provider": "example.notes", "summaries": [] },
+        {
+          "provider": "example.notes",
+          "summaries": [
+            {
+              "metric": "notes",
+              "period": "2026-12",
+              "coverage": "known",
+              "value": 3,
+              "revision": "r2",
+              "schemaVersion": 1,
+              "readAt": 1765400000000
+            }
+          ]
+        }
+      ],
+      "invalid": [
+        { "provider": "example.notes" },
+        {
+          "provider": "example.notes",
+          "summaries": [{ "metric": "notes", "period": "2026-12", "revision": 2, "schemaVersion": 1, "readAt": 0 }]
+        }
+      ]
+    },
+    "ds.rewind": {
+      "valid": [{ "year": 2026, "revision": 0 }, { "year": 2025, "revision": 3, "cards": [] }],
+      "invalid": [{ "year": "2026", "revision": 0 }, { "year": 2026, "revision": -1 }, { "year": 2026 }]
+    },
+    "ds.earlier": {
+      "valid": [{ "launched": [], "copiedAt": 1765400000000 }, { "launched": [620, 70], "device": { "x": 1 }, "copiedAt": 0 }],
+      "invalid": [{ "launched": [0], "copiedAt": 0 }, { "launched": [620] }, { "launched": "620", "copiedAt": 0 }]
+    }
+  },
+  "joins": [
+    {
+      "dataset": "ds.shelves",
+      "stored": {
+        "events": [{ "at": 2, "kind": "look", "origin": "user", "shelf": "a" }],
+        "days": [{ "day": "2026-12-02", "count": 1 }]
+      },
+      "incoming": {
+        "events": [
+          { "at": 1, "kind": "created", "origin": "user", "shelf": "a" },
+          { "at": 2, "kind": "look", "origin": "user", "shelf": "a" }
+        ],
+        "days": [
+          { "day": "2026-12-02", "count": 9 },
+          { "day": "2026-12-01", "count": 2 }
+        ]
+      },
+      "joined": {
+        "events": [
+          { "at": 1, "kind": "created", "origin": "user", "shelf": "a" },
+          { "at": 2, "kind": "look", "origin": "user", "shelf": "a" }
+        ],
+        "days": [
+          { "day": "2026-12-01", "count": 2 },
+          { "day": "2026-12-02", "count": 1 }
+        ]
+      }
+    },
+    {
+      "dataset": "ds.games",
+      "stored": {
+        "apps": {
+          "1": { "name": "Old", "steam": true, "day": "2026-12-05" },
+          "2": { "name": "Kept", "steam": false, "day": "2026-12-09" }
+        }
+      },
+      "incoming": {
+        "apps": {
+          "1": { "name": "New", "steam": true, "day": "2026-12-06" },
+          "2": { "name": "Older", "steam": false, "day": "2026-12-01" }
+        }
+      },
+      "joined": {
+        "apps": {
+          "1": { "name": "New", "steam": true, "day": "2026-12-06" },
+          "2": { "name": "Kept", "steam": false, "day": "2026-12-09" }
+        }
+      }
+    },
+    {
+      "dataset": "ds.external",
+      "stored": { "provider": "p", "summaries": [{ "metric": "m", "period": "2026", "revision": "a", "schemaVersion": 1, "readAt": 9 }] },
+      "incoming": { "provider": "p", "summaries": [{ "metric": "m", "period": "2026", "revision": "b", "schemaVersion": 1, "readAt": 5 }] },
+      "joined": { "provider": "p", "summaries": [{ "metric": "m", "period": "2026", "revision": "a", "schemaVersion": 1, "readAt": 9 }] }
+    },
+    {
+      "dataset": "ds.rewind",
+      "stored": { "year": 2026, "revision": 1 },
+      "incoming": { "year": 2026, "revision": 2 },
+      "joined": { "year": 2026, "revision": 2 }
+    },
+    {
+      "dataset": "ds.earlier",
+      "stored": { "launched": [1], "copiedAt": 1 },
+      "incoming": { "launched": [2], "copiedAt": 2 },
+      "joined": { "launched": [1], "copiedAt": 1 }
+    }
+  ]
+}

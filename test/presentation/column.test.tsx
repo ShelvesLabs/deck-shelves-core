@@ -56,6 +56,10 @@ describe("the column beside the panel", () => {
     await p.click(p.button(t("actions"), p.container));
     expect(p.columnCalls).toEqual(["open general", "close"]);
     expect(opened).toEqual(["menu"]);
+    await p.click(p.button(t("qam_sidecar_toggle"), p.container));
+    await p.click(p.container.querySelector("[data-sh-reorder-target]") as HTMLElement);
+    expect(p.columnCalls).toEqual(["open general", "close", "open general", "close"]);
+    expect(opened).toEqual(["menu", "menu"]);
     await p.close();
     const own = await drawPanel(doc, { sidecar: true });
     await own.click(own.button(t("qam_sidecar_toggle"), own.container));
@@ -111,6 +115,29 @@ describe("the column beside the panel", () => {
     const eyes = p.column.querySelectorAll(".sh-collapsible .sh-circle-btn");
     expect(eyes.length).toBeGreaterThanOrEqual(10);
     expect(headers(p.container)).not.toContain(t("section_online"));
+    await p.close();
+  });
+
+  it("hides the interface level's row by the two mode switches' keys", async () => {
+    const levelShown = (root: ParentNode) => labels(root).includes(t("interface_level"));
+    const p = await drawPanel(
+      { ...BASE, qamHiddenToggles: ["lightModeEnabled"] },
+      { sidecar: true },
+    );
+    await openSections(p.container, p.click);
+    expect(levelShown(p.container)).toBe(true);
+    await p.drawColumn();
+    await openSections(p.column, p.click);
+    const eye = () =>
+      Array.from(p.column.querySelectorAll<HTMLElement>(".sh-row"))
+        .find((r) => r.querySelector(".sh-row__label")?.textContent === t("interface_level"))
+        ?.querySelector<HTMLElement>(".sh-row__after .sh-circle-btn") as HTMLElement;
+    await p.click(eye());
+    expect(p.saved().qamHiddenToggles).toEqual(["lightModeEnabled", "advancedModeEnabled"]);
+    expect(levelShown(p.container)).toBe(false);
+    await p.click(eye());
+    expect(p.saved().qamHiddenToggles).toEqual([]);
+    expect(levelShown(p.container)).toBe(true);
     await p.close();
   });
 

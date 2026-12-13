@@ -14,7 +14,7 @@ import type { GameLists, ListId } from "../../game-lists/lists";
 import type { AppMenuEntry } from "../../ports";
 import { isOnlineSource } from "../../settings/sources";
 import { confirmAction, confirmDelete } from "../dialogs";
-import { openEditor } from "../editor/open";
+import { kindOf, openEditor } from "../editor/open";
 import { type Screen, useTexts } from "../screen";
 import { collapsedRows } from "../shelf/collapsed";
 import type { Stored } from "../../settings/values";
@@ -217,7 +217,11 @@ function shelfEntries(screen: Screen, home: HomeState, shelf: Stored, smart: boo
   });
   const online = isOnlineSource(shelf.source);
   const management: AppMenuEntry[] = [
-    { id: "ds-edit", label: t("edit_shelf"), onSelect: () => openEditor(screen, shelf, smart) },
+    {
+      id: "ds-edit",
+      label: t("edit_shelf"),
+      onSelect: () => openEditor(screen, shelf, { kind: kindOf(smart), mode: "edit" }),
+    },
     {
       id: "ds-duplicate",
       label: t("duplicate_shelf"),
@@ -287,7 +291,8 @@ function shelfEntries(screen: Screen, home: HomeState, shelf: Stored, smart: boo
           {
             id: "ds-decoration",
             label: t("menu_decoration"),
-            onSelect: () => openEditor(screen, shelf, false, "decoration"),
+            onSelect: () =>
+              openEditor(screen, shelf, { kind: "shelf", mode: "edit", tab: "decoration" }),
           },
         ]),
     ...sub(

@@ -2,6 +2,7 @@
 // changes, the triggers of one turn joined, and its listeners hear only a result that moved.
 import type { Result } from "@santojon/resolver";
 import type { Broker } from "../broker/broker";
+import { localClock, nextMidnight } from "../local-time";
 import type { AccountPort, AppEventsPort, EnvironmentPort, LibraryPort } from "../ports";
 import type { DocumentSource } from "../public-api/reads";
 import type { Registry } from "../registry/registry";
@@ -69,7 +70,6 @@ interface Found {
   readonly smart: boolean;
 }
 
-const DAY = 86_400_000;
 // A shelf that keeps resolving, from data that changes with every answer or a cost that grows,
 // stops following its changes past this many runs in this long, keeping its last result.
 const MAX_RUNS = 20;
@@ -259,8 +259,7 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
     if (dayTimer || ended) return;
     if (![...lives.values()].some((l) => l.reads?.time || l.reads?.everything)) return;
     const now = o.environment.clock.now();
-    const offset = (o.environment.clock.offsetMinutes?.() ?? 0) * 60_000;
-    const next = Math.floor((now + offset) / DAY) * DAY + DAY - offset;
+    const next = nextMidnight(localClock(o.environment.clock), now);
     dayTimer = o.environment.timers.set(next - now, () => {
       dayTimer = undefined;
       scheduleWhere((r) => r.time);

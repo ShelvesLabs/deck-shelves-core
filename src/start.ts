@@ -6,6 +6,11 @@
 // of the plugin running, each effect waits until this copy holds it.
 import { type Activation, type ActivationOptions, activate } from "./activation";
 import { type Accounts, accounts } from "./accounts/accounts";
+import { type Alerts, createAlerts } from "./alerts/alerts";
+import { alertChecker, alertInputs } from "./alerts/check";
+import { type AlertCommands, alertCommands } from "./alerts/commands";
+import { RECORDS_KEY as ALERT_RECORDS_KEY } from "./alerts/records";
+import type { AlertToast } from "./alerts/telling";
 import { type Backups, backups } from "./backups/backups";
 import {
   type Copies,
@@ -16,6 +21,8 @@ import {
   whileHeld,
 } from "./coexistence/copies";
 import { type SettingsFiles, settingsFiles } from "./backups/files";
+import type { Imported } from "./backups/full-backup";
+import { type RestorePointQuestion, restorePointQuestion } from "./backups/restore-point";
 import {
   EARLIER_SYNC_KEY,
   type EarlierRecord,
@@ -25,6 +32,9 @@ import {
   earlierSettings,
 } from "./earlier-line/records";
 import { type GameLists, gameLists, LIST_IDS } from "./game-lists/lists";
+import { createHistory, type History, otherHistoryProviders } from "./history/history";
+import type { HistorySample } from "./history/sample";
+import { savingAs, showingAs, type Told } from "./history/saves";
 import { type Boots, boots } from "./home/boots";
 import { type KeptDescriptions, keptDescriptions } from "./online/kept-descriptions";
 import { createOnline, type Online, type OnlineSwitches, onlineOn } from "./online/online";
@@ -55,6 +65,7 @@ import type {
   RoamingStoragePort,
   SidecarPort,
   StoragePort,
+  TabSectionsPort,
   UiPort,
 } from "./ports";
 import { type ProfileNotice, type Profiles, profiles } from "./profiles/profiles";
@@ -88,6 +99,7 @@ import type { Stored } from "./settings/values";
 import { type ShelfCommands, shelfCommands } from "./shelves/commands";
 import { type SavedFilters, savedFilters } from "./shelves/saved-filters";
 import { type Recents, recentsController } from "./recents/controller";
+import { createRewind, type Rewind } from "./rewind/rewind";
 import { type CloudSync, cloudSync, type SyncNotice } from "./sync/sync";
 import { type HomeVisibility, homeVisibility } from "./visibility/home";
 import { type LogBook, logBook } from "./diagnostics/log";
@@ -118,6 +130,7 @@ export interface CoreBindings extends PortBindings {
   readonly earlierRecords?: EarlierRecordsPort;
   readonly ui?: UiPort;
   readonly quickAccess?: QuickAccessPort;
+  readonly tabSections?: TabSectionsPort;
   readonly notifications?: NotificationsPort;
   readonly pages?: PagesPort;
   readonly hostPage?: HostPagePort;
@@ -149,6 +162,7 @@ export type CoreNotice =
   | { readonly area: "profiles"; readonly notice: ProfileNotice }
   | { readonly area: "triggers"; readonly notice: TriggerNotice }
   | { readonly area: "sync"; readonly notice: SyncNotice }
+  | { readonly area: "alerts"; readonly notice: AlertToast }
   | {
       readonly area: "earlier";
       readonly notice: EarlierRecord;
@@ -182,10 +196,16 @@ export interface CoreFeatures {
   readonly triggers: ProfileTriggers;
   readonly commands: ShelfCommands;
   readonly backups: Backups;
+  /** Asks, through the screen showing, whether an import or a restore goes on without its
+   *  restore point. */
+  readonly restorePoint: RestorePointQuestion;
   readonly files: SettingsFiles;
   readonly home: HomeVisibility;
   readonly preferences: Preferences;
   readonly savedFilters: SavedFilters;
+  /** The alerts' checks, states and history, and their commands. */
+  readonly alerts: Alerts;
+  readonly alertCommands: AlertCommands;
   readonly updates: UpdateChecks;
   readonly mounts: MountFailures;
   /** Safe Mode, the place's or after starts that never drew the Home, and the boots it counts. */
@@ -217,13 +237,24 @@ export interface CoreFeatures {
   /** Resets as "Export and reset" does after its export: this line's records but the account's
    *  and the earlier line's import marks, the Home's failures, and the document to the defaults. */
   resetAll(): Promise<boolean>;
-  /** Writes the full export, then resets only when it was written. */
+  /** Writes the full backup (the full export where the data library keeps nothing), then
+   *  resets only once it and the `pre-reset` snapshot were kept. */
   exportAndReset(path: string): Promise<boolean>;
+  /** Brings a full backup in after its restore point, the settings merged as a full export's
+   *  import merges them; undefined when nothing changed. */
+  importBackup(path: string, mode: "merge" | "replace"): Promise<Imported | undefined>;
+  /** Removes this line's settings, history, archive and restore points of every account on the
+   *  device, the shared folder's included, and this line's records; exported files stay. */
+  eraseAll(): Promise<boolean>;
   /** The categories back to their defaults; resetting every one also clears the Home's failure. */
   resetCategories(categories: readonly string[]): Promise<boolean>;
   subscribeNotices(listener: (notice: CoreNotice) => void): () => void;
   /** What the plugin counts of its own use, on this device. */
   readonly usage: UsageCounts;
+  /** How the plugin was used over time, kept on the device. */
+  readonly history: History;
+  /** The yearly recap's editions, generated from the history. */
+  readonly rewind: Rewind;
   readonly packs: PackCommands;
   readonly suggestionsSeen: SeenSuggestions;
   /** The earlier line's settings on the Backup screen: where these came from, and its import. */
@@ -270,6 +301,8 @@ export type StartOptions = Omit<
   readonly log?: Logger;
   /** A development build on fixture data: nothing it stores reaches the user's records. */
   readonly fixtureBuild?: boolean;
+  /** A simulator build's invented year of history, from the reference entry. */
+  readonly sampleHistory?: HistorySample;
   /** The word duplicates take, in the user's language. */
   readonly copyWord?: () => string;
   /** Draws the screens once the features are up; what it answers removes them before the
@@ -328,7 +361,10 @@ interface Parts {
   readonly version: Version;
 }
 
-/** The account by its key, never by the port's id; none while a round reads it. */
+/** How long after the Home's first draw the recap's editions due are generated. */
+const REWIND_DELAY_MS = 5_000;
+
+/** The account by its key, never by the port's id; none while it is read. */
 const byKey = (people: Accounts): AccountPort => ({
   current: () => people.currentKey(),
   subscribe: (listener) => people.subscribeRounds(listener),
@@ -374,6 +410,8 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
   const notices = listeners<CoreNotice>();
   const stops: (() => void)[] = [];
   let lists: GameLists | undefined;
+  let history: History | undefined;
+  const told: Told = (before, after, origin) => history?.shelvesChanged(before, after, origin);
 
   const store = createSettingsStore({
     backend,
@@ -395,8 +433,12 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
     current: () => store.current(),
     save(doc: SettingsDocument) {
       commanding = true;
+      const before = store.current();
       try {
-        return store.save(doc);
+        return store.save(doc).then((ok) => {
+          if (ok) told(before, doc, "user");
+          return ok;
+        });
       } finally {
         commanding = false;
       }
@@ -425,6 +467,7 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
   });
   const listChanges = listeners<readonly string[]>();
   const refreshed = listeners<string>();
+  const ranOffline = listeners<void>();
   const online = createOnline({
     network: bindings.network,
     storage: userStorage,
@@ -459,19 +502,32 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
     recentsShelf: () => ({ title: recents.title(), games: recents.games() }),
     publicApi: heldOf(copies, "publicApi"),
     shownVersion: version.current,
+    shelfDays: async () => (await history?.shelfDays()) ?? [],
+    history: () => history?.periods,
+    playedOffline: {
+      has: (appId) => history?.offline.has(appId) === true,
+      subscribe: (listener) => ranOffline.add(listener),
+    },
   });
 
+  const restorePoint = restorePointQuestion();
   const saved = backups({
     backend,
     environment,
-    show: (doc) => store.show(doc),
+    show: showingAs((doc) => store.show(doc), store.current, "restore", told),
     log: options.log,
     fixtureBuild,
+    goOnWithout: restorePoint.ask,
+    historyRestored: async () => {
+      await history?.restarted();
+    },
   });
+  // An import goes on without its restore point only once the user chose to.
+  const importSnapshot = (kind: "import") =>
+    saved.safety(kind).then((kept) => kept || restorePoint.ask());
   const files = settingsFiles({
-    current: () => store.current(),
-    save: (doc) => store.save(doc),
-    snapshot: (kind) => saved.safety(kind),
+    ...savingAs(store, "import", told),
+    snapshot: importSnapshot,
     writeJson: saved.writeJson,
     readJson: saved.readJson,
     now: () => environment.clock.now(),
@@ -479,7 +535,7 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
   });
   const sync = cloudSync({
     roaming: bindings.roamingStorage,
-    store,
+    store: savingAs(store, "sync", told),
     account: people,
     environment,
     isActingCopy: () => copies.holds("sync"),
@@ -490,16 +546,16 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
     fixtureBuild,
   });
   const profileActions = profiles({
-    store,
+    store: savingAs(store, "profile", told),
     environment,
-    snapshot: (kind) => saved.safety(kind),
+    snapshot: importSnapshot,
     files: { write: saved.writeJson, read: saved.readJson },
     copyWord: options.copyWord,
     notify: (notice) => notices.tell({ area: "profiles", notice }),
   });
   const rules = activation.rules;
   const triggers = profileTriggers({
-    store,
+    store: savingAs(store, "profile", told),
     rules: {
       matches: (trigger, now) => rules.triggers(trigger, now),
       nextFlip: (trigger, now) => rules.nextChange(trigger, now),
@@ -534,8 +590,6 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
   const mounts = mountFailures();
   // The earlier line's device records, once: the counts read after their copy.
   const earlier = earlierImport({ earlier: bindings.earlierRecords, storage, fixtureBuild });
-  const usage = usageCounts({ storage: userStorage, environment, readAfter: earlier.ledgers });
-  stops.push(() => usage.stop());
   const descriptions = keptDescriptions(userStorage, environment);
   stops.push(() => descriptions.stop());
   const boot = boots({
@@ -559,6 +613,44 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
       copies.subscribe,
     ],
   });
+  const alerts = startAlerts();
+  stops.push(() => alerts.teardown());
+
+  // A game's name for the alerts: the library's, else the store's kept one.
+  function gameName(appId: number): string | undefined {
+    const listed = library.apps().find((a) => a.appId === appId)?.name;
+    return listed ?? online.names.get(appId, environment.clock.now(), true);
+  }
+
+  function startAlerts() {
+    return createAlerts({
+      document: { current: () => store.current(), subscribe: (l) => store.subscribe(() => l()) },
+      storage: userStorage,
+      account: { current: () => people.currentKey(), subscribe: (l) => people.subscribeRounds(l) },
+      safeMode: { current: () => boot.safeMode(), subscribe: (l) => boot.subscribe(l) },
+      held: heldOf(copies, "alerts"),
+      environment,
+      appEvents,
+      checker: alertChecker({
+        resolver: activation.shelves,
+        broker: activation.broker,
+        fieldsInUse: activation.fieldsInUse,
+        document: () => store.current(),
+      }),
+      inputs: alertInputs({
+        registry: activation.registry,
+        broker: activation.broker,
+        library,
+        listChanges: (listener) => listChanges.add(listener),
+        online: (listener) => online.subscribe(() => listener()),
+      }),
+      fieldsInUse: activation.fieldsInUse,
+      online: () => onlineOn(document.current() as OnlineSwitches),
+      name: gameName,
+      notify: (toast) => notices.tell({ area: "alerts", notice: toast }),
+      startedAt: environment.clock.now(),
+    });
+  }
 
   let ended = false;
   // The lists and the triggers start with the document, as the earlier line's do; only the play
@@ -607,6 +699,63 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
     else stops.push(store.onFileRead(() => void earlierLists()));
     return made;
   })();
+  history = startHistory();
+  stops.push(history.offline.subscribe(() => ranOffline.tell()));
+  const rewind = createRewind({
+    history,
+    periods: activation.broker.periods,
+    environment,
+    library,
+    document: () => store.current() as Stored | undefined,
+    storage: userStorage,
+    held: () => copies.holds("history"),
+    log: options.log,
+  });
+  // The editions due are generated a while after the Home's first draw and after each switch of
+  // account, never during a draw.
+  let drawn = false;
+  let rewindTimer: (() => void) | undefined;
+  const rewindSoon = () => {
+    if (!drawn) return;
+    rewindTimer?.();
+    rewindTimer = environment.timers.set(REWIND_DELAY_MS, () => void rewind.check());
+  };
+  stops.push(
+    historyAccount(people).subscribe(rewindSoon),
+    () => rewindTimer?.(),
+    () => rewind.stop(),
+  );
+  const usage = usageCounts({ source: history.usage, environment });
+  stops.push(() => usage.stop());
+  stops.push(
+    activation.search.subscribe((landing) => {
+      if (landing.appId !== undefined) history?.searched(landing.appId);
+    }),
+  );
+
+  function startHistory() {
+    return createHistory({
+      backend,
+      storage: userStorage,
+      environment,
+      library,
+      appEvents,
+      account: historyAccount(people),
+      accountKnown,
+      earlierCopied: Promise.all([earlier.ledgers, accountKnown]),
+      held: heldOf(copies, "history"),
+      enabled: () => (store.current() as Stored | undefined)?.historyEnabled !== false,
+      deviceId: () => lists?.deviceId() ?? "",
+      filesOn: async () => (await saved.full.state()).on,
+      document: () => store.current() as Stored | undefined,
+      games: (shelfId) => activation.live.current(shelfId)?.ids.length,
+      inRecents: (appId) => recents.inUse() && recents.games().includes(appId),
+      providers: () => otherHistoryProviders(activation.registry),
+      sample: options.sampleHistory,
+      log: options.log,
+    });
+  }
+
   // The recents row, while this copy holds it.
   const startRow = () => {
     const made = recentsController({
@@ -678,9 +827,27 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
   // This line's renderer records, every account's play history among them. The device id stays:
   // it names this device's game-list entries to the others.
   async function clearRecords() {
-    for (const key of [CACHE_KEY, LAST_SAVE_KEY, ANSWERS_KEY, BASELINE_KEY])
+    for (const key of [CACHE_KEY, LAST_SAVE_KEY, ANSWERS_KEY, BASELINE_KEY, ALERT_RECORDS_KEY])
       await storage?.remove(key).catch(() => {});
     await (await listsReady).forgetHistory();
+  }
+
+  async function importBackup(path: string, mode: "merge" | "replace") {
+    const brought = await saved.full.importFile(path, mode, restorePoint.ask);
+    if (!brought) return undefined;
+    await history?.restarted();
+    if (brought.settings && !(await files.mergeState(brought.settings))) return undefined;
+    return brought;
+  }
+
+  async function eraseAll(): Promise<boolean> {
+    await history?.erase();
+    if (!(await saved.full.eraseAll())) return false;
+    if (storage) await clearRecords();
+    await rewind.forget();
+    await descriptions.clear();
+    store.show(fallback);
+    return true;
   }
 
   async function clearRunState(): Promise<RunStateCleared> {
@@ -698,6 +865,7 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
     const live = store.current();
     if (!live) return false;
     if (storage && !fixtureBuild) await clearRecords();
+    await history?.forget();
     await descriptions.clear();
     mounts.report("home", false);
     mounts.report("recents", false);
@@ -714,10 +882,13 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
     triggers,
     commands,
     backups: saved,
+    restorePoint,
     files,
     home,
     preferences: preferences(store),
     savedFilters: savedFilters(store, environment.random),
+    alerts,
+    alertCommands: alertCommands(store, environment.random),
     updates,
     mounts,
     safeMode: {
@@ -729,7 +900,14 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
       clearRunState,
       subscribe: boot.subscribe,
       started: boot.started,
-      completed: boot.completed,
+      completed() {
+        boot.completed();
+        history?.homeDrawn();
+        if (!drawn) {
+          drawn = true;
+          rewindSoon();
+        }
+      },
     },
     recents,
     refreshShelf(shelfId) {
@@ -750,7 +928,10 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
       () => {},
     ),
     resetAll: resetEverything,
-    exportAndReset: (path) => saved.exportAndReset(path, resetEverything),
+    exportAndReset: (path) =>
+      saved.exportAndReset(path, resetEverything, people.currentKey() ?? undefined),
+    importBackup,
+    eraseAll,
     async resetCategories(categories) {
       const live = store.current();
       if (!live) return false;
@@ -760,13 +941,24 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
     },
     subscribeNotices: (listener) => notices.add(listener),
     usage,
+    history,
+    rewind,
     suggestionsSeen: seenSuggestions(userStorage, earlier.ledgers),
-    earlier: earlierSettings({ backend, show: (doc) => store.show(doc), fixtureBuild }),
-    packs: packCommands(store, environment.random ?? Math.random, () => environment.clock.now()),
+    earlier: earlierSettings({
+      backend,
+      show: showingAs((doc) => store.show(doc), store.current, "import", told),
+      fixtureBuild,
+      goOnWithout: restorePoint.ask,
+    }),
+    packs: packCommands(savingAs(store, "pack", told), environment.random ?? Math.random, () =>
+      environment.clock.now(),
+    ),
   };
 
   async function teardown(): Promise<void> {
     ended = true;
+    // What the history gathered is written before the copy withdraws, so the next one reads it.
+    await history?.close();
     for (const stop of stops.splice(0).reverse()) stop();
     home.teardown();
     await activation.teardown();
@@ -777,11 +969,13 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
 }
 
 // Stands in for a Library port the edition does not give: the panel draws, no shelf gives a game.
+// The same empty list every time, so a screen reading it as a store sees no change.
+const NONE: readonly never[] = [];
 const NO_LIBRARY: LibraryPort = {
   loaded: true,
-  apps: () => [],
-  collections: () => [],
-  tabs: () => [],
+  apps: () => NONE,
+  collections: () => NONE,
+  tabs: () => NONE,
   subscribe: () => () => {},
 };
 
@@ -857,7 +1051,11 @@ export function startCore(bindings: CoreBindings, options: StartOptions): CoreSt
   }
   let ended: Promise<void> | undefined;
   let removeScreens = () => {};
-  void features?.started.then(() => measured.started(now() - began));
+  void features?.started.then(() => {
+    const ms = now() - began;
+    measured.started(ms);
+    logged.log?.info("start: every part started", { ms, version: version.current() });
+  });
   const start: CoreStart = {
     version,
     activation,

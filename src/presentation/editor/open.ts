@@ -1,15 +1,3 @@
-// Where the editors open from: a stored shelf or smart shelf, on a tab when the entry names one.
-import type { Screen } from "../screen";
-import { openShelfEditor } from "./shelf-editor";
-import { openSmartEditor } from "./smart-editor";
-
+// Where the editor opens from: a shelf of any kind, or "Add shelf".
 export { openCreate } from "./create";
-
-export function openEditor(
-  screen: Screen,
-  shelf: Record<string, unknown>,
-  smart: boolean,
-  tab?: string,
-): void {
-  (smart ? openSmartEditor : openShelfEditor)(screen, shelf, { mode: "edit", tab });
-}
+export { type EditorOpening, kindOf, openEditor, type ShelfKind } from "./editor";

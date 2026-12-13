@@ -6,6 +6,7 @@ import {
   readFlagMap,
   readProfile,
   readStarterApply,
+  readAlert,
   readTombstones,
   savedFilterReader,
   savedSmartFilterReader,
@@ -23,6 +24,7 @@ import {
   keepUnknown,
   readClock,
   readFlag,
+  readIdList,
   readOneOf,
   readText,
   readTexts,
@@ -76,6 +78,7 @@ const FLAGS = [
   "smartShelvesEnabled",
   "smartShelvesAtBottom",
   "smartSurpriseMe",
+  "alertsEnabled",
   "updateNotifyEnabled",
   "betaChannelEnabled",
   "verboseLoggingEnabled",
@@ -123,6 +126,10 @@ const FLAGS = [
   "screensaverDescriptionEnabled",
   "screensaverDescriptionAboveLogo",
   "cloudSyncEnabled",
+  "historyEnabled",
+  "rewindSeasonalEntry",
+  "rewindReducedMotion",
+  "nativeIntegrationsEnabled",
 ];
 
 const NUMBERS = [
@@ -144,6 +151,7 @@ const NUMBERS = [
   "screensaverLogoOffset",
   "screensaverShelfBatchSize",
   "screensaverDescriptionLogoGap",
+  "recoveryWarnMegabytes",
 ];
 
 const CHOICES = [
@@ -157,6 +165,7 @@ const CHOICES = [
   "discountBadgeFocusMode",
   "debugOverlayCorner",
   "screensaverLogoPosition",
+  "rewindOrientation",
 ];
 
 const TEXTS = ["updateNotifyDismissedVersion", "activeProfileName"];
@@ -167,6 +176,7 @@ const TEXT_LISTS = [
   "allShelvesOrder",
   "notificationsDisabledAreas",
 ];
+const ID_LISTS = ["nativeIntegrationAreas", "nativeIntegrationsConsented"];
 const CLOCKS = ["schemaVersion", "cloudSyncLastSyncedAt", "preferencesUpdatedAt"];
 
 const list =
@@ -186,6 +196,7 @@ function fieldReaders(trees: Trees): Readonly<Record<string, FieldRead>> {
     ...each(CHOICES, (value, rule, at, issues) => readOneOf(value, rule?.values, at, issues)),
     ...each(TEXTS, (value, rule, at, issues) => readText(value, rule?.maxLength, at, issues)),
     ...each(TEXT_LISTS, readTexts),
+    ...each(ID_LISTS, readIdList),
     ...each(CLOCKS, (value, _rule, at, issues) => readClock(value, at, issues)),
     ["featureToggles", readFlagMap],
     ["integrationsEnabled", readFlagMap],
@@ -201,6 +212,7 @@ function fieldReaders(trees: Trees): Readonly<Record<string, FieldRead>> {
     ["smartShelves", list(smartShelfReader(trees))],
     ["savedFilters", list(savedFilterReader(trees))],
     ["savedSmartFilters", list(savedSmartFilterReader(trees))],
+    ["alerts", list(readAlert)],
     ["profiles", list(readProfile)],
     ["pinnedGames", rankedList("pinnedGames")],
     ["gameQueue", rankedList("gameQueue")],

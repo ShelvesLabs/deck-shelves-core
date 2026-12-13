@@ -26,7 +26,7 @@ import {
   ratingOf,
   sizeInMiB,
   statusGroupsOf,
-} from "@shelveslabs/game-criteria";
+} from "@open-gaming-tools/game-criteria";
 import type { CatalogEntry } from "../online/catalog";
 import type { StoreDetails } from "../online/details";
 import { type OnlineChange, OUTSIDE_FIELDS } from "../online/online";
@@ -34,7 +34,7 @@ import type { LibraryApp, LibraryPort } from "../ports";
 import { OFFICIAL_ALIASES } from "./definitions";
 
 // For the editor, which offers the groups the `appStatus` type reads.
-export { STATUS_GROUPS } from "@shelveslabs/game-criteria";
+export { STATUS_GROUPS } from "@open-gaming-tools/game-criteria";
 
 /** Online prices of one game, in whole currency units. */
 export interface Price {
@@ -42,6 +42,14 @@ export interface Price {
   readonly originalPrice?: number;
   readonly discount?: number;
 }
+
+/** The apps the play history saw run without a network on this device. */
+export interface PlayedOffline {
+  has(appId: number): boolean;
+  subscribe(listener: () => void): () => void;
+}
+
+const PLAYED_OFFLINE = "game.playedOffline";
 
 export interface GameSources {
   readonly library: LibraryPort;
@@ -66,6 +74,7 @@ export interface GameSources {
   readonly friendsAllowed?: () => boolean;
   /** The compatibility rating for this device's family; the Deck rating without one. */
   readonly ratingHere?: (app: LibraryApp) => string | undefined;
+  readonly playedOffline?: PlayedOffline;
 }
 
 type Value = boolean | number | string | readonly string[];
@@ -179,12 +188,20 @@ const READ: Readonly<Partial<Record<string, Read>>> = {
   displayStatus: (a) => a.displayStatus,
   friendOwners: (a, s) => friendOwners(friends(s), a.appId),
   customTags: (a, s) => (s.tags ? [...(s.tags(a.appId) ?? [])] : undefined),
+  // Never false: a run the history did not see says nothing.
+  playedOffline: (a, s) => (s.playedOffline?.has(a.appId) ? true : undefined),
   launcherTags: (a) => a.launcherTags,
 };
 
-// The core's own fields: whether the price records hold any price, and the game lists' tags. Each
-// sits where the 3.x line listed it.
+// The core's own fields: whether the price records hold any price, the game lists' tags and the
+// runs without a network. The first two sit where the 3.x line listed them.
 const OWN_AFTER: Readonly<Record<string, Field>> = {
+  "game.recentActivity": {
+    id: PLAYED_OFFLINE,
+    type: { kind: "boolean" },
+    uses: ["filter"],
+    dependsOnAccount: true,
+  },
   "game.friendsTrend": {
     id: "game.pricesKnown",
     type: { kind: "boolean" },
@@ -285,6 +302,7 @@ export function gameProvider(sources: GameSources): DataProviderDescriptor {
             ...(change.ids ? { entities: change.ids.map(String) } : {}),
           }),
         ),
+        sources.playedOffline?.subscribe(() => onChange({ fields: [PLAYED_OFFLINE] })),
       ];
       return () => {
         for (const stop of stops) stop?.();

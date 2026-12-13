@@ -5,7 +5,10 @@ import type { Result } from "@santojon/resolver";
 import type { Activation } from "../activation";
 import type { FieldsInUse } from "../shelves/fields-in-use";
 import type { Accounts } from "../accounts/accounts";
+import type { Alerts } from "../alerts/alerts";
+import type { AlertCommands } from "../alerts/commands";
 import type { Backups } from "../backups/backups";
+import type { RestorePointQuestion } from "../backups/restore-point";
 import type { CopiesRead } from "../coexistence/copies";
 import type { SettingsFiles } from "../backups/files";
 import type { EarlierSettings } from "../earlier-line/records";
@@ -13,6 +16,8 @@ import type { CatalogField } from "../broker/broker";
 import { type EditorChoices, editorChoices } from "../editor/choices";
 import type { GameLists } from "../game-lists/lists";
 import type { FocusedCard } from "../home/focused-card";
+import type { FilterSearch } from "../home/filter-search";
+import type { Sharing } from "../sharing/register";
 import type { ShelfSearch } from "../home/search";
 import type { UpdateChecks } from "../panel/notice";
 import type { Profiles } from "../profiles/profiles";
@@ -46,9 +51,15 @@ import {
 import type { PackCommands } from "../editor/packs";
 import type { SeenSuggestions } from "../usage/seen";
 import type { StatisticsEntry } from "../usage/statistics";
+import type { History } from "../history/history";
+import { type RewindPictures, rewindPictures } from "../rewind/pictures";
+import type { Rewind } from "../rewind/rewind";
 import type { UsageCounts } from "../usage/usage";
 import { describer } from "../online/describe";
+import { type Discoveries, discoveries } from "../discovery/discovery";
+import { localNow } from "../local-time";
 import type { AppDescriptions } from "../ports";
+import { type Folders, folders } from "./folders";
 import { type LocalImages, localImages } from "./images";
 import type { Discounted } from "./shelf/badge";
 
@@ -73,6 +84,9 @@ export interface Presentation {
   /** One preference at a time, checked against the settings table. */
   readonly preferences: Preferences;
   readonly savedFilters: SavedFilters;
+  /** The alerts' states and history, and checking one now. */
+  readonly alerts: Omit<Alerts, "teardown">;
+  readonly alertCommands: AlertCommands;
   /** A shelf's or smart shelf's live result, by id; resolving while someone listens. */
   shelf(id: string): Reading<Result | undefined>;
   /** Drops a shelf's kept answers and draws its random order again. */
@@ -111,11 +125,16 @@ export interface Presentation {
     | "onSyncResumed"
   >;
   readonly backups: Backups;
+  readonly restorePoint: RestorePointQuestion;
   readonly files: SettingsFiles;
   /** Where the settings came from in the earlier line, and its import again. */
   readonly earlier: EarlierSettings;
   resetAll(): Promise<boolean>;
   exportAndReset(path: string): Promise<boolean>;
+  importBackup: CoreFeatures["importBackup"];
+  eraseAll(): Promise<boolean>;
+  /** The signed-in account's key, which a full backup of one account names. */
+  accountKey(): string | undefined;
   resetCategories(categories: readonly string[]): Promise<boolean>;
   /** The game lists, once the device id is read and the earlier line's lists are in; the play
    *  history follows once the account settles. */
@@ -127,6 +146,9 @@ export interface Presentation {
   readonly safeMode: CoreFeatures["safeMode"];
   /** The recents row filled with a shelf. */
   readonly recents: CoreFeatures["recents"];
+  /** The saved filters the Home's search finds, and the picks of them. */
+  readonly filterSearch: FilterSearch;
+  readonly sharing: Sharing;
   /** The core's search provider: the games the rows publish, and where its hits land. */
   readonly search: Pick<
     ShelfSearch,
@@ -153,6 +175,8 @@ export interface Presentation {
   readonly choices: EditorChoices;
   /** The user's own images, for the decoration cards. */
   readonly images: LocalImages;
+  /** The folders the core's file picker lists. */
+  readonly folders: Folders;
   diagnostics(): CoreDiagnostics;
   /** Which effects this copy holds while other copies of the plugin run. */
   readonly copies: CopiesRead;
@@ -160,7 +184,27 @@ export interface Presentation {
   readonly packs: PackCommands;
   /** What the plugin counts of its own use. */
   readonly usage: UsageCounts;
+  /** The play history: what it keeps, its notice, and the removals the user asks for. */
+  readonly history: History;
+  /** The yearly recap's editions as the archive holds them, and saving its pictures. */
+  readonly rewind: Pick<
+    Rewind,
+    | "editions"
+    | "read"
+    | "regenerate"
+    | "seen"
+    | "remove"
+    | "subscribe"
+    | "today"
+    | "toldOnce"
+    | "highlight"
+    | "putAway"
+    | "preview"
+    | "previewed"
+  > & { readonly pictures: RewindPictures };
   readonly suggestionsSeen: SeenSuggestions;
+  /** The discoveries of the Suggestions tab, resolved when a screen asks. */
+  readonly discoveries: Discoveries;
   /** Every registered statistics provider's entries; one that fails gives none. */
   statistics(): Promise<readonly StatisticsGroup[]>;
   /** The cache groups whose records are the core's own. */
@@ -226,6 +270,24 @@ function counting<T extends object>(
   return out as T;
 }
 
+function rewindOf(rewind: Rewind, ports: CoreBindings): Presentation["rewind"] {
+  return {
+    editions: () => rewind.editions(),
+    read: (year, which) => rewind.read(year, which),
+    regenerate: (year) => rewind.regenerate(year),
+    seen: (year) => rewind.seen(year),
+    remove: (year) => rewind.remove(year),
+    subscribe: (listener) => rewind.subscribe(listener),
+    today: () => rewind.today(),
+    toldOnce: (entry) => rewind.toldOnce(entry),
+    highlight: () => rewind.highlight(),
+    putAway: (entry) => rewind.putAway(entry),
+    preview: () => rewind.preview(),
+    previewed: () => rewind.previewed(),
+    pictures: rewindPictures(ports.backend),
+  };
+}
+
 /** The facade over a start with its features; none without them. */
 export function presentation(start: CoreStart, ports: CoreBindings): Presentation | undefined {
   const { activation, features } = start;
@@ -264,6 +326,8 @@ export function presentation(start: CoreStart, ports: CoreBindings): Presentatio
     ),
     preferences: features.preferences,
     savedFilters: features.savedFilters,
+    alerts: features.alerts,
+    alertCommands: features.alertCommands,
     shelf: (id) => ({
       current: () => live.current(id),
       subscribe(listener) {
@@ -316,6 +380,7 @@ export function presentation(start: CoreStart, ports: CoreBindings): Presentatio
     profiles: counting(features.profiles, { apply: "profile", applyFactory: "profile" }, usage),
     accounts: features.accounts,
     backups: features.backups,
+    restorePoint: features.restorePoint,
     earlier: features.earlier,
     files: counting(
       features.files,
@@ -332,11 +397,15 @@ export function presentation(start: CoreStart, ports: CoreBindings): Presentatio
         importBundle: "import",
         importThrough: "import",
         importPreview: "import",
+        writeText: "export",
       },
       usage,
     ),
     resetAll: () => features.resetAll(),
     exportAndReset: (path) => features.exportAndReset(path),
+    importBackup: (path, mode) => features.importBackup(path, mode),
+    eraseAll: () => features.eraseAll(),
+    accountKey: () => features.accounts.currentKey(),
     resetCategories: (categories) => features.resetCategories(categories),
     gameLists: features.gameLists,
     notice: features.notice,
@@ -344,6 +413,8 @@ export function presentation(start: CoreStart, ports: CoreBindings): Presentatio
     safeMode: features.safeMode,
     recents: features.recents,
     search: activation.search,
+    filterSearch: activation.filterSearch,
+    sharing: activation.sharing,
     focusedCard: activation.focusedCard,
     art: activation.art,
     texts: activation.texts,
@@ -357,11 +428,20 @@ export function presentation(start: CoreStart, ports: CoreBindings): Presentatio
     fields: () => broker.fields(),
     choices: editorChoices(registry),
     images,
+    folders: folders(ports.backend),
     diagnostics: () => start.diagnostics(),
     copies: start.copies,
     packs: counting(features.packs, { apply: "setup_pack" }, usage),
     usage,
+    history: features.history,
+    rewind: rewindOf(features.rewind, ports),
     suggestionsSeen: features.suggestionsSeen,
+    discoveries: discoveries({
+      resolver: shelves,
+      gather: activation.gather,
+      apps: () => (ports.library?.apps() ?? []).map((a) => a.appId),
+      clock: () => localNow(ports.environment),
+    }),
     statistics: () =>
       Promise.all(
         registry.list<StatisticsDescriptor>("statisticsProvider").map(async (d) => {

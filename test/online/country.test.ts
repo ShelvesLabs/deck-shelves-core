@@ -33,14 +33,24 @@ function start(country: string | undefined) {
     await online.refresh();
     await env.advance(0);
   };
-  return { world, online, search, refresh, asked: () => asked, env };
+  const sent = () =>
+    network.sent.filter((a) => a.includes("/search/") || a.includes("/appdetails"));
+  return { world, online, search, refresh, sent, asked: () => asked, env };
 }
 
 describe("the store country", () => {
+  it("stays out of the addresses without one, so the store answers for where the request comes from", async () => {
+    const p = start(undefined);
+    await p.env.advance(0);
+    await p.online.source("store");
+    const sent = p.sent();
+    expect(sent.length).toBeGreaterThan(0);
+    expect(sent.some((a) => a.includes("cc="))).toBe(false);
+  });
+
   it("is asked again at a refresh while no answer gave one, then kept", async () => {
     const p = start(undefined);
     await p.env.advance(0);
-    expect((await p.search()).every((cc) => cc === "cc=us")).toBe(true);
     p.world.country = "BR";
     await p.refresh();
     expect(p.asked()).toBe(2);

@@ -56,8 +56,8 @@ export interface AccountsOptions {
   readonly backend?: BackendPort;
   readonly environment: EnvironmentPort;
   readonly store: AccountsStore;
-  /** Takes the account safety snapshot at once. */
-  readonly snapshot: (kind: "account") => Promise<void>;
+  /** Takes the account safety snapshot at once; the switch goes on either way. */
+  readonly snapshot: (kind: "account") => Promise<unknown>;
   readonly log?: Logger;
 }
 

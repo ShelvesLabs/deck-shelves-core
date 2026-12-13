@@ -106,11 +106,11 @@ describe("two copies", () => {
     expect(b.others()).toEqual([a.self()]);
   });
 
-  it("leave the client effects to a copy of the earlier line, keeping the saves and the sync", () => {
+  it("leave the client effects to a copy of the earlier line, keeping the saves, the sync, the alerts and the history", () => {
     const p = place();
     const copies = p.copy("hub");
     const earlier = p.other({ edition: "", version: "3.4.2", acts: true, line: "earlier" });
-    expect(held(copies)).toEqual(["settings", "sync"]);
+    expect(held(copies)).toEqual(["settings", "sync", "alerts", "history"]);
     expect([...CLIENT_EFFECTS].some((e) => copies.holds(e))).toBe(false);
     earlier.leave();
     expect(held(copies)).toEqual([...EFFECTS]);

@@ -1,12 +1,11 @@
 // What the plugin counts of its own use, per local day: the shelves games are launched from, the
-// kinds of card launched and the features used. The counts stay on the device.
-import type { EnvironmentPort, StoragePort } from "../ports";
+// kinds of card launched and the features used. The history keeps them, on the device.
+import { daysBefore, localClock, localDay } from "../local-time";
+import type { EnvironmentPort } from "../ports";
 
 export const USAGE_KEY = "usage-v1";
 const KEEP_DAYS = 120;
-const WRITE_MS = 4_000;
 const SHELF_MINUTE = 60_000;
-const DAY_MS = 86_400_000;
 
 type Counts = Record<string, number>;
 
@@ -38,7 +37,7 @@ export interface DailyTotal {
   readonly features: number;
 }
 
-type Bucket = keyof UsageDay;
+export type Bucket = keyof UsageDay;
 
 const BUCKETS: readonly Bucket[] = ["shelfViews", "cardLaunches", "featureUse"];
 
@@ -90,28 +89,23 @@ export function summarize(record: UsageRecord, since?: string): UsageSummary {
   };
 }
 
-/** The last `days` local days, oldest first, each with its three totals. */
-export function dailyTotals(record: UsageRecord, now: number, days: number, offset = 0) {
-  const out: DailyTotal[] = [];
-  for (let back = days - 1; back >= 0; back--) {
-    const date = dayKey(now - back * DAY_MS, offset);
-    const day = record.days[date];
-    out.push({
-      date,
-      launches: day ? sum(day.cardLaunches) : 0,
-      views: day ? sum(day.shelfViews) : 0,
-      features: day ? sum(day.featureUse) : 0,
-    });
-  }
-  return out;
+function totalOf(record: UsageRecord, date: string): DailyTotal {
+  const day = record.days[date];
+  if (!day) return { date, launches: 0, views: 0, features: 0 };
+  return {
+    date,
+    launches: sum(day.cardLaunches),
+    views: sum(day.shelfViews),
+    features: sum(day.featureUse),
+  };
 }
 
-function isRecord(value: unknown): value is UsageRecord {
-  const v = value as UsageRecord | undefined;
-  return !!v && v.v === 1 && typeof v.days === "object" && v.days !== null;
+/** The `days` local days up to `today`, oldest first, each with its three totals. */
+export function dailyTotals(record: UsageRecord, today: string, days: number): DailyTotal[] {
+  return Array.from({ length: days }, (_, i) => totalOf(record, daysBefore(today, days - 1 - i)));
 }
 
-// Counts made before the stored record was read join it.
+// Counts made before the stored days were read join them.
 function joined(stored: UsageRecord, early: UsageRecord): UsageRecord {
   let out = stored;
   for (const [date, day] of Object.entries(early.days))
@@ -120,47 +114,61 @@ function joined(stored: UsageRecord, early: UsageRecord): UsageRecord {
   return out;
 }
 
-export interface UsageOptions {
-  readonly storage?: StoragePort;
-  readonly environment: Pick<EnvironmentPort, "clock" | "timers">;
-  /** Settles when the stored record may be read: after the earlier line's copy reached it. */
-  readonly readAfter?: Promise<void>;
+/** Where the counts are kept: the history, for the account signed in. */
+export interface UsageSource {
+  /** The account's stored days, once they may be read, with every count it was given before. */
+  read(): Promise<UsageRecord | undefined>;
+  /** The days kept for the screens, read before the history answers. */
+  cached?(): Promise<UsageRecord | undefined>;
+  counted(bucket: Bucket, key: string, at: number): void;
+  /** Hears when the days to show changed under the counts: another account, or read again. */
+  subscribe(listener: () => void): () => void;
+  /** Writes what waits at once. */
+  flush(): void;
+  /** Removes the account's history; the counts restart empty. */
+  clear(): Promise<void>;
 }
 
-async function readStored(storage: StoragePort, after?: Promise<void>) {
-  await after;
-  const stored = await storage.read(USAGE_KEY).catch(() => undefined);
-  return isRecord(stored) ? stored : undefined;
+export interface UsageOptions {
+  readonly source?: UsageSource;
+  readonly environment: Pick<EnvironmentPort, "clock" | "timers">;
 }
 
 export function usageCounts(options: UsageOptions) {
-  const { storage, environment } = options;
+  const { source, environment } = options;
   let record = emptyUsage();
-  let cancelWrite: (() => void) | undefined;
+  // The counts made before the history answered, kept apart from the screens' kept days. The
+  // history's answer already holds them, since it writes what waits before it reads.
+  let early: UsageRecord | undefined = source ? emptyUsage() : undefined;
   const lastShelfUse = new Map<string, number>();
   const listeners = new Set<() => void>();
   const now = () => environment.clock.now();
-  const today = () => dayKey(now(), environment.clock.offsetMinutes?.() ?? 0);
+  const local = localClock(environment.clock);
+  const today = () => localDay(local, now());
 
   const tell = () => {
     for (const listener of Array.from(listeners)) listener();
   };
-  const loaded = storage
-    ? readStored(storage, options.readAfter).then((stored) => {
-        if (!stored) return;
-        record = prune(joined(stored, record));
-        tell();
+  const take = (stored: UsageRecord | undefined, made: UsageRecord) => {
+    record = prune(stored ? joined(stored, made) : made);
+    tell();
+  };
+  void source?.cached?.().then((kept) => {
+    if (kept && early) take(kept, early);
+  });
+  const loaded = source
+    ? source.read().then((stored) => {
+        take(stored, stored ? emptyUsage() : (early ?? emptyUsage()));
+        early = undefined;
       })
     : Promise.resolve();
-  // Nothing is written before the stored record is read, so an early count never replaces it.
-  const write = () => {
-    cancelWrite?.();
-    cancelWrite = undefined;
-    if (storage) void loaded.then(() => storage.write(USAGE_KEY, record)).catch(() => {});
-  };
+  const unheard = source?.subscribe(() => {
+    void source.read().then((stored) => take(stored, emptyUsage()));
+  });
   const count = (bucket: Bucket, key: string) => {
     record = prune(bump(record, today(), bucket, key));
-    if (!cancelWrite) cancelWrite = environment.timers.set(WRITE_MS, write);
+    if (early) early = bump(early, today(), bucket, key);
+    source?.counted(bucket, key, now());
     tell();
   };
 
@@ -178,27 +186,22 @@ export function usageCounts(options: UsageOptions) {
     featureUsed: (id: string) => count("featureUse", id),
     record: () => record,
     summary: (since?: string) => summarize(record, since),
-    daily: (days: number) =>
-      dailyTotals(record, now(), days, environment.clock.offsetMinutes?.() ?? 0),
+    daily: (days: number) => dailyTotals(record, today(), days),
     async clear() {
       await loaded;
       record = emptyUsage();
-      cancelWrite?.();
-      cancelWrite = undefined;
       lastShelfUse.clear();
-      await storage?.remove(USAGE_KEY).catch(() => {});
+      await source?.clear();
       tell();
     },
     /** Writes what is waiting at once. */
-    flush: () => {
-      if (cancelWrite) write();
-    },
+    flush: () => source?.flush(),
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
     stop() {
-      if (cancelWrite) write();
+      unheard?.();
       listeners.clear();
     },
   };

@@ -2,6 +2,7 @@
 // orders it, with numeric parameters the user tunes. They read one snapshot and fetch nothing.
 import { type ItemId, type Clock, type Snapshot, sortIds } from "@santojon/resolver";
 import type { FriendsActivity } from "../ports";
+import { LIKE_DEFAULTS, mostPlayedLike } from "./most-played-like";
 
 export type Params = Readonly<Record<string, number>>;
 
@@ -522,6 +523,12 @@ export const RECIPES: Readonly<Record<string, Recipe>> = {
   couch_gaming: byCategories([SHARED_SCREEN, SHARED_SCREEN_PVP, SHARED_SCREEN_COOP]),
   coop_ready: byCategories([COOP, ONLINE_COOP, SHARED_SCREEN_COOP, LAN_COOP]),
   party_games: byCategories([SHARED_SCREEN, SHARED_SCREEN_PVP]),
+  most_played_like: {
+    defaults: LIKE_DEFAULTS,
+    reads: CATEGORY_FIELDS,
+    pick: (ctx, params) =>
+      mostPlayedLike(ctx.snapshot, ctx.apps, ctx.clock, params).map((liked) => liked.id),
+  },
   // The whole library, for the smart shelf's own condition and sort.
   custom: { defaults: {}, pick: (ctx) => [...ctx.apps] },
 };

@@ -1,4 +1,5 @@
 import asyncio
+import base64
 import json
 import os
 import re
@@ -153,6 +154,76 @@ class Snapshots(BackupsCase):
             self.assertTrue((folder / "settings.json.bak").exists())
             self.assertTrue((folder / "settings.json.78.tmp").exists())
             self.assertEqual(list((folder / "backups").iterdir()), [])
+
+
+class SnapshotDisk(LocalDisk):
+    """Hands every snapshot's bytes to `land`, which answers what reaches the disk or raises."""
+
+    def __init__(self, land):
+        self.land = land
+
+    def write_new(self, path, data, private=False):
+        if os.sep + "backups" + os.sep in path:
+            data = self.land(data)
+        super().write_new(path, data, private)
+
+
+def no_room(data):
+    raise OSError("no room")
+
+
+class SnapshotsNotKept(BackupsCase):
+    def use(self, land):
+        store = SettingsStore(self.host, SnapshotDisk(land), clock=lambda: self.now)
+        self.methods = SettingsMethods(store, None, self.files)
+
+    def test_a_snapshot_that_cannot_be_written_answers_why(self):
+        put(self.primary / "settings.json", record({"enabled": True}, 2))
+        self.use(no_room)
+        for answer in (
+            self.call("create_backup"),
+            self.call("create_safety_snapshot", "import"),
+        ):
+            self.assertFalse(answer["ok"])
+            self.assertEqual(answer["error"], "write_failed")
+            self.assertEqual(answer["backups"], [])
+        self.assertIn("warning", [level for level, _ in self.host.logs])
+
+    def test_a_snapshot_that_reads_back_differently_is_removed_and_answers_why(self):
+        put(self.primary / "settings.json", record({"enabled": True}, 2))
+        self.use(lambda data: data[:-1])
+        answer = self.call("create_safety_snapshot", "import")
+        self.assertEqual((answer["ok"], answer["error"]), (False, "unreadable"))
+        self.assertEqual(self.names(), [])
+
+    def test_a_restore_whose_snapshot_fails_changes_nothing_until_asked_to_go_on(self):
+        put(self.primary / "settings.json", record({"enabled": True}, 2))
+        put(self.backups / "settings-20261101-100000-manual.json", record({"enabled": False}, 1))
+        self.use(no_room)
+        name = "settings-20261101-100000-manual.json"
+        answer = self.call("restore_backup", name)
+        self.assertEqual(answer, {"ok": False, "error": "no_restore_point"})
+        self.assertEqual(json.loads((self.primary / "settings.json").read_text())["rev"], 2)
+        self.assertFalse(self.call("restore_backup", name, "yes")["ok"])
+        # A disk with no room fails the write's own daily copy as well.
+        self.assertEqual(self.call("restore_backup", name, True)["error"], "write_failed")
+        self.use(lambda data: data[:-1])
+        self.assertEqual(self.call("restore_backup", name)["error"], "no_restore_point")
+        restored = self.call("restore_backup", name, True)
+        self.assertTrue(restored["ok"])
+        self.assertFalse(restored["state"]["enabled"])
+
+    def test_with_no_record_there_is_nothing_to_keep(self):
+        self.use(no_room)
+        self.assertTrue(self.call("create_safety_snapshot", "import")["ok"])
+        self.assertTrue(self.call("create_backup")["ok"])
+
+    def test_a_kept_snapshot_answers_ok(self):
+        put(self.primary / "settings.json", record({"enabled": True}, 2))
+        answer = self.call("create_safety_snapshot", "import")
+        self.assertTrue(answer["ok"])
+        self.assertNotIn("error", answer)
+        self.assertEqual(len(answer["backups"]), 1)
 
 
 class Files(BackupsCase):
@@ -319,6 +390,52 @@ class Images(BackupsCase):
             self.assertEqual(self.call("read_image", str(pictures / name)), {"ok": False})
         self.assertEqual(self.call("read_image", str(outside)), {"ok": False})
         self.assertEqual(self.call("read_image", 5), {"ok": False})
+
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 16
+PNG_TEXT = base64.b64encode(PNG).decode("ascii")
+NAME = "Deck Shelves Rewind 2027 - Summary.png"
+
+
+class Pictures(BackupsCase):
+    def test_answers_without_writing_when_asked_with_nothing(self):
+        self.assertEqual(self.call("save_picture"), {"ok": False})
+        self.assertEqual(sorted(p.name for p in self.home.iterdir()), ["Downloads"])
+
+    def test_saves_in_pictures_beside_a_file_of_the_same_name(self):
+        pictures = self.home / "Pictures"
+        pictures.mkdir()
+        self.assertEqual(self.call("save_picture", NAME, PNG_TEXT), {"ok": True, "name": NAME})
+        again = self.call("save_picture", NAME, PNG_TEXT)
+        self.assertEqual(again, {"ok": True, "name": "Deck Shelves Rewind 2027 - Summary (2).png"})
+        self.assertEqual((pictures / NAME).read_bytes(), PNG)
+        self.assertEqual(len(list(pictures.iterdir())), 2)
+
+    def test_saves_in_the_home_without_pictures(self):
+        self.assertTrue(self.call("save_picture", NAME, PNG_TEXT)["ok"])
+        self.assertEqual((self.home / NAME).read_bytes(), PNG)
+
+    def test_leaves_nothing_behind_when_the_move_fails(self):
+        pictures = self.home / "Pictures"
+        pictures.mkdir()
+        with mock.patch("os.replace", side_effect=OSError):
+            self.assertEqual(self.call("save_picture", NAME, PNG_TEXT), {"ok": False})
+        self.assertEqual(list(pictures.iterdir()), [])
+
+    def test_refuses_another_name_another_type_or_a_large_file(self):
+        large = base64.b64encode(PNG + b"0" * (8 * 1024 * 1024)).decode("ascii")
+        refused = [
+            ("../outside.png", PNG_TEXT),
+            (".hidden.png", PNG_TEXT),
+            ("card.jpg", PNG_TEXT),
+            (NAME, base64.b64encode(b"GIF89a").decode("ascii")),
+            (NAME, "not base64!"),
+            (NAME, large),
+            (5, PNG_TEXT),
+        ]
+        for name, data in refused:
+            self.assertEqual(self.call("save_picture", name, data), {"ok": False}, name)
+        self.assertEqual(sorted(p.name for p in self.home.iterdir()), ["Downloads"])
 
 
 if __name__ == "__main__":

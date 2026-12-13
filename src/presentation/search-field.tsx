@@ -118,6 +118,10 @@ export interface Found {
   readonly seek?: Landing;
   /** Picked even without a landing, for what the screen does on its own. */
   readonly reachable?: boolean;
+  /** What a pick changes before it lands, as the level that draws the target, and its name for
+   *  the press. */
+  readonly before?: () => Promise<unknown>;
+  readonly action?: string;
 }
 
 function Result(p: { found: Found; onPick: (found: Found) => void; onCancel: () => void }) {
@@ -127,6 +131,7 @@ function Result(p: { found: Found; onPick: (found: Found) => void; onCancel: () 
       label={hit.label}
       description={hit.path.join(" › ") || undefined}
       meta={mark}
+      okLabel={p.found.action}
       disabled={!(reachable ?? seek !== undefined)}
       onActivate={() => p.onPick(p.found)}
       onCancel={p.onCancel}
@@ -167,7 +172,8 @@ export function SearchField(p: {
   };
   const pick = (found: Found) => {
     change("");
-    p.onPick(found);
+    if (found.before) void found.before().then(() => p.onPick(found));
+    else p.onPick(found);
   };
   // B with text in the field clears it; the place's B (back, close) waits for an empty field.
   return (

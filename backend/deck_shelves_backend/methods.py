@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 from . import __version__
+from .data import DataPlace, data_place
 from .earlier_line import EarlierImport
 from .host import Host, LocalDisk
 from .network import LONGEST_MS, Network
@@ -31,6 +32,7 @@ class SettingsMethods:
         earlier: EarlierImport | None = None,
         system: System | None = None,
         network: Network | None = None,
+        data: DataPlace | None = None,
     ) -> None:
         self._store = store
         self._network = network
@@ -40,6 +42,8 @@ class SettingsMethods:
         self._files = files
         self._earlier = earlier
         self._backups = Backups(store, files) if files else None
+        self._data = data or DataPlace(None, "no-folder")
+        self._full = _full_backups(store, files, self._data)
 
     async def core_version(self) -> str:
         """The core this backend is, so an edition can check it embeds the bundle's own."""
@@ -73,8 +77,10 @@ class SettingsMethods:
     async def create_safety_snapshot(self, kind: Any = "import") -> dict[str, Any]:
         return await self._backup("create_safety", kind)
 
-    async def restore_backup(self, name: Any = "") -> dict[str, Any]:
-        return await self._backup("restore", name)
+    async def restore_backup(
+        self, name: Any = "", unprotected: Any = False, history: Any = False
+    ) -> dict[str, Any]:
+        return await self._backup("restore", name, unprotected is True, history is True)
 
     async def delete_backup(self, name: Any = "") -> dict[str, Any]:
         return await self._backup("delete", name)
@@ -91,6 +97,43 @@ class SettingsMethods:
     async def export_settings(self, dest_path: Any = "") -> bool:
         return bool(await self._backup("export_settings", dest_path))
 
+    async def data_status(self) -> dict[str, Any]:
+        """Whether the data library keeps the restore points and the full backup, and why not."""
+        return {"on": self._full is not None, "reason": self._data.reason}
+
+    async def data_protocol(self) -> dict[str, Any]:
+        if self._full is None:
+            return {"ok": False, "code": "unavailable", "params": {}}
+        return await asyncio.to_thread(self._full.protocol)
+
+    async def data_call(self, method: Any = "", args: Any = None) -> dict[str, Any]:
+        """One call of the renderer's history to the data library, over its own datasets."""
+        if self._full is None:
+            return {"ok": False, "code": "unavailable", "params": {}}
+        return await asyncio.to_thread(self._full.forward, method, args)
+
+    async def data_sizes(self) -> dict[str, Any]:
+        return await self._data_call("sizes")
+
+    async def data_recovery(self) -> dict[str, Any]:
+        return await self._data_call("recovery")
+
+    async def export_full_backup(
+        self, dest_path: Any = "", scope: Any = "account", account: Any = "", partial: Any = False
+    ) -> dict[str, Any]:
+        return await self._data_call("export", dest_path, scope, account, partial is True)
+
+    async def inspect_full_backup(self, path: Any = "") -> dict[str, Any]:
+        return await self._data_call("inspect", path)
+
+    async def import_full_backup(
+        self, path: Any = "", mode: Any = "merge", unprotected: Any = False
+    ) -> dict[str, Any]:
+        return await self._data_call("bring_in", path, mode, unprotected is True)
+
+    async def erase_all_data(self) -> dict[str, Any]:
+        return await self._data_call("erase")
+
     async def write_json_file(self, path: Any = "", content: Any = "") -> bool:
         return bool(self._files) and await asyncio.to_thread(self._files.write_json, path, content)
 
@@ -104,6 +147,24 @@ class SettingsMethods:
 
     async def pictures_folder(self) -> str:
         return self._files.pictures_folder() if self._files else ""
+
+    async def list_folder(
+        self, path: Any = "", folders_only: Any = False, extensions: Any = None
+    ) -> dict[str, Any]:
+        """Asked with no path, answers the user's folders without listing any, so the renderer
+        knows the method is there."""
+        if not self._files:
+            return {"ok": False, "error": "unavailable"}
+        return await asyncio.to_thread(
+            self._files.list_folder, path, folders_only is True, extensions
+        )
+
+    async def save_picture(self, name: Any = "", data: Any = "") -> dict[str, Any]:
+        """Asked with nothing to save, answers without writing, so the renderer knows the method
+        is there."""
+        if not self._files or not name:
+            return {"ok": False}
+        return await asyncio.to_thread(self._files.write_picture, name, data)
 
     async def read_image(self, path: Any = "") -> dict[str, Any]:
         if not self._files:
@@ -142,10 +203,15 @@ class SettingsMethods:
     async def earlier_settings(self) -> dict[str, Any] | None:
         return await asyncio.to_thread(self._earlier.summary) if self._earlier else None
 
-    async def import_earlier_settings(self) -> dict[str, Any]:
+    async def import_earlier_settings(self, unprotected: Any = False) -> dict[str, Any]:
         if self._earlier is None:
             return {"ok": False, "error": "not_found"}
-        return await asyncio.to_thread(self._earlier.again)
+        return await asyncio.to_thread(self._earlier.again, unprotected is True)
+
+    async def _data_call(self, action: str, *args: Any) -> Any:
+        if self._full is None:
+            return {"ok": False, "error": "unavailable"}
+        return await asyncio.to_thread(getattr(self._full, action), *args)
 
     async def _backup(self, action: str, *args: Any) -> Any:
         if self._backups is None:
@@ -171,5 +237,20 @@ def settings_methods(
     salt = AccountSalt(host, disk, store.folders)
     earlier = None if fixture_build else EarlierImport(host, disk, store, salt)
     files = UserFiles(host, [*store.all_folders(), host.settings_folder()])
-    methods = SettingsMethods(store, salt, files, earlier, System(host.home()), Network())
+    place = data_place(host)
+    methods = SettingsMethods(store, salt, files, earlier, System(host.home()), Network(), place)
     return methods, store
+
+
+def _full_backups(store: SettingsStore, files: UserFiles | None, place: DataPlace) -> Any:
+    """The full backup over the data library, which then keeps the restore points too; None when
+    it keeps nothing."""
+    if place.folder is None or files is None:
+        return None
+    from .data.backup import FullBackups
+    from .data.keeper import DataKeeper
+    from .store.points import KeptPoints
+
+    keeper = DataKeeper(place.folder, store.clock, files.export_folders())
+    store.keep_points_in(KeptPoints(store.area(store.folders.primary), store.exists, keeper))
+    return FullBackups(store, files, keeper)

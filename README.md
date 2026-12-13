@@ -11,8 +11,8 @@ MIT license still lets anyone read, change and reuse the code.
 
 It holds the settings document and its store, the user's state (accounts, profiles and their
 triggers, snapshots, sync, the game lists), the shelves over `@santojon/resolver` with the game
-fields, filter types and sort keys of `@shelveslabs/game-criteria`, the visibility rules and the
-Home's order, the screens, the runtime of the public API, and the panel's notice. It is tested
+fields, filter types and sort keys of `@open-gaming-tools/game-criteria`, the visibility rules and
+the Home's order, the screens, the runtime of the public API, and the panel's notice. It is tested
 against reference data of the 3.x line in `test/fixtures/reference`.
 
 | Entry | What an edition takes from it |
@@ -25,8 +25,8 @@ against reference data of the 3.x line in `test/fixtures/reference`.
 
 ## Build
 
-`@santojon/resolver`, `@shelveslabs/game-criteria`, `@deck-shelves/api` and `@shelveslabs/ui` are
-built from their repositories. Build them first, then:
+`@deck-shelves/api` and `@shelveslabs/ui` are built from their repositories. Build them first,
+then:
 
 ```sh
 pnpm install

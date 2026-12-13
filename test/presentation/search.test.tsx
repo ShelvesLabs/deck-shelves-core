@@ -66,11 +66,19 @@ describe("the panel's search", () => {
     await waiting.close();
   });
 
-  it("keeps the field inside the rows' margins", () => {
+  it("keeps the field small and inside the rows' margins", () => {
     const at = themeCss.indexOf(".ds-search > .sh-search {");
-    expect(themeCss.slice(at, themeCss.indexOf("}", at))).toContain(
-      "margin-inline: var(--sh-pad-x)",
-    );
+    const rule = themeCss.slice(at, themeCss.indexOf("}", at));
+    expect(rule).toContain("margin-inline: var(--sh-pad-x)");
+    expect(rule).toContain("--sh-btn-h: 32px");
+  });
+
+  it("keeps the field in the panel's flow, out of reach of the Home search's rules", async () => {
+    const p = await drawPanel(BASE);
+    const field = p.container.querySelector(".ds-search") as HTMLElement;
+    expect(getComputedStyle(field).position).not.toBe("fixed");
+    expect(getComputedStyle(field).transform).not.toContain("translate");
+    await p.close();
   });
 
   it("shows each result with its path, and a line when nothing is found", async () => {
@@ -109,6 +117,59 @@ describe("the panel's search", () => {
     );
     await p.click(keyboard as HTMLElement);
     expect(focusedTarget()).toBe("row:contextSearchEnabled");
+    expect(p.written).toHaveLength(0);
+    await p.close();
+  });
+
+  it("marks a row the level leaves out with the level that draws it, and a pick switches to it", async () => {
+    const p = await drawPanel({ ...BASE, lightModeEnabled: true });
+    await search(p, t("side_nav_toggle"));
+    const [nav] = results(p);
+    const normal = t("search_available_in").replace("{{level}}", t("interface_level_normal"));
+    expect(nav?.textContent).toContain(normal);
+    expect(nav?.getAttribute("aria-disabled")).not.toBe("true");
+    await p.click(nav as HTMLElement);
+    expect([p.saved().lightModeEnabled, p.saved().advancedModeEnabled]).toEqual([false, false]);
+    expect(focusedTarget()).toBe("row:sideNavEnabled");
+    await p.close();
+  });
+
+  it("switches to Advanced for a row only Advanced draws", async () => {
+    const p = await drawPanel({
+      ...BASE,
+      onlineFeaturesEnabled: true,
+      onlinePrivacyAccepted: true,
+    });
+    await search(p, t("online_metadata"));
+    const [metadata] = results(p);
+    expect(metadata?.textContent).toContain(
+      t("search_available_in").replace("{{level}}", t("interface_level_advanced")),
+    );
+    await p.click(metadata as HTMLElement);
+    expect(p.saved().advancedModeEnabled).toBe(true);
+    expect(focusedTarget()).toBe("row:onlineMetadataEnabled");
+    await p.close();
+  });
+
+  it("takes a row the level and a switch both hold back to that switch once the level is on", async () => {
+    const p = await drawPanel({ ...BASE, lightModeEnabled: true, contextSearchEnabled: false });
+    await search(p, t("context_search_keyboard"));
+    const [keyboard] = results(p);
+    expect(keyboard?.textContent).toContain(
+      t("search_available_in").replace("{{level}}", t("interface_level_normal")),
+    );
+    await p.click(keyboard as HTMLElement);
+    expect(p.saved().contextSearchEnabled).not.toBe(true);
+    expect(focusedTarget()).toBe("row:contextSearchEnabled");
+    await p.close();
+  });
+
+  it("finds the level's row by the old modes' names", async () => {
+    const p = await drawPanel(BASE);
+    await search(p, "light mode");
+    expect(labelsOf(p)[0]).toBe(t("interface_level"));
+    await p.click(results(p)[0] as HTMLElement);
+    expect(focusedTarget()).toBe("row:interfaceLevel");
     expect(p.written).toHaveLength(0);
     await p.close();
   });

@@ -20,11 +20,14 @@ import {
 } from "../../usage/statistics";
 import type { DailyTotal, UsageSummary } from "../../usage/usage";
 import type { StatisticsGroup } from "../facade";
+import { FEATURE_TEXTS, featureLabel } from "../feature-names";
 import { confirmAction } from "../dialogs";
-import { GamepadIcon, PlayIcon, SlidersIcon, StackIcon, TrashIcon } from "../icons";
+import { GamepadIcon, PlayIcon, SlidersIcon, SparkleIcon, StackIcon, TrashIcon } from "../icons";
 import { useReading, useScreen, useTexts } from "../screen";
 import type { Translate } from "../texts";
-import { PageSection, useDoc } from "./page";
+import { RewindRows } from "../rewind/entries";
+import { EarlierHistoryHint } from "./history";
+import { PageSection, PrefToggle, useDoc } from "./page";
 
 type Doc = Record<string, unknown>;
 
@@ -77,20 +80,15 @@ const CARD_TEXTS: Readonly<Record<string, string>> = {
   hidden: "settings_statistics_cardtype_hidden",
   normal: "settings_statistics_cardtype_normal",
 };
-export const FEATURE_TEXTS: Readonly<Record<string, string>> = {
-  search: "settings_statistics_feature_search",
-  sidenav: "settings_statistics_feature_sidenav",
-  sidecar: "settings_statistics_feature_sidecar",
-  refresh: "settings_statistics_feature_refresh",
-  see_more: "settings_statistics_feature_see_more",
-  profile: "settings_statistics_feature_profile",
-  highlight: "settings_statistics_feature_highlight",
-  hide: "settings_statistics_feature_hide",
-  shelf_create: "settings_statistics_feature_shelf_create",
-  shelf_delete: "settings_statistics_feature_shelf_delete",
-  import: "settings_statistics_feature_import",
-  export: "settings_statistics_feature_export",
-};
+const LIBRARY_FIGURES = [
+  "total_games",
+  "installed_games",
+  "played_games",
+  "total_playtime",
+  "avg_playtime",
+  "most_played",
+];
+const HOURS = new Set(["total_playtime", "avg_playtime", "most_played"]);
 const TONES: readonly ShTone[] = ["accent", "info", "ok", "warning", "danger", "neutral"];
 const SHARES_KEY = "stats-shares-v1";
 
@@ -142,13 +140,26 @@ type Slice = { readonly key: string; readonly label: string; readonly value: num
 const textOf = (value: number, total: number, shares: boolean) =>
   shares ? `${total > 0 ? Math.round((value / total) * 100) : 0}%` : String(value);
 
+type Span = "third" | "half";
+
+// A chart under its title in a block of the grid, with its period under it; the charts name
+// themselves only to a reader.
+function Titled(p: { title: string; span: Span; note?: string; children: ReactNode }) {
+  return (
+    <ShBlock span={p.span}>
+      <ShSection variant="list" title={p.title} note={p.note}>
+        {p.children}
+      </ShSection>
+    </ShBlock>
+  );
+}
+
 function Meter(p: { title: string; slices: readonly Slice[]; shares: boolean }) {
   const total = p.slices.reduce((sum, s) => sum + s.value, 0);
   if (total <= 0) return null;
   return (
-    <ShBlock span="third">
+    <Titled title={p.title} span="third">
       <ShMeter
-        title={p.title}
         label={p.title}
         segments={p.slices.map((s, i) => ({
           id: s.key,
@@ -158,20 +169,15 @@ function Meter(p: { title: string; slices: readonly Slice[]; shares: boolean }) 
           tone: TONES[i % TONES.length] as ShTone,
         }))}
       />
-    </ShBlock>
+    </Titled>
   );
 }
 
-function Bars(p: {
-  title: string;
-  rows: readonly Slice[];
-  shares: boolean;
-  span?: "third" | "half";
-}) {
+function Bars(p: { title: string; rows: readonly Slice[]; shares: boolean; span?: Span }) {
   const total = p.rows.reduce((sum, r) => sum + r.value, 0);
   if (p.rows.length === 0) return null;
   return (
-    <ShBlock span={p.span ?? "half"}>
+    <Titled title={p.title} span={p.span ?? "half"}>
       <ShBarList
         label={p.title}
         items={p.rows.map((r) => ({
@@ -181,7 +187,7 @@ function Bars(p: {
           valueText: textOf(r.value, total, p.shares),
         }))}
       />
-    </ShBlock>
+    </Titled>
   );
 }
 
@@ -190,23 +196,64 @@ const sum = (points: readonly DailyTotal[], key: "launches" | "views" | "feature
 const totalOf = (points: readonly DailyTotal[]) =>
   points.reduce((total, p) => total + p.launches + p.views + p.features, 0);
 
+const DIRECTION_TEXT = { up: "▲", down: "▼", flat: "—" } as const;
+
+const directionOf = (value: number, before: number) => {
+  if (value === before) return "flat";
+  return value > before ? "up" : "down";
+};
+
+const changeText = (value: number, before: number) =>
+  before > 0 ? `${Math.abs(Math.round(((value - before) / before) * 100))}%` : "";
+
 function Kpi(p: { title: string; value: number; before: number; detail: string }) {
-  const direction = p.value > p.before ? "up" : p.value < p.before ? "down" : "flat";
-  const pct =
-    p.before > 0 ? Math.abs(Math.round(((p.value - p.before) / p.before) * 100)) : undefined;
+  const direction = directionOf(p.value, p.before);
   return (
-    <ShBlock span="third">
-      <ShMetric
-        label={p.title}
-        value={p.value}
-        detail={`${p.detail} · ${p.before}`}
-        change={{
-          direction,
-          text: pct === undefined ? "" : `${pct}%`,
-          good: direction === "up",
-          directionText: direction === "up" ? "▲" : direction === "down" ? "▼" : "—",
-        }}
-      />
+    <ShMetric
+      label={p.title}
+      value={p.value}
+      detail={`${p.detail} · ${p.before}`}
+      change={{
+        direction,
+        text: changeText(p.value, p.before),
+        good: direction === "up",
+        directionText: DIRECTION_TEXT[direction],
+      }}
+    />
+  );
+}
+
+// The last week against the week before it, the four figures in one row as the 3.4.2 tab had them.
+function Kpis({ series }: { series: readonly DailyTotal[] }) {
+  const t = useTexts();
+  const half = Math.floor(series.length / 2) || 1;
+  const recent = series.slice(half);
+  const before = series.slice(0, half);
+  const detail = t("settings_statistics_trends_kpi_window");
+  const kinds = [
+    ["settings_statistics_usage_launches", "launches"],
+    ["settings_statistics_trends_views", "views"],
+    ["settings_statistics_usage_features", "features"],
+  ] as const;
+  return (
+    <ShBlock>
+      <div className="ds-stat-kpis">
+        {kinds.map(([title, key]) => (
+          <Kpi
+            key={key}
+            title={t(title)}
+            value={sum(recent, key)}
+            before={sum(before, key)}
+            detail={detail}
+          />
+        ))}
+        <Kpi
+          title={t("settings_statistics_trends_total")}
+          value={totalOf(recent)}
+          before={totalOf(before)}
+          detail={detail}
+        />
+      </div>
     </ShBlock>
   );
 }
@@ -245,7 +292,7 @@ function breakdowns(
   const features = [...new Set([...Object.keys(FEATURE_TEXTS), ...Object.keys(summary.featureUse)])]
     .map((key) => ({
       key,
-      label: FEATURE_TEXTS[key] ? t(FEATURE_TEXTS[key] as string) : key,
+      label: featureLabel(t, key),
       value: summary.featureUse[key] ?? 0,
     }))
     .sort((a, b) => b.value - a.value);
@@ -273,12 +320,119 @@ function breakdowns(
   return { shelves, byUse, topShelves, features, cardTypes, parts, types, sourceRows };
 }
 
+const dayOf = (d: DailyTotal) => d.date.slice(8);
+const totalsOf = (series: readonly DailyTotal[]) =>
+  series.map((d) => d.launches + d.views + d.features);
+
+function activityColumns(series: readonly DailyTotal[], totals: readonly number[]) {
+  const trend = smooth(totals);
+  return series.map((d, i) => ({
+    id: d.date,
+    label: dayOf(d),
+    value: totals[i] ?? 0,
+    valueText: String(totals[i] ?? 0),
+    trend: trend[i],
+    parts: [
+      { tone: "accent" as const, value: d.launches },
+      { tone: "ok" as const, value: d.views },
+      { tone: "warning" as const, value: d.features },
+    ],
+  }));
+}
+
+function shareColumns(series: readonly DailyTotal[], totals: readonly number[]) {
+  return series.map((d, i) => {
+    const total = totals[i] ?? 0;
+    const all = Math.max(1, total);
+    return {
+      id: d.date,
+      label: dayOf(d),
+      value: total ? 100 : 0,
+      valueText: String(total),
+      parts: [
+        { tone: "accent" as const, value: (d.launches / all) * 100 },
+        { tone: "ok" as const, value: (d.views / all) * 100 },
+        { tone: "warning" as const, value: (d.features / all) * 100 },
+      ],
+    };
+  });
+}
+
+function cumulativePoints(series: readonly DailyTotal[], totals: readonly number[]) {
+  let running = 0;
+  return series.map((d, i) => {
+    running += totals[i] ?? 0;
+    return { id: d.date, label: dayOf(d), value: running, valueText: String(running) };
+  });
+}
+
+type Breakdowns = ReturnType<typeof breakdowns>;
+
+function TrendGrid(p: { series: readonly DailyTotal[]; b: Breakdowns; shares: boolean }) {
+  const t = useTexts();
+  const period = t("settings_statistics_trends_window");
+  const activity = t("settings_statistics_chart_activity");
+  const breakdown = t("settings_statistics_chart_breakdown");
+  const cumulative = t("settings_statistics_chart_cumulative");
+  const legend = [
+    { tone: "accent" as const, label: t("settings_statistics_usage_launches") },
+    { tone: "ok" as const, label: t("settings_statistics_trends_views") },
+    { tone: "warning" as const, label: t("settings_statistics_usage_features") },
+  ];
+  const totals = totalsOf(p.series);
+  const { b, shares } = p;
+  return (
+    <ShBlockGrid>
+      <Kpis series={p.series} />
+      <Titled title={activity} span="half" note={period}>
+        <ShColumnChart
+          label={activity}
+          legend={legend}
+          columns={activityColumns(p.series, totals)}
+        />
+      </Titled>
+      <Titled title={breakdown} span="half" note={t("settings_statistics_chart_breakdown_sub")}>
+        <ShColumnChart
+          label={breakdown}
+          legend={legend}
+          max={100}
+          columns={shareColumns(p.series, totals)}
+        />
+      </Titled>
+      <Titled title={cumulative} span="third" note={period}>
+        <ShTrendChart label={cumulative} points={cumulativePoints(p.series, totals)} area />
+      </Titled>
+      <Meter
+        title={t("settings_statistics_usage_card_types")}
+        slices={b.cardTypes}
+        shares={shares}
+      />
+      <Meter title={t("settings_statistics_card_composition")} slices={b.parts} shares={shares} />
+      <Meter title={t("settings_statistics_shelf_types")} slices={b.types} shares={shares} />
+      <Meter title={t("settings_statistics_shelf_sources")} slices={b.sourceRows} shares={shares} />
+      <Bars
+        title={t("settings_statistics_usage_features")}
+        rows={b.features}
+        shares={shares}
+        span="third"
+      />
+      <Bars
+        title={t("settings_statistics_usage_top_shelves")}
+        rows={b.topShelves}
+        shares={shares}
+      />
+    </ShBlockGrid>
+  );
+}
+
+const usedAtAll = (summary: UsageSummary) =>
+  summary.totalCardLaunches > 0 || summary.totalShelfViews > 0 || summary.totalFeatureUse > 0;
+
 function Trends(p: { shares: boolean; toggle: () => void }) {
   const { facade } = useScreen();
   const t = useTexts();
   const doc = useDoc() ?? {};
   useReading({ current: facade.usage.record, subscribe: facade.usage.subscribe });
-  const series = facade.usage.daily(14);
   const summary = facade.usage.summary();
   const library = facade.ports.library;
   const b = breakdowns(
@@ -288,26 +442,8 @@ function Trends(p: { shares: boolean; toggle: () => void }) {
     (id) => facade.shelf(id).current()?.ids,
     (id) => library?.apps().find((a) => a.appId === id)?.kind === "shortcut",
   );
-  const hasData =
-    summary.totalCardLaunches > 0 || summary.totalShelfViews > 0 || summary.totalFeatureUse > 0;
-  const half = Math.floor(series.length / 2) || 1;
-  const recent = series.slice(half);
-  const before = series.slice(0, half);
-  const period = t("settings_statistics_trends_window");
-  const kpiWindow = t("settings_statistics_trends_kpi_window");
-  const legend = [
-    { tone: "accent" as const, label: t("settings_statistics_usage_launches") },
-    { tone: "ok" as const, label: t("settings_statistics_trends_views") },
-    { tone: "warning" as const, label: t("settings_statistics_usage_features") },
-  ];
-  const totals = series.map((d) => d.launches + d.views + d.features);
-  const trend = smooth(totals);
-  let running = 0;
-  const cumulative = series.map((d, i) => {
-    running += totals[i] ?? 0;
-    return { id: d.date, label: d.date.slice(8), value: running, valueText: String(running) };
-  });
-  const day = (d: DailyTotal) => d.date.slice(8);
+  const hasData = usedAtAll(summary);
+  const mark = p.shares ? "%" : "#";
   return (
     <PageSection
       id="stat-trends"
@@ -316,114 +452,18 @@ function Trends(p: { shares: boolean; toggle: () => void }) {
       initialOpen
       after={
         hasData ? (
-          <ShButton shape="square" ariaLabel={p.shares ? "%" : "#"} onActivate={p.toggle}>
-            {p.shares ? "%" : "#"}
-          </ShButton>
+          <span className="ds-stat-mark">
+            <ShButton shape="square" ariaLabel={mark} onActivate={p.toggle}>
+              {mark}
+            </ShButton>
+          </span>
         ) : undefined
       }
     >
-      {!hasData ? (
-        <div className="ds-page-hint">{t("settings_statistics_usage_empty")}</div>
+      {hasData ? (
+        <TrendGrid series={facade.usage.daily(14)} b={b} shares={p.shares} />
       ) : (
-        <ShBlockGrid>
-          <Kpi
-            title={t("settings_statistics_usage_launches")}
-            value={sum(recent, "launches")}
-            before={sum(before, "launches")}
-            detail={kpiWindow}
-          />
-          <Kpi
-            title={t("settings_statistics_trends_views")}
-            value={sum(recent, "views")}
-            before={sum(before, "views")}
-            detail={kpiWindow}
-          />
-          <Kpi
-            title={t("settings_statistics_usage_features")}
-            value={sum(recent, "features")}
-            before={sum(before, "features")}
-            detail={kpiWindow}
-          />
-          <Kpi
-            title={t("settings_statistics_trends_total")}
-            value={totalOf(recent)}
-            before={totalOf(before)}
-            detail={kpiWindow}
-          />
-          <ShBlock span="half">
-            <ShColumnChart
-              label={`${t("settings_statistics_chart_activity")} · ${period}`}
-              legend={legend}
-              columns={series.map((d, i) => ({
-                id: d.date,
-                label: day(d),
-                value: totals[i] ?? 0,
-                valueText: String(totals[i] ?? 0),
-                trend: trend[i],
-                parts: [
-                  { tone: "accent", value: d.launches },
-                  { tone: "ok", value: d.views },
-                  { tone: "warning", value: d.features },
-                ],
-              }))}
-            />
-          </ShBlock>
-          <ShBlock span="half">
-            <ShColumnChart
-              label={`${t("settings_statistics_chart_breakdown")} · ${t("settings_statistics_chart_breakdown_sub")}`}
-              legend={legend}
-              max={100}
-              columns={series.map((d, i) => {
-                const all = Math.max(1, totals[i] ?? 0);
-                return {
-                  id: d.date,
-                  label: day(d),
-                  value: totals[i] ? 100 : 0,
-                  valueText: String(totals[i] ?? 0),
-                  parts: [
-                    { tone: "accent", value: (d.launches / all) * 100 },
-                    { tone: "ok", value: (d.views / all) * 100 },
-                    { tone: "warning", value: (d.features / all) * 100 },
-                  ],
-                };
-              })}
-            />
-          </ShBlock>
-          <ShBlock span="third">
-            <ShTrendChart
-              label={`${t("settings_statistics_chart_cumulative")} · ${period}`}
-              points={cumulative}
-              area
-            />
-          </ShBlock>
-          <Meter
-            title={t("settings_statistics_usage_card_types")}
-            slices={b.cardTypes}
-            shares={p.shares}
-          />
-          <Meter
-            title={t("settings_statistics_card_composition")}
-            slices={b.parts}
-            shares={p.shares}
-          />
-          <Meter title={t("settings_statistics_shelf_types")} slices={b.types} shares={p.shares} />
-          <Meter
-            title={t("settings_statistics_shelf_sources")}
-            slices={b.sourceRows}
-            shares={p.shares}
-          />
-          <Bars
-            title={t("settings_statistics_usage_top_shelves")}
-            rows={b.topShelves}
-            shares={p.shares}
-          />
-          <Bars
-            title={t("settings_statistics_usage_features")}
-            rows={b.features}
-            shares={p.shares}
-            span="third"
-          />
-        </ShBlockGrid>
+        <div className="ds-page-hint">{t("settings_statistics_usage_empty")}</div>
       )}
     </PageSection>
   );
@@ -454,12 +494,9 @@ function LibraryTrends({ groups }: { groups: readonly StatisticsGroup[] | undefi
       initialOpen
     >
       <ShBlockGrid>
-        {["total_games", "installed_games", "played_games", "total_playtime"].map((id) => (
+        {LIBRARY_FIGURES.map((id) => (
           <ShBlock key={id} span="third">
-            <ShMetric
-              label={label(id)}
-              value={id === "total_playtime" ? `${num(id)} h` : num(id)}
-            />
+            <ShMetric label={label(id)} value={HOURS.has(id) ? `${num(id)} h` : num(id)} />
           </ShBlock>
         ))}
         <Meter
@@ -489,13 +526,13 @@ function LibraryTrends({ groups }: { groups: readonly StatisticsGroup[] | undefi
         />
         <Bars
           title={t("settings_statistics_lib_activity")}
-          span="third"
+          span="half"
           shares={false}
           rows={rows([["recently_played_7d"], ["recently_played_30d"], ["never_played_games"]])}
         />
         <Bars
           title={t("settings_statistics_lib_composition")}
-          span="third"
+          span="half"
           shares={false}
           rows={rows([["favorite_games"], ["hidden_games"], ["updates_pending"]])}
         />
@@ -572,9 +609,7 @@ function Usage() {
           />
           <UsageBlock
             title={t("settings_statistics_usage_features")}
-            rows={b.byUse(summary.featureUse, (k) =>
-              FEATURE_TEXTS[k] ? t(FEATURE_TEXTS[k] as string) : k,
-            )}
+            rows={b.byUse(summary.featureUse, (k) => featureLabel(t, k))}
           />
           <UsageBlock title={t("settings_statistics_shelf_types")} rows={b.types} />
           <UsageBlock title={t("settings_statistics_shelf_sources")} rows={b.sourceRows} />
@@ -610,12 +645,7 @@ function ProviderArea({ group }: { group: StatisticsGroup }) {
   const own = PROVIDER_TEXTS[group.id];
   const title = own ? t(own) : group.name;
   return (
-    <PageSection
-      id={`stat-${title}`}
-      title={title}
-      icon={group.id === LIBRARY_STATISTICS ? <GamepadIcon size={14} /> : <StackIcon size={14} />}
-      initialOpen
-    >
+    <PageSection id={`stat-${title}`} title={title} icon={<StackIcon size={14} />} initialOpen>
       {CATEGORY_ORDER.filter((c) => group.entries.some((e) => categoryOf(e) === c)).map(
         (category) => (
           <ShSection key={category} variant="page" title={t(`settings_statistics_cat_${category}`)}>
@@ -635,22 +665,44 @@ function ProviderArea({ group }: { group: StatisticsGroup }) {
   );
 }
 
+// The recap's two switches; its editions are the rows above the description.
+function RewindSection() {
+  const t = useTexts();
+  return (
+    <PageSection id="stat-rewind" title={t("rewind_section")} icon={<SparkleIcon size={14} />}>
+      <PrefToggle
+        field="rewindSeasonalEntry"
+        label={t("rewind_seasonal_entry")}
+        description={t("rewind_seasonal_entry_desc")}
+        absent
+      />
+      <PrefToggle
+        field="rewindReducedMotion"
+        label={t("rewind_reduced_motion")}
+        description={t("rewind_reduced_motion_desc")}
+      />
+    </PageSection>
+  );
+}
+
 export function StatisticsTab() {
   const t = useTexts();
   const groups = useStatistics();
   const [shares, toggle] = useShares();
-  const areas = [...(groups ?? [])]
-    .filter((g) => g.entries.length > 0)
-    .sort((a, b) => Number(a.id === LIBRARY_STATISTICS) - Number(b.id === LIBRARY_STATISTICS));
+  // The library's own entries are all in its trends above.
+  const areas = (groups ?? []).filter((g) => g.entries.length > 0 && g.id !== LIBRARY_STATISTICS);
   return (
     <>
+      <RewindRows />
       <div className="ds-page-hint">{t("settings_statistics_desc")}</div>
+      <EarlierHistoryHint />
       <Trends shares={shares} toggle={toggle} />
       <LibraryTrends groups={groups} />
       <Usage />
       {areas.map((g) => (
         <ProviderArea key={g.id} group={g} />
       ))}
+      <RewindSection />
     </>
   );
 }

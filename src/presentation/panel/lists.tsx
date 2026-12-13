@@ -14,14 +14,15 @@ import {
 } from "@shelveslabs/ui";
 import { type ReactNode, useContext, useMemo } from "react";
 import { unifiedShelfIds } from "../../shelves/commands";
-import type { SavedFilterList } from "../../shelves/saved-filters";
-import { confirmAction, confirmDelete, openImportChoices, openRename } from "../dialogs";
+import { SHARE_ID } from "../../sharing/register";
+import { confirmAction, confirmDelete, openImportChoices } from "../dialogs";
 import type { ImportChoice, ResetScope } from "../dialogs";
-import { type HandlerEntry, openExport, openImport, openSnapshotPreview } from "../files";
+import { type HandlerEntry, handlerName, openExport, openImport } from "../files";
+import { useRegistrationChanges } from "../pages/integrations";
+import { openSnapshotPreview } from "../import-preview";
 import { confirmReset } from "../dialogs";
 import {
   AddIcon,
-  BookmarkIcon,
   ExportIcon,
   EyeClosedIcon,
   EyeOpenIcon,
@@ -36,6 +37,8 @@ import { type Screen, useScreen } from "../screen";
 import type { Translate } from "../texts";
 import { toast } from "../toast";
 import { openCreate, openEditor } from "../editor/open";
+import { shareEntry } from "../sharing/share-dialog";
+import { addAlertEntry, AlertBell, alertsGoing } from "../alerts/entries";
 import { SmartFirstRunNotice } from "./notices";
 import { isOnlineSource } from "../../settings/sources";
 import { Target } from "../search-field";
@@ -98,13 +101,18 @@ function closingFirst(sh: ShContextValue, close: (() => void) | undefined): ShCo
   return { ...sh, ui: { ...sh.ui, choice: { ...choice, openMenu: opening } } };
 }
 
-export function RowMenu(p: { title: string; actions: readonly ShMenuAction[] }) {
-  const { t } = usePanelView();
+/** Menus opened inside close the column beside the panel first. */
+export function ColumnFirst({ children }: { children: ReactNode }) {
   const sh = useSh();
   const column = useContext(PanelContext).column;
   const context = useMemo(() => closingFirst(sh, column?.close), [sh, column]);
+  return <ShContextBridge value={context}>{children}</ShContextBridge>;
+}
+
+export function RowMenu(p: { title: string; actions: readonly ShMenuAction[] }) {
+  const { t } = usePanelView();
   return (
-    <ShContextBridge value={context}>
+    <ColumnFirst>
       <ShActionMenu
         label={t("actions")}
         icon={<MoreDotsIcon />}
@@ -112,7 +120,7 @@ export function RowMenu(p: { title: string; actions: readonly ShMenuAction[] }) 
         actions={p.actions}
         closeLabel={t("cancel")}
       />
-    </ShContextBridge>
+    </ColumnFirst>
   );
 }
 
@@ -156,7 +164,11 @@ function shelfMenu(screen: Screen, t: Translate, shelf: Row, others: readonly Ro
         }),
     });
   const actions: ShMenuAction[] = [
-    { id: "edit", label: t("edit_shelf"), onSelect: () => openEditor(screen, shelf, false) },
+    {
+      id: "edit",
+      label: t("edit_shelf"),
+      onSelect: () => openEditor(screen, shelf, { kind: "shelf", mode: "edit" }),
+    },
   ];
   if (others.length > 0)
     actions.push({
@@ -196,8 +208,15 @@ function shelfMenu(screen: Screen, t: Translate, shelf: Row, others: readonly Ro
       label: t("delete_shelf"),
       group: "copy",
       onSelect: () =>
-        confirmDelete(screen, shelf.title ?? "", () => facade.commands.remove(shelf.id)),
+        confirmDelete(
+          screen,
+          shelf.title ?? "",
+          () => facade.commands.remove(shelf.id),
+          alertsGoing(screen, "shelves", shelf.id),
+        ),
     },
+    addAlertEntry(screen, t, "shelves", shelf.id),
+    shareEntry(screen, t, { kind: "shelves", id: shelf.id }),
   );
   return actions;
 }
@@ -205,7 +224,11 @@ function shelfMenu(screen: Screen, t: Translate, shelf: Row, others: readonly Ro
 function smartMenu(screen: Screen, t: Translate, shelf: Row, place: Place): ShMenuAction[] {
   const { facade } = screen;
   return [
-    { id: "edit", label: t("edit_shelf"), onSelect: () => openEditor(screen, shelf, true) },
+    {
+      id: "edit",
+      label: t("edit_shelf"),
+      onSelect: () => openEditor(screen, shelf, { kind: "smart", mode: "edit" }),
+    },
     {
       id: "hide",
       label: t(shelf.hidden ? "show_shelf" : "hide_shelf"),
@@ -216,8 +239,15 @@ function smartMenu(screen: Screen, t: Translate, shelf: Row, place: Place): ShMe
       id: "delete",
       label: t("delete_shelf"),
       onSelect: () =>
-        confirmDelete(screen, shelf.title ?? "", () => facade.commands.remove(shelf.id)),
+        confirmDelete(
+          screen,
+          shelf.title ?? "",
+          () => facade.commands.remove(shelf.id),
+          alertsGoing(screen, "smartShelves", shelf.id),
+        ),
     },
+    addAlertEntry(screen, t, "smartShelves", shelf.id),
+    shareEntry(screen, t, { kind: "smartShelves", id: shelf.id }),
   ];
 }
 
@@ -264,37 +294,51 @@ function ShelfList(p: { kind: Kind | "unified" }) {
       reorder(next);
     },
   });
+  const menuOf = (s: Row) =>
+    kindOf.get(s.id) === "smart"
+      ? smartMenu(screen, t, s, placeOf(s))
+      : shelfMenu(
+          screen,
+          t,
+          s,
+          shelves.filter((o) => o.id !== s.id),
+          placeOf(s),
+        );
   if (items.length === 0)
     return <Note>{t(p.kind === "smart" ? "smart_no_shelves" : "no_shelves")}</Note>;
   return (
-    <ShReorderList<Row>
-      items={items}
-      getId={(s) => s.id}
-      renderLabel={(s) => (
-        <Target id={entityTarget(kindOf.get(s.id) ?? "shelf", s.id)}>
-          <Nameplate name={s.title} hidden={s.hidden === true} online={isOnlineSource(s.source)} />
-        </Target>
-      )}
-      renderActions={(s) => (
-        <RowMenu
-          title={menuTitle(t, s)}
-          actions={
-            kindOf.get(s.id) === "smart"
-              ? smartMenu(screen, t, s, placeOf(s))
-              : shelfMenu(
-                  screen,
-                  t,
-                  s,
-                  shelves.filter((o) => o.id !== s.id),
-                  placeOf(s),
-                )
-          }
-        />
-      )}
-      onReorder={reorder}
-      texts={reorderTexts(t)}
-      pointer
-    />
+    <ColumnFirst>
+      <ShReorderList<Row>
+        items={items}
+        getId={(s) => s.id}
+        renderLabel={(s) => (
+          <Target id={entityTarget(kindOf.get(s.id) ?? "shelf", s.id)}>
+            <Nameplate
+              name={s.title}
+              hidden={s.hidden === true}
+              online={isOnlineSource(s.source)}
+              after={
+                <AlertBell
+                  doc={doc}
+                  list={kindOf.get(s.id) === "smart" ? "smartShelves" : "shelves"}
+                  id={s.id}
+                  label={t("alert_bell")}
+                />
+              }
+            />
+          </Target>
+        )}
+        renderActions={(s) => <RowMenu title={menuTitle(t, s)} actions={menuOf(s)} />}
+        grabButton="x"
+        rowMenu={menuOf}
+        rowMenuTitle={(s) => menuTitle(t, s)}
+        rowActionText={t("actions")}
+        rowMenuText={t("actions")}
+        onReorder={reorder}
+        texts={reorderTexts(t)}
+        pointer
+      />
+    </ColumnFirst>
   );
 }
 
@@ -311,6 +355,15 @@ function ToolButton(p: { icon: ReactNode; label: string; onActivate?: () => void
   );
 }
 
+/** A row of icon buttons that share the panel's width, as small as the 3.4.2 toolbars. */
+function ToolRow({ children }: { children: ReactNode }) {
+  return (
+    <div className="ds-tool-row">
+      <ShButtonSet fill>{children}</ShButtonSet>
+    </div>
+  );
+}
+
 /** The import types plugins registered for a list: one shows as itself, more as one button. */
 interface ImportType {
   readonly id: string;
@@ -323,16 +376,23 @@ interface ImportType {
 }
 
 // The importer's text through the handler of the same id, as a snapshot to preview.
+// An importer that answers nothing was cancelled; one that fails or answers no text previews none.
 async function importedText(screen: Screen, type: ImportType, handler: HandlerEntry) {
   const text = await Promise.resolve()
     .then(() => type.importer?.())
-    .catch(() => undefined);
+    .catch(() => null);
+  if (text === undefined) return "cancelled";
   return typeof text === "string" ? screen.facade.files.previewThrough(handler, text) : undefined;
+}
+
+function previewTitle(screen: Screen, handler: HandlerEntry) {
+  const t = screen.texts.current();
+  return handler.id === SHARE_ID ? t("share_import_title") : handlerName(t, handler);
 }
 
 /** An import type with an importer, beside an import handler of its id, previews that handler's
  *  snapshot of the importer's text; any other runs its own import. */
-function runImportType(screen: Screen, type: ImportType): void {
+export function runImportType(screen: Screen, type: ImportType): void {
   const handler = type.importer
     ? screen.facade.registrations.find<HandlerEntry>("importHandler", type.id)?.descriptor
     : undefined;
@@ -340,14 +400,15 @@ function runImportType(screen: Screen, type: ImportType): void {
     void Promise.resolve(type.runImport?.()).catch(() => {});
     return;
   }
-  void importedText(screen, type, handler).then((found) =>
-    openSnapshotPreview(screen, handler.displayName, found),
-  );
+  void importedText(screen, type, handler).then((found) => {
+    if (found !== "cancelled") openSnapshotPreview(screen, previewTitle(screen, handler), found);
+  });
 }
 
 function ImportTypes({ target }: { target: "shelves" | "smart_shelves" }) {
   const screen = useScreen();
   const { facade, t } = usePanelView();
+  useRegistrationChanges(facade);
   const types = facade.registrations
     .list<ImportType>("importType")
     .filter((d) => (d.target ?? "shelves") === target);
@@ -382,7 +443,7 @@ function ListToolbar(p: { smart?: boolean; scope: ResetScope }) {
     ? ["smart_add_shelf", "import_smart_shelves", "export_smart_shelves", "reset_smart_shelves"]
     : ["add_shelf", "import_shelves", "export_shelves", "reset_shelves"];
   return (
-    <ShButtonSet fill>
+    <ToolRow>
       <ToolButton
         icon={<AddIcon />}
         label={t(add as string)}
@@ -404,7 +465,7 @@ function ListToolbar(p: { smart?: boolean; scope: ResetScope }) {
         label={t(reset as string)}
         onActivate={() => confirmReset(screen, p.scope)}
       />
-    </ShButtonSet>
+    </ToolRow>
   );
 }
 
@@ -479,68 +540,12 @@ export function SmartShelves() {
   );
 }
 
-function SavedFilterRows({ list }: { list: SavedFilterList }) {
-  const screen = useScreen();
-  const { facade, t, doc } = usePanelView();
-  const entries = Array.isArray(doc[list]) ? (doc[list] as { id: string; name: string }[]) : [];
-  const smart = list === "savedSmartFilters";
-  return entries.map((f) => (
-    <div key={f.id} className="ds-nameplate">
-      <span className="ds-nameplate__name">{f.name}</span>
-      <RowMenu
-        title={t("actions")}
-        actions={[
-          {
-            id: "rename",
-            label: t(smart ? "saved_smart_filter_rename" : "saved_filter_rename"),
-            onSelect: () =>
-              openRename(
-                screen,
-                t(smart ? "saved_smart_filter_rename" : "saved_filter_rename"),
-                f.name,
-                (name) =>
-                  facade.savedFilters.rename(list, f.id, name).then((done) => {
-                    if (done) toast(screen, "success", t("toast_filter_renamed"), "filters");
-                  }),
-              ),
-          },
-          {
-            id: "delete",
-            label: t(smart ? "saved_smart_filter_delete" : "saved_filter_delete"),
-            onSelect: () =>
-              void facade.savedFilters.remove(list, f.id).then((done) => {
-                if (done)
-                  toast(screen, smart ? "reset" : "delete", t("toast_filter_deleted"), "filters");
-              }),
-          },
-        ]}
-      />
-    </div>
-  ));
-}
-
-export function SavedFilters({ list }: { list: SavedFilterList }) {
-  const { t, doc } = usePanelView();
-  const count = Array.isArray(doc[list]) ? (doc[list] as unknown[]).length : 0;
-  const smart = list === "savedSmartFilters";
-  return (
-    <Section
-      id={smart ? "saved_smart_filters" : "saved_filters"}
-      icon={<BookmarkIcon />}
-      title={t(smart ? "saved_smart_filters_section" : "saved_filters_section")}
-      count={count}
-    >
-      <SavedFilterRows list={list} />
-    </Section>
-  );
-}
-
 /** Import, export and reset of everything, under the sections. */
 export function BottomToolbar() {
   const screen = useScreen();
   const { t } = usePanelView();
   return (
-    <ShButtonSet fill>
+    <ToolRow>
       <ToolButton
         icon={<ImportIcon />}
         label={t("import_settings")}
@@ -556,6 +561,6 @@ export function BottomToolbar() {
         label={t("reset_all_button")}
         onActivate={() => confirmReset(screen, "all")}
       />
-    </ShButtonSet>
+    </ToolRow>
   );
 }

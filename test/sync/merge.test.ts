@@ -14,14 +14,15 @@ const inputs = fixture<{
 }>("inputs/sync-merge.json");
 const results = fixture<{ id: string; merged: Doc }[]>("results/settings/sync-merge.json");
 const NOW = Date.parse("2026-10-15T15:00:00Z");
-const GAME_LISTS = ["pinnedGames", "gameQueue", "gameTags"];
+// The lists this line keeps in the document and the release did not.
+const OWN_LISTS = ["pinnedGames", "gameQueue", "gameTags", "alerts"];
 
 describe("the sync merge of the 3.4.2 reference", () => {
   it.each(inputs.cases)("merges $id as the release does", (c) => {
     const merged = mergeSettings(c.local, c.remote, { scalars: c.opts?.scalars, now: NOW }) as Doc;
     const expected = results.find((r) => r.id === c.id)?.merged ?? {};
     const withoutLists = Object.fromEntries(
-      Object.entries(merged).filter(([k]) => !GAME_LISTS.includes(k)),
+      Object.entries(merged).filter(([k]) => !OWN_LISTS.includes(k)),
     );
     expect(JSON.parse(JSON.stringify(withoutLists))).toEqual(JSON.parse(JSON.stringify(expected)));
   });

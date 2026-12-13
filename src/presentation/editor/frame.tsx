@@ -18,6 +18,19 @@ export interface EditorTab {
   readonly content: ReactNode;
 }
 
+function CountLine({ count }: { count: number | null }) {
+  const t = useTexts();
+  return (
+    <div className="ds-editor-count" data-ds-empty={count === 0 ? "true" : undefined}>
+      {count === null
+        ? t("preview_loading")
+        : count === 0
+          ? `⚠️ ${t("preview_empty")}`
+          : t("preview_count", { count })}
+    </div>
+  );
+}
+
 export function EditorFrame(p: {
   heading: string;
   title: string;
@@ -29,6 +42,12 @@ export function EditorFrame(p: {
   preview: ReactNode;
   onSave: () => void;
   close: () => void;
+  /** Said under the title field; each new note puts the focus back there. */
+  titleNote?: { readonly text: string; readonly times: number };
+  /** The title field's label, "Title" when not given. */
+  titleLabel?: string;
+  /** The line under the title field, the count of games when not given. */
+  countLine?: ReactNode;
 }) {
   const t = useTexts();
   const id = useId();
@@ -58,14 +77,16 @@ export function EditorFrame(p: {
       }
     >
       <div className="ds-editor-header">
-        <ShTextField id={id} label={t("title")} value={p.title} onChange={p.onTitle} autoFocus />
-        <div className="ds-editor-count" data-ds-empty={p.count === 0 ? "true" : undefined}>
-          {p.count === null
-            ? t("preview_loading")
-            : p.count === 0
-              ? `⚠️ ${t("preview_empty")}`
-              : t("preview_count", { count: p.count })}
-        </div>
+        <ShTextField
+          key={p.titleNote?.times}
+          id={id}
+          label={p.titleLabel ?? t("title")}
+          description={p.titleNote?.text}
+          value={p.title}
+          onChange={p.onTitle}
+          autoFocus
+        />
+        {p.countLine ?? <CountLine count={p.count} />}
       </div>
       <ShPillTabs tabs={strip} active={current?.id ?? ""} onChange={p.onTab} bumperMarks />
       <div role="tabpanel">{current?.content}</div>

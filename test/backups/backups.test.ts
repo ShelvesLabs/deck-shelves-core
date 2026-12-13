@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { backups, snapshotKind } from "../../src/backups/backups";
 import { applyBundle, buildBundle, scopeCategories, settingsFiles } from "../../src/backups/files";
 import type { SettingsDocument } from "../../src/settings/model";
-import { manualEnvironment, scriptedBackend } from "../support/fakes";
+import { manualEnvironment, recordingLog, scriptedBackend } from "../support/fakes";
 import type { Doc } from "../../src/settings/values";
 
 const entry = {
@@ -51,6 +51,42 @@ describe("backups", () => {
     expect(shown).toHaveLength(1);
   });
 
+  it("restores without the restore point only when the user goes on", async () => {
+    const backend = scriptedBackend({
+      restore_backup: ({ unprotected }) =>
+        unprotected
+          ? { ok: true, state: { enabled: true } }
+          : { ok: false, error: "no_restore_point" },
+    });
+    const base = { backend, environment: manualEnvironment(), show: () => {} };
+    expect(await backups(base).restore("x")).toBeUndefined();
+    const going = backups({ ...base, goOnWithout: async () => true });
+    expect((await going.restore("x"))?.enabled).toBe(true);
+    expect(backend.calls.map((c) => c.args.unprotected)).toEqual([false, false, true]);
+  });
+
+  it("puts the history back only when asked, and says so once it did", async () => {
+    const backend = scriptedBackend({
+      restore_backup: ({ name }) =>
+        name === "bad" ? { ok: false, error: "invalid_backup" } : { ok: true, state: {} },
+    });
+    const restarted: string[] = [];
+    const b = backups({
+      backend,
+      environment: manualEnvironment(),
+      show: () => {},
+      historyRestored: async () => {
+        restarted.push("history");
+      },
+    });
+    await b.restore("settings-only");
+    await b.restore("bad", true);
+    expect(restarted).toEqual([]);
+    await b.restore("both", true);
+    expect(restarted).toEqual(["history"]);
+    expect(backend.calls.map((c) => c.args.history)).toEqual([false, true, true]);
+  });
+
   it("writes no backend file in a fixture build and still lists", async () => {
     const { b, backend } = harness(true);
     await b.create();
@@ -60,6 +96,28 @@ describe("backups", () => {
     await b.clear();
     await b.importSnapshot("/a.json");
     expect(backend.calls.map((c) => c.method)).toEqual(["list_backups", "list_backups"]);
+  });
+
+  it("counts a snapshot as taken only on the backend's explicit ok", async () => {
+    const answers: unknown[] = [{ ok: false, error: "write_failed" }, { done: true }, "ok"];
+    const backend = scriptedBackend({
+      create_safety_snapshot: () => answers.shift() ?? Promise.reject(new Error("gone")),
+      create_backup: () => ({ ok: false, error: "unreadable", backups: [entry] }),
+    });
+    const log = recordingLog();
+    const b = backups({ backend, environment: manualEnvironment(), show: () => {}, log });
+    const kept: boolean[] = [];
+    for (const _ of answers.slice()) kept.push(await b.safety("import"));
+    kept.push(await b.safety("import"));
+    expect(kept).toEqual([false, false, false, false]);
+    expect(await b.create()).toBeUndefined();
+    expect(log.entries.map((e) => e.level)).toEqual(["warn", "warn", "warn", "error", "warn"]);
+  });
+
+  it("lets a fixture build's actions go on without a snapshot", async () => {
+    const { b, backend } = harness(true);
+    expect(await b.safety("import")).toBe(true);
+    expect(backend.calls).toEqual([]);
   });
 
   it("tells the kind of a snapshot by its name", () => {
@@ -109,6 +167,7 @@ describe("settings files", () => {
       },
       snapshot: async () => {
         order.push("snapshot");
+        return true;
       },
       writeJson: async (path, content) => {
         written.set(path, content);
@@ -143,6 +202,22 @@ describe("settings files", () => {
     expect(order).toEqual(["snapshot", "save"]);
   });
 
+  it("changes nothing when the import snapshot was not kept", async () => {
+    const saved: unknown[] = [];
+    const disk = new Map([["/bundle.json", JSON.stringify({ state: { shelves: [{ id: "z" }] } })]]);
+    const files = settingsFiles({
+      current: () => doc as SettingsDocument,
+      save: async (next) => saved.push(next) > 0,
+      snapshot: async () => false,
+      writeJson: async () => true,
+      readJson: async (path) => disk.get(path),
+      now: () => 0,
+    });
+    expect(await files.importBundle("/bundle.json")).toBe(false);
+    expect(await files.importAll("/bundle.json")).toBe(false);
+    expect(saved).toEqual([]);
+  });
+
   function onDisk(entries: Record<string, string>) {
     const disk = new Map(Object.entries(entries));
     return {
@@ -150,7 +225,7 @@ describe("settings files", () => {
       files: settingsFiles({
         current: () => ({ ...doc, allShelvesOrder: ["a"], hideHomeTabs: true }) as SettingsDocument,
         save: async () => true,
-        snapshot: async () => {},
+        snapshot: async () => true,
         writeJson: async (path, content) => {
           disk.set(path, content);
           return true;

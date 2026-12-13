@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { earlierImport, earlierSettings, MARKER_KEY } from "../../src/earlier-line/records";
+import {
+  earlierImport,
+  earlierImportNotice,
+  earlierSettings,
+  MARKER_KEY,
+} from "../../src/earlier-line/records";
 import type { EarlierRecordsPort } from "../../src/ports";
 import { parseSettings, type SettingsDocument } from "../../src/settings/model";
 import { memoryStorage, scriptedBackend } from "../support/fakes";
@@ -51,7 +56,7 @@ async function runAll(
 }
 
 describe("the earlier line's device records", () => {
-  it("copies the account record, the history and the counts once, and nothing else", async () => {
+  it("copies the account record, the histories and the counts once, and nothing else", async () => {
     const earlier = port();
     const { storage } = await runAll(earlier);
     expect(storage.entries.get("account-v1")).toEqual(records["deck-shelves-account-v1"]);
@@ -59,19 +64,19 @@ describe("the earlier line's device records", () => {
     expect(storage.entries.get("play-history-keys-v1")).toEqual(["k"]);
     expect(storage.entries.get("usage-v1")).toEqual(records.ds_usage_v1);
     expect(storage.entries.get("suggestions-seen-v1")).toEqual(records["ds-notified-suggestions"]);
-    expect([...storage.entries.keys()]).not.toContain("device-history-v1");
+    expect(storage.entries.get("earlier-device-history-v1")).toEqual(records.ds_device_history_v1);
     for (const name of [
       "deck-shelves-settings-cache-v3",
       "deck-shelves-last-save-ok",
       "ds-trigger-baseline-v1",
       "ds-price-cache-v1",
-      "ds_device_history_v1",
     ])
       expect(earlier.names).not.toContain(name);
     expect(storage.entries.get(MARKER_KEY)).toEqual({
       copied: [
         "usage-v1",
         "suggestions-seen-v1",
+        "earlier-device-history-v1",
         "account-v1",
         "play-history-v1:k",
         "pinnedGames",
@@ -82,6 +87,57 @@ describe("the earlier line's device records", () => {
     storage.entries.delete("usage-v1");
     await runAll(earlier, storage);
     expect(storage.entries.has("usage-v1")).toBe(false);
+  });
+
+  it("carries which sections were open, and only their open or closed marks", async () => {
+    const sections = { shelves: true, behavior: false, "adv-diagnostics": true, odd: "yes" };
+    const storage = memoryStorage();
+    await runAll(port({ ...records, "ds-qam-sections": sections }), storage);
+    expect(storage.entries.get("qam-sections-v1")).toEqual({
+      shelves: true,
+      behavior: false,
+      "adv-diagnostics": true,
+    });
+  });
+
+  it("keeps the shelf history's days and the device history, and leaves the earlier records as they were", async () => {
+    const start = Date.parse("2026-07-01T00:00:00Z");
+    const days = Array.from({ length: 90 }, (_, i) => ({
+      date: new Date(start + i * 86_400_000).toISOString().slice(0, 10),
+      shelves: 3 + (i % 4),
+      games: 40 + i,
+    }));
+    const values = { ...records, ds_stats_history: days };
+    const before = JSON.stringify(values);
+    const storage = memoryStorage();
+    await runAll(port(values), storage);
+    expect(storage.entries.get("stats-history-v1")).toEqual(days);
+    expect(storage.entries.get("earlier-device-history-v1")).toEqual(records.ds_device_history_v1);
+    expect(JSON.stringify(values)).toBe(before);
+
+    storage.entries.delete("stats-history-v1");
+    await runAll(port(values), storage);
+    expect(storage.entries.has("stats-history-v1")).toBe(false);
+  });
+
+  it("keeps one shelf history entry a day and leaves out what is not one", async () => {
+    const kept = { date: "2026-10-02", shelves: 4, games: 61 };
+    const history = [
+      { date: "2026-10-01", shelves: 2, games: 30 },
+      { date: "2026-10-02", shelves: 3, games: 50 },
+      kept,
+      { date: "2026-10-03T10:00:00Z", shelves: 1, games: 1 },
+      { date: "2026-10-04", shelves: "5", games: 1 },
+      { date: "2026-10-05", shelves: 1, games: 1, extra: true },
+      null,
+    ];
+    const storage = memoryStorage();
+    await runAll(port({ ...records, ds_stats_history: history }), storage);
+    expect(storage.entries.get("stats-history-v1")).toEqual([
+      { date: "2026-10-01", shelves: 2, games: 30 },
+      kept,
+      { date: "2026-10-05", shelves: 1, games: 1 },
+    ]);
   });
 
   it("keeps a record of this line that already holds data", async () => {
@@ -166,6 +222,18 @@ describe("the earlier line's settings on the Backup screen", () => {
     profiles: 2,
   };
 
+  it("tells each import once, and again after the backend's folder went and it imported anew", async () => {
+    let marker: Doc = MARKER;
+    const backend = scriptedBackend({ earlier_import_marker: () => marker });
+    const storage = memoryStorage();
+    const notice = () => earlierImportNotice({ backend, storage });
+    expect(await notice()).toEqual({ rev: 42, updatedAt: 1_791_600_000_000 });
+    expect(await notice()).toBeUndefined();
+    marker = { ...MARKER, at: MARKER.at + 60_000 };
+    expect(await notice()).toEqual({ rev: 42, updatedAt: 1_791_600_000_000 });
+    expect(await notice()).toBeUndefined();
+  });
+
   it("says where the settings came from and what an import would bring", async () => {
     const backend = scriptedBackend({
       earlier_import_marker: () => MARKER,
@@ -202,5 +270,18 @@ describe("the earlier line's settings on the Backup screen", () => {
     answer = { ok: false, error: "not_found" };
     expect(await earlier.importAgain()).toBeUndefined();
     expect(shown).toHaveLength(1);
+  });
+
+  it("imports again without the restore point only when the user goes on", async () => {
+    const backend = scriptedBackend({
+      import_earlier_settings: ({ unprotected }) =>
+        unprotected
+          ? { ok: true, state: { shelves: [] } }
+          : { ok: false, error: "no_restore_point" },
+    });
+    expect(await earlierSettings({ backend, show: () => {} }).importAgain()).toBeUndefined();
+    const going = earlierSettings({ backend, show: () => {}, goOnWithout: async () => true });
+    expect((await going.importAgain())?.shelves).toEqual([]);
+    expect(backend.calls.map((c) => c.args.unprotected)).toEqual([false, false, true]);
   });
 });

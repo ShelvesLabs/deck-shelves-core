@@ -1,5 +1,7 @@
-"""The snapshot area of a store folder: daily and safety snapshots, quarantined copies, pruning and
-the sweep of leftovers an interrupted write leaves."""
+"""The snapshot area of a store folder, in the form 3.4.2 keeps it: one file per snapshot holding the
+record's bytes. It holds the snapshots imported from a file or from the earlier line, the
+quarantined copies, and every snapshot when the data library cannot keep them; with the sweep of
+leftovers an interrupted write leaves."""
 
 import calendar
 import json
@@ -26,10 +28,13 @@ SAFETY = {
     "profile": ("pre-profile", 60),
     "account": ("account-switch", 0),
     "restore": ("pre-restore", 0),
+    "reset": ("pre-reset", 0),
 }
-AUTOMATIC = {None, "pre-profile", "account-switch"}
+USER_MADE = {"manual", "import"}
+AUTOMATIC_KEPT = 5
+# As many as the earlier line kept.
+EARLIER_KEPT = 10
 KEEP_DAYS = 7
-MAX_SNAPSHOTS = 10
 MAX_QUARANTINED = 3
 LEFTOVER_AGE = 600
 
@@ -61,7 +66,8 @@ def _state_in(value: Any) -> dict[str, Any] | None:
     return state if isinstance(state, dict) else None
 
 
-def _summary(data: bytes) -> dict[str, int]:
+def summary_of(data: bytes) -> dict[str, int]:
+    """The counts the list shows for a record's or a document's bytes."""
     try:
         value = json.loads(data.decode("utf-8"))
     except ValueError:
@@ -124,15 +130,28 @@ class SnapshotArea:
             millis = (millis + 1) % 1000
         return name
 
-    def take(self, data: bytes, kind: str | None, at: float | None = None) -> None:
-        """Keeps a byte copy of a record, then prunes. A copy taken for an earlier time carries it
-        in its name and as its file's time, which the list shows."""
+    def take(self, data: bytes, kind: str | None, at: float | None = None) -> str:
+        """Keeps a byte copy of a record, then prunes; answers the copy's path. A copy taken for an
+        earlier time carries it in its name and as its file's time, which the list shows."""
         self._disk.make_folder(self._folder)
         path = self._disk.join(self._folder, self._free_name(kind, at))
         self._disk.write_new(path, data)
         if at is not None:
             self._disk.set_modified(path, at)
         self.prune()
+        return path
+
+    def adopt(self, source: str, kind: str, at: float) -> str | None:
+        """Keeps another folder's snapshot, taken at `at`, as one of this area's: the same file
+        under a second name where the disk allows, so it takes no more room, else a byte copy.
+        Answers the path, or None when there is nothing to read."""
+        self._disk.make_folder(self._folder)
+        path = self._disk.join(self._folder, self._free_name(kind, at))
+        if self._disk.link(source, path):
+            self.prune()
+            return path
+        data = self._disk.read(source)
+        return self.take(data, kind, at) if data is not None else None
 
     def take_daily(self, data: bytes) -> None:
         """A daily snapshot, unless the newest daily one is less than a day old."""
@@ -140,13 +159,22 @@ class SnapshotArea:
         if not dailies or self._clock() - dailies[-1].taken >= DAY:
             self.take(data, None)
 
-    def take_safety(self, requested: str, data: bytes) -> None:
-        """The snapshot a risky action asks for; an unknown kind counts as an import."""
+    def take_safety(self, requested: str, data: bytes) -> str | None:
+        """The snapshot a risky action asks for, an unknown kind counting as an import; answers its
+        path, or None when one of that kind is recent enough to stand for it."""
         kind, gap = SAFETY.get(requested, SAFETY["import"])
         same = [s for s in self.snapshots() if s.kind == kind]
         if gap and same and self._clock() - same[-1].taken < gap:
-            return
-        self.take(data, kind)
+            return None
+        return self.take(data, kind)
+
+    def reads_back(self, path: str, data: bytes) -> bool:
+        """Whether a copy just taken reads back whole; one that does not is removed, since a
+        restore would find it broken."""
+        if self._disk.read(path) == data:
+            return True
+        self._disk.remove(path)
+        return False
 
     def quarantine(self, data: bytes) -> None:
         """Sets an unreadable record's bytes aside, never as the previous copy."""
@@ -169,18 +197,20 @@ class SnapshotArea:
         for snapshot in snapshots:
             self._disk.remove(self._disk.join(self._folder, snapshot.name))
 
+    def _reads_whole(self, snapshot: Snapshot) -> bool:
+        try:
+            data = self._disk.read(self._disk.join(self._folder, snapshot.name))
+            return data is not None and parse_record(data) is not None
+        except (OSError, ValueError):
+            return False
+
     def prune(self) -> None:
-        """Automatic snapshots older than a week go; past the cap, automatic ones go first."""
-        horizon = self._clock() - KEEP_DAYS * DAY
-        old = [s for s in self.snapshots() if s.kind in AUTOMATIC and s.taken < horizon]
-        self._remove(old)
+        """Keeps the 5 newest automatic snapshots and every user-made one; the newest snapshot
+        that reads whole is never removed."""
         kept = self.snapshots()
-        surplus = len(kept) - MAX_SNAPSHOTS
-        if surplus > 0:
-            order = [s for s in kept if s.kind in AUTOMATIC] + [
-                s for s in kept if s.kind not in AUTOMATIC
-            ]
-            self._remove(order[:surplus])
+        newest = next((s for s in reversed(kept) if self._reads_whole(s)), None)
+        automatic = [s for s in kept if s.kind not in USER_MADE]
+        self._remove([s for s in automatic[:-AUTOMATIC_KEPT] if s is not newest])
 
     def entries(self) -> list[dict[str, Any]]:
         """Every file of the snapshot form but the quarantined copies, newest name first, with its
@@ -207,7 +237,7 @@ class SnapshotArea:
                     "name": name,
                     "mtime": int(times.get(name, 0)),
                     "size": len(data),
-                    "summary": _summary(data),
+                    "summary": summary_of(data),
                 }
             )
         return out
@@ -223,6 +253,9 @@ class SnapshotArea:
 
     def path(self, name: str) -> str:
         return self._disk.join(self._folder, name)
+
+    def remove(self, name: str) -> None:
+        self._disk.remove(self.path(name))
 
     def remove_all(self) -> int:
         """Every snapshot and quarantined copy; answers how many went."""

@@ -89,7 +89,7 @@ export function SearchField(p: SearchFieldProps) {
 
   const chars = Math.max(8, Math.min(40, query.length + 3));
   return (
-    <div className="ds-search">
+    <div className="ds-search-overlay">
       <ShFocusable
         elementRef={host}
         className="ds-search-pill"

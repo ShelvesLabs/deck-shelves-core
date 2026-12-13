@@ -78,7 +78,7 @@ export interface OnlineOptions {
 
 const COUNTRY = /^[a-z]{2}$/;
 
-/** The store country the Network port gives, `us` until then and without one; asked at the
+/** The store country the Network port gives, none until then and without one; asked at the
  *  start, and again by `ask` while no answer gave one. */
 function storeCountry(network: NetworkPort | undefined) {
   let country: string | undefined;
@@ -98,7 +98,7 @@ function storeCountry(network: NetworkPort | undefined) {
     );
   };
   ask();
-  return { current: () => country ?? "us", ask };
+  return { current: () => country, ask };
 }
 
 interface Sources {

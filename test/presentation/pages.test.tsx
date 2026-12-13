@@ -17,6 +17,7 @@ const t = (key: string, values: Doc = {}) =>
 const SETTINGS = "/deck-shelves/settings";
 const STAMPED = "3.5.0-test.20261210T2300Z";
 const DOCS = "/deck-shelves/about";
+const REWIND = "/deck-shelves/rewind";
 
 const named = (root: ParentNode, selector: string, text: string) =>
   Array.from(root.querySelectorAll<HTMLElement>(selector)).find(
@@ -76,26 +77,26 @@ const SHELVES = {
 };
 
 describe("the pages", () => {
-  it("register under the plugin's paths, open from the title row and go away at the teardown", async () => {
+  it("register under the plugin's paths, open the settings from the title row and go away at the teardown", async () => {
     const p = await drawPanel(BASE, { pages: true, hostPage: true });
-    expect([...p.pages.keys()]).toEqual([SETTINGS, DOCS]);
+    expect([...p.pages.keys()]).toEqual([SETTINGS, DOCS, REWIND]);
     const title = p.container.querySelector(".ds-title-row") as HTMLElement;
     await p.click(named(title, "button, [role='button']", t("settings_page_title")) as HTMLElement);
-    await p.click(named(title, "button, [role='button']", t("about")) as HTMLElement);
-    expect(p.opened).toEqual([SETTINGS, DOCS]);
+    expect(named(title, "button, [role='button']", t("about"))).toBeUndefined();
+    expect(p.opened).toEqual([SETTINGS]);
     expect(named(title, "button, [role='button']", t("setup_wizard_open"))).toBeDefined();
     await p.close();
     expect(p.pages.size).toBe(0);
     const without = await drawPanel(BASE);
     const row = without.container.querySelector(".ds-title-row") as HTMLElement;
-    expect(named(row, "button, [role='button']", t("about"))).toBeUndefined();
+    expect(named(row, "button, [role='button']", t("settings_page_title"))).toBeUndefined();
     await without.close();
   });
 
-  it("draw the header with the current page, the version line and back through the port", async () => {
+  it("draw the header with the current page, no version line and back through the port", async () => {
     const p = await settingsPage();
     expect(p.pageText()).toContain(t("settings_page_title"));
-    expect(p.pageText()).toContain(`${t("about_version")}: 3.5.0`);
+    expect(p.pageText()).not.toContain(`${t("about_version")}: 3.5.0`);
     const current = named(p.page, "button, [role='button']", t("settings_page_title"));
     expect(current?.getAttribute("aria-current")).toBeTruthy();
     await p.press(t("setup_back"), p.page);
@@ -107,6 +108,7 @@ describe("the pages", () => {
     expect(settingsTabs({}, false)).toEqual([
       "shelves",
       "profiles",
+      "alerts",
       "bindings",
       "backup",
       "suggestions",
@@ -115,6 +117,7 @@ describe("the pages", () => {
     expect(settingsTabs({}, true)).toEqual([
       "shelves",
       "profiles",
+      "alerts",
       "integrations",
       "bindings",
       "backup",
@@ -129,6 +132,7 @@ describe("the pages", () => {
     expect(settingsTabs({ advancedModeEnabled: true, devModeEnabled: true }, false)).toEqual([
       "shelves",
       "profiles",
+      "alerts",
       "integrations",
       "bindings",
       "backup",
@@ -137,6 +141,17 @@ describe("the pages", () => {
       "advanced",
       "developer",
     ]);
+  });
+
+  it("show another tab from its top, with the focus back on the tab strip", async () => {
+    const p = await settingsPage(SHELVES);
+    const body = p.page.querySelector(".sh-page__body") as HTMLElement;
+    body.scrollTop = 600;
+    (p.page.querySelector("[data-sh-reorder-target]") as HTMLElement).focus();
+    await p.tab(t("settings_card_profiles_title"));
+    expect(body.scrollTop).toBe(0);
+    expect(document.activeElement?.textContent).toContain(t("settings_card_profiles_title"));
+    await p.close();
   });
 
   it("open on the tab asked for, once", async () => {
@@ -171,6 +186,13 @@ describe("the Shelves tab", () => {
     expect(p.saved().allShelvesOrder).toEqual(["a", "b", "x", "y"]);
     await p.press(t("settings_delete_action"), p.page);
     expect(p.dialog().textContent).toContain(t("delete_shelf"));
+    await p.close();
+  });
+
+  it("opens a row's editor from the row itself", async () => {
+    const p = await settingsPage(SHELVES);
+    await p.click(p.page.querySelector("[data-sh-reorder-target]") as HTMLElement);
+    expect(p.dialog().textContent).toContain(t("editing", { name: "Alpha" }));
     await p.close();
   });
 });
@@ -245,6 +267,8 @@ describe("the Integrations tab", () => {
     expect(text).toContain(t("settings_integration_builtin"));
     await p.open(t("settings_integration_smart"));
     expect(p.pageText()).toContain(t("smart_template_quick_play"));
+    expect(p.pageText()).toContain(t("smart_template_cloud_games"));
+    expect(p.pageText()).not.toContain("smart_template_");
     const row = () =>
       Array.from(p.page.querySelectorAll<HTMLElement>('[role="switch"]')).find((r) =>
         r.querySelector(".sh-row__label")?.textContent?.startsWith(t("smart_template_quick_play")),
@@ -293,7 +317,7 @@ describe("the Bindings tab", () => {
     expect(text).toContain(t("binding_card_hide_remove"));
     expect(text).not.toContain(t("binding_nav_search"));
     const captures = Array.from(p.page.querySelectorAll<HTMLElement>("button")).filter(
-      (b) => b.textContent === t("binding_capture"),
+      (b) => b.getAttribute("aria-label") === t("binding_capture"),
     );
     await p.click(captures[0] as HTMLElement);
     expect(p.dialog().textContent).toContain(t("binding_waiting"));
@@ -310,7 +334,7 @@ describe("the Bindings tab", () => {
     await p.env.advance(300);
     expect((p.saved().buttonBindings as Doc).cardHideRemove).toBe("X+X");
     const deletes = Array.from(p.page.querySelectorAll<HTMLElement>("button")).filter(
-      (b) => b.textContent === t("binding_delete"),
+      (b) => b.getAttribute("aria-label") === t("binding_delete"),
     );
     await p.click(deletes[0] as HTMLElement);
     expect((p.saved().buttonBindings as Doc).cardHideRemove).toBeNull();
@@ -329,7 +353,7 @@ describe("the Bindings tab", () => {
     await p.tab(t("settings_card_bindings_title"));
     expect(p.page.querySelectorAll(".ds-binding--collides")).toHaveLength(2);
     expect(p.pageText()).toContain(t("binding_collision"));
-    expect(p.pageText()).not.toContain(t("binding_capture"));
+    expect(p.page.querySelector(`[aria-label="${t("binding_capture")}"]`)).toBeNull();
     await p.close();
   });
 
@@ -369,7 +393,8 @@ describe("the Backup and Advanced tabs", () => {
     const exports = Array.from(p.page.querySelectorAll<HTMLElement>("button")).filter(
       (b) => b.textContent === t("settings_backup_export"),
     );
-    expect(exports).toHaveLength(4);
+    // The four groups, then the shared items' own.
+    expect(exports).toHaveLength(5);
     await p.click(exports[0] as HTMLElement);
     expect(p.dialog().textContent).toContain(t("export_shelves"));
     await p.close();
@@ -407,7 +432,8 @@ describe("the Backup and Advanced tabs", () => {
       const buttons = Array.from(p.page.querySelectorAll<HTMLElement>("button")).filter(
         (b) => b.textContent === t("settings_backup_import"),
       );
-      await p.click(buttons.at(-1) as HTMLElement);
+      // The shared items' import comes last.
+      await p.click(buttons.at(-2) as HTMLElement);
       expect(p.dialog().textContent).toContain(t("earlier_import_confirm"));
       await p.click(p.button(t("confirm_continue"), p.dialog()));
       await p.flush();
@@ -445,6 +471,203 @@ describe("the Backup and Advanced tabs", () => {
     await p.close();
   });
 
+  it("offer removing the history and the archive, each asked first", async () => {
+    const p = await settingsPage(SHELVES);
+    await p.tab(t("settings_card_backup_title"));
+    await p.wait(10);
+    expect(p.pageText()).toContain(t("history_remove_archive"));
+    await p.press(t("history_remove_all"));
+    expect(p.dialog().textContent).toContain(t("history_remove_all_confirm"));
+    await p.click(p.button(t("history_remove"), p.dialog()));
+    await p.wait(10);
+    expect(p.toasts.at(-1)?.body).toBe(t("history_removed"));
+    await p.close();
+  });
+
+  const DATA_ON = {
+    data_status: () => ({ on: true, reason: "" }),
+    data_protocol: () => ({ ok: true, protocol: 1, version: "0.1.0" }),
+    data_sizes: () => ({
+      ok: true,
+      settings: 2048,
+      snapshots: 300 * 1024 * 1024,
+      datasets: { "ds.history": 1024, "ds.rewind": 512 },
+    }),
+    data_recovery: () => ({ settings: true, data: {} }),
+  };
+
+  const switchIn = (root: ParentNode, label: string) => {
+    const row = Array.from(root.querySelectorAll<HTMLElement>(".sh-row__label")).find(
+      (el) => el.textContent === label,
+    );
+    const found = row?.closest<HTMLElement>("[role='switch']") ?? undefined;
+    if (!found) throw new Error(`no switch ${label}`);
+    return found;
+  };
+
+  // Shelves with no owner make the start ask which account they belong to, and that prompt opens over
+  // the dialog under test whenever its round ends.
+  const OWNED: Doc = { ...SHELVES, schemaVersion: 3, accountSettings: { mode: "shared" } };
+  const sectionOf = (page: ParentNode, title: string) =>
+    Array.from(page.querySelectorAll<HTMLElement>(".sh-section")).find(
+      (s) => s.querySelector(".sh-section__title")?.textContent === title,
+    );
+
+  it("draw the data sections after the backup groups, with the warning past the set size", async () => {
+    const p = await settingsPage(SHELVES, { methods: DATA_ON });
+    await p.tab(t("settings_card_backup_title"));
+    await p.flush();
+    const text = p.pageText();
+    const at = (key: string) => text.indexOf(t(key));
+    const order = [
+      "settings_backup_snapshots_title",
+      "data_size_archive",
+      "backup_export_all",
+      "recovery_title",
+      "history_privacy_title",
+      "data_erase_all",
+    ].map(at);
+    expect(order.every((n) => n >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(text).toContain(t("data_size_archive"));
+    expect(text).toContain(t("snapshot_size_warning", { size: "300.0 MB" }));
+    expect(text).toContain(t("recovery_settings"));
+    expect(p.switchOf(t("history_enabled_label"))?.getAttribute("aria-checked")).toBe("true");
+    await p.close();
+  });
+
+  it("leave the full backup and erase all out while the data library is off", async () => {
+    const p = await settingsPage(SHELVES);
+    await p.tab(t("settings_card_backup_title"));
+    await p.flush();
+    const text = p.pageText();
+    expect(text).toContain(t("data_size_title"));
+    expect(text).toContain(t("recovery_none"));
+    expect(text).not.toContain(t("backup_export_all_desc"));
+    expect(text).not.toContain(t("data_erase_all_desc"));
+    await p.close();
+  });
+
+  it("export all data, every account as a separate choice, and offer the partial file", async () => {
+    const written: Doc[] = [];
+    const p = await settingsPage(OWNED, {
+      methods: {
+        ...DATA_ON,
+        export_full_backup: (args) => {
+          written.push(args);
+          return args.partial
+            ? { ok: true }
+            : { ok: false, error: "backup_incomplete", missing: ["ds.history"] };
+        },
+      },
+    });
+    await p.tab(t("settings_card_backup_title"));
+    await p.flush();
+    await p.press(t("settings_backup_export"), sectionOf(p.page, t("backup_export_all")));
+    expect(p.dialog().textContent).toContain(t("backup_private_notice"));
+    await p.click(switchIn(p.dialog(), t("backup_export_all_accounts")));
+    await p.click(p.button(t("save"), p.dialog()));
+    await p.flush();
+    expect(p.dialog().textContent).toContain(
+      t("backup_incomplete_desc", { missing: "ds.history" }),
+    );
+    await p.click(p.button(t("backup_save_partial"), p.dialog()));
+    await p.flush();
+    expect(written.map((w) => [w.scope, w.partial])).toEqual([
+      ["all", false],
+      ["all", true],
+    ]);
+    expect(String(written[0]?.dest_path)).toMatch(/\/deck-shelves-\d{4}-\d{2}-\d{2}\.slvault$/);
+    expect(String(written[1]?.dest_path)).toMatch(/-partial\.slvault$/);
+    expect(p.toasts.at(-1)?.body).toMatch(/^Saved deck-shelves-.*-partial\.slvault$/);
+    await p.close();
+  });
+
+  it("import a backup after its preview, replacing only when asked twice", async () => {
+    const modes: unknown[] = [];
+    const file = "/home/user/Downloads/deck-shelves-2026-12-11.slvault";
+    const p = await settingsPage(SHELVES, {
+      picks: [file, file],
+      methods: {
+        ...DATA_ON,
+        inspect_full_backup: () => ({
+          ok: true,
+          createdAt: "2026-12-11T10:00:00Z",
+          scope: "account",
+          complete: true,
+          settings: { shelves: [{ id: "z" }] },
+        }),
+        import_full_backup: ({ mode }) => {
+          modes.push(mode);
+          return { ok: true, state: { shelves: [{ id: "z", title: "Zed", enabled: true }] } };
+        },
+      },
+    });
+    await p.tab(t("settings_card_backup_title"));
+    await p.flush();
+    await p.press(t("backup_import_all"));
+    await p.flush();
+    expect(p.dialog().textContent).toContain("1 shelves, 0 smart shelves, 0 profiles");
+    await p.click(p.button(t("settings_backup_import"), p.dialog()));
+    await p.flush();
+    expect(p.toasts.at(-1)?.body).toBe(t("backup_imported"));
+    expect(p.start.features?.store.current()?.shelves?.map((s) => s.id)).toEqual(["z"]);
+    await p.press(t("backup_import_all"));
+    await p.flush();
+    await p.click(switchIn(p.dialog(), t("backup_import_replace")));
+    await p.click(p.button(t("settings_backup_import"), p.dialog()));
+    expect(p.dialog().textContent).toContain(t("backup_import_replace_confirm"));
+    await p.click(p.button(t("confirm_continue"), p.dialog()));
+    await p.flush();
+    expect(modes).toEqual(["merge", "replace"]);
+    await p.close();
+  });
+
+  it("read the sizes again after an import", async () => {
+    let measured = 0;
+    const file = "/home/user/Downloads/deck-shelves-2026-12-11.slvault";
+    const p = await settingsPage(SHELVES, {
+      picks: [file],
+      methods: {
+        ...DATA_ON,
+        data_sizes: () => {
+          measured += 1;
+          return DATA_ON.data_sizes();
+        },
+        inspect_full_backup: () => ({ ok: true, scope: "account", complete: true, settings: {} }),
+        import_full_backup: () => ({ ok: true, state: { shelves: [] } }),
+      },
+    });
+    await p.tab(t("settings_card_backup_title"));
+    await p.flush();
+    const before = measured;
+    await p.press(t("backup_import_all"));
+    await p.flush();
+    await p.click(p.button(t("settings_backup_import"), p.dialog()));
+    await p.flush();
+    expect(measured).toBeGreaterThan(before);
+    await p.close();
+  });
+
+  it("erase all data only after two questions", async () => {
+    let erased = 0;
+    const p = await settingsPage(OWNED, {
+      methods: { ...DATA_ON, erase_all_data: () => ({ ok: true, removed: ++erased }) },
+    });
+    await p.tab(t("settings_card_backup_title"));
+    await p.flush();
+    await p.press(t("data_erase_all"));
+    expect(p.dialog().textContent).toContain(t("data_erase_all_confirm"));
+    await p.click(p.button(t("confirm_continue"), p.dialog()));
+    expect(erased).toBe(0);
+    expect(p.dialog().textContent).toContain(t("data_erase_all_confirm_again"));
+    await p.click(p.button(t("data_erase_all"), p.dialog()));
+    await p.flush();
+    expect(erased).toBe(1);
+    expect(p.toasts.at(-1)?.body).toBe(t("data_erased"));
+    await p.close();
+  });
+
   it("reset by scope, list the snapshots, clear the caches and turn the developer mode on", async () => {
     const p = await settingsPage(
       { ...SHELVES, advancedModeEnabled: true },
@@ -461,6 +684,58 @@ describe("the Backup and Advanced tabs", () => {
       expect(p.pageText()).toContain(t(`cache_group_${id}`));
     await p.press(t("dev_mode_title"), p.page);
     expect(p.saved().devModeEnabled).toBe(true);
+    await p.close();
+  });
+
+  it("say a manual snapshot was created only when it was kept", async () => {
+    let answer: unknown = { ok: false, error: "write_failed", backups: [] };
+    const p = await settingsPage(
+      { ...SHELVES, advancedModeEnabled: true },
+      { methods: { create_backup: () => answer } },
+    );
+    await p.tab(t("settings_card_advanced_title"));
+    await p.open(t("snapshot_title"));
+    await p.press(t("snapshot_create"), p.page);
+    await p.flush();
+    expect(p.toasts.at(-1)?.body).toBe(t("toast_failed_save"));
+    expect(p.pageText()).toContain(t("snapshot_empty"));
+    answer = { ok: true, backups: [SNAPSHOT] };
+    await p.press(t("snapshot_create"), p.page);
+    await p.flush();
+    expect(p.toasts.at(-1)?.body).toBe(t("snapshot_created"));
+    expect(p.pageText()).toContain(t("snapshot_origin_manual"));
+    await p.close();
+  });
+
+  it("restore a snapshot's history too only when the switch under the question is on", async () => {
+    const point = {
+      ...SNAPSHOT,
+      name: "snapshot-20261120-120000-manual-0123456789abcdef",
+      history: true,
+    };
+    const p = await settingsPage(
+      { ...SHELVES, advancedModeEnabled: true },
+      { snapshots: [point, SNAPSHOT] },
+    );
+    await p.tab(t("settings_card_advanced_title"));
+    await p.open(t("snapshot_title"));
+    const [withHistory, plain] = Array.from(
+      p.page.querySelectorAll<HTMLElement>(`[aria-label="${t("snapshot_restore")}"]`),
+    );
+    await p.click(plain as HTMLElement);
+    expect(p.dialog().querySelector('[role="switch"]')).toBeNull();
+    await p.press(t("confirm_continue"), p.dialog());
+    await p.flush();
+    await p.click(withHistory as HTMLElement);
+    expect(p.dialog().textContent).toContain(t("snapshot_restore_history_desc"));
+    await p.click(p.dialog().querySelector<HTMLElement>('[role="switch"]') as HTMLElement);
+    await p.press(t("confirm_continue"), p.dialog());
+    await p.flush();
+    const restores = p.backend.calls.filter((c) => c.method === "restore_backup");
+    expect(restores.map((c) => [c.args.name, c.args.history])).toEqual([
+      [SNAPSHOT.name, false],
+      [point.name, true],
+    ]);
     await p.close();
   });
 
@@ -530,7 +805,6 @@ describe("the Backup and Advanced tabs", () => {
     await act(async () => p.start.version.refine(STAMPED));
     const older = (text: string) => text.replaceAll(STAMPED, "").includes("3.5.0");
     expect(p.text()).toContain(`Deck Shelves · ${t("about_version")} ${STAMPED}`);
-    expect(p.pageText()).toContain(`${t("about_version")}: ${STAMPED}`);
     expect(older(p.text() + p.pageText())).toBe(false);
     await p.press(t("diag_copy"), p.page);
     await p.wait(10);
@@ -661,6 +935,40 @@ describe("a plugin's import previewed", () => {
     const shelves = (p.saved().shelves ?? []) as Doc[];
     expect(shelves.map((shelf) => shelf.id)).toEqual(["a", "b", "t1", "t2"]);
     expect(p.toasts.at(-1)?.body).toBe(t("toast_imported"));
+    await p.close();
+  });
+
+  it("shows an import type a plugin registers after the panel drew", async () => {
+    const p = await drawPanel({ ...SHELVES, showcaseSeen: true });
+    await p.flush();
+    await p.openAll();
+    register(p, () => "tabs");
+    await act(async () => p.env.advance(10));
+    await p.flush();
+    await p.openAll();
+    await p.click(p.button(t("import_more_options"), p.container));
+    expect(p.button("Acme plain")).toBeTruthy();
+    await p.close();
+  });
+
+  it("names a handler by the text its plugin gave for it, in the Backup tab", async () => {
+    const p = await settingsPage(SHELVES);
+    p.start.activation?.runtime.global.register({
+      name: "acme",
+      apiRange: ">=5.0.0 <6.0.0",
+      onMount(api) {
+        api.registerTranslations("en-US", { "integration_acme.tabs": "Tabs from Acme" });
+        api.registerImportHandler({
+          id: "acme.tabs",
+          displayName: "Acme tabs",
+          import: () => "{}",
+        });
+      },
+    });
+    await p.wait(0);
+    await p.tab(t("settings_card_backup_title"));
+    expect(p.page.textContent).toContain("Tabs from Acme");
+    expect(p.page.textContent).not.toContain("Acme tabs");
     await p.close();
   });
 
@@ -842,17 +1150,21 @@ describe("the assistant and the tour", () => {
     });
     const title = p.container.querySelector(".ds-title-row") as HTMLElement;
     await p.click(named(title, "button, [role='button']", t("setup_wizard_open")) as HTMLElement);
+    const size = () => p.dialog().querySelector(".sh-modal")?.getAttribute("data-sh-size");
+    expect(size()).toBe("full");
     const tiles = Array.from(p.dialog().querySelectorAll<HTMLElement>(".sh-tile"));
     await p.click(
       tiles.find((x) => x.textContent?.includes(t("setup_pack_living_room_title"))) as HTMLElement,
     );
     expect(p.dialog().textContent).toContain(t("setup_count_shelves", { count: 1 }));
     expect(p.dialog().textContent).toContain(t("setup_preview_have"));
+    expect(size()).toBe("full");
     await p.click(named(p.dialog(), "button", t("setup_apply")) as HTMLElement);
     expect(p.written).toHaveLength(2);
     expect(p.written[0]).toMatchObject({ lastSetupApply: { packId: "living_room" } });
     expect(p.saved().setupWizardSeen).toBe(true);
     expect(p.dialog().textContent).toContain(t("setup_done_title"));
+    expect(size()).toBe("full");
     await p.click(named(p.dialog(), "button", t("setup_undo")) as HTMLElement);
     expect(p.saved().lastSetupApply).toBeUndefined();
     expect(p.toasts.map((x) => x.body)).toEqual([
@@ -935,9 +1247,24 @@ describe("the Statistics and Suggestions tabs", () => {
     expect(text).toContain(t("settings_statistics_trends"));
     expect(text).toContain(t("settings_statistics_usage"));
     expect(text).toContain(`${t("settings_statistics_usage_days")}: 1`);
+    // Each chart shows its title over it, as the 3.4.2 tab did.
+    expect(text).toContain(t("settings_statistics_chart_activity"));
+    expect(text).toContain(t("settings_statistics_chart_cumulative"));
     await p.press(t("settings_statistics_usage_clear"), p.page);
     await p.press(t("settings_statistics_usage_clear"), p.dialog());
     expect(usage?.summary().totalDays).toBe(0);
+    await p.close();
+  });
+
+  it("say the earlier records are pending the choice, with the way to it", async () => {
+    const p = await settingsPage(SHELVES);
+    const history = p.start.features?.history;
+    if (history) history.unassigned.pending = async () => true;
+    await p.tab(t("settings_card_statistics_title"));
+    await p.wait(100);
+    expect(p.pageText()).toContain(t("settings_statistics_earlier_pending"));
+    await p.press(t("settings_statistics_earlier_open"), p.page);
+    expect(p.opened.at(-1)).toBe(SETTINGS);
     await p.close();
   });
 
