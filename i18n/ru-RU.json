@@ -2176,6 +2176,8 @@
   "rewind_orientation": "Макет",
   "rewind_horizontal": "Горизонтально",
   "rewind_vertical": "Вертикально",
+  "rewind_square": "Квадрат",
+  "rewind_switch": "Переключить",
   "file_picker_file_title": "Выберите файл",
   "file_picker_folder_title": "Выберите папку",
   "file_picker_up": "Открыть папку выше",

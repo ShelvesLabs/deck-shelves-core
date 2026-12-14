@@ -1,5 +1,5 @@
-// The archive of an edition: every card of the recap at once, wide or tall, to look through at
-// leisure, with the edition's own actions on top. A card plays the story from itself and saves
+// The archive of an edition: every card of the recap at once, wide, tall or square, to look through
+// at leisure, with the edition's own actions on top. A card plays the story from itself and saves
 // itself as a picture; the edition is read from the archive once per opening.
 import type { AccountScope } from "@deck-shelves/api";
 import { ShButton, ShFocusable } from "@shelveslabs/ui";

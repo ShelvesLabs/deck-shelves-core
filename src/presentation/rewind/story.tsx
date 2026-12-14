@@ -1,6 +1,6 @@
-// The recap as a story over the screen the user was on: one card at a time in a modal, wide or
-// tall, with the strip of the cards in its top line. L1 and L2 switch the layout from any card, on
-// the card shown; X on the last card makes the year's shelf, then edits it.
+// The recap as a story over the screen the user was on: one card at a time in a modal, wide, tall
+// or square, with the strip of the cards in its top line. L2 and R2 switch the layout from any
+// card, on the card shown; X on the last card makes the year's shelf, then edits it.
 import type { AccountScope } from "@deck-shelves/api";
 import {
   focusElement,
@@ -19,8 +19,14 @@ import { RewindCard } from "./card";
 import { openExport } from "./export";
 import { type Held, useOffered, useOrientation, useWording } from "./held";
 import { scopesOf } from "./figures";
-import { type Orientation, type Slide, slidesOf } from "./views";
+import { nextOrientation, ORIENTATIONS, type Orientation, type Slide, slidesOf } from "./views";
 import { useYearShelf } from "./year-shelf";
+
+const LAYOUT_TEXTS: Readonly<Record<Orientation, string>> = {
+  horizontal: "rewind_horizontal",
+  vertical: "rewind_vertical",
+  square: "rewind_square",
+};
 
 export function OrientationSwitch(p: {
   value: Orientation;
@@ -32,10 +38,7 @@ export function OrientationSwitch(p: {
       ariaLabel={t("rewind_orientation")}
       value={p.value}
       onChange={p.onChange}
-      options={[
-        { value: "horizontal", label: t("rewind_horizontal") },
-        { value: "vertical", label: t("rewind_vertical") },
-      ]}
+      options={ORIENTATIONS.map((value) => ({ value, label: t(LAYOUT_TEXTS[value]) }))}
     />
   );
 }
@@ -55,22 +58,18 @@ export function ScopeSwitch(p: { scope: AccountScope; onChange: (scope: AccountS
   );
 }
 
-const other = (orientation: Orientation): Orientation =>
-  orientation === "horizontal" ? "vertical" : "horizontal";
+const TURNS: ReadonlySet<string> = new Set(["TRIGGER_LEFT", "TRIGGER_RIGHT"]);
 
-const TURNS: ReadonlySet<string> = new Set(["BUMPER_LEFT", "TRIGGER_LEFT"]);
-
-// L1 and L2 turn the story to the other layout, named in the footer.
+// L2 and R2 both turn the story to the next layout; L1 is left to the slides, which go back by it.
 function useTurn(orientation: Orientation, setOrientation: (next: Orientation) => void) {
   const t = useTexts();
-  const next = other(orientation);
   const onPress = (press: ShPress) => {
     if (!TURNS.has(press.button)) return false;
-    setOrientation(next);
+    setOrientation(nextOrientation(orientation));
     return true;
   };
-  const label = t(next === "vertical" ? "rewind_vertical" : "rewind_horizontal");
-  return { onPress, hints: { BUMPER_LEFT: label, TRIGGER_LEFT: label } };
+  const label = t("rewind_switch");
+  return { onPress, hints: { TRIGGER_LEFT: label, TRIGGER_RIGHT: label } };
 }
 
 const twoScopes = (slide: Slide) => slide.kind === "card" && scopesOf(slide.card).length > 1;

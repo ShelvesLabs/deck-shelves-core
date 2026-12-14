@@ -2176,6 +2176,8 @@
   "rewind_orientation": "版式",
   "rewind_horizontal": "横向",
   "rewind_vertical": "纵向",
+  "rewind_square": "方形",
+  "rewind_switch": "切换",
   "file_picker_file_title": "选择文件",
   "file_picker_folder_title": "选择文件夹",
   "file_picker_up": "打开上一级文件夹",

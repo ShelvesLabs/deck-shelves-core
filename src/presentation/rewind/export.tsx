@@ -1,6 +1,6 @@
-// Saving a card or the summary as a picture: the shape, the tall one for a tall card and the wide
-// one for a wide card first, whether names show, and a preview that is the picture itself, drawn on
-// the canvas the file is read from, the games' art added as it loads.
+// Saving a card or the summary as a picture: the shape, first the one of the card's layout, whether
+// names show, and a preview that is the picture itself, drawn on the canvas the file is read from,
+// the games' art added as it loads.
 import type { AccountScope } from "@deck-shelves/api";
 import { ShButton, ShButtonSet, ShModal, ShSegmented, ShToggleRow } from "@shelveslabs/ui";
 import { ShPicturePreview } from "@shelveslabs/ui/slides";
@@ -27,6 +27,11 @@ export interface ExportAsked {
 }
 
 const FORMATS = Object.keys(PICTURE_FORMATS) as PictureFormat[];
+const FORMAT_OF: Readonly<Record<Orientation, PictureFormat>> = {
+  horizontal: "wide",
+  vertical: "story",
+  square: "square",
+};
 const PREVIEW_HEIGHT = 360;
 
 const SUMMARY: Slide = { kind: "summary" };
@@ -110,9 +115,7 @@ function ExportDialog(p: { asked: ExportAsked; close: () => void }) {
   const t = useTexts();
   const onCard = p.asked.slide.kind !== "summary";
   const [what, setWhat] = useState<What>(onCard ? "card" : "summary");
-  const [format, setFormat] = useState<PictureFormat>(
-    p.asked.orientation === "vertical" ? "story" : "wide",
-  );
+  const [format, setFormat] = useState<PictureFormat>(FORMAT_OF[p.asked.orientation]);
   const [hideNames, setHideNames] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
   const size = PICTURE_FORMATS[format];

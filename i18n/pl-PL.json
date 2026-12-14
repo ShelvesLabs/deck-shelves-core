@@ -2176,6 +2176,8 @@
   "rewind_orientation": "Układ",
   "rewind_horizontal": "Poziomo",
   "rewind_vertical": "Pionowo",
+  "rewind_square": "Kwadrat",
+  "rewind_switch": "Przełącz",
   "file_picker_file_title": "Wybierz plik",
   "file_picker_folder_title": "Wybierz folder",
   "file_picker_up": "Otwórz folder wyżej",

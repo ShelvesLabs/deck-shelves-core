@@ -2176,6 +2176,8 @@
   "rewind_orientation": "レイアウト",
   "rewind_horizontal": "横",
   "rewind_vertical": "縦",
+  "rewind_square": "正方形",
+  "rewind_switch": "切り替え",
   "file_picker_file_title": "ファイルを選択",
   "file_picker_folder_title": "フォルダーを選択",
   "file_picker_up": "上のフォルダーを開く",

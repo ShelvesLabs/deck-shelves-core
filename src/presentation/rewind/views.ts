@@ -34,7 +34,14 @@ export type Slide =
   | { readonly kind: "top"; readonly chapter: ChapterId; readonly card: Card }
   | { readonly kind: "summary" };
 
-export type Orientation = "horizontal" | "vertical";
+/** The layouts a slide comes in, in the order the story switches them: wide, tall and square. */
+export const ORIENTATIONS = ["horizontal", "vertical", "square"] as const;
+
+export type Orientation = (typeof ORIENTATIONS)[number];
+
+/** The layout after this one, the first again after the last. */
+export const nextOrientation = (orientation: Orientation): Orientation =>
+  ORIENTATIONS[(ORIENTATIONS.indexOf(orientation) + 1) % ORIENTATIONS.length] ?? "horizontal";
 
 /** A ranking longer than this takes a slide of its own beside the card's other figures. */
 const SHORT_LIST = 5;

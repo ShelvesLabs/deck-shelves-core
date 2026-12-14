@@ -367,46 +367,60 @@ describe("the recap's story", () => {
     await p.close();
   });
 
-  it("turns the layout by L1 as by L2, on any card, and R1 still moves on", async () => {
+  it("switches the layout by L2 as by R2, wide to tall to square and to wide again, on the card shown", async () => {
     const p = await withEditions(BASE, { focus: true });
     await play(p);
     const layout = () => story()?.getAttribute("data-rw-orientation");
     const footer = () => focusProps(story() as HTMLElement).actionDescriptionMap as Doc;
-    expect(footer()[CODES.BUMPER_LEFT]).toBe(t("rewind_vertical"));
+    expect(footer()[CODES.TRIGGER_LEFT]).toBe(t("rewind_switch"));
+    expect(footer()[CODES.TRIGGER_RIGHT]).toBe(t("rewind_switch"));
     await press(p, "DIR_RIGHT");
-    await press(p, "BUMPER_LEFT");
-    expect(layout()).toBe("vertical");
+    const seen: (string | null | undefined)[] = [];
+    for (const button of [
+      "TRIGGER_LEFT",
+      "TRIGGER_RIGHT",
+      "TRIGGER_LEFT",
+      "TRIGGER_RIGHT",
+    ] as const) {
+      await press(p, button, story());
+      seen.push(layout());
+    }
+    expect(seen).toEqual(["vertical", "square", "horizontal", "vertical"]);
     expect(position()).toBe("2 of 11");
-    await press(p, "BUMPER_RIGHT");
-    expect(position()).toBe("3 of 11");
+    expect(footer()[CODES.TRIGGER_LEFT]).toBe(t("rewind_switch"));
     await p.close();
   });
 
-  it("opens wide, and L2 turns it on the card shown without keeping the layout", async () => {
+  it("goes back by L1 and on by R1, whatever the layout", async () => {
     const p = await withEditions(BASE, { focus: true });
     await play(p);
-    const layout = () => story()?.getAttribute("data-rw-orientation");
-    expect(layout()).toBe("horizontal");
-    await press(p, "DIR_RIGHT");
-    const footer = () => focusProps(story() as HTMLElement).actionDescriptionMap as Doc;
-    expect(footer()[CODES.TRIGGER_LEFT]).toBe(t("rewind_vertical"));
     await press(p, "TRIGGER_RIGHT", story());
-    expect(layout()).toBe("horizontal");
-    await press(p, "TRIGGER_LEFT", story());
-    expect(layout()).toBe("vertical");
-    expect(story()?.querySelector(".ds-rewind-slide")?.getAttribute("data-rw-orientation")).toBe(
-      "vertical",
-    );
+    await press(p, "BUMPER_RIGHT");
+    await press(p, "BUMPER_RIGHT");
+    expect(position()).toBe("3 of 11");
+    await press(p, "BUMPER_LEFT");
     expect(position()).toBe("2 of 11");
-    expect(footer()[CODES.TRIGGER_LEFT]).toBe(t("rewind_horizontal"));
+    expect(story()?.getAttribute("data-rw-orientation")).toBe("vertical");
+    await p.close();
+  });
+
+  it("draws every card square once switched there, keeps no layout, and opens wide again", async () => {
+    const p = await withEditions(BASE, { focus: true });
+    await play(p);
+    expect(story()?.getAttribute("data-rw-orientation")).toBe("horizontal");
     await press(p, "TRIGGER_LEFT", story());
-    expect(layout()).toBe("horizontal");
-    expect(position()).toBe("2 of 11");
     await press(p, "TRIGGER_LEFT", story());
+    const drawn = new Set<string | null | undefined>();
+    for (let i = 0; i < 11; i++) {
+      drawn.add(story()?.querySelector(".ds-rewind-slide")?.getAttribute("data-rw-orientation"));
+      await press(p, "DIR_RIGHT");
+    }
+    expect(kind()).toBe("summary");
+    expect([...drawn]).toEqual(["square"]);
     expect((featuresOf(p).store.current() as Doc | undefined)?.rewindOrientation).toBeUndefined();
     await press(p, "CANCEL");
     await play(p);
-    expect(layout()).toBe("horizontal");
+    expect(story()?.getAttribute("data-rw-orientation")).toBe("horizontal");
     await p.close();
   });
 
@@ -463,6 +477,25 @@ describe("the recap's archive", () => {
     await p.close();
   });
 
+  it("draws every card wide, tall or square as its layout switch says", async () => {
+    const p = await withEditions();
+    await openArchive(p);
+    const layouts = () =>
+      new Set(
+        Array.from(p.page.querySelectorAll(".ds-rewind-archive .ds-rewind-slide")).map((el) =>
+          el.getAttribute("data-rw-orientation"),
+        ),
+      );
+    expect([...layouts()]).toEqual(["horizontal"]);
+    const seen: string[][] = [];
+    for (const label of ["rewind_square", "rewind_vertical", "rewind_horizontal"]) {
+      await p.click(radio(t(label)));
+      seen.push([...layouts()] as string[]);
+    }
+    expect(seen).toEqual([["square"], ["vertical"], ["horizontal"]]);
+    await p.close();
+  });
+
   it("generates the edition again, shows the original, and removes it after asking", async () => {
     const p = await withEditions();
     const { rewind, history } = featuresOf(p);
@@ -492,6 +525,31 @@ describe("the recap's archive", () => {
   });
 });
 
+async function activate(within: ParentNode, text: string) {
+  const found = Array.from(within.querySelectorAll<HTMLElement>("*")).find(
+    (el) => el.textContent === text && focusProps(el).onActivate,
+  );
+  await act(async () => focusProps(found as HTMLElement).onActivate?.());
+}
+
+// What the picture's canvas is asked to write; the canvas itself draws nothing in the tests.
+function drawnOnCanvas(): string[] {
+  const drawn: string[] = [];
+  const context = new Proxy(
+    { fillText: (text: string) => drawn.push(text) } as Record<string, unknown>,
+    {
+      get: (target, name) => target[name as string] ?? (() => ({ addColorStop() {} })),
+      set: () => true,
+    },
+  );
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
+    context as unknown as CanvasRenderingContext2D,
+  );
+  vi.stubGlobal("Path2D", class {});
+  vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue("data:image/png;base64,UE5H");
+  return drawn;
+}
+
 describe("the recap's pictures", () => {
   it("are not offered without the backend's method", async () => {
     const p = await withEditions(BASE, { focus: true });
@@ -501,21 +559,7 @@ describe("the recap's pictures", () => {
   });
 
   it("save the card shown by Y, with a preview at its shape and the names hidden on asking", async () => {
-    const drawn: string[] = [];
-    const context = new Proxy(
-      { fillText: (text: string) => drawn.push(text) } as Record<string, unknown>,
-      {
-        get: (target, name) => target[name as string] ?? (() => ({ addColorStop() {} })),
-        set: () => true,
-      },
-    );
-    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
-      context as unknown as CanvasRenderingContext2D,
-    );
-    vi.stubGlobal("Path2D", class {});
-    vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue(
-      "data:image/png;base64,UE5H",
-    );
+    const drawn = drawnOnCanvas();
     const p = await withEditions(BASE, { focus: true, methods: SAVE });
     await play(p);
     for (let i = 0; i < 3; i++) await press(p, "DIR_RIGHT");
@@ -533,12 +577,7 @@ describe("the recap's pictures", () => {
     expect(drawn).toContain("A Steam game");
     expect(drawn.join("\n")).not.toMatch(/Alpha|Emulator/);
     expect(drawn.join("\n")).not.toContain(String(APP_ID));
-    await act(async () => {
-      const save = Array.from(dialog.querySelectorAll<HTMLElement>("*")).find(
-        (el) => el.textContent === t("save") && focusProps(el).onActivate,
-      );
-      focusProps(save as HTMLElement).onActivate?.();
-    });
+    await activate(dialog, t("save"));
     await settled(p.env, Promise.resolve(), 100);
     await p.flush();
     expect(pictures).toEqual([
@@ -547,6 +586,22 @@ describe("the recap's pictures", () => {
     expect(p.toasts.at(-1)?.body).toBe(
       t("rewind_saved", { name: "Deck Shelves Rewind 2026 - Launches from your shelves.png" }),
     );
+    await p.close();
+  });
+
+  it("offer 1:1 first for a card drawn square, and each layout's own shape for the others", async () => {
+    drawnOnCanvas();
+    const p = await withEditions(BASE, { focus: true, methods: SAVE });
+    await play(p);
+    for (let i = 0; i < 3; i++) await press(p, "DIR_RIGHT");
+    const shapes: (string | null | undefined)[] = [];
+    for (let i = 0; i < 3; i++) {
+      await press(p, "OPTIONS");
+      shapes.push(p.dialog().querySelector('[role="img"]')?.getAttribute("aria-label"));
+      await activate(p.dialog(), t("cancel"));
+      await press(p, "TRIGGER_RIGHT", story());
+    }
+    expect(shapes).toEqual(["Picture, 16:9", "Picture, 9:16", "Picture, 1:1"]);
     await p.close();
   });
 });

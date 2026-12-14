@@ -2176,6 +2176,8 @@
   "rewind_orientation": "Düzen",
   "rewind_horizontal": "Yatay",
   "rewind_vertical": "Dikey",
+  "rewind_square": "Kare",
+  "rewind_switch": "Değiştir",
   "file_picker_file_title": "Bir dosya seçin",
   "file_picker_folder_title": "Bir klasör seçin",
   "file_picker_up": "Üstteki klasörü aç",

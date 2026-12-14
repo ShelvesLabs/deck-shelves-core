@@ -2176,6 +2176,8 @@
   "rewind_orientation": "Formato",
   "rewind_horizontal": "Horizontal",
   "rewind_vertical": "Vertical",
+  "rewind_square": "Quadrado",
+  "rewind_switch": "Alternar",
   "file_picker_file_title": "Escolha um arquivo",
   "file_picker_folder_title": "Escolha uma pasta",
   "file_picker_up": "Abrir a pasta acima",
