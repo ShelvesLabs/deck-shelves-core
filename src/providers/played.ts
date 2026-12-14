@@ -1,5 +1,6 @@
 // The `history` data provider: what the play history knows of each game, as fields any integration
-// can test through the public API. Only this device's records know it, so it is no game catalog's.
+// can test through the public API. Only this device's records hold it, so it sits apart from the
+// game fields.
 import type { DataCell, DataEnvelope, DataProviderDescriptor } from "@deck-shelves/api";
 
 /** The local years the play history saw each app launched in, as four-digit texts. */
