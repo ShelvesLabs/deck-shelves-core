@@ -317,6 +317,7 @@ export function presentation(start: CoreStart, ports: CoreBindings): Presentatio
       features.commands,
       {
         add: "shelf_create",
+        addFirst: "shelf_create",
         addSmart: "shelf_create",
         duplicate: "shelf_create",
         remove: "shelf_delete",

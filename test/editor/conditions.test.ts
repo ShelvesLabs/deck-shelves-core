@@ -437,6 +437,14 @@ describe("the plugins' types and fields", () => {
     ],
   };
 
+  it("offers the core's own fields beside the official types, with no provider, before the plugins'", () => {
+    const [first] = choices.conditionFields();
+    expect(first).toEqual({ id: "history.playedYears", name: "Played years", type: "set" });
+    const year = { field: "history.playedYears", operator: "hasAnyOf", value: ["2026"] };
+    expect(fieldComplete(year, first)).toBe(true);
+    expect(choices.rowFindings(year)).toEqual([]);
+  });
+
   it("offers a plugin's filter types by id, its game fields for filters and for sorts", () => {
     const { choices } = registrations([{ kind: "dataProvider", d: provider }]);
     expect(choices.pluginFilters()).toEqual(["acme.short", "acme.joined"]);

@@ -7,6 +7,7 @@ import { memoryHistory, NOW, valuesOf } from "./support";
 async function launching(recents: number[] = [], h?: Awaited<ReturnType<typeof memoryHistory>>) {
   h ??= await memoryHistory();
   let told = 0;
+  let yearsTold = 0;
   const listeners = new Set<(event: AppEvent) => void>();
   let networkUp = true;
   const deviceListeners = new Set<() => void>();
@@ -32,6 +33,7 @@ async function launching(recents: number[] = [], h?: Awaited<ReturnType<typeof m
     inRecents: (appId) => recents.includes(appId),
     named: (appId) => named.push(appId),
     offlineChanged: () => told++,
+    yearsChanged: () => yearsTold++,
   });
   await launches.reload();
   const tell = (kind: AppEvent["kind"], appId: number) => {
@@ -45,7 +47,16 @@ async function launching(recents: number[] = [], h?: Awaited<ReturnType<typeof m
     await h.collector.flush();
     return h;
   };
-  return { ...h, launches, tell, network, named, written, told: () => told };
+  return {
+    ...h,
+    launches,
+    tell,
+    network,
+    named,
+    written,
+    told: () => told,
+    yearsTold: () => yearsTold,
+  };
 }
 
 describe("the launches", () => {
@@ -112,5 +123,25 @@ describe("the launches", () => {
     const again = await launching([], l);
     expect([...again.launches.offline()]).toEqual([10]);
     expect(again.told()).toBe(1);
+  });
+
+  it("hold the years each game was launched in, as launched and as read again", async () => {
+    const l = await launching();
+    expect(l.launches.years(10)).toEqual([]);
+    l.tell("start", 10);
+    l.tell("start", 20);
+    const told = l.yearsTold();
+    l.tell("start", 20);
+    expect(l.yearsTold()).toBe(told);
+    await l.env.advance(31 * 86_400_000);
+    l.tell("start", 10);
+    expect(l.yearsTold()).toBe(told + 1);
+    expect(l.launches.years(10)).toEqual(["2026", "2027"]);
+    await l.written();
+    const again = await launching([], l);
+    expect(again.launches.years(10)).toEqual(["2026", "2027"]);
+    expect(again.launches.years(20)).toEqual(["2026"]);
+    expect(again.launches.years(30)).toEqual([]);
+    expect(again.yearsTold()).toBe(1);
   });
 });

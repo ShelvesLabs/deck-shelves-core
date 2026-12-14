@@ -468,6 +468,7 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
   const listChanges = listeners<readonly string[]>();
   const refreshed = listeners<string>();
   const ranOffline = listeners<void>();
+  const playedIn = listeners<void>();
   const online = createOnline({
     network: bindings.network,
     storage: userStorage,
@@ -507,6 +508,10 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
     playedOffline: {
       has: (appId) => history?.offline.has(appId) === true,
       subscribe: (listener) => ranOffline.add(listener),
+    },
+    playedYears: {
+      of: (appId) => history?.playedYears.of(appId),
+      subscribe: (listener) => playedIn.add(listener),
     },
   });
 
@@ -701,6 +706,7 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
   })();
   history = startHistory();
   stops.push(history.offline.subscribe(() => ranOffline.tell()));
+  stops.push(history.playedYears.subscribe(() => playedIn.tell()));
   const rewind = createRewind({
     history,
     periods: activation.broker.periods,

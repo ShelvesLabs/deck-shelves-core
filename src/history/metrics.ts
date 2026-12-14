@@ -29,14 +29,12 @@ import {
   USAGE,
 } from "./datasets";
 import { dayStart, localClock, namedZone } from "../local-time";
-import { RETURN_METRIC, type LaunchSource } from "./launches";
+import { RETURN_METRIC, SOURCE_METRICS } from "./launches";
 import { dayAfter, firstDay, monthsBetween, numbersOf, queryParts } from "./reads";
 
 export const HISTORY_PROVIDER = "deck-shelves.history";
 const PREFIX = `${HISTORY_PROVIDER}.`;
 const PROVENANCE = "Deck Shelves";
-const SOURCES: readonly LaunchSource[] = ["card", "recents", "search", "surprise", "elsewhere"];
-const SOURCE_METRICS = SOURCES.map((source) => `source:${source}`);
 const SHELF_METRIC = "shelf:";
 
 type Status = "known" | "partial" | "unknown";

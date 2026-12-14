@@ -28,6 +28,7 @@ import {
 } from "../../conditions";
 import {
   asList,
+  type ConditionField,
   conditionOf,
   fieldComplete,
   fieldCondition,
@@ -315,6 +316,16 @@ interface TypeChoice {
   readonly start: (from: Condition) => Condition;
 }
 
+const fieldChoice = (field: ConditionField): TypeChoice => ({
+  key: `field:${field.id}`,
+  name: field.name,
+  online: false,
+  start: (from: Condition) =>
+    rowType(from).kind === "field" && (from as FieldCondition).field === field.id
+      ? from
+      : fieldCondition(field, from.negate === true),
+});
+
 /** The plugins' filter types and fields, named by the plugin. */
 function pluginChoices(editing: Editing): TypeChoice[] {
   const types = editing.pluginFilters.map((id) => ({
@@ -323,19 +334,16 @@ function pluginChoices(editing: Editing): TypeChoice[] {
     online: false,
     start: (from: Condition) => withType(from, id),
   }));
-  const fields = [...editing.fields.values()].map((field) => ({
-    key: `field:${field.id}`,
-    name: field.name,
-    online: false,
-    start: (from: Condition) =>
-      rowType(from).kind === "field" && (from as FieldCondition).field === field.id
-        ? from
-        : fieldCondition(field, from.negate === true),
-  }));
+  const fields = [...editing.fields.values()].filter((f) => f.provider).map(fieldChoice);
   return [...types, ...fields];
 }
 
-/** The official types by name, then the plugins' by name; a saved type nothing offers last. */
+// The game fields no official type reads sit among the official types.
+const catalogChoices = (editing: Editing) =>
+  [...editing.fields.values()].filter((f) => !f.provider).map(fieldChoice);
+
+/** The official types and the catalog's fields by name, then the plugins' by name; a saved type
+ *  nothing offers last. */
 function typeChoices(editing: Editing, condition: Condition, gates: Gates): TypeChoice[] {
   const current = rowType(condition);
   const currentId = current.kind === "type" ? current.id : undefined;
@@ -347,16 +355,20 @@ function typeChoices(editing: Editing, condition: Condition, gates: Gates): Type
   const collator = new Intl.Collator(editing.language);
   const byName = (choices: TypeChoice[]) =>
     choices.sort((a, b) => collator.compare(a.name, b.name));
+  const more = gates.only
+    ? { catalog: [], plugins: [] }
+    : { catalog: catalogChoices(editing), plugins: pluginChoices(editing) };
   const choices = [
-    ...byName(
-      official.map((id) => ({
+    ...byName([
+      ...official.map((id) => ({
         key: `type:${id}`,
         name: typeName(editing, conditionOf(id)),
         online: isOnlineType(id),
         start: (from: Condition) => withType(from, id),
       })),
-    ),
-    ...byName(gates.only ? [] : pluginChoices(editing)),
+      ...more.catalog,
+    ]),
+    ...byName(more.plugins),
   ];
   const key = typeKey(current);
   if (choices.some((c) => c.key === key)) return choices;

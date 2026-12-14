@@ -3,6 +3,9 @@
 // archive and at any screen size, wide or tall. Its colors are the theme's, tinted by its game.
 
 const P = ':where([data-sh-plugin="io.github.shelveslabs.deck-shelves"])';
+// A dialog on the client's modal stack, drawn over the whole window.
+const MODAL =
+  ':where([data-sh-plugin="io.github.shelveslabs.deck-shelves"][data-sh-surface="modal"])';
 
 export const rewindCss = `
 /* A card: the client's dark ground, lit from a corner by the tone of the game it is about (the
@@ -323,6 +326,12 @@ ${P} .sh-modal:has(.ds-rewind-story) {
   padding: 10px 16px 14px; background: rgba(10, 12, 17, 0.94); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
 }
 ${P} .sh-modal-band:has(.ds-rewind-story) { padding: 0; }
+/* A modal stack draws over the whole window: there the story takes the room the plugin's own
+ * dialog layer has, between the client's top bar and its footer. */
+${MODAL} .sh-modal-band:has(.ds-rewind-story) {
+  position: fixed; inset: var(--ds-status-bar-height, 40px) 0 var(--ds-footer-bar-height, 42px); container-type: size;
+  display: flex; align-items: center; justify-content: center; overflow: hidden;
+}
 ${P} .sh-modal:has(.ds-rewind-story) > .sh-modal__title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 ${P} .sh-modal:has(.ds-rewind-story) > .sh-modal__body { margin: 0; padding: 0; overflow: hidden; }
 ${P} .ds-rewind-story { display: flex; flex: 1 1 auto; min-height: 0; height: 100%; }

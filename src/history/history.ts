@@ -165,6 +165,7 @@ export function createHistory(o: HistoryOptions) {
   const noticed = listeners();
   const joined = listeners();
   const ranOffline = listeners();
+  const yearsHeard = listeners();
   // The answers to period queries change with each write and removal.
   const wrote = listeners();
   let revision = 0;
@@ -228,6 +229,7 @@ export function createHistory(o: HistoryOptions) {
       inRecents: o.inRecents,
       named: library.named,
       offlineChanged: ranOffline.tell,
+      yearsChanged: yearsHeard.tell,
     });
     const shelves = shelfRecords({ data, collector, clock, document: o.document, games: o.games });
     return {
@@ -470,6 +472,11 @@ export function createHistory(o: HistoryOptions) {
     offline: {
       has: (appId: number) => parts?.launches.offline().has(appId) === true,
       subscribe: ranOffline.add,
+    },
+    /** The years this account's history saw each app launched in. */
+    playedYears: {
+      of: (appId: number) => parts?.launches.years(appId),
+      subscribe: yearsHeard.add,
     },
     /** A change of the shelves that was saved, and where it came from. */
     shelvesChanged(before: Doc | undefined, after: Doc | undefined, origin: ShelfOrigin) {

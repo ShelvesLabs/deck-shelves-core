@@ -636,6 +636,9 @@ describe("plugins' conditions", () => {
       "Short games",
     ].sort(new Intl.Collator("en-US").compare);
     expect(names.slice(-plugin.length)).toEqual(plugin);
+    expect(names.indexOf(t("integration_history.playedYears"))).toBeLessThan(
+      names.length - plugin.length,
+    );
     expect(names).toContain(t("filter_type_installed"));
     expect(names.indexOf(t("filter_type_installed"))).toBeLessThan(names.length - plugin.length);
     await p.close();

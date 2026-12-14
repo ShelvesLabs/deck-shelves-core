@@ -192,7 +192,11 @@ describe("the official providers", () => {
     ]);
     expect(core.registry.list("source").map((d) => d.id)).toEqual(OFFICIAL_LISTS);
     expect(core.registry.list("smartSource").map((d) => d.id)).toEqual(OFFICIAL_RECIPES);
-    expect(core.registry.list("dataProvider").map((d) => d.id)).toEqual(["game", "device"]);
+    expect(core.registry.list("dataProvider").map((d) => d.id)).toEqual([
+      "game",
+      "device",
+      "history",
+    ]);
     expect(core.registry.list("statisticsProvider").map((d) => d.id)).toEqual([
       "deck-shelves.library",
       "deck-shelves.shelf-stats",
@@ -253,7 +257,7 @@ describe("the official providers", () => {
     });
     const fields = core.broker.fields();
     const of = (id: string) => fields.get(id)?.descriptor;
-    expect(fields.size).toBe(83);
+    expect(fields.size).toBe(84);
     expect(of("game.name")?.uses).toEqual(["filter"]);
     expect(of("game.inLibrary")).toMatchObject({ type: "boolean", uses: ["filter"] });
     expect(of("game.sortName")?.uses).toEqual(["sort"]);
@@ -267,6 +271,7 @@ describe("the official providers", () => {
       values: ["internal", "external", "network"],
     });
     expect(of("game.streamed")).toMatchObject({ type: "boolean", uses: ["filter", "sort"] });
+    expect(of("history.playedYears")).toMatchObject({ type: "set", uses: ["filter"] });
     expect(of("device.batteryLevel")).toMatchObject({ type: "percentage", uses: ["filter"] });
     const account = [...fields.values()]
       .filter((f) => f.descriptor.dependsOnAccount)
@@ -284,6 +289,7 @@ describe("the official providers", () => {
         "game.playedOffline",
         "game.price",
         "game.pricesKnown",
+        "history.playedYears",
       ].sort(),
     );
     void core.teardown();

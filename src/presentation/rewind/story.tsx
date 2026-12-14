@@ -1,6 +1,6 @@
 // The recap as a story over the screen the user was on: one card at a time in a modal, wide or
-// tall as the screen is, with the strip of the cards, the layout switch and Skip in its top line.
-// R2 switches the layout from anywhere in the story, on the card shown.
+// tall, with the strip of the cards in its top line. L2 switches the layout from any card, on the
+// card shown; the last card offers the year's shelf.
 import type { AccountScope } from "@deck-shelves/api";
 import {
   focusElement,
@@ -20,6 +20,7 @@ import { openExport } from "./export";
 import { type Held, useOffered, useOrientation, useWording } from "./held";
 import { scopesOf } from "./figures";
 import { type Orientation, type Slide, slidesOf } from "./views";
+import { useYearShelfButton } from "./year-shelf";
 
 export function OrientationSwitch(p: {
   value: Orientation;
@@ -57,17 +58,17 @@ export function ScopeSwitch(p: { scope: AccountScope; onChange: (scope: AccountS
 const other = (orientation: Orientation): Orientation =>
   orientation === "horizontal" ? "vertical" : "horizontal";
 
-// R2 turns the story to the other layout, named in the footer.
+// L2 turns the story to the other layout, named in the footer.
 function useTurn(orientation: Orientation, setOrientation: (next: Orientation) => void) {
   const t = useTexts();
   const next = other(orientation);
   const onPress = (press: ShPress) => {
-    if (press.button !== "TRIGGER_RIGHT") return false;
+    if (press.button !== "TRIGGER_LEFT") return false;
     setOrientation(next);
     return true;
   };
   const label = t(next === "vertical" ? "rewind_vertical" : "rewind_horizontal");
-  return { onPress, hints: { TRIGGER_RIGHT: label } };
+  return { onPress, hints: { TRIGGER_LEFT: label } };
 }
 
 const twoScopes = (slide: Slide) => slide.kind === "card" && scopesOf(slide.card).length > 1;
@@ -80,7 +81,7 @@ interface StoryProps {
 
 // The last card leads to the archive, where the edition's own actions are, unless this is the
 // developer's preview, which the archive does not hold.
-function EndAction({ held, close }: Pick<StoryProps, "held" | "close">) {
+function useArchiveButton({ held, close }: Pick<StoryProps, "held" | "close">): ReactNode {
   const screen = useScreen();
   const t = useTexts();
   const { pages } = screen.edition;
@@ -92,6 +93,26 @@ function EndAction({ held, close }: Pick<StoryProps, "held" | "close">) {
   return <ShButton onActivate={archive}>{t("rewind_open_archive")}</ShButton>;
 }
 
+interface TopLine {
+  readonly slide: Slide;
+  readonly scope: AccountScope;
+  readonly setScope: (scope: AccountScope) => void;
+  readonly end: ReactNode;
+}
+
+// The top line holds only what a card asks for: the accounts on a card that has two, the year's
+// shelf and the archive on the last one.
+function topActions(p: TopLine): ReactNode {
+  const scopes = twoScopes(p.slide) ? <ScopeSwitch scope={p.scope} onChange={p.setScope} /> : null;
+  if (!scopes && !p.end) return undefined;
+  return (
+    <>
+      {scopes}
+      {p.end}
+    </>
+  );
+}
+
 function Story({ held, start, close }: StoryProps) {
   const screen = useScreen();
   const t = useTexts();
@@ -100,8 +121,10 @@ function Story({ held, start, close }: StoryProps) {
   const w = useWording(held.edition);
   const offered = useOffered();
   const root = useRef<HTMLElement>(null);
-  const [orientation, setOrientation] = useOrientation(root);
+  const [orientation, setOrientation] = useOrientation();
   const turn = useTurn(orientation, setOrientation);
+  const archive = useArchiveButton({ held, close });
+  const shelf = useYearShelfButton(held.edition.year, close);
   const slides = slidesOf(held.edition);
   const last = slides.length - 1;
   const [index, setIndex] = useState(Math.min(start, last));
@@ -110,17 +133,13 @@ function Story({ held, start, close }: StoryProps) {
     focusElement(ui, root.current);
   }, []);
   const slide = slides[index] as Slide;
-  const actions: ReactNode = (
-    <>
-      {twoScopes(slide) ? <ScopeSwitch scope={scope} onChange={setScope} /> : null}
-      <OrientationSwitch value={orientation} onChange={setOrientation} />
-      {index < last ? (
-        <ShButton onActivate={() => setIndex(last)}>{t("rewind_skip")}</ShButton>
-      ) : (
-        <EndAction held={held} close={close} />
-      )}
-    </>
-  );
+  const end =
+    index === last ? (
+      <>
+        {shelf}
+        {archive}
+      </>
+    ) : null;
   return (
     <ShModal
       size="full"
@@ -135,7 +154,7 @@ function Story({ held, start, close }: StoryProps) {
           onIndexChange={setIndex}
           label={t("rewind_title", { year: held.edition.year })}
           positionText={t("rewind_position", { at: index + 1, total: slides.length })}
-          actions={actions}
+          actions={topActions({ slide, scope, setScope, end })}
           onCancel={close}
           onOptions={
             offered ? () => openExport(screen, { w, slide, scope, orientation }) : undefined

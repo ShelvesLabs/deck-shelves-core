@@ -62,7 +62,14 @@ export const CONTRACT_VERSION = contractVersionOf(__CONTRACT_PACKAGE_VERSION__);
 export interface ActivationOptions
   extends Pick<
     OfficialSources,
-    "lists" | "tags" | "prices" | "friendsAllowed" | "ratingHere" | "online" | "playedOffline"
+    | "lists"
+    | "tags"
+    | "prices"
+    | "friendsAllowed"
+    | "ratingHere"
+    | "online"
+    | "playedOffline"
+    | "playedYears"
   > {
   /** The global object the runtime installs its global on. */
   readonly host: Host;

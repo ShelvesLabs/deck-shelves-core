@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act } from "react";
-import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import english from "../../texts/en-US.json";
 import type { Edition } from "../../src/rewind/edition";
 import { APP_ID, archived, edition } from "../support/editions";
@@ -102,14 +102,6 @@ async function press(p: Panel, button: keyof typeof CODES, el: HTMLElement | nul
     handler?.(event);
   });
   await p.flush();
-}
-
-// A screen taller than it is wide, as a tablet held upright, until the test ends.
-function tallScreen() {
-  const view = document.defaultView as Window;
-  const { innerWidth, innerHeight } = view;
-  Object.assign(view, { innerWidth: 800, innerHeight: 1280 });
-  onTestFinished(() => void Object.assign(view, { innerWidth, innerHeight }));
 }
 
 async function openArchive(p: Panel) {
@@ -264,7 +256,7 @@ describe("the recap's story", () => {
     await p.close();
   });
 
-  it("moves by the arrows and the halves of the screen; Skip goes to the poster, which leads to the archive", async () => {
+  it("moves by the arrows and the halves of the screen, with no button over the cards; the poster leads to the archive", async () => {
     const p = await withEditions();
     await play(p);
     await key(p, "ArrowRight");
@@ -280,13 +272,42 @@ describe("the recap's story", () => {
       stage.dispatchEvent(new MouseEvent("click", { clientX: 100, bubbles: true }));
     });
     expect(position()).toBe("1 of 11");
-    await p.click(p.button(t("rewind_skip"), story() as HTMLElement));
+    expect(story()?.querySelector(".sh-slides__actions")).toBeNull();
+    for (let i = 0; i < 10; i++) await key(p, "ArrowRight");
     expect(kind()).toBe("summary");
     expect(story()?.textContent).toContain(t("rewind_p_curator"));
     expect(story()?.textContent).toContain("Jan 1 – Dec 31");
     await p.click(p.button(t("rewind_open_archive"), story() as HTMLElement));
     expect(story()).toBeNull();
     expect(p.opened.at(-1)).toBe(REWIND);
+    await p.close();
+  });
+
+  it("offers the year's shelf on the last card: made first on the Home, then opened", async () => {
+    const p = await withEditions({ ...BASE, unifiedListEnabled: true });
+    await play(p);
+    for (let i = 0; i < 10; i++) await key(p, "ArrowRight");
+    await p.click(p.button(t("rewind_create_shelf"), story() as HTMLElement));
+    const made = (p.saved().shelves as Doc[])[0] as Doc;
+    expect(made).toMatchObject({
+      title: "Rewind 2026",
+      source: {
+        type: "filter",
+        filter: {
+          sort: "recent",
+          condition: {
+            match: "all",
+            conditions: [{ field: "history.playedYears", operator: "hasAnyOf", value: ["2026"] }],
+          },
+        },
+      },
+    });
+    expect((p.saved().allShelvesOrder as string[])[0]).toBe(made.id);
+    expect(p.toasts.at(-1)).toMatchObject({ body: t("toast_shelf_created") });
+    await p.click(p.button(t("rewind_open_shelf"), story() as HTMLElement));
+    expect(story()).toBeNull();
+    expect(document.body.textContent).toContain(t("editing", { name: "Rewind 2026" }));
+    expect((p.saved().shelves as Doc[]).filter((s) => s.title === "Rewind 2026")).toHaveLength(1);
     await p.close();
   });
 
@@ -330,42 +351,43 @@ describe("the recap's story", () => {
     await p.close();
   });
 
-  it("opens as wide or tall as the screen is, and R2 or the switch turns it on the card shown", async () => {
+  it("opens wide, and L2 turns it on the card shown without keeping the layout", async () => {
     const p = await withEditions(BASE, { focus: true });
     await play(p);
     const layout = () => story()?.getAttribute("data-rw-orientation");
     expect(layout()).toBe("horizontal");
     await press(p, "DIR_RIGHT");
     const footer = () => focusProps(story() as HTMLElement).actionDescriptionMap as Doc;
-    expect(footer()[CODES.TRIGGER_RIGHT]).toBe(t("rewind_vertical"));
+    expect(footer()[CODES.TRIGGER_LEFT]).toBe(t("rewind_vertical"));
     await press(p, "TRIGGER_RIGHT", story());
+    expect(layout()).toBe("horizontal");
+    await press(p, "TRIGGER_LEFT", story());
     expect(layout()).toBe("vertical");
     expect(story()?.querySelector(".ds-rewind-slide")?.getAttribute("data-rw-orientation")).toBe(
       "vertical",
     );
     expect(position()).toBe("2 of 11");
-    expect(footer()[CODES.TRIGGER_RIGHT]).toBe(t("rewind_horizontal"));
-    const wide = focusProps(radio(t("rewind_horizontal"))).onActivate as () => void;
-    await act(async () => wide());
+    expect(footer()[CODES.TRIGGER_LEFT]).toBe(t("rewind_horizontal"));
+    await press(p, "TRIGGER_LEFT", story());
     expect(layout()).toBe("horizontal");
     expect(position()).toBe("2 of 11");
+    await press(p, "TRIGGER_LEFT", story());
     expect((featuresOf(p).store.current() as Doc | undefined)?.rewindOrientation).toBeUndefined();
     await press(p, "CANCEL");
-    tallScreen();
     await play(p);
-    expect(layout()).toBe("vertical");
-    await press(p, "CANCEL");
-    await openArchive(p);
-    expect(p.page.querySelector(".ds-rewind-archive")?.getAttribute("data-rw-orientation")).toBe(
-      "vertical",
-    );
+    expect(layout()).toBe("horizontal");
     await p.close();
   });
 
-  it("opens wide on a wide screen whatever layout the document holds", async () => {
+  it("opens wide whatever layout the document holds", async () => {
     const p = await withEditions({ ...BASE, rewindOrientation: "vertical" });
     await play(p);
     expect(story()?.getAttribute("data-rw-orientation")).toBe("horizontal");
+    await press(p, "CANCEL");
+    await openArchive(p);
+    expect(p.page.querySelector(".ds-rewind-archive")?.getAttribute("data-rw-orientation")).toBe(
+      "horizontal",
+    );
     await p.close();
   });
 

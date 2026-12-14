@@ -347,16 +347,27 @@ const fieldsFor = (p: ProviderDescriptor, use: string) =>
 const unitOf = (f: FieldDescriptor) =>
   f.type === "duration" ? { unit: DURATION_UNITS[f.unit ?? ""] } : f.unit ? { unit: f.unit } : {};
 
-function conditionField(f: FieldDescriptor, provider: ProviderName): ConditionField {
+function conditionField(f: FieldDescriptor, provider?: ProviderName): ConditionField {
   return {
     id: f.id,
     name: f.displayName || f.id,
-    provider,
+    ...(provider ? { provider } : {}),
     type: f.type,
     ...(f.values ? { values: f.values } : {}),
     ...unitOf(f),
     ...(typeof f.renderEditor === "function" ? { editor: f.renderEditor } : {}),
   };
+}
+
+// The game and device catalogs are reached through the official types; the core's other
+// providers offer their fields as fields, named by text key.
+const CATALOGS = new Set(["game", "device"]);
+
+function ownFields(registrations: ChoiceRegistrations): ConditionField[] {
+  return registrations
+    .list<ProviderDescriptor>("dataProvider")
+    .filter((p) => !CATALOGS.has(p.id) && registrations.find("dataProvider", p.id)?.owner === CORE)
+    .flatMap((p) => fieldsFor(p, "filter").map((f) => conditionField(f)));
 }
 
 /** A provider's sorts: its sort keys, then its fields declared for sorting. */
@@ -400,7 +411,8 @@ export interface EditorChoices {
   knowsFilter(type: string): boolean;
   /** The filter types the plugins' providers hold, by id. */
   pluginFilters(): readonly string[];
-  /** The plugins' fields a condition can test: the game's, offered for filters. */
+  /** The game fields a condition can test, offered for filters: the core's own providers' first,
+   *  then the plugins'. */
   conditionFields(): readonly ConditionField[];
   /** What leaves a condition's row incomplete, read against every provider's aliases and fields. */
   rowFindings(condition: Condition): readonly Diagnostic[];
@@ -484,10 +496,12 @@ export function editorChoices(registrations: ChoiceRegistrations): EditorChoices
       foreign<ProviderDescriptor>("dataProvider").flatMap((p) =>
         (p.aliases ?? []).flatMap((a) => (a.filterType ? [a.filterType] : [])),
       ),
-    conditionFields: () =>
-      foreign<ProviderDescriptor>("dataProvider").flatMap((p) =>
+    conditionFields: () => [
+      ...ownFields(registrations),
+      ...foreign<ProviderDescriptor>("dataProvider").flatMap((p) =>
         fieldsFor(p, "filter").map((f) => conditionField(f, providerOf(p))),
       ),
+    ],
     recipeSort: (id) =>
       isOfficialRecipe(id) ? (SORT_OF_RECIPE[id] ?? "alphabetical") : "source_order",
     rowFindings: (condition) =>
