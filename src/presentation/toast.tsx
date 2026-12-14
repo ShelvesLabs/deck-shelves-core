@@ -14,8 +14,10 @@ import {
   TrashIcon,
   UploadIcon,
 } from "./icons";
+import { hideState } from "../native/areas";
 import { nowOf } from "./dates";
 import { historyOf } from "./native/history";
+import { nativeOf } from "./native/kept";
 import type { Screen } from "./screen";
 
 type Glyph = ComponentType<{ size?: number; style?: CSSProperties }>;
@@ -35,6 +37,19 @@ const ICONS: Readonly<Record<ToastKind, Glyph>> = {
   delete: TrashIcon,
 };
 
+/** The kind's icon, as the toast and the client's Notifications tab draw it. */
+export function ToastIcon({ kind, size = 18 }: { kind: ToastKind; size?: number }) {
+  const Icon = ICONS[kind];
+  return <Icon size={size} style={{ color: "var(--ds-text, #fff)" }} />;
+}
+
+// Kept only in the client's tab: the section is there and the user hid its rows from the panel.
+function onlyInClientTab(screen: Screen): boolean {
+  const { facade } = screen;
+  if (nativeOf(facade)?.status("notifications") !== "live") return false;
+  return hideState(facade.document.current(), "notifications") === "on";
+}
+
 // The silenced areas count only while the notifications switch is off.
 function silenced(screen: Screen, area?: string): boolean {
   const doc = screen.facade.document.current();
@@ -52,13 +67,14 @@ export function toast(
 ): void {
   const notifications = screen.facade.ports.notifications;
   if (!notifications || silenced(screen, area)) return;
-  const Icon = ICONS[kind];
+  screen.facade.logger.debug("toast: shown", { kind, area });
   const title = screen.texts.current()("plugin_name");
   notifications.toast({
     title,
     body,
     kind,
-    icon: <Icon size={18} style={{ color: "var(--ds-text, #fff)" }} />,
+    icon: <ToastIcon kind={kind} />,
+    listedInClientTab: onlyInClientTab(screen),
     ...extra,
   });
   const at = nowOf(screen.facade);

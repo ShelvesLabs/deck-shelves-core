@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import english from "../../texts/en-US.json";
+import english from "../../i18n/en-US.json";
 import { folders } from "../../src/presentation/folders";
 import { scriptedBackend } from "../support/fakes";
 import { BASE, drawPanel, type PanelOptions } from "../support/screens";
@@ -101,7 +101,9 @@ describe("the core's file picker", () => {
     await p.click(p.entry(t("file_picker_up")));
     await p.click(p.entry("Locked"));
     expect(p.toasts.at(-1)?.body).toBe(t("file_picker_unreadable"));
-    expect(p.entry("mine.json")).toBeTruthy();
+    expect(p.entry("Backups")).toBeTruthy();
+    expect(p.entry(t("file_picker_up"))).toBeTruthy();
+    expect(p.dialog().textContent).toContain(DOWNLOADS);
     await p.click(p.button(t("cancel"), p.dialog()));
     expect(p.dialog().querySelector(".ds-folder__path")?.textContent).toBe(DOWNLOADS);
     await p.close();

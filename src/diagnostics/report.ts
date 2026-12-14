@@ -7,12 +7,13 @@ export type ReportKind = "bug" | "enhancement" | "feature";
 
 const TEMPLATES: Readonly<Record<ReportKind, string>> = {
   bug: "bug_report.yml",
-  enhancement: "enhancement.yml",
+  enhancement: "feature_request.yml",
   feature: "feature_request.yml",
 };
 
+// A bug's title is the reporter's own.
 const TITLES: Readonly<Record<ReportKind, string>> = {
-  bug: "[BUG] ",
+  bug: "",
   enhancement: "[ENHANCEMENT] ",
   feature: "[FEATURE] ",
 };
@@ -57,7 +58,8 @@ export function logText(entries: readonly LogEntry[]): string {
 export const reportClipboard = (context: string, log: string) =>
   [context, "", "### Logs (most recent first)", "```", log, "```"].join("\n");
 
-/** The form's address with the template, the title's prefix, the text and the edition's fields. */
+/** The form's address with the template, the title's prefix where the kind has one, the text and
+ *  the edition's fields. */
 export function reportAddress(
   base: string,
   kind: ReportKind,
@@ -66,7 +68,7 @@ export function reportAddress(
 ): string {
   const query = new URLSearchParams();
   query.set("template", TEMPLATES[kind]);
-  query.set("title", TITLES[kind]);
+  if (TITLES[kind]) query.set("title", TITLES[kind]);
   query.set("context", context);
   for (const [key, value] of Object.entries(fields)) if (value) query.set(key, value);
   return `${base}?${query.toString()}`;

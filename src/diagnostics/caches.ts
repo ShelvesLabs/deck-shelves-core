@@ -1,8 +1,10 @@
-// The cache groups the Advanced tab lists, in 3.4.2's order. The core gives the groups whose
-// records are its own; an edition gives the rest, and a group nobody gives is empty. The earlier
-// versions' records come last, only from an edition that lists them.
+// The cache groups the Advanced tab lists, in this order: the card artwork, the store's art, then
+// the records. The core gives the groups whose records are its own; an edition gives the rest, and a
+// group nobody gives is empty. The earlier versions' records come last, only from an edition that
+// lists them.
 
-/** What a group's owner gives: its size in characters, and the call that empties it. */
+/** What a group's owner gives: its size in characters, in bytes for the store's art, and the call
+ *  that empties it. */
 export interface CacheGroup {
   size(): number | Promise<number>;
   clear(): void | Promise<void>;
@@ -10,6 +12,7 @@ export interface CacheGroup {
 
 export const CACHE_GROUPS = [
   "images",
+  "store_art",
   "store",
   "wishlist",
   "metadata",
@@ -24,7 +27,7 @@ export const CACHE_GROUPS = [
 
 export type CacheGroupId = (typeof CACHE_GROUPS)[number];
 
-/** The groups an edition may give: the eleven, and after them the records its earlier versions
+/** The groups an edition may give: the twelve, and after them the records its earlier versions
  *  kept that this version neither reads nor migrates, each named exactly. */
 export type EditionCacheId = CacheGroupId | "earlier";
 

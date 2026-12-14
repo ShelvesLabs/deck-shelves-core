@@ -22,12 +22,12 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import type { HostUiPort } from "@shelveslabs/ui";
+import { createShSectionMemory, type HostUiPort, type ShSectionMemory } from "@shelveslabs/ui";
 import type { CacheGroup, EditionCacheId } from "../diagnostics/caches";
 import type { SystemInfo } from "../diagnostics/system";
 import type { Presentation } from "./facade";
 import type { PageOpener } from "./pages/page";
-import type { KeptSections, PanelPlaces } from "./panel/rows";
+import type { PanelPlaces } from "./panel/rows";
 import { ScreenContext, useScreen } from "./screen-context";
 import { SnapshotRecovery } from "./snapshots";
 import type { LiveTexts } from "./texts";
@@ -35,7 +35,7 @@ import { overlayCss } from "./overlays/styles";
 import { shelfCss } from "./shelf/styles";
 import { themeCss } from "./theme";
 
-export { useImage, useReading, useScreen, useTexts } from "./screen-context";
+export { useImage, useKeptOpen, useReading, useScreen, useTexts } from "./screen-context";
 
 export const PLUGIN_ID = "io.github.shelveslabs.deck-shelves";
 /** Every rule the plugin's screens draw with, held by each root in its own document. */
@@ -97,7 +97,7 @@ export interface Screen {
   /** The edition's rows in the screens' named places. */
   readonly places: PanelPlaces;
   /** The sections' open state, kept by id across openings. */
-  readonly sections: KeptSections;
+  readonly sections: ShSectionMemory;
   readonly edition: ScreenEdition;
   /** Opens a dialog on the place's modal stack, or in the layer of the surface it is opened on;
    *  the answer closes it. */
@@ -174,8 +174,6 @@ function dialogLayer() {
 
 export type DialogLayer = ReturnType<typeof dialogLayer>;
 
-const UNKEPT: KeptSections = { open: () => undefined, keep: () => {} };
-
 interface ScreenKit {
   readonly layer: DialogLayer;
   /** The same screen, whose dialogs go where `ask` says. */
@@ -190,7 +188,7 @@ export function screenOf(
   texts: LiveTexts,
   ui: HostUiPort,
   places: PanelPlaces = {},
-  sections: KeptSections = UNKEPT,
+  sections: ShSectionMemory = createShSectionMemory(),
   edition: ScreenEdition = {},
 ): Screen {
   const layer = dialogLayer();
@@ -208,6 +206,7 @@ export function screenOf(
           <ScreenContext.Provider value={screen}>{content(close)}</ScreenContext.Provider>
         );
         const handle = openShModal(place, provided);
+        facade.logger.debug("screens: a dialog opened", { host: handle !== null });
         return handle ? () => handle.close() : layer.show(provided, ask);
       },
       confirm(props) {
@@ -306,7 +305,7 @@ function Guarded({ children }: { children: ReactNode }) {
   const failed = (error: unknown) => {
     const text = error instanceof Error ? error.message : String(error);
     setMessage(text);
-    facade.ports.notifications?.log.error("a screen failed to draw", { error: text });
+    facade.logger.error("a screen failed to draw", { error: text });
   };
   return (
     <ShErrorGuard

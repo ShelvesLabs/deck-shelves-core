@@ -5,6 +5,8 @@ const MINUTE = 60_000;
 export interface MeasuresSnapshot {
   readonly startMs?: number;
   readonly mountMs?: number;
+  /** The Home's first draw: when it began after the start began, and how long it took. */
+  readonly firstMount?: { readonly atMs: number; readonly ms: number };
   readonly mountCards: number;
   readonly mountShelves: number;
   readonly remounts: number;
@@ -16,6 +18,8 @@ export interface MeasuresSnapshot {
 export function measures(now: () => number) {
   let startMs: number | undefined;
   let mountMs: number | undefined;
+  let firstMount: MeasuresSnapshot["firstMount"];
+  const born = now();
   let mountCards = 0;
   let mountShelves = 0;
   let remounts = 0;
@@ -33,6 +37,7 @@ export function measures(now: () => number) {
     },
     mounted(ms: number, cards: number, shelves: number) {
       mountMs = ms;
+      firstMount ??= { atMs: Math.max(0, now() - born - ms), ms };
       mountCards = cards;
       mountShelves = shelves;
     },
@@ -57,6 +62,7 @@ export function measures(now: () => number) {
     snapshot: (): MeasuresSnapshot => ({
       startMs,
       mountMs,
+      firstMount,
       mountCards,
       mountShelves,
       remounts,

@@ -57,11 +57,12 @@ function iconOf(s: Suggestion): ReactNode {
   return FALLBACK[s.id] ?? (s.smartMode ? <SparkleIcon size={26} /> : <PlusCircleIcon size={26} />);
 }
 
-function nameOf(t: Translate, s: Suggestion): string {
+// The shelf a suggestion adds or removes, or `otherwise` when it names none.
+function nameOf(t: Translate, s: Suggestion, otherwise: string): string {
   const tpl = s.templateId ? templateById(s.templateId) : undefined;
   if (tpl) return t(tpl.title);
   if (s.smartMode) return t(`smart_template_${s.smartMode}`);
-  return String(s.params.name ?? "");
+  return String(s.params.name ?? "") || otherwise;
 }
 
 const random = (screen: Screen) => screen.facade.ports.environment?.random ?? Math.random;
@@ -124,13 +125,14 @@ function Tiles(p: {
         const doneText = removing
           ? "settings_statistics_suggestion_removed"
           : "settings_statistics_suggestion_added";
+        const verb = t(applied ? doneText : action);
         return (
           <ShTile
             key={s.id}
-            title={t(applied ? doneText : action)}
+            title={nameOf(t, s, verb)}
             description={
               <>
-                <span className="ds-suggestion__name">{nameOf(t, s)}</span>
+                <span className="ds-suggestion__action">{verb}</span>
                 <span className="ds-suggestion__why">{t(s.messageKey, s.params)}</span>
               </>
             }

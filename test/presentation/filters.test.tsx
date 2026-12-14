@@ -2,7 +2,7 @@
 // The panel's saved filter sections, the filter dialog and a filter's preview, over the kit's fakes.
 import { act } from "react";
 import { describe, expect, it } from "vitest";
-import english from "../../texts/en-US.json";
+import english from "../../i18n/en-US.json";
 import { fakeLibrary } from "../support/library";
 import { games } from "../support/rows";
 import { BASE, drawPanel } from "../support/screens";
@@ -68,12 +68,17 @@ const FILTERS = t("saved_filters_section");
 const SMART = t("saved_smart_filters_section");
 
 describe("the saved filter sections", () => {
-  it("draw the new entry and a line when empty, then a row per filter with its summary", async () => {
+  it("draw nothing until a filter is saved, then the new entry and a row per filter with its summary", async () => {
     const p = await withFilters();
-    expect(p.section(FILTERS).textContent).toContain(t("filter_none_yet"));
-    expect(p.button(t("filter_new"), p.section(FILTERS))).toBeTruthy();
-    expect(p.button(t("filter_new_smart"), p.section(SMART))).toBeTruthy();
+    expect(p.text()).not.toContain(FILTERS);
+    expect(p.text()).not.toContain(SMART);
     await p.close();
+    const smart = await withFilters({
+      savedSmartFilters: [{ id: "s", name: "S", mode: "quick_play" }],
+    });
+    expect(smart.text()).not.toContain(FILTERS);
+    expect(smart.button(t("filter_new_smart"), smart.section(SMART))).toBeTruthy();
+    await smart.close();
 
     const q = await withFilters({
       savedFilters: [
@@ -88,7 +93,7 @@ describe("the saved filter sections", () => {
       t("filter_summary_all"),
     );
     expect(rows[1]?.querySelector(".ds-nameplate__summary")?.textContent).not.toBe("");
-    expect(q.section(FILTERS).textContent).not.toContain(t("filter_none_yet"));
+    expect(q.button(t("filter_new"), q.section(FILTERS))).toBeTruthy();
     await q.close();
   });
 
@@ -148,7 +153,7 @@ describe("the filter dialog", () => {
   });
 
   it("refuses a blank name with the note, cuts a long one and saves every field once", async () => {
-    const p = await withFilters();
+    const p = await withFilters({ savedFilters: [{ id: "a", name: "Kept" }] });
     await p.click(p.button(t("filter_new"), p.section(FILTERS)));
     await p.type("   ");
     await p.click(p.button(t("save"), p.dialog()));
@@ -159,7 +164,7 @@ describe("the filter dialog", () => {
     await p.click(p.button(t("save"), p.dialog()));
     await p.flush();
     expect(p.written).toHaveLength(1);
-    const [saved] = p.saved().savedFilters as Doc[];
+    const saved = (p.saved().savedFilters as Doc[]).at(-1);
     expect(saved).toMatchObject({ name: "n".repeat(64), description: "Couch games" });
     expect(p.toasts.some((x) => JSON.stringify(x).includes(t("toast_filter_saved")))).toBe(true);
     await p.close();
@@ -176,14 +181,15 @@ describe("the filter dialog", () => {
   });
 
   it("lists the library and the collections, and Wishlist and Store only with online on", async () => {
-    const p = await withFilters();
+    const kept = { savedFilters: [{ id: "a", name: "Kept" }] };
+    const p = await withFilters(kept);
     await p.click(p.button(t("filter_new"), p.section(FILTERS)));
     const off = await p.options(t("filter_preview_source"));
     expect(off.slice(0, 2)).toEqual([t("filter_source_library"), "Faves"]);
     expect(off.some((o) => o?.includes(t("source_wishlist")))).toBe(false);
     await p.close();
 
-    const q = await withFilters({ onlineFeaturesEnabled: true });
+    const q = await withFilters({ ...kept, onlineFeaturesEnabled: true });
     await q.click(q.button(t("filter_new"), q.section(FILTERS)));
     const on = await q.options(t("filter_preview_source"));
     expect(on.some((o) => o?.includes(t("source_wishlist")))).toBe(true);
@@ -302,7 +308,9 @@ describe("the smart editor over a saved smart filter", () => {
   });
 
   it("opens a new one on the custom recipe, and refuses it without a name", async () => {
-    const p = await withFilters();
+    const p = await withFilters({
+      savedSmartFilters: [{ id: "s", name: "Kept", mode: "quick_play" }],
+    });
     await p.click(p.button(t("filter_new_smart"), p.section(SMART)));
     expect(p.dialog().textContent).toContain(t("filter_new_smart"));
     await p.click(p.button(t("save"), p.dialog()));
@@ -311,7 +319,7 @@ describe("the smart editor over a saved smart filter", () => {
     await p.type("Later");
     await p.click(p.button(t("save"), p.dialog()));
     await p.flush();
-    expect((p.saved().savedSmartFilters as Doc[])[0]).toMatchObject({
+    expect((p.saved().savedSmartFilters as Doc[]).at(-1)).toMatchObject({
       name: "Later",
       mode: "custom",
     });

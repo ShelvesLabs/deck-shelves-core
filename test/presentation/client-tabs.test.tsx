@@ -134,6 +134,13 @@ describe("the Tab sections port over the client's tabs", () => {
     expect(t.drawn.has("notifications/end")).toBe(true);
   });
 
+  it("draws the plugin's name once over a section titled with it", async () => {
+    const t = start();
+    t.port.add({ ...SECTION, tab: "notifications", label: "Deck Shelves" });
+    const host = await render(t.drawn.get("notifications/top"));
+    expect(host.textContent).toBe("Deck ShelvesPick");
+  });
+
   it("replaces a section's content in place, and takes an anchor away once its last section ends", async () => {
     const t = start();
     const status = vi.fn();

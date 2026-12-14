@@ -27,6 +27,45 @@ export const levelFields = (level: InterfaceLevel) => ({
 
 export const isLevelField = (field: string) => (LEVEL_FIELDS as readonly string[]).includes(field);
 
+const ADVANCED_FIELDS = [
+  "ownQamTabEnabled",
+  "showcaseModeEnabled",
+  "screensaverShelvesEnabled",
+  "onlineMetadataEnabled",
+] as const;
+
+/** The document at Advanced when one of its Advanced options is on, so nothing that runs is out
+ *  of the panel's reach. */
+export function promotedToAdvanced(doc: Doc): Doc {
+  if (levelOf(doc) === "advanced") return doc;
+  const on = ADVANCED_FIELDS.some((field) => doc[field] === true);
+  return on ? { ...doc, ...levelFields("advanced") } : doc;
+}
+
+/** The lowest level whose panel draws each of these sections; every other section draws at each
+ *  level. The column beside the panel draws them all. */
+export const SECTION_LEVELS: Readonly<Record<string, InterfaceLevel>> = {
+  additional: "normal",
+  navigation: "normal",
+  online: "normal",
+  visual_global: "normal",
+  saved_filters: "normal",
+  saved_smart_filters: "normal",
+  experimental: "advanced",
+};
+
+/** The level fields a section needs on or off to be drawn. Each switch is read on its own, so a
+ *  file with both on still leaves out what Light leaves out. */
+export function levelNeeds(section: string): readonly (readonly [string, boolean])[] {
+  const lowest = SECTION_LEVELS[section];
+  if (lowest === "advanced") return [["advancedModeEnabled", true]];
+  return lowest === "normal" ? [["lightModeEnabled", false]] : [];
+}
+
+/** Whether the document's level draws the panel section. */
+export const levelDraws = (doc: Doc, section: string): boolean =>
+  levelNeeds(section).every(([field, on]) => (doc[field] === true) === on);
+
 /** The level that draws what waits for these fields: Advanced when one of them asks for it, or
  *  when the document is already there, Normal otherwise. */
 export function levelShowing(

@@ -21,7 +21,7 @@ against reference data of the 3.x line in `test/fixtures/reference`.
 | `./integrations` | The start over the ports, the ports version and their kit, the registry the plugin's running copies share |
 | `./presentation` | The screens the start draws, their facade, the languages and the plugin's icon; the only entry that loads React and the UI library |
 | `./reference`, `./reference/fixtures/*` | The reference world and its files, for an edition's tests |
-| `./texts/*` | The screens' catalogs, one JSON per language |
+| `./i18n/*` | The screens' catalogs, one JSON per language |
 
 ## Install
 
@@ -48,7 +48,7 @@ pnpm build
 ## Backend
 
 `backend/deck_shelves_backend` is a Python package on the standard library alone (3.11 or newer).
-The npm package carries it and the catalogs in `texts/`, and an edition copies both from the
+The npm package carries it and the catalogs in `i18n/`, and an edition copies both from the
 installed package next to its own backend entry. Its `__version__` is the npm package's, which
 `npm version` writes to both. Its `request` method sends a plain GET only to the hosts in
 `NETWORK_HOSTS`, with TLS verified, follows no redirect and gives up past ten seconds or one

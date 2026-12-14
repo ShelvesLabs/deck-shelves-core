@@ -90,8 +90,8 @@ function screenPorts() {
 }
 
 describe("the port set", () => {
-  it("declares the 25 ports, Lifecycle and Environment required", () => {
-    expect(Object.keys(PORTS)).toHaveLength(25);
+  it("declares the 26 ports, Lifecycle and Environment required", () => {
+    expect(Object.keys(PORTS)).toHaveLength(26);
     const required = Object.entries(PORTS)
       .filter(([, rule]) => "required" in rule)
       .map(([name]) => name);

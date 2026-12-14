@@ -218,8 +218,14 @@ async function produce(c: Context, due: Due, again: boolean): Promise<boolean> {
   const generated = await generateEdition(sourcesOf(c), requestFor(c, due, before, again));
   if (!generated) return false;
   const ok = await c.o.history.archive.write(entryWith(generated.edition, before, again));
-  if (ok) await keepSummaries(c, generated);
-  return ok;
+  if (!ok) return false;
+  await keepSummaries(c, generated);
+  c.o.log?.info("rewind: an edition was made", {
+    year: due.year,
+    kind: generated.edition.kind,
+    again,
+  });
+  return true;
 }
 
 async function dueFor(c: Context, account: string): Promise<Due[]> {

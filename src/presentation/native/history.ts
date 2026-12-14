@@ -4,23 +4,41 @@ import type { ToastKind } from "../../ports";
 import type { Presentation } from "../facade";
 
 export interface ShownToast {
+  readonly id: number;
   readonly title: string;
   readonly body: string;
   readonly kind: ToastKind;
   readonly at: number;
+  readonly seen: boolean;
   readonly onActivate?: () => void;
 }
+
+export type NewToast = Omit<ShownToast, "id" | "seen">;
 
 const KEPT = 20;
 
 function toastHistory() {
   let entries: readonly ShownToast[] = [];
+  let next = 1;
   const listeners = new Set<() => void>();
+  const keep = (now: readonly ShownToast[]) => {
+    entries = now;
+    for (const listener of [...listeners]) listener();
+  };
   return {
     current: () => entries,
-    add(entry: ShownToast) {
-      entries = [entry, ...entries].slice(0, KEPT);
-      for (const listener of [...listeners]) listener();
+    add(entry: NewToast) {
+      keep([{ ...entry, id: next++, seen: false }, ...entries].slice(0, KEPT));
+    },
+    remove(id: number) {
+      keep(entries.filter((entry) => entry.id !== id));
+    },
+    clear() {
+      if (entries.length > 0) keep([]);
+    },
+    markSeen() {
+      if (entries.some((entry) => !entry.seen))
+        keep(entries.map((entry) => ({ ...entry, seen: true })));
     },
     subscribe(listener: () => void) {
       listeners.add(listener);

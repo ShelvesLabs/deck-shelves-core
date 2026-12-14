@@ -1,5 +1,5 @@
 // The Saved filters and Saved smart filters sections: a toolbar with the new entry, then each filter
-// with its summary and its menu, or a line saying there are none.
+// with its summary and its menu.
 import { ShButton, ShButtonSet, type ShMenuAction } from "@shelveslabs/ui";
 import type { SavedFilterList } from "../../shelves/saved-filters";
 import { addAlertEntry, AlertBell, alertsGoing } from "../alerts/entries";
@@ -12,7 +12,7 @@ import { type Screen, useScreen } from "../screen";
 import type { Translate } from "../texts";
 import { toast } from "../toast";
 import { RowMenu } from "./lists";
-import { Note, Section, usePanelView } from "./rows";
+import { Section, usePanelView } from "./rows";
 
 type Doc = Record<string, unknown>;
 type Entry = Doc & { readonly id: string; readonly name?: string };
@@ -133,11 +133,14 @@ function FilterRows(p: {
   ));
 }
 
+/** The section, drawn only once the list holds a filter: the first one is saved from a shelf
+ *  editor's filter. */
 export function SavedFilters({ list, more }: { list: SavedFilterList; more?: FilterMenuMore }) {
   const screen = useScreen();
   const { t, doc } = usePanelView();
   const entries = Array.isArray(doc[list]) ? (doc[list] as Entry[]) : [];
   const texts = TEXTS[list];
+  if (entries.length === 0) return null;
   return (
     <Section id={texts.id} icon={<BookmarkIcon />} title={t(texts.title)} count={entries.length}>
       <ShButtonSet fill>
@@ -149,11 +152,7 @@ export function SavedFilters({ list, more }: { list: SavedFilterList; more?: Fil
           onActivate={() => editFilter(screen, list)}
         />
       </ShButtonSet>
-      {entries.length === 0 ? (
-        <Note>{t("filter_none_yet")}</Note>
-      ) : (
-        <FilterRows list={list} entries={entries} more={more} />
-      )}
+      <FilterRows list={list} entries={entries} more={more} />
     </Section>
   );
 }

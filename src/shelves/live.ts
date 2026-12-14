@@ -3,7 +3,7 @@
 import type { Result } from "@santojon/resolver";
 import type { Broker } from "../broker/broker";
 import { localClock, nextMidnight } from "../local-time";
-import type { AccountPort, AppEventsPort, EnvironmentPort, LibraryPort } from "../ports";
+import type { AccountPort, AppEventsPort, EnvironmentPort, LibraryPort, Logger } from "../ports";
 import type { DocumentSource } from "../public-api/reads";
 import type { Registry } from "../registry/registry";
 import { SURPRISE_MODES, SURPRISE_PREFIX } from "../visibility/home";
@@ -36,6 +36,7 @@ export interface LiveShelvesOptions {
   readonly stopped?: StoppedShelves;
   /** Hears the library's games let go once it lists them, or once it is taken as empty. */
   readonly released?: (listener: () => void) => () => void;
+  readonly log?: Logger;
 }
 
 export interface LiveShelves {
@@ -226,8 +227,16 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
     const account = accountOf();
     const globalDedupe = track(live, found, account);
     const generation = ++live.generation;
+    const started = o.environment.clock.now();
     const result = await resolve(live, found, globalDedupe);
-    if (isLatest(live, generation, account)) deliver(live, result);
+    if (!isLatest(live, generation, account)) return;
+    o.log?.debug("shelves: a shelf resolved", {
+      shelf: live.id,
+      items: result.ids.length,
+      state: result.state,
+      ms: o.environment.clock.now() - started,
+    });
+    deliver(live, result);
   }
 
   function release(live: Live) {

@@ -78,7 +78,7 @@ describe("the core's entries", () => {
       "./presentation",
       "./reference",
       "./reference/fixtures/*",
-      "./texts/*",
+      "./i18n/*",
       "./package.json",
     ]);
   });

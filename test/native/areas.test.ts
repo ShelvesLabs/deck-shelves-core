@@ -59,30 +59,38 @@ describe("the native areas", () => {
   });
 });
 
-describe("hiding an area's rows from the panel", () => {
-  it("reads on, off or partial from the panel's own lists, by key or by section", () => {
+describe("hiding what an area stands in for from the panel", () => {
+  it("reads Quick Settings from the Profiles section, and Notifications from its rows", () => {
     expect(hideState({}, "quick-settings")).toBe("off");
-    expect(hideState({ qamHiddenToggles: ["profileDropdown"] }, "quick-settings")).toBe("partial");
-    expect(
-      hideState({ qamHiddenToggles: ["profileDropdown", "profileTriggers"] }, "quick-settings"),
-    ).toBe("on");
+    expect(hideState({ qamHiddenToggles: ["profileDropdown"] }, "quick-settings")).toBe("off");
     expect(hideState({ qamHiddenSections: ["profiles"] }, "quick-settings")).toBe("on");
+    expect(hideState({}, "notifications")).toBe("off");
+    expect(hideState({ qamHiddenToggles: ["notificationsDisabled"] }, "notifications")).toBe("on");
     expect(hideState({ qamHiddenSections: ["behavior"] }, "notifications")).toBe("on");
   });
 
-  it("hides the mirrored rows by their keys and nothing else", () => {
-    const doc = {
-      qamHiddenToggles: ["hideRecents", "profileDropdown"],
-      qamHiddenSections: ["online"],
-    };
+  it("hides the Profiles section by its id, and the silence row by its key", () => {
+    const doc = { qamHiddenToggles: ["hideRecents"], qamHiddenSections: ["online"] };
     expect(hiddenPatch(doc, "quick-settings")).toEqual({
-      qamHiddenToggles: ["hideRecents", "profileDropdown", "profileTriggers"],
+      qamHiddenSections: ["online", "profiles"],
+    });
+    expect(hiddenPatch(doc, "notifications")).toEqual({
+      qamHiddenToggles: ["hideRecents", "notificationsDisabled"],
     });
   });
 
-  it("shows the mirrored rows by key and keeps the rest of a hiding section hidden", () => {
+  it("shows the Profiles section and leaves its rows' own keys as they were", () => {
     expect(
-      shownPatch({ qamHiddenToggles: ["profileDropdown", "hideRecents"] }, "quick-settings"),
+      shownPatch(
+        { qamHiddenToggles: ["profileList"], qamHiddenSections: ["profiles", "online"] },
+        "quick-settings",
+      ),
+    ).toEqual({ qamHiddenSections: ["online"] });
+  });
+
+  it("shows the silence row by key and keeps the rest of a hiding section hidden", () => {
+    expect(
+      shownPatch({ qamHiddenToggles: ["notificationsDisabled", "hideRecents"] }, "notifications"),
     ).toEqual({
       qamHiddenToggles: ["hideRecents"],
       qamHiddenSections: [],

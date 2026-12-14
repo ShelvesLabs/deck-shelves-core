@@ -1,6 +1,13 @@
 // The Statistics tab: the last two weeks of use against the week before, the library's counts, the
 // usage blocks, and each statistics provider's entries by category.
-import { ShBlock, ShBlockGrid, ShButton, ShKeyValue, ShSection } from "@shelveslabs/ui";
+import {
+  ShBlock,
+  ShBlockGrid,
+  ShButton,
+  ShFocusable,
+  ShKeyValue,
+  ShSection,
+} from "@shelveslabs/ui";
 import {
   ShBarList,
   ShColumnChart,
@@ -159,16 +166,19 @@ function Meter(p: { title: string; slices: readonly Slice[]; shares: boolean }) 
   if (total <= 0) return null;
   return (
     <Titled title={p.title} span="third">
-      <ShMeter
-        label={p.title}
-        segments={p.slices.map((s, i) => ({
-          id: s.key,
-          label: s.label,
-          value: s.value,
-          valueText: textOf(s.value, total, p.shares),
-          tone: TONES[i % TONES.length] as ShTone,
-        }))}
-      />
+      {/* A stop of its own, so the D-pad reaches the legend's figures. */}
+      <ShFocusable className="ds-stat-meter" focusable>
+        <ShMeter
+          label={p.title}
+          segments={p.slices.map((s, i) => ({
+            id: s.key,
+            label: s.label,
+            value: s.value,
+            valueText: textOf(s.value, total, p.shares),
+            tone: TONES[i % TONES.length] as ShTone,
+          }))}
+        />
+      </ShFocusable>
     </Titled>
   );
 }
@@ -223,7 +233,8 @@ function Kpi(p: { title: string; value: number; before: number; detail: string }
   );
 }
 
-// The last week against the week before it, the four figures in one row as the 3.4.2 tab had them.
+// The last week against the week before it, the four figures in one row; the D-pad goes across
+// them as they sit.
 function Kpis({ series }: { series: readonly DailyTotal[] }) {
   const t = useTexts();
   const half = Math.floor(series.length / 2) || 1;
@@ -237,7 +248,7 @@ function Kpis({ series }: { series: readonly DailyTotal[] }) {
   ] as const;
   return (
     <ShBlock>
-      <div className="ds-stat-kpis">
+      <ShFocusable className="ds-stat-kpis" flow="grid">
         {kinds.map(([title, key]) => (
           <Kpi
             key={key}
@@ -253,7 +264,7 @@ function Kpis({ series }: { series: readonly DailyTotal[] }) {
           before={totalOf(before)}
           detail={detail}
         />
-      </div>
+      </ShFocusable>
     </ShBlock>
   );
 }

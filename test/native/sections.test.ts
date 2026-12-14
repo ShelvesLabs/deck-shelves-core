@@ -62,7 +62,7 @@ describe("the sections in the client's tabs", () => {
     const { tabs, statuses } = start();
     expect(tabs.calls).toEqual([
       'add quick-settings quick-settings top "quick-settings (en)"',
-      'add notifications notifications end "notifications (en)"',
+      'add notifications notifications top "notifications (en)"',
     ]);
     expect(statuses()).toEqual(["live", "live"]);
     const content = tabs.live.get("notifications")?.content as () => unknown;
@@ -102,7 +102,7 @@ describe("the sections in the client's tabs", () => {
     const { tabs, statuses } = start(ON, "pending");
     expect(statuses()).toEqual(["waiting", "waiting"]);
     expect(tabs.listeners()).toBe(1);
-    tabs.set("notifications", "end");
+    tabs.set("notifications", "top");
     expect(statuses()).toEqual(["waiting", "live"]);
   });
 
@@ -115,10 +115,10 @@ describe("the sections in the client's tabs", () => {
 
   it("brings back a section that ended unavailable when its anchor is offered again", () => {
     const { tabs, statuses } = start();
-    tabs.set("notifications", "end", "not-found");
+    tabs.set("notifications", "top", "not-found");
     tabs.end("notifications", { kind: "unavailable" });
     expect(statuses()).toEqual(["live", "unavailable"]);
-    tabs.set("notifications", "end");
+    tabs.set("notifications", "top");
     expect(statuses()).toEqual(["live", "live"]);
   });
 
@@ -151,7 +151,7 @@ describe("the sections in the client's tabs", () => {
     speak("pt");
     expect(tabs.calls.slice(2)).toEqual([
       'add quick-settings quick-settings top "quick-settings (pt)"',
-      'add notifications notifications end "notifications (pt)"',
+      'add notifications notifications top "notifications (pt)"',
     ]);
     expect(tabs.live.size).toBe(2);
   });
@@ -181,7 +181,7 @@ describe("the sections in the client's tabs", () => {
     c.change({ doc: { ...ON } });
     expect(told).toBe(0);
     expect(sections.meanwhile("notifications")).toBe(false);
-    tabs.set("notifications", "end", "pending");
+    tabs.set("notifications", "top", "pending");
     tabs.end("notifications", { kind: "unavailable" });
     expect(told).toBe(1);
     expect(sections.meanwhile("notifications")).toBe(true);

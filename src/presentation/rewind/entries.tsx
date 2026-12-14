@@ -110,7 +110,7 @@ async function tellNewest(screen: Screen) {
 export function toastNewEditions(screen: Screen): () => void {
   const tell = () =>
     void tellNewest(screen).catch((error) =>
-      screen.facade.ports.notifications?.log.error("rewind: the toast was not shown", {
+      screen.facade.logger.error("rewind: the toast was not shown", {
         error: String(error),
       }),
     );

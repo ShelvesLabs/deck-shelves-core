@@ -169,9 +169,18 @@ const once = (entries: readonly FigureEntry[]) => [
   ...new Map(entries.map((e) => [e.key, e])).values(),
 ];
 
-/** The games the edition ranks, the most launched first. */
+// The ranking of all time names games of other years.
+const ofTheYear = (f: FigureView) => f.id !== NOW.lifetime;
+
+/** The games the edition ranks for its year, the most launched first. */
 export const yearGames = (w: Wording) =>
-  once(gamesIn(w.edition.chapters.flatMap((c) => c.cards.flatMap((card) => cardFigures(w, card)))));
+  once(
+    gamesIn(
+      w.edition.chapters.flatMap((c) =>
+        c.cards.flatMap((card) => cardFigures(w, card).filter(ofTheYear)),
+      ),
+    ),
+  );
 
 const POSTER_GAMES = 6;
 
@@ -204,7 +213,9 @@ function turned(w: Wording, chapter: ChapterId): FigureEntry[] {
 /** A chapter's games, or the year's when its cards name none. */
 export function chapterGames(w: Wording, chapter: ChapterId): FigureEntry[] {
   if (chapter === "dna") return earnedBy(w);
-  const own = once(gamesIn(chapterCards(w, chapter).flatMap((card) => cardFigures(w, card))));
+  const own = once(
+    gamesIn(chapterCards(w, chapter).flatMap((card) => cardFigures(w, card).filter(ofTheYear))),
+  );
   return own.length ? own : turned(w, chapter);
 }
 

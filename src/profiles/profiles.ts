@@ -1,7 +1,7 @@
 // Saved sets of settings the user switches to. Applying one replaces the document by its snapshot,
 // keeping the profiles, what belongs to this install and, unless the profile includes them, the
 // shelves.
-import type { EnvironmentPort } from "../ports";
+import type { EnvironmentPort, Logger } from "../ports";
 import {
   canonical,
   defaultSettings,
@@ -50,6 +50,7 @@ export interface ProfilesOptions {
   /** The word duplicates and colliding imports take, in the user's language. */
   readonly copyWord?: () => string;
   readonly notify?: (notice: ProfileNotice) => void;
+  readonly log?: Logger;
 }
 
 type Doc = Record<string, unknown>;
@@ -231,6 +232,7 @@ export function profiles(options: ProfilesOptions) {
       const profile = live && profilesOf(live).find((p) => p.id === id);
       if (!live || !profile) return false;
       await switchTo(appliedDocument(live, profile), live);
+      options.log?.info("profiles: a profile was applied");
       return true;
     },
 
@@ -238,6 +240,7 @@ export function profiles(options: ProfilesOptions) {
       const live = store.current();
       if (!live) return;
       await switchTo(factoryDocument(live, null, !resetShelves), live);
+      options.log?.info("profiles: the factory profile was applied", { resetShelves });
     },
 
     async setLinkShelves(id: string, linkShelves: boolean): Promise<boolean> {

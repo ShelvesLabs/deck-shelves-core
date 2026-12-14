@@ -116,6 +116,7 @@ FLAGS = (
     "profileTriggersEnabled",
     "autoCollapseEnabled",
     "notificationsDisabled",
+    "notificationsUnreadDotHidden",
     "showcaseSeen",
     "setupWizardSeen",
     "cardActionShortcutsEnabled",
@@ -167,6 +168,7 @@ CHOICES = (
     "discountBadgeFocusMode",
     "debugOverlayCorner",
     "screensaverLogoPosition",
+    "contextSearchLook",
 )
 
 TEXTS = ("updateNotifyDismissedVersion", "activeProfileName")

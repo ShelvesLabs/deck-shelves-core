@@ -69,13 +69,14 @@ const contentOf = (content: unknown): ReactNode =>
     (content as ReactNode)
   );
 
+// A section titled with the plugin's own name draws it once.
 function Section({ kept, owner }: { kept: Kept; owner: string }) {
   const { label } = kept.section;
   return (
     <section aria-label={label}>
       <div style={TITLE}>
         <span>{label}</span>
-        <span style={OWNER}>{owner}</span>
+        {label === owner ? null : <span style={OWNER}>{owner}</span>}
       </div>
       {contentOf(kept.content)}
     </section>

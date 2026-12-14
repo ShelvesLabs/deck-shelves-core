@@ -1,7 +1,15 @@
 // The Backup tab: the snapshots line, the account choice, the files of each scope, by category and
 // through the plugins' handlers, and the earlier line's settings; and the snapshots section the
 // Advanced tab holds.
-import { ShButton, ShButtonSet, ShFocusable, ShRow, ShSection, ShToggleRow } from "@shelveslabs/ui";
+import {
+  ShButton,
+  ShButtonSet,
+  ShRow,
+  ShSection,
+  ShToggleRow,
+  ShActionGroup,
+} from "@shelveslabs/ui";
+import { iconAction } from "../icon-action";
 import { useCallback, useEffect, useState } from "react";
 import { isPerAccount } from "../../accounts/buckets";
 import type { BackupEntry } from "../../backups/backups";
@@ -410,28 +418,23 @@ function SnapshotRow(p: {
         </span>
       }
       after={
-        <ShFocusable className="ds-row-buttons" flow="horizontal">
-          <ShButton
-            shape="square"
-            ariaLabel={t("snapshot_restore")}
-            icon={<RestoreIcon size={12} />}
-            onActivate={restore}
-          />
-          {canPick ? (
-            <ShButton
-              shape="square"
-              ariaLabel={t("snapshot_export")}
-              icon={<UploadIcon size={12} />}
-              onActivate={() => void exportSnapshot(screen, entry.name)}
-            />
-          ) : null}
-          <ShButton
-            shape="square"
-            ariaLabel={t("snapshot_delete")}
-            icon={<TrashIcon size={12} />}
-            onActivate={remove}
-          />
-        </ShFocusable>
+        <ShActionGroup
+          compact
+          actions={[
+            iconAction("restore", <RestoreIcon size={12} />, t("snapshot_restore"), restore),
+            ...(canPick
+              ? [
+                  iconAction(
+                    "export",
+                    <UploadIcon size={12} />,
+                    t("snapshot_export"),
+                    () => void exportSnapshot(screen, entry.name),
+                  ),
+                ]
+              : []),
+            iconAction("delete", <TrashIcon size={12} />, t("snapshot_delete"), remove),
+          ]}
+        />
       }
     />
   );
@@ -502,37 +505,29 @@ export function SnapshotsSection() {
       count={list.length}
       icon={<StackIcon size={14} />}
       after={
-        <ShFocusable className="ds-row-buttons" flow="horizontal">
-          <ShButton
-            shape="square"
-            ariaLabel={t("snapshot_create")}
-            disabled={busy}
-            icon={<PlusCircleIcon size={12} />}
-            onActivate={create}
-          />
-          {canPick ? (
-            <ShButton
-              shape="square"
-              ariaLabel={t("snapshot_import")}
-              disabled={busy}
-              icon={<DownloadIcon size={12} />}
-              onActivate={() => void importSnapshot(screen, setBusy, setItems)}
-            />
-          ) : null}
-          <ShButton
-            shape="square"
-            ariaLabel={t("diag_refresh")}
-            icon={<RefreshIcon size={12} />}
-            onActivate={load}
-          />
-          <ShButton
-            shape="square"
-            ariaLabel={t("snapshot_clear_all")}
-            disabled={busy || list.length === 0}
-            icon={<TrashIcon size={12} />}
-            onActivate={clearAll}
-          />
-        </ShFocusable>
+        <ShActionGroup
+          compact
+          actions={[
+            iconAction("create", <PlusCircleIcon size={12} />, t("snapshot_create"), create, {
+              disabled: busy,
+            }),
+            ...(canPick
+              ? [
+                  iconAction(
+                    "import",
+                    <DownloadIcon size={12} />,
+                    t("snapshot_import"),
+                    () => void importSnapshot(screen, setBusy, setItems),
+                    { disabled: busy },
+                  ),
+                ]
+              : []),
+            iconAction("refresh", <RefreshIcon size={12} />, t("diag_refresh"), load),
+            iconAction("clear", <TrashIcon size={12} />, t("snapshot_clear_all"), clearAll, {
+              disabled: busy || list.length === 0,
+            }),
+          ]}
+        />
       }
     >
       <div className="ds-page-hint">{t("snapshot_desc")}</div>

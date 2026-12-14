@@ -3,8 +3,8 @@
 import {
   focusElement,
   type ShHeaderAction,
-  ShCollapsible,
   ShFocusable,
+  ShKeptSection,
   ShPageShell,
   ShPillTabs,
   ShToggleRow,
@@ -14,7 +14,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { isUpdatePending } from "../../panel/notice";
 import { hostPageOpener } from "../host-page";
 import { DocsIcon, DownloadIcon, GearIcon } from "../icons";
-import { type Screen, useReading, useScreen, useTexts } from "../screen";
+import { type Screen, useKeptOpen, useReading, useScreen, useTexts } from "../screen";
 import {
   type Found,
   SearchField,
@@ -79,8 +79,10 @@ export function pageOpener(pages: { open(path: string): void; back(): void }): P
   };
 }
 
-export const openSettings = (screen: Screen, tab?: string) =>
+export function openSettings(screen: Screen, tab?: string) {
+  screen.facade.logger.debug("screens: the settings opened", { tab });
   screen.edition.pages?.open("settings", tab);
+}
 
 /** The shown document; nothing until it is read. */
 export function useDoc(): Doc | undefined {
@@ -254,28 +256,25 @@ export function PageSection(p: {
   children: ReactNode;
 }) {
   const { sections } = useScreen();
-  const [open, setOpen] = useState(
-    () => sections.open(p.id) ?? p.initialOpen ?? (p.count ?? 0) > 0,
-  );
-  const toggle = (next: boolean) => {
-    setOpen(next);
-    sections.keep(p.id, next);
-  };
-  useOpenedBySeek(groupTarget(p.id), open, () => toggle(true));
+  // Until the user chooses, the section opens as its count was when it was first drawn.
+  const [byDefault] = useState(() => p.initialOpen ?? (p.count ?? 0) > 0);
+  const open = useKeptOpen(sections, p.id, byDefault);
+  useOpenedBySeek(groupTarget(p.id), open, () => sections.keep(p.id, true));
   return (
     <Target id={groupTarget(p.id)}>
-      <ShCollapsible
+      <ShKeptSection
+        id={p.id}
+        memory={sections}
+        defaultOpen={byDefault}
         variant="box"
         icon={p.icon}
         title={p.title}
         count={p.count ? p.count : undefined}
         countOnlyClosed
         after={p.after}
-        open={open}
-        onToggle={toggle}
       >
         {p.children}
-      </ShCollapsible>
+      </ShKeptSection>
     </Target>
   );
 }

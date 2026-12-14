@@ -11,8 +11,8 @@ import { screenOf, Surface } from "../../src/presentation/screen";
 import { liveTexts } from "../../src/presentation/texts";
 import { FACTORY_PROFILE_NAME } from "../../src/profiles/profiles";
 import type { CoreNotice } from "../../src/start";
-import english from "../../texts/en-US.json";
-import { manualEnvironment } from "../support/fakes";
+import english from "../../i18n/en-US.json";
+import { manualEnvironment, recordingLog } from "../support/fakes";
 import type { Doc } from "../../src/settings/values";
 
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
@@ -66,8 +66,9 @@ async function announced(
     ports: {
       environment: env,
       hostPage: { open: (page: string) => opened.push(page) },
-      notifications: { toast: (toast: Toast) => toasts.push(toast), log: { error() {} } },
+      notifications: { toast: (toast: Toast) => toasts.push(toast) },
     },
+    logger: recordingLog(),
   } as unknown as Presentation;
   const screen = screenOf(facade, liveTexts(undefined), {});
   const container = document.body.appendChild(document.createElement("div"));

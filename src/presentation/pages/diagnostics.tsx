@@ -1,9 +1,11 @@
 // The Diagnostics section: the hardware, the software, the edition's blocks and the configuration,
 // copied as text; and the problem report built from the same lines.
-import { ShButton, ShFocusable, ShKeyValue, ShTag, ShValueRow } from "@shelveslabs/ui";
+import { ShFocusable, ShTag, ShValueRow, ShActionGroup } from "@shelveslabs/ui";
+import { iconAction } from "../icon-action";
 import { ShMeter } from "@shelveslabs/ui/charts";
 import { useEffect, useState } from "react";
 import type { DataState } from "../../backups/full-backup";
+import { bootLines } from "../../diagnostics/boot";
 import { copyLines } from "../../diagnostics/copies";
 import type { MeasuresSnapshot } from "../../diagnostics/measures";
 import {
@@ -24,6 +26,7 @@ import {
   alertCounts,
   configSummary,
   cpuText,
+  memoryText,
   DASH,
   type HardwareInfo,
   hardwareLines,
@@ -64,6 +67,7 @@ function hardwareLabels(t: Translate) {
     model: t("hw_model"),
     cpu: t("hw_cpu"),
     ram: t("hw_ram"),
+    ramSplit: t("hw_ram_split"),
     gpu: t("hw_gpu"),
     storage: t("hw_storage"),
   };
@@ -96,11 +100,30 @@ export function performanceLines(m: MeasuresSnapshot, t: Translate, stopped = 0)
   ];
 }
 
+function bootLabels(t: Translate) {
+  return {
+    title: t("boot_title"),
+    origin: t("boot_origin"),
+    phases: t("boot_phases"),
+    firstDraw: t("boot_supervisor"),
+    seeded: t("boot_seeded_cache"),
+  };
+}
+
+async function bootFacts(facade: Presentation) {
+  return {
+    newSession: facade.ports.lifecycle?.newSession,
+    safeMode: facade.safeMode.current(),
+    keptChars: (await facade.caches.smart_shelves?.size()) ?? 0,
+  };
+}
+
 async function diagnosticLines(screen: Screen, hw: HardwareInfo | undefined, sys?: SystemInfo) {
   const { facade, edition } = screen;
   const t = screen.texts.current();
   const doc = (facade.document.current() ?? {}) as Doc;
   const extra = (await edition.diagnosticLines?.()) ?? [];
+  const measured = facade.measures.snapshot();
   return [
     ...(hw ? hardwareLines(hw, hardwareLabels(t)) : []),
     `${t("diag_version")}: ${facade.version.current()}`,
@@ -109,7 +132,8 @@ async function diagnosticLines(screen: Screen, hw: HardwareInfo | undefined, sys
     `${t("diag_data")}: ${dataLine(t, await facade.backups.full.state())}`,
     ...copyLines(facade.copies.others()),
     ...extra,
-    ...performanceLines(facade.measures.snapshot(), t, facade.stoppedShelves().length),
+    ...performanceLines(measured, t, facade.stoppedShelves().length),
+    ...bootLines(measured, await bootFacts(facade), bootLabels(t)),
     `${t("diag_config")}:`,
     ...configSummary(
       doc,
@@ -132,6 +156,7 @@ async function reportLines(screen: Screen, hardware: boolean) {
     model: "Model",
     cpu: "CPU",
     ram: "RAM",
+    ramSplit: "{{installed}} ({{system}} for the system, {{gpu}} for the GPU)",
     gpu: "GPU",
     storage: "Storage",
   };
@@ -241,6 +266,16 @@ function DataRow({ facade }: { facade: Presentation }) {
   return <ShValueRow label={t("diag_data")} value={dataLine(t, state)} focusable />;
 }
 
+// A figure of the machine: its name small over its value.
+function Spec(p: { label: string; value: string }) {
+  return (
+    <ShFocusable className="ds-diag-spec" focusable>
+      <span className="ds-diag-spec__label">{p.label}</span>
+      <span className="ds-diag-spec__value">{p.value}</span>
+    </ShFocusable>
+  );
+}
+
 function Hardware({ hw }: { hw: HardwareInfo }) {
   const t = useTexts();
   const disks = [
@@ -257,14 +292,12 @@ function Hardware({ hw }: { hw: HardwareInfo }) {
         <MonitorIcon size={13} />
         {t("hw_title")}
       </div>
-      <ShKeyValue
-        items={[
-          { key: "model", label: t("hw_model"), value: hw.model ?? DASH, mono: false },
-          { key: "cpu", label: t("hw_cpu"), value: cpuText(hw), mono: false },
-          { key: "ram", label: t("hw_ram"), value: sizeOf(hw.memTotalBytes), mono: false },
-          ...(hw.gpu ? [{ key: "gpu", label: t("hw_gpu"), value: hw.gpu, mono: false }] : []),
-        ]}
-      />
+      <Spec label={t("hw_model")} value={hw.model ?? DASH} />
+      <ShFocusable className="ds-diag-specs" flow="grid">
+        <Spec label={t("hw_cpu")} value={cpuText(hw)} />
+        <Spec label={t("hw_ram")} value={memoryText(hw, t("hw_ram_split"))} />
+        {hw.gpu ? <Spec label={t("hw_gpu")} value={hw.gpu} /> : null}
+      </ShFocusable>
       {disks.map((d) => {
         const free = d.free ?? 0;
         const used = Math.max(0, d.total - free);
@@ -336,20 +369,15 @@ export function DiagnosticsSection() {
       title={t("diagnostics_title")}
       icon={<ToolsIcon size={14} />}
       after={
-        <ShFocusable className="ds-row-buttons" flow="horizontal">
-          <ShButton
-            shape="square"
-            ariaLabel={t("diag_copy")}
-            icon={<CopyIcon size={12} />}
-            onActivate={copy}
-          />
-          <ShButton
-            shape="square"
-            ariaLabel={t("diag_refresh")}
-            icon={<RefreshIcon size={12} />}
-            onActivate={() => setTick((n) => n + 1)}
-          />
-        </ShFocusable>
+        <ShActionGroup
+          compact
+          actions={[
+            iconAction("copy", <CopyIcon size={12} />, t("diag_copy"), copy),
+            iconAction("refresh", <RefreshIcon size={12} />, t("diag_refresh"), () =>
+              setTick((n) => n + 1),
+            ),
+          ]}
+        />
       }
     >
       <div className="ds-page-hint">{t("diagnostics_desc")}</div>

@@ -1,5 +1,5 @@
-// The last entries the core logged, newest first, for the Developer tab, the debug ones only
-// while asked for; every entry still goes to the edition's logger.
+// The last entries the core logged, newest first, for the Developer tab. The debug ones are kept
+// and passed on to the edition's logger only while asked for; the others always.
 import type { EnvironmentPort, LogFields, Logger } from "../ports";
 
 export type LogLevel = "debug" | "info" | "warn" | "error";
@@ -13,7 +13,7 @@ export interface LogEntry {
   readonly context?: string;
 }
 
-const KEPT = 50;
+const KEPT = 100;
 
 function contextOf(fields: LogFields | undefined): string | undefined {
   if (!fields || Object.keys(fields).length === 0) return undefined;
@@ -40,11 +40,12 @@ export function logBook(clock: EnvironmentPort["clock"]) {
     tell();
   };
   return {
-    /** The edition's logger, with the info, warning and error entries kept here as well. */
+    /** The edition's logger, with the entries kept here as well. */
     logger(into?: Logger): Logger {
       return {
         debug(message, fields) {
-          if (verbose) keep("debug", message, fields);
+          if (!verbose) return;
+          keep("debug", message, fields);
           into?.debug(message, fields);
         },
         info(message, fields) {
@@ -61,7 +62,7 @@ export function logBook(clock: EnvironmentPort["clock"]) {
         },
       };
     },
-    /** Keeps the debug entries too while on. */
+    /** Keeps and passes on the debug entries too while on. */
     setVerbose(on: boolean) {
       verbose = on;
     },

@@ -2,6 +2,7 @@
 // ports the edition filled, so no screen reaches into the store, the registry or the broker. One
 // facade per activation; it goes with the teardown.
 import type { Result } from "@santojon/resolver";
+import type { ArtStore } from "@shelveslabs/data/art";
 import type { Activation } from "../activation";
 import type { FieldsInUse } from "../shelves/fields-in-use";
 import type { Accounts } from "../accounts/accounts";
@@ -58,7 +59,7 @@ import type { UsageCounts } from "../usage/usage";
 import { describer } from "../online/describe";
 import { type Discoveries, discoveries } from "../discovery/discovery";
 import { localNow } from "../local-time";
-import type { AppDescriptions } from "../ports";
+import type { AppDescriptions, Logger } from "../ports";
 import { type Folders, folders } from "./folders";
 import { type LocalImages, localImages } from "./images";
 import type { Discounted } from "./shelf/badge";
@@ -254,6 +255,8 @@ export interface Presentation {
   };
   /** The core's recent log lines. */
   readonly log: LogBook;
+  /** Writes a line into them and on to the edition's logger. */
+  readonly logger: Logger;
   /** The core's own timings and counts. */
   readonly measures: Measures;
   /** The shelves the core stopped so they could not hold the client. */
@@ -312,6 +315,19 @@ function rewindOf(rewind: Rewind, ports: CoreBindings): Presentation["rewind"] {
     preview: () => rewind.preview(),
     previewed: () => rewind.previewed(),
     pictures: rewindPictures(ports.backend),
+  };
+}
+
+// Sized in bytes: the store keeps image files, the other groups keep text.
+function storeArtGroup(store: ArtStore): CacheGroup {
+  return {
+    size: async () => {
+      const measured = await store.measure();
+      return measured.ok ? measured.value.keptBytes : 0;
+    },
+    clear: async () => {
+      await store.clear();
+    },
   };
 }
 
@@ -486,6 +502,7 @@ export function presentation(start: CoreStart, ports: CoreBindings): Presentatio
       ),
     caches: {
       images: { size: () => images.size(), clear: () => images.clear() },
+      ...(ports.images ? { store_art: storeArtGroup(ports.images) } : {}),
       smart_shelves: {
         size: () => activation.answers.size(),
         clear: () => activation.answers.clear(),
@@ -511,6 +528,7 @@ export function presentation(start: CoreStart, ports: CoreBindings): Presentatio
       hardware: () => readHardware(ports.backend),
     },
     log: start.log,
+    logger: start.logger,
     measures: start.measures,
     stoppedShelves: () => activation.stopped.list(),
     recipeReuses: () => activation.answers.reuses(),

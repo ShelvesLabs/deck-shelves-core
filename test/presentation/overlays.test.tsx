@@ -70,9 +70,9 @@ async function typeInto(h: Home, text: string) {
 }
 
 const rowLabels = (h: Home) =>
-  Array.from(h.overlayBox.querySelectorAll(".ds-sidenav-row__label")).map((el) => el.textContent);
+  Array.from(h.overlayBox.querySelectorAll(".sh-nav-item__label")).map((el) => el.textContent);
 const rowNamed = (h: Home, label: string) =>
-  Array.from(h.overlayBox.querySelectorAll<HTMLElement>(".ds-sidenav-row")).find(
+  Array.from(h.overlayBox.querySelectorAll<HTMLElement>(".sh-nav-item")).find(
     (el) => el.textContent === label,
   ) as HTMLElement;
 
@@ -110,6 +110,22 @@ describe("the search", () => {
     expect(h.calls).toContain("focus a 101");
     expect(h.calls).toContain("keyboard hidden");
     expect(h.start.features?.usage.summary().featureUse.search).toBe(1);
+  });
+
+  it("runs on Enter at once with the search running by itself too, in the look the settings ask", async () => {
+    const h = await draw(onHome(), { input: true });
+    await pressBoth(h, focusCard(h, "b", 102), "BUMPER_LEFT", "BUMPER_RIGHT");
+    await h.drawOverlay();
+    expect(h.overlayBox.querySelector(".sh-overlay-search")).not.toBeNull();
+    expect(h.overlayBox.querySelector(".ds-search-pill")).toBeNull();
+    await typeInto(h, "pony");
+    await h.sendKey("Enter");
+    await h.flush();
+    expect(h.overlays[0]?.closedWith).toEqual({ row: "a", appId: 101 });
+    const clean = await draw(onHome({ contextSearchLook: "clean" }), { input: true });
+    await pressBoth(clean, focusCard(clean, "b", 102), "BUMPER_LEFT", "BUMPER_RIGHT");
+    await clean.drawOverlay();
+    expect(clean.overlayBox.querySelector(".sh-overlay-search.ds-search-pill")).not.toBeNull();
   });
 
   it("asks for no keyboard with the virtual keyboard option off", async () => {
@@ -259,9 +275,9 @@ describe("the shelf nav", () => {
     expect(h.overlays).toHaveLength(1);
     await h.drawOverlay();
     expect(rowLabels(h)).toEqual(["Recents", "A", "B", "C", "Shelf"]);
-    expect(rowNamed(h, "C").getAttribute("data-ds-current")).toBe("true");
+    expect(rowNamed(h, "C").getAttribute("aria-current")).toBe("true");
     expect(h.start.features?.usage.summary().featureUse.sidenav).toBe(1);
-    const column = h.overlayBox.querySelector(".ds-sidenav__column") as Element;
+    const column = h.overlayBox.querySelector(".sh-side-nav__column") as Element;
     expect(focusProps(column)["flow-children"]).toBe("column");
   });
 
@@ -296,7 +312,7 @@ describe("the shelf nav", () => {
     await h.sendInput({ device: "controller", button: 4, name: "L1", pressed: true });
     await h.drawOverlay();
     expect(rowLabels(h)).toEqual(["Recents", "A", "Go from a"]);
-    expect(h.overlayBox.querySelector(".ds-sidenav__header")?.textContent).toBe("Plugins");
+    expect(h.overlayBox.querySelector(".sh-side-nav__heading")?.textContent).toBe("Plugins");
     await act(async () => pressOn(rowNamed(h, "Go from a"), "OK"));
     expect(h.calls).toContain("went");
     expect(h.overlays[0]?.open).toBe(false);
@@ -324,7 +340,7 @@ describe("the shelf nav", () => {
     expect(firstShown(doc, (s) => s.id !== "a")).toBe("m");
   });
 
-  it("opens on the first row drawn without a focused card, and wraps up and down", async () => {
+  it("opens on the first row drawn without a focused card, and moves up and down, wrapping", async () => {
     const focused: Element[] = [];
     vi.spyOn(HTMLElement.prototype, "focus").mockImplementation(function (this: HTMLElement) {
       focused.push(this);
@@ -333,13 +349,88 @@ describe("the shelf nav", () => {
     await h.sendInput({ device: "controller", button: 4, name: "L1", pressed: true });
     await h.sendInput({ device: "controller", button: 4, name: "L1", pressed: true });
     await h.drawOverlay();
-    expect(rowNamed(h, "A").getAttribute("data-ds-current")).toBe("true");
+    expect(rowNamed(h, "A").getAttribute("aria-current")).toBe("true");
     await later(h, 80);
     expect(focused.at(-1)).toBe(rowNamed(h, "A"));
+    pressOn(rowNamed(h, "A"), "DIR_DOWN");
+    expect(focused.at(-1)).toBe(rowNamed(h, "B"));
+    pressOn(rowNamed(h, "B"), "DIR_UP");
+    expect(focused.at(-1)).toBe(rowNamed(h, "A"));
+    pressOn(rowNamed(h, "A"), "DIR_UP");
+    expect(focused.at(-1)).toBe(rowNamed(h, "Recents"));
     pressOn(rowNamed(h, "Recents"), "DIR_UP");
     expect(focused.at(-1)).toBe(rowNamed(h, "C"));
     pressOn(rowNamed(h, "C"), "DIR_DOWN");
     expect(focused.at(-1)).toBe(rowNamed(h, "Recents"));
+    const before = focused.length;
+    pressOn(rowNamed(h, "B"), "DIR_LEFT");
+    expect(focused.length).toBe(before);
+  });
+
+  it("keeps a move made while it still asks for the focus of the row it opened on", async () => {
+    const focused: Element[] = [];
+    vi.spyOn(HTMLElement.prototype, "focus").mockImplementation(function (this: HTMLElement) {
+      focused.push(this);
+    });
+    const h = await draw(onHome());
+    await pressBoth(h, focusCard(h, "a", 101), "BUMPER_LEFT", "BUMPER_LEFT");
+    await h.drawOverlay();
+    await later(h, 100);
+    expect(focused.at(-1)).toBe(rowNamed(h, "A"));
+    pressOn(rowNamed(h, "A"), "DIR_DOWN");
+    await later(h, 500);
+    expect(focused.at(-1)).toBe(rowNamed(h, "B"));
+  });
+
+  it("opens on the recents row while it has the focus, and on the first row from above the list", async () => {
+    const focused: Element[] = [];
+    vi.spyOn(HTMLElement.prototype, "focus").mockImplementation(function (this: HTMLElement) {
+      focused.push(this);
+    });
+    const h = await draw(onHome(), { input: true });
+    // The Home's list, scrolling, with the client's recents row above the area and a bar above it.
+    const bar = document.createElement("button");
+    const list = document.createElement("div");
+    list.style.overflowY = "auto";
+    const tile = document.createElement("button");
+    h.container.before(bar, list);
+    list.append(tile, h.container);
+    const openFrom = async (el: HTMLElement) => {
+      Object.defineProperty(document, "activeElement", { configurable: true, get: () => el });
+      await h.sendInput({ device: "controller", button: 4, name: "L1", pressed: true });
+      await h.sendInput({ device: "controller", button: 4, name: "L1", pressed: true });
+      await h.drawOverlay();
+    };
+    await openFrom(tile);
+    expect(rowNamed(h, "Recents").getAttribute("aria-current")).toBe("true");
+    await later(h, 80);
+    expect(focused.at(-1)).toBe(rowNamed(h, "Recents"));
+    pressOn(rowNamed(h, "Recents"), "DIR_DOWN");
+    expect(focused.at(-1)).toBe(rowNamed(h, "A"));
+    await act(async () => pressOn(rowNamed(h, "A"), "CANCEL"));
+    await later(h, 1_000);
+    await openFrom(bar);
+    expect(rowNamed(h, "A").getAttribute("aria-current")).toBe("true");
+    Reflect.deleteProperty(document, "activeElement");
+    bar.remove();
+    list.remove();
+  });
+
+  it("opens on the first row with the focus above the area while the recents row is hidden", async () => {
+    const h = await draw(onHome({ hideRecents: true }), { input: true });
+    const list = document.createElement("div");
+    list.style.overflowY = "auto";
+    const tile = document.createElement("button");
+    h.container.before(list);
+    list.append(tile, h.container);
+    Object.defineProperty(document, "activeElement", { configurable: true, get: () => tile });
+    await h.sendInput({ device: "controller", button: 4, name: "L1", pressed: true });
+    await h.sendInput({ device: "controller", button: 4, name: "L1", pressed: true });
+    await h.drawOverlay();
+    expect(rowLabels(h)).toEqual(["A", "B", "C"]);
+    expect(rowNamed(h, "A").getAttribute("aria-current")).toBe("true");
+    Reflect.deleteProperty(document, "activeElement");
+    list.remove();
   });
 
   it("wraps through the plugins' entries under the shelves", async () => {
@@ -356,9 +447,8 @@ describe("the shelf nav", () => {
     await h.sendInput({ device: "controller", button: 4, name: "L1", pressed: true });
     await h.sendInput({ device: "controller", button: 4, name: "L1", pressed: true });
     await h.drawOverlay();
-    const before = focused.length;
-    expect(pressOn(rowNamed(h, "C"), "DIR_DOWN")).toBeFalsy();
-    expect(focused.length).toBe(before);
+    pressOn(rowNamed(h, "C"), "DIR_DOWN");
+    expect(focused.at(-1)).toBe(rowNamed(h, "Go"));
     pressOn(rowNamed(h, "Go"), "DIR_DOWN");
     expect(focused.at(-1)).toBe(rowNamed(h, "Recents"));
     pressOn(rowNamed(h, "Recents"), "DIR_UP");

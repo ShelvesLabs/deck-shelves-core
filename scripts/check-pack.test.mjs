@@ -18,8 +18,8 @@ describe("check-pack", () => {
       expect.arrayContaining([
         `${BACKEND}/__init__.py`,
         `${BACKEND}/sanitizer/settings-fields.json`,
-        "texts/en-US.json",
-        "texts/pt-BR.json",
+        "i18n/en-US.json",
+        "i18n/pt-BR.json",
         `${REFERENCE}/manifest.json`,
         `${REFERENCE}/inputs/library.json`,
       ]),
@@ -34,11 +34,11 @@ describe("check-pack", () => {
       write(root, "package.json", JSON.stringify({ version: "1.2.0" }));
       write(root, `${BACKEND}/__init__.py`, '__version__ = "1.1.0"\n');
       write(root, `${BACKEND}/store/files.py`, "");
-      write(root, "texts/en-US.json", "{}");
+      write(root, "i18n/en-US.json", "{}");
       write(root, `${REFERENCE}/manifest.json`, "{}");
       const files = [
         `${BACKEND}/__init__.py`,
-        "texts/en-US.json",
+        "i18n/en-US.json",
         "backend/tests/test_store.py",
         "test/support/library.ts",
         `${BACKEND}/__pycache__/host.cpython-315.pyc`,

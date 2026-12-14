@@ -270,7 +270,10 @@ export function createHistory(o: HistoryOptions) {
       apps: o.library.apps(),
     };
     if (await migrateEarlier(made.data, input)) await write(storage, MIGRATED_KEY, { at });
-    else o.log?.warn("history: the earlier records did not read back equal; they wait");
+    else
+      o.log?.warn(
+        "history: the earlier records did not read back equal; they are kept for the next start",
+      );
   }
 
   const sampled = (async () => {

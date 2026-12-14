@@ -1,5 +1,6 @@
 // One activation of the core's domain: the public registry, the data broker, the official
 // providers registered through the public calls, the shelf resolver and the runtime global.
+import type { ArtStore } from "@shelveslabs/data/art";
 import { type Broker, createBroker } from "./broker/broker";
 import { dataProviderReason } from "./broker/catalog";
 import type { GameLists } from "./game-lists/lists";
@@ -75,6 +76,8 @@ export interface ActivationOptions
   readonly host: Host;
   readonly environment: EnvironmentPort;
   readonly library: LibraryPort;
+  /** The store's art kept on the device. */
+  readonly images?: ArtStore;
   /** The account the shelves, their kept answers and the broker follow, by its key. */
   readonly account?: AccountPort;
   /** What a data provider is told of the account: a value derived for it. */
@@ -201,6 +204,7 @@ interface Listing {
   readonly timers: EnvironmentPort["timers"];
   /** Told once the games are let go, so the shelves that resolved meanwhile resolve again. */
   readonly released: () => void;
+  readonly log?: Logger;
 }
 
 // The library's cells read loading until it lists an app, so one still loading never reads empty.
@@ -213,6 +217,7 @@ function holdGamesUntilListed(library: LibraryPort, broker: Broker, listing: Lis
     stop();
     empty?.();
     broker.release("game");
+    listing.log?.debug("library: the shelves read its games", { apps: library.apps().length });
     listing.released();
   };
   const heard = () => {
@@ -277,6 +282,7 @@ export function activate(options: ActivationOptions): Activation {
     holdGamesUntilListed(o.library, broker, {
       timers: o.environment.timers,
       released: released.tell,
+      log: o.log,
     }),
     o.listChanges?.(customTagsChange(broker)),
     o.appEvents?.subscribe(suspendWith(broker)),
@@ -333,9 +339,10 @@ export function activate(options: ActivationOptions): Activation {
     fieldsInUse: inUse,
     stopped,
     released: released.add,
+    log: o.log,
   });
   const focused = focusedCard();
-  const art = artBook(o.library);
+  const art = artBook(o.library, { log: o.log, device: o.environment.device, images: o.images });
   const texts = pluginTexts();
   const journal = journalOf(o.journal);
   const judged = heardBy();
@@ -400,6 +407,7 @@ export function activate(options: ActivationOptions): Activation {
     journal,
     held: o.publicApi,
     changed: judged.tell,
+    log: o.log,
   });
   let ended: Promise<void> | undefined;
   return {

@@ -9,6 +9,7 @@ import {
   type ShPressButton,
 } from "@shelveslabs/ui";
 import {
+  type SyntheticEvent,
   Component,
   type ComponentType,
   createElement,
@@ -41,7 +42,7 @@ import {
   RestoreIcon,
   XIcon,
 } from "../icons";
-import type { ArtBook } from "../../shelves/art";
+import type { ArtBook, ArtKind } from "../../shelves/art";
 import type { UsageCounts } from "../../usage/usage";
 import { useShortDescription } from "../description";
 import { useImage } from "../screen";
@@ -160,28 +161,130 @@ function useArt(art: ArtBook | undefined, appId: number) {
   return useSyncExternalStore(subscribe, read, read);
 }
 
-const chainOf = (art: AppArt, featured: boolean) => [
-  ...new Set(featured ? [...art.header, ...art.hero] : [...art.portrait, ...art.hero]),
-];
+const kindOf = (featured: boolean): ArtKind => (featured ? "header" : "portrait");
+
+const chainOf = (book: ArtBook, art: AppArt, appId: number, featured: boolean) =>
+  book.untried(
+    [...new Set(featured ? [...art.header, ...art.hero] : [...art.portrait, ...art.hero])],
+    appId,
+    kindOf(featured),
+  );
 
 // The chain the card has stays while the addresses are the same, so the art does not blink.
 const keptChain = (was: readonly string[] | undefined, next: readonly string[]) =>
   was && was.join("\n") === next.join("\n") ? was : next;
 
-/** The addresses to try for the card's art, `undefined` while they are asked for. */
+/** The addresses to try for the card's art, `undefined` while they are asked for; an app whose
+ *  art was answered before starts from that answer, at the address that last loaded. */
 export function useArtChain(art: ArtBook | undefined, appId: number, featured: boolean) {
-  const [chain, setChain] = useState<readonly string[] | undefined>();
+  const [chain, setChain] = useState<readonly string[] | undefined>(() => {
+    const known = art?.known(appId);
+    return art && known ? chainOf(art, known, appId, featured) : undefined;
+  });
   const asked = useArt(art, appId);
   useEffect(() => {
     let live = true;
-    if (!asked) setChain([]);
+    if (!asked || !art) setChain([]);
     else
-      void asked.then((art) => live && setChain((was) => keptChain(was, chainOf(art, featured))));
+      void asked.then(
+        (found) => live && setChain((was) => keptChain(was, chainOf(art, found, appId, featured))),
+      );
     return () => {
       live = false;
     };
-  }, [asked, featured]);
+  }, [art, asked, appId, featured]);
   return chain;
+}
+
+// An empty answer is no art. An image the browser already holds is complete before its load
+// event would come.
+const hasArt = (img: HTMLImageElement) => img.naturalWidth > 0;
+const loadedAlready = (img: HTMLImageElement | null) => img?.complete === true && hasArt(img);
+
+/** The card's art as it is tried: the address now, the one shown, and whether every one failed
+ *  with none shown. The image shown stays on screen until the next one loads, so a new chain, as
+ *  after a new revision, does not take the card back to its placeholder. */
+export function useArtTries(art: ArtBook | undefined, appId: number, featured: boolean) {
+  const chain = useArtChain(art, appId, featured);
+  const [tried, setTried] = useState(0);
+  const [shown, setShown] = useState<string>();
+  useEffect(() => setTried(0), [chain]);
+  const src = chain?.[tried];
+  const ranOut = chain !== undefined && tried >= chain.length;
+  useEffect(() => {
+    if (ranOut && chain.length > 0) art?.ranOut(appId);
+  }, [ranOut, chain, art, appId]);
+  const show = (address: string) => {
+    setShown(address);
+    art?.loaded(appId, kindOf(featured), address);
+  };
+  const miss = () => {
+    if (src) art?.missed(src);
+    setTried((n) => n + 1);
+  };
+  const shownNow = () => {
+    if (src) show(src);
+  };
+  return {
+    src,
+    shown,
+    drawn: (address: string) => art?.drawn(address) ?? address,
+    failed: ranOut && shown === undefined,
+    loaded: shown !== undefined && shown === src,
+    ref: (img: HTMLImageElement | null) => (loadedAlready(img) ? shownNow() : undefined),
+    onLoad: (e: SyntheticEvent<HTMLImageElement>) =>
+      hasArt(e.currentTarget) ? shownNow() : miss(),
+    onError: miss,
+  };
+}
+
+export type ArtTries = ReturnType<typeof useArtTries>;
+
+interface CardImageProps {
+  tries: ArtTries;
+  alt: string;
+  featured: boolean;
+  className?: string;
+}
+
+function NextImage(p: CardImageProps & { over: boolean }) {
+  const { tries } = p;
+  if (!tries.src) return null;
+  return (
+    <img
+      key={tries.src}
+      ref={tries.ref}
+      className={cx("ds-card-img", p.over && "ds-card-img--next", p.className)}
+      src={tries.drawn(tries.src)}
+      alt={p.alt}
+      decoding="async"
+      loading={p.featured ? "eager" : "lazy"}
+      data-ds-loaded={tries.loaded ? "true" : undefined}
+      onLoad={tries.onLoad}
+      onError={tries.onError}
+    />
+  );
+}
+
+/** The card's image: the one shown, and the next one over it until it loads. */
+export function CardImage(p: CardImageProps) {
+  const { tries } = p;
+  const behind = tries.shown !== tries.src ? tries.shown : undefined;
+  return (
+    <>
+      {behind ? (
+        <img
+          key={behind}
+          className={cx("ds-card-img", p.className)}
+          src={tries.drawn(behind)}
+          alt=""
+          decoding="async"
+          data-ds-loaded="true"
+        />
+      ) : null}
+      <NextImage {...p} over={behind !== undefined} />
+    </>
+  );
 }
 
 function useDescription(row: CardRow, appId: number): string | undefined {
@@ -446,18 +549,12 @@ export function GameCard({
 }: GameCardProps) {
   const { look, t, library, buttons, preview } = row;
   const appId = app.appId;
-  const chain = useArtChain(row.art, appId, featured);
+  const tries = useArtTries(row.art, appId, featured);
   const art = useArt(row.art, appId);
-  const [tried, setTried] = useState(0);
-  const [loaded, setLoaded] = useState(false);
   const [iconTried, setIconTried] = useState(0);
   const [icons, setIcons] = useState<readonly string[]>([]);
   const description = useDescription(row, appId);
   const lastPress = useRef(0);
-  useEffect(() => {
-    setTried(0);
-    setLoaded(false);
-  }, [chain]);
   useEffect(() => {
     if (!look.enableIcon) return setIcons([]);
     let live = true;
@@ -538,8 +635,7 @@ export function GameCard({
     return true;
   };
 
-  const failed = chain !== undefined && tried >= chain.length;
-  const src = chain?.[tried];
+  const { failed, shown } = tries;
   const text = !look.hideGameNames ? app.name : undefined;
   const showStatus = !look.hideStatusLine;
   const logoOwnsDescription = look.enableLogo && look.descriptionBelowLogo;
@@ -583,20 +679,17 @@ export function GameCard({
             <span className="ds-card-text" data-ds-part="card-text">
               {app.name}
             </span>
-          ) : src ? (
-            <img
-              key={src}
-              className={cx("ds-card-img", row.classes?.image)}
-              src={src}
+          ) : (
+            <CardImage
+              tries={tries}
               alt={app.name}
-              decoding="async"
-              loading={featured ? "eager" : "lazy"}
-              data-ds-loaded={loaded ? "true" : undefined}
-              onLoad={() => setLoaded(true)}
-              onError={() => setTried((n) => n + 1)}
+              featured={featured}
+              className={row.classes?.image}
             />
+          )}
+          {!failed && shown === undefined ? (
+            <div className="ds-card-shimmer" aria-hidden="true" />
           ) : null}
-          {!failed && !loaded ? <div className="ds-card-shimmer" aria-hidden="true" /> : null}
           <CompatMark app={app} row={row} />
         </div>
         <Avatars avatars={friends.flatMap((f) => (f.avatar ? [f.avatar] : []))} />

@@ -128,6 +128,7 @@ button.ds-shelf-title {
   transition: opacity 0.15s ease;
 }
 .ds-card-img[data-ds-loaded="true"] { opacity: 1; }
+.ds-card-img--next { position: absolute; inset: 0; }
 .ds-card--featured .ds-card-img { object-position: center top; }
 .ds-card-shimmer {
   position: absolute;
@@ -155,13 +156,14 @@ button.ds-shelf-title {
 }
 .ds-card--featured .ds-card-text { font-size: 20px; }
 
+/* Over the client's focus ring, which it draws on the focused card itself. */
 .ds-new-badge-band {
   position: absolute;
   top: -2px;
   left: 0;
   right: 0;
   height: 24px;
-  z-index: 21;
+  z-index: 1000;
   display: flex;
   justify-content: center;
   align-items: flex-start;

@@ -57,10 +57,13 @@ export function nativeReading(facade: Presentation): Reading<string> {
 
 export interface Meanwhile {
   readonly keys: ReadonlySet<string>;
+  /** The sections drawn while hidden: those holding a mirrored row, and the whole ones. */
   readonly sections: ReadonlySet<string>;
+  /** The sections drawn whole while hidden. */
+  readonly whole: ReadonlySet<string>;
 }
 
-const NOTHING: Meanwhile = { keys: new Set(), sections: new Set() };
+const NOTHING: Meanwhile = { keys: new Set(), sections: new Set(), whole: new Set() };
 
 /** The hide keys and section ids the panel draws while their area's section is away. */
 export function shownMeanwhile(facade: Presentation): Meanwhile {
@@ -68,7 +71,9 @@ export function shownMeanwhile(facade: Presentation): Meanwhile {
   const areas = sections ? NATIVE_AREAS.filter((area) => sections.meanwhile(area)) : [];
   if (areas.length === 0) return NOTHING;
   const keys = areas.flatMap((area) => AREA_PLACES[area].mirrored);
-  return { keys: new Set(keys), sections: new Set(keys.map((key) => sectionOf(key) ?? "")) };
+  const whole = areas.flatMap((area) => AREA_PLACES[area].section ?? []);
+  const holding = keys.map((key) => sectionOf(key) ?? "");
+  return { keys: new Set(keys), sections: new Set([...holding, ...whole]), whole: new Set(whole) };
 }
 
 /** The statuses, drawn again whenever one changes. */

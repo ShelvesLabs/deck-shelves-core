@@ -4,11 +4,12 @@ import {
   ShButton,
   ShButtonSet,
   ShColumns,
-  ShFocusable,
   ShReorderList,
   ShSection,
   ShTag,
+  ShActionGroup,
 } from "@shelveslabs/ui";
+import { iconAction } from "../icon-action";
 import { unifiedShelfIds } from "../../shelves/commands";
 import type { SettingsDocument } from "../../settings/model";
 import { confirmDelete } from "../dialogs";
@@ -54,38 +55,21 @@ function RowActions(p: {
   const remove = () =>
     confirmDelete(screen, String(p.row.title || p.row.id), () => facade.commands.remove(p.row.id));
   return (
-    <ShFocusable className="ds-row-buttons" flow="horizontal">
-      {at > 0 ? (
-        <ShButton
-          shape="square"
-          ariaLabel={t("settings_move_up")}
-          onActivate={() => p.move(p.row.id, -1)}
-        >
-          ↑
-        </ShButton>
-      ) : null}
-      {at < p.ids.length - 1 ? (
-        <ShButton
-          shape="square"
-          ariaLabel={t("settings_move_down")}
-          onActivate={() => p.move(p.row.id, 1)}
-        >
-          ↓
-        </ShButton>
-      ) : null}
-      <ShButton
-        shape="square"
-        ariaLabel={t("settings_edit_action")}
-        icon={<PencilIcon size={14} />}
-        onActivate={() => openEditor(screen, p.row, { kind: kindOf(p.row.smart), mode: "edit" })}
-      />
-      <ShButton
-        shape="square"
-        ariaLabel={t("settings_delete_action")}
-        icon={<TrashIcon size={14} />}
-        onActivate={remove}
-      />
-    </ShFocusable>
+    <ShActionGroup
+      compact
+      actions={[
+        ...(at > 0
+          ? [iconAction("up", "↑", t("settings_move_up"), () => p.move(p.row.id, -1))]
+          : []),
+        ...(at < p.ids.length - 1
+          ? [iconAction("down", "↓", t("settings_move_down"), () => p.move(p.row.id, 1))]
+          : []),
+        iconAction("edit", <PencilIcon size={14} />, t("settings_edit_action"), () =>
+          openEditor(screen, p.row, { kind: kindOf(p.row.smart), mode: "edit" }),
+        ),
+        iconAction("delete", <TrashIcon size={14} />, t("settings_delete_action"), remove),
+      ]}
+    />
   );
 }
 

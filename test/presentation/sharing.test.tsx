@@ -2,7 +2,7 @@
 // Sharing from the panel's menus and reading a share back through the Shelves toolbar.
 import { act } from "react";
 import { afterEach, describe, expect, it } from "vitest";
-import english from "../../texts/en-US.json";
+import english from "../../i18n/en-US.json";
 import { openShareDialog } from "../../src/presentation/sharing/share-dialog";
 import { encodeShare } from "../../src/sharing/code";
 import { SHARE_ID } from "../../src/sharing/register";

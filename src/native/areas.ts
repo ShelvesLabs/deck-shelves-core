@@ -1,5 +1,5 @@
-// The client tabs the plugin adds a section to, the panel rows each section repeats, and the
-// fields that say which areas are on and which the user accepted.
+// The client tabs the plugin adds a section to, what of the panel each section stands in for, and
+// the fields that say which areas are on and which the user accepted.
 import type { QamSectionAnchor, QamTab } from "../ports";
 
 type Doc = Record<string, unknown>;
@@ -12,17 +12,15 @@ export type NativeArea = (typeof NATIVE_AREAS)[number];
 export interface AreaPlace {
   readonly tab: QamTab;
   readonly anchor: QamSectionAnchor;
+  /** The panel section the area's section stands in for, hidden and shown whole. */
+  readonly section?: string;
   /** The hide keys of the panel rows the section repeats. */
   readonly mirrored: readonly string[];
 }
 
 export const AREA_PLACES: Readonly<Record<NativeArea, AreaPlace>> = {
-  "quick-settings": {
-    tab: "quick-settings",
-    anchor: "top",
-    mirrored: ["profileDropdown", "profileTriggers"],
-  },
-  notifications: { tab: "notifications", anchor: "end", mirrored: ["notificationsDisabled"] },
+  "quick-settings": { tab: "quick-settings", anchor: "top", section: "profiles", mirrored: [] },
+  notifications: { tab: "notifications", anchor: "top", mirrored: ["notificationsDisabled"] },
 };
 
 /** The rows of the panel sections that hold a mirrored row, by their hide keys. */
@@ -70,11 +68,17 @@ function hiddenRows(doc: Doc | undefined, area: NativeArea): string[] {
   );
 }
 
-/** Whether the area's mirrored rows are hidden from the panel, read from the panel's own lists. */
+const sectionHidden = (doc: Doc | undefined, section: string) =>
+  listed(doc, "qamHiddenSections").includes(section);
+
+/** Whether what the area stands in for is hidden from the panel, read from the panel's own lists:
+ *  its section by its id, or its mirrored rows by their keys or a section above them. */
 export function hideState(doc: Doc | undefined, area: NativeArea): HideState {
+  const { section, mirrored } = AREA_PLACES[area];
+  if (section) return sectionHidden(doc, section) ? "on" : "off";
   const hidden = hiddenRows(doc, area).length;
   if (hidden === 0) return "off";
-  return hidden === AREA_PLACES[area].mirrored.length ? "on" : "partial";
+  return hidden === mirrored.length ? "on" : "partial";
 }
 
 const joined = (list: readonly string[], more: readonly string[]) => [
@@ -82,16 +86,21 @@ const joined = (list: readonly string[], more: readonly string[]) => [
   ...more.filter((item) => !list.includes(item)),
 ];
 
-/** The panel's lists with the area's mirrored rows hidden by their keys. */
+/** The panel's lists with the area's section hidden by its id, or its mirrored rows by their
+ *  keys. */
 export function hiddenPatch(doc: Doc | undefined, area: NativeArea): Doc {
-  return { qamHiddenToggles: joined(listed(doc, "qamHiddenToggles"), AREA_PLACES[area].mirrored) };
+  const { section, mirrored } = AREA_PLACES[area];
+  if (section) return { qamHiddenSections: joined(listed(doc, "qamHiddenSections"), [section]) };
+  return { qamHiddenToggles: joined(listed(doc, "qamHiddenToggles"), mirrored) };
 }
 
-/** The panel's lists with the area's mirrored rows shown and every other row as it was: a section
- *  that hid one is shown, and its other rows it hid are hidden by their own keys. */
+/** The panel's lists with the area's section shown, or its mirrored rows shown and every other
+ *  row as it was: a section that hid one is shown, and its other rows it hid are hidden by their
+ *  own keys. */
 export function shownPatch(doc: Doc | undefined, area: NativeArea): Doc {
-  const mirrored = AREA_PLACES[area].mirrored;
+  const { section, mirrored } = AREA_PLACES[area];
   const sections = listed(doc, "qamHiddenSections");
+  if (section) return { qamHiddenSections: sections.filter((id) => id !== section) };
   const opened = sections.filter((id) => mirrored.some((key) => sectionOf(key) === id));
   const others = opened
     .flatMap((id) => SECTION_ROWS[id] ?? [])

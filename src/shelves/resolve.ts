@@ -160,7 +160,7 @@ function narrows(c: Condition | undefined): boolean {
 }
 
 /** A smart shelf's source: a condition that narrows keeps only the library's games of the
- *  recipes' answer, as 3.4.2 did. */
+ *  recipes' answer, as only those have the fields it reads. */
 function smartSource(stored: Stored, pass: Building): Source {
   const id = String(stored.mode ?? "");
   const answer = pass.answer(stored);

@@ -1,13 +1,17 @@
 // The panel's sections of switches: Behavior, Additional features, Navigation, Online and
-// Experimental, as 3.4.2 lays them out.
-import { useContext } from "react";
+// Experimental, the switches still being tried last.
+import { ShDropdownRow } from "@shelveslabs/ui";
+import { useContext, useMemo } from "react";
+import { SEARCH_LOOKS, type SearchLook, searchLookOf } from "../../home/search";
 import { NOTIFICATION_AREAS } from "../../settings/preferences";
 import { TABLE } from "../../settings/table";
 import { openOnlinePrivacy } from "../dialogs";
 import { CloudIcon, OnlineIcon, PlusCircleIcon, SearchIcon, SlidersIcon, WandIcon } from "../icons";
 import { dateTimeOf } from "../dates";
-import { useScreen } from "../screen";
+import { useReading, useScreen } from "../screen";
+import { Target } from "../search-field";
 import { SyncHold } from "./notices";
+import { rowTarget } from "./targets";
 import {
   Note,
   PanelContext,
@@ -15,6 +19,7 @@ import {
   Section,
   Slider,
   Toggle,
+  useEye,
   usePanelView,
   usePlaceRows,
 } from "./rows";
@@ -137,7 +142,11 @@ export function Additional() {
       id="additional"
       icon={<PlusCircleIcon />}
       title={t("section_additional_features")}
-      count={counted(updatesOn, doc.offlineModeEnabled === true)}
+      count={counted(
+        !updatesOn,
+        updatesOn && doc.betaChannelEnabled === true,
+        doc.offlineModeEnabled === true,
+      )}
     >
       <Toggle field="updateNotifyEnabled" label={t("check_for_updates")} checked={updatesOn} />
       {updatesOn ? (
@@ -145,6 +154,30 @@ export function Additional() {
       ) : null}
       <Toggle field="offlineModeEnabled" label={t("offline_mode_enabled")} />
     </Section>
+  );
+}
+
+/** The look of the search over the Home: the client's own search field, or the plain one. */
+export function SearchLookRow(p: { indent?: number }) {
+  const { t, doc, set, column, isHidden } = usePanelView();
+  const eye = useEye("contextSearchLook");
+  if (!column && isHidden("contextSearchLook")) return null;
+  const options = SEARCH_LOOKS.map((value) => ({
+    value,
+    label: t(`context_search_look_${value}`),
+  }));
+  return (
+    <Target id={rowTarget("contextSearchLook")}>
+      <ShDropdownRow<SearchLook>
+        label={t("context_search_look")}
+        menuTitle={t("context_search_look")}
+        options={options}
+        value={searchLookOf(doc)}
+        indent={p.indent}
+        after={eye}
+        onChange={(value) => set("contextSearchLook", value)}
+      />
+    </Target>
   );
 }
 
@@ -170,6 +203,7 @@ export function Navigation() {
                 checked={doc.contextSearchKeyboardEnabled !== false}
               />
               <Toggle field="contextSearchOnEnter" label={t("context_search_on_enter")} />
+              <SearchLookRow />
             </>
           ) : null}
         </>
@@ -457,10 +491,26 @@ function Screensaver() {
   );
 }
 
+// The edition draws the own tab's row only while this copy holds the tab.
+function useOwnTabShown(): boolean {
+  const { facade } = useScreen();
+  const { places } = useContext(PanelContext);
+  const reading = useMemo(
+    () => ({
+      current: () => facade.copies.holds("ownTab"),
+      subscribe: (listener: () => void) => facade.copies.subscribe(listener),
+    }),
+    [facade],
+  );
+  const held = useReading(reading);
+  return places.experimental !== undefined && held;
+}
+
 export function Experimental() {
   const { facade, t, doc, isHidden } = usePanelView();
   const { places } = useContext(PanelContext);
   const rows = usePlaceRows();
+  const ownTab = useOwnTabShown();
   const screensaver = facade.ports.clientSettings !== undefined;
   return (
     <Section
@@ -468,7 +518,7 @@ export function Experimental() {
       icon={<WandIcon />}
       title={t("section_experimental")}
       count={counted(
-        doc.ownQamTabEnabled === true,
+        ownTab && doc.ownQamTabEnabled === true,
         doc.showcaseModeEnabled === true,
         screensaver && doc.screensaverShelvesEnabled === true,
       )}

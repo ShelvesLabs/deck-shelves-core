@@ -13,7 +13,7 @@ import type { Presentation } from "../facade";
 import { FailWhen, type Screen, Surface } from "../screen";
 import { type HomeRows, HomeRowsContext, RowMenusContext, type RowMenus } from "../shelf/row";
 import { homeOverlays } from "../overlays/overlays";
-import { HomeArea, plainHiding, shelfShown } from "./area";
+import { focusAbove, HomeArea, plainHiding, shelfShown } from "./area";
 import {
   cardEntries,
   type HomeState,
@@ -216,7 +216,14 @@ export function mountHome(home: HomePort, screen: Screen, facade: Presentation):
         (total, r) => total + (facade.shelf(r.id).current()?.ids.length ?? 0),
         0,
       );
-      facade.measures.mounted((environment?.clock.now() ?? 0) - began, cards, rows.length);
+      const ms = (environment?.clock.now() ?? 0) - began;
+      facade.measures.mounted(ms, cards, rows.length);
+      facade.logger.debug("home: the shelves are drawn", {
+        shelves: rows.length,
+        cards,
+        ms,
+        again: mounts > 1,
+      });
     };
     stops.push(facade.document.subscribe(show));
     if (library) stops.push(library.subscribe(show));
@@ -225,6 +232,7 @@ export function mountHome(home: HomePort, screen: Screen, facade: Presentation):
   }
 
   function unmount() {
+    if (area) facade.logger.debug("home: the shelves left the Home");
     area?.remove();
     area = undefined;
     facade.focusedCard.set(null);
@@ -268,6 +276,7 @@ export function mountHome(home: HomePort, screen: Screen, facade: Presentation):
       focused: () => (tracker.view().holding ? tracker.view().lastFocus : undefined),
       reveal: (rowId, appId) => reveals.get(rowId)?.(appId) ?? false,
       recentsShown: () => !hidingRecents,
+      recentsFocused: () => !hidingRecents && focusAbove(tracker.root()),
     });
     overlays = made;
     made.rooted();

@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import english from "../../texts/en-US.json";
+import english from "../../i18n/en-US.json";
 import { presentation } from "../../src/presentation/facade";
 import { screenOf, Surface } from "../../src/presentation/screen";
 import { ShelfRow } from "../../src/presentation/shelf/row";
@@ -326,6 +326,13 @@ describe("the row still loading", () => {
   });
 });
 
+// jsdom decodes no image: a load gets a width, as a real image has.
+async function load(img: HTMLImageElement | null | undefined) {
+  if (!img) return;
+  Object.defineProperty(img, "naturalWidth", { value: 300, configurable: true });
+  await act(async () => img.dispatchEvent(new Event("load")));
+}
+
 describe("the game card", () => {
   it("shows the status line, the new badge, the rating and the friends as 3.4.2 does", async () => {
     const apps = games(
@@ -467,7 +474,7 @@ describe("the game card", () => {
     expect(h.card("a", 101).classList.contains("ds-card--featured")).toBe(true);
   });
 
-  it("asks a mounted card's art again at each library change, and starts over only on new addresses", async () => {
+  it("asks a mounted card's art again at each library change, and keeps it shown until a new address loads", async () => {
     let revision = 1;
     let asked = 0;
     const h = await draw(home(byName("a")), {
@@ -477,9 +484,10 @@ describe("the game card", () => {
         return { portrait, header: [], hero: [], logo: [], icon: [] };
       },
     });
-    const img = () => h.card("a", 101).querySelector("img");
+    const imgs = () => Array.from(h.card("a", 101).querySelectorAll("img"));
+    const img = () => imgs()[0];
     expect(img()?.getAttribute("src")).toBe("art:101/portrait?1");
-    await act(async () => img()?.dispatchEvent(new Event("load")));
+    await load(img());
     const before = asked;
     await act(async () => h.library.change([]));
     await h.flush();
@@ -488,8 +496,44 @@ describe("the game card", () => {
     revision = 2;
     await act(async () => h.library.change([]));
     await h.flush();
-    expect(img()?.getAttribute("src")).toBe("art:101/portrait?2");
-    expect(img()?.getAttribute("data-ds-loaded")).toBeNull();
+    expect(imgs().map((i) => [i.getAttribute("src"), i.getAttribute("data-ds-loaded")])).toEqual([
+      ["art:101/portrait?1", "true"],
+      ["art:101/portrait?2", null],
+    ]);
+    expect(h.card("a", 101).querySelector(".ds-card-shimmer")).toBeNull();
+    await load(imgs()[1]);
+    expect(imgs().map((i) => i.getAttribute("src"))).toEqual(["art:101/portrait?2"]);
+    expect(img()?.getAttribute("data-ds-loaded")).toBe("true");
+  });
+
+  it("takes an empty answer as a failed address and moves on", async () => {
+    const h = await draw(home(byName("a")));
+    const img = () => h.card("a", 102).querySelector("img");
+    await act(async () => img()?.dispatchEvent(new Event("load")));
+    expect(img()?.getAttribute("src")).toBe("art:102/hero");
+  });
+
+  it("tries an address that did not load only once, across the library's changes", async () => {
+    const tried: string[] = [];
+    const h = await draw(home(byName("a")), {
+      art: async (appId) => ({
+        portrait: [`own:${appId}`, `art:${appId}`],
+        header: [],
+        hero: [],
+        logo: [],
+        icon: [],
+      }),
+    });
+    const img = () => h.card("a", 101).querySelector("img");
+    tried.push(img()?.getAttribute("src") ?? "");
+    await act(async () => img()?.dispatchEvent(new Event("error")));
+    tried.push(img()?.getAttribute("src") ?? "");
+    await load(img());
+    await act(async () => h.library.change([]));
+    await h.flush();
+    tried.push(img()?.getAttribute("src") ?? "");
+    expect(tried).toEqual(["own:101", "art:101", "art:101"]);
+    expect(img()?.getAttribute("data-ds-loaded")).toBe("true");
   });
 
   it("opens the game once, its menu, hides, toggles the highlight and runs the quick action", async () => {

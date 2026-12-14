@@ -78,4 +78,24 @@ describe("the interface level", () => {
     await p.hideRow(LEVEL_ROW, false);
     expect(store.doc().qamHiddenToggles).toEqual(["hideHomeTabs"]);
   });
+
+  it("moves an earlier file with an Advanced option on to Advanced, once", () => {
+    const earlier = (fields: Doc) => migrate({ schemaVersion: 2, ...fields });
+    expect(levelOf(earlier({ lightModeEnabled: true }))).toBe("light");
+    expect(levelOf(earlier({}))).toBe("normal");
+    for (const field of ["ownQamTabEnabled", "showcaseModeEnabled", "screensaverShelvesEnabled"]) {
+      expect(earlier({ [field]: true })).toMatchObject({
+        lightModeEnabled: false,
+        advancedModeEnabled: true,
+      });
+    }
+    expect(levelOf(earlier({ lightModeEnabled: true, onlineMetadataEnabled: true }))).toBe(
+      "advanced",
+    );
+    const already = earlier({ advancedModeEnabled: true, showcaseModeEnabled: true });
+    expect(already).toMatchObject({ advancedModeEnabled: true });
+    expect(already).not.toHaveProperty("lightModeEnabled");
+    const chosen = migrate({ ...earlier({ showcaseModeEnabled: true }), ...levelFields("normal") });
+    expect(levelOf(chosen)).toBe("normal");
+  });
 });

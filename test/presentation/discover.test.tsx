@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import english from "../../texts/en-US.json";
+import english from "../../i18n/en-US.json";
 import { fakeLibrary } from "../support/library";
 import { THURSDAY_3PM } from "../support/kit";
 import { BASE, drawPanel } from "../support/screens";

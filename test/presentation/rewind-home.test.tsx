@@ -112,7 +112,7 @@ async function openNav(h: Home) {
   await act(async () => pressOn(first, "BUMPER_LEFT"));
   await act(async () => pressOn(first, "BUMPER_LEFT"));
   await h.drawOverlay();
-  return Array.from(h.overlayBox.querySelectorAll<HTMLElement>(".ds-sidenav-row"));
+  return Array.from(h.overlayBox.querySelectorAll<HTMLElement>(".sh-nav-item"));
 }
 
 async function navLabels(h: Home) {

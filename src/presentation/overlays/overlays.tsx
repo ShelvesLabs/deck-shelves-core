@@ -18,6 +18,7 @@ import {
   screensaverPool,
   startAfterSeconds,
 } from "../../home/screensaver";
+import { searchLookOf } from "../../home/search";
 import { showcase } from "../../home/showcase";
 import { documentRows, firstShown, RECENTS_ROW, type NavRow } from "../../home/shelf-nav";
 import type {
@@ -83,6 +84,8 @@ export interface AreaReach {
   reveal(rowId: string, appId: number): boolean;
   /** The client's recents row is on the Home, not hidden by the area. */
   recentsShown(): boolean;
+  /** The client's recents row holds the focus. */
+  recentsFocused(): boolean;
 }
 
 export interface HomeOverlays {
@@ -298,6 +301,7 @@ export function homeOverlays(
       <SearchField
         first={first}
         onEnter={d.contextSearchOnEnter === true}
+        look={searchLookOf(d)}
         keyboardOn={d.contextSearchKeyboardEnabled !== false}
         keyboard={input?.keyboard}
         timers={timers}
@@ -388,11 +392,16 @@ export function homeOverlays(
     navigation?.focusApp(rowId, appId);
   }
 
+  function anchorOf(focused: Card | undefined): string | undefined {
+    if (focused) return focused.shelfId;
+    if (area.recentsFocused()) return RECENTS_ROW;
+    return shelfRows(area.root())[0]?.id ?? firstShown(doc(), shows);
+  }
+
   function openNav() {
     if (!navOn() || gameRunning() || open?.kind === "nav") return;
     const focused = area.focused();
-    const d = doc();
-    const anchor = focused?.shelfId ?? shelfRows(area.root())[0]?.id ?? firstShown(d, shows);
+    const anchor = anchorOf(focused);
     if (!anchor || !mayOpen("nav")) return;
     navigation?.closeMenus();
     const rows = navRows();

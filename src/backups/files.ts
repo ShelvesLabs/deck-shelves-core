@@ -9,6 +9,7 @@ import {
   pickCategories,
   type SettingsDocument,
 } from "../settings/model";
+import type { Logger } from "../ports";
 import { SCHEMA_VERSION } from "../settings/model";
 import { TARGET_LISTS, type TargetKind } from "../alerts/targets";
 import { withCollection } from "../sharing/refs";
@@ -64,6 +65,7 @@ export interface SettingsFilesOptions {
   readonly now: () => number;
   /** The version an export names, read as it is written. */
   readonly version?: () => string;
+  readonly log?: Logger;
 }
 
 type Doc = Record<string, unknown>;
@@ -328,10 +330,12 @@ export function settingsFiles(options: SettingsFilesOptions) {
   async function importing(next: Doc): Promise<boolean> {
     // Without a restore point the import changes nothing.
     if (!(await snapshot("import").catch(() => false))) return false;
-    return save(next).then(
+    const done = await save(next).then(
       () => true,
       () => false,
     );
+    if (done) options.log?.info("files: settings were imported");
+    return done;
   }
 
   async function previewThrough(

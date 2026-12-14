@@ -9,7 +9,7 @@ import { focusAfterLeaving } from "../../src/presentation/home/leaving";
 import { type HomeRow, surpriseModes } from "../../src/visibility/home";
 import { memoryStorage } from "../support/fakes";
 import { byName, drawHome, games } from "../support/rows";
-import en from "../../texts/en-US.json";
+import en from "../../i18n/en-US.json";
 import type { Doc } from "../../src/settings/values";
 
 const home = (...shelves: Doc[]): Doc => ({ enabled: true, shelves });

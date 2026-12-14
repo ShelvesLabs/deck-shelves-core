@@ -1,5 +1,6 @@
 // The screen a component draws in, and the hooks that read its facade, images and texts.
 import { createContext, useContext, useSyncExternalStore } from "react";
+import type { ShSectionMemory } from "@shelveslabs/ui";
 import type { Reading } from "./facade";
 import { localImages } from "./images";
 import type { Screen } from "./screen";
@@ -15,6 +16,12 @@ export function useScreen(): Screen {
 
 export function useReading<T>(reading: Reading<T>): T {
   return useSyncExternalStore(reading.subscribe, reading.current, reading.current);
+}
+
+/** Whether a kept section is open now: as the user left it, else as it opens by default. */
+export function useKeptOpen(memory: ShSectionMemory, id: string, byDefault: boolean): boolean {
+  const read = () => memory.isOpen(id);
+  return useSyncExternalStore(memory.subscribe, read, read) ?? byDefault;
 }
 
 const NO_IMAGES = localImages(undefined);

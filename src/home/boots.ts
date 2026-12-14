@@ -2,7 +2,7 @@
 // client started counts the boot before it: started when the place first asked for the area,
 // complete once the area drew. Three incomplete boots among the last six keep the plugin off the
 // Home until the user leaves Safe Mode, which mounts the area again in the same activation.
-import type { StoragePort } from "../ports";
+import type { Logger, StoragePort } from "../ports";
 
 export const BOOTS_KEY = "boot-outcomes-v1";
 const INCOMPLETE_LIMIT = 3;
@@ -59,6 +59,7 @@ export interface BootsOptions {
   readonly newSession?: boolean;
   /** The place asks for Safe Mode itself. */
   readonly placeAsks: boolean;
+  readonly log?: Logger;
 }
 
 export function boots(o: BootsOptions): Boots {
@@ -75,6 +76,9 @@ export function boots(o: BootsOptions): Boots {
     void o.storage?.write(BOOTS_KEY, next).catch(() => {});
   };
 
+  const tellSafeMode = (on: boolean, incomplete: number) =>
+    on && o.log?.info("start: Safe Mode, after starts that did not finish", { incomplete });
+
   const ready = (async () => {
     if (!o.storage) return;
     const kept = readRecord(await o.storage.read(BOOTS_KEY).catch(() => undefined));
@@ -87,12 +91,9 @@ export function boots(o: BootsOptions): Boots {
       : undefined;
     const list = last ? [...kept.boots, last].slice(-WINDOW) : kept.boots;
     const incomplete = list.filter((b) => b === "incomplete").length;
-    write({
-      started: false,
-      completed: false,
-      boots: list,
-      safeMode: incomplete >= INCOMPLETE_LIMIT,
-    });
+    const safeMode = incomplete >= INCOMPLETE_LIMIT;
+    tellSafeMode(safeMode, incomplete);
+    write({ started: false, completed: false, boots: list, safeMode });
   })();
 
   return {

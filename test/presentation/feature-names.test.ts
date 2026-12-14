@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import english from "../../texts/en-US.json";
+import english from "../../i18n/en-US.json";
 import { FEATURE_TEXTS, featureLabel } from "../../src/presentation/feature-names";
 
 const t = (key: string) => (english as Record<string, string>)[key] ?? key;
@@ -21,7 +21,7 @@ describe("the features in the usage", () => {
 describe("the shelf join in the usage", () => {
   it("is named in every language of the catalog", () => {
     const key = "settings_statistics_feature_shelf_compose";
-    const dir = join(__dirname, "../../texts");
+    const dir = join(__dirname, "../../i18n");
     expect(FEATURE_TEXTS.shelf_compose).toBe(key);
     for (const file of readdirSync(dir).filter((f) => f.endsWith(".json"))) {
       const catalog = JSON.parse(readFileSync(join(dir, file), "utf8")) as Record<string, string>;

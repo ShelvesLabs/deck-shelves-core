@@ -882,7 +882,7 @@ function FieldRow(p: { condition: FieldCondition; onChange: (next: Condition) =>
     return (
       <OwnEditorBoundary
         onError={(error) =>
-          facade.ports.notifications?.log.warn("a plugin's condition editor failed", {
+          facade.logger.warn("a plugin's condition editor failed", {
             field: field.id,
             error: String(error),
           })

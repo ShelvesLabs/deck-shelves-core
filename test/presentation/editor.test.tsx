@@ -2,7 +2,7 @@
 // The shelf and smart shelf editors and "Add shelf", drawn from the panel over the kit's fakes.
 import { act } from "react";
 import { describe, expect, it } from "vitest";
-import english from "../../texts/en-US.json";
+import english from "../../i18n/en-US.json";
 import { openEditor } from "../../src/presentation/editor/editor";
 import { fakeLibrary } from "../support/library";
 import { games } from "../support/rows";

@@ -4,7 +4,7 @@ import {
   ShButton,
   ShButtonSet,
   type ShChoiceOption,
-  ShCollapsible,
+  ShKeptSection,
   ShDropdownBox,
   ShFocusable,
   ShModal,
@@ -487,19 +487,17 @@ function Category(p: {
   const id = `${p.prefix}-${category.id}`;
   const kinds = new Set(category.kinds.map((k) => k.kind));
   const count = list.rules.filter((r) => kinds.has(r.kind)).length;
-  const [open, setOpen] = useState(() => sections.open(id) ?? count > 0);
+  const [opensFirst] = useState(count > 0);
   const Icon = CATEGORY_ICONS[category.id] ?? GamepadIcon;
   return (
-    <ShCollapsible
+    <ShKeptSection
+      id={id}
+      memory={sections}
+      defaultOpen={opensFirst}
       icon={<Icon />}
       title={t(`visibility_cat_${category.id}`)}
       count={count > 0 ? count : undefined}
       countOnlyClosed
-      open={open}
-      onToggle={(next) => {
-        setOpen(next);
-        sections.keep(id, next);
-      }}
     >
       <ShFocusable flow="horizontal" className="ds-rule-picks">
         {category.kinds.map((kind) => {
@@ -532,7 +530,7 @@ function Category(p: {
         })}
       </ShFocusable>
       {p.children}
-    </ShCollapsible>
+    </ShKeptSection>
   );
 }
 

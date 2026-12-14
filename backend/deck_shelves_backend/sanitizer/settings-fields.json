@@ -213,6 +213,11 @@
     "contextSearchEnabled": { "category": "behavior" },
     "contextSearchKeyboardEnabled": { "category": "behavior" },
     "contextSearchOnEnter": { "category": "behavior" },
+    "contextSearchLook": {
+      "category": "behavior",
+      "default": "native",
+      "values": ["native", "clean"]
+    },
     "gameContextMenuEnabled": { "category": "behavior", "default": true },
     "ownQamTabEnabled": {
       "category": "behavior",
@@ -225,6 +230,7 @@
     "autoCollapseEnabled": { "category": "behavior" },
     "notificationsDisabled": { "category": "behavior" },
     "notificationsDisabledAreas": { "category": "behavior", "maxLength": 32, "maxItems": 16 },
+    "notificationsUnreadDotHidden": { "category": "behavior" },
     "showcaseSeen": { "category": "behavior", "classes": ["localOnly"] },
     "setupWizardSeen": { "category": "behavior", "classes": ["localOnly"] },
     "lastSetupApply": { "category": "behavior", "maxLength": 64, "maxItems": 64 },

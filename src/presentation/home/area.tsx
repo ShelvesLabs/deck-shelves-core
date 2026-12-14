@@ -88,6 +88,15 @@ function onHome(area: HTMLElement, to: Node | null): boolean {
   return false;
 }
 
+// The area goes right under the client's recents row, so the focus on the Home's list above the
+// area is on that row.
+export function focusAbove(area: HTMLElement | undefined): boolean {
+  const focused = area?.ownerDocument.activeElement;
+  if (!area || !focused || area.contains(focused)) return false;
+  const after = focused.compareDocumentPosition(area) & area.DOCUMENT_POSITION_FOLLOWING;
+  return after !== 0 && onHome(area, focused);
+}
+
 // A row draws while it has no result yet, is still loading or has games.
 const draws = (result: Result | undefined) =>
   result === undefined || result.state === "loading" || result.ids.length > 0;

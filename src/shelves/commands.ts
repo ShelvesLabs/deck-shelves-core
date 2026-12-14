@@ -292,8 +292,8 @@ export function shelfCommands(options: ShelfCommandsOptions) {
       return commit({ ...doc, smartShelves: rows }, { shelf: id, change: "order" });
     },
 
-    /** The shelves, or the smart shelves, back to their defaults as the 3.4.2 reset of that kind
-     *  wrote them, with a removed event for each shelf that goes. */
+    /** The shelves, or the smart shelves, back to their defaults, with a removed event for each
+     *  shelf that goes. */
     async reset(kind: ResetKind): Promise<boolean> {
       const doc = store.current();
       if (!doc) return false;

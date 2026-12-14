@@ -114,6 +114,7 @@ const FLAGS = [
   "profileTriggersEnabled",
   "autoCollapseEnabled",
   "notificationsDisabled",
+  "notificationsUnreadDotHidden",
   "showcaseSeen",
   "setupWizardSeen",
   "cardActionShortcutsEnabled",
@@ -165,6 +166,7 @@ const CHOICES = [
   "discountBadgeFocusMode",
   "debugOverlayCorner",
   "screensaverLogoPosition",
+  "contextSearchLook",
 ];
 
 const TEXTS = ["updateNotifyDismissedVersion", "activeProfileName"];

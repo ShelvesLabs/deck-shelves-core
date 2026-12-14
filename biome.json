@@ -91,7 +91,6 @@
         "src/presentation/overlays/overlays.tsx",
         "src/presentation/overlays/screensaver.tsx",
         "src/presentation/overlays/search.tsx",
-        "src/presentation/overlays/shelf-nav.tsx",
         "src/presentation/pages/assistant.tsx",
         "src/presentation/pages/backup.tsx",
         "src/presentation/pages/bindings.tsx",

@@ -1,70 +1,66 @@
-// The shelf of the year's games the last card offers: made first on the Home, or opened once kept.
-import { ShButton } from "@shelveslabs/ui";
-import type { ReactNode } from "react";
+// The shelf of the year's games the last card offers on X: made first on the Home, then edited.
 import { shelfDraftOf } from "../../editor/templates";
-import { PLAYED_YEARS } from "../../providers/played";
 import { openEditor } from "../editor/editor";
 import { useDoc } from "../pages/page";
 import { type Screen, useScreen, useTexts } from "../screen";
 import { toast } from "../toast";
+import type { Wording } from "./figures";
+import { yearGames } from "./views";
 
 type Doc = Record<string, unknown>;
 
-/** The games played in the year, as the play history holds them, the last played first. */
-export const yearSource = (year: number) => ({
-  type: "filter",
-  filter: {
-    sort: "recent",
-    condition: {
-      match: "all",
-      conditions: [{ field: PLAYED_YEARS, operator: "hasAnyOf", value: [String(year)] }],
+// A condition keeps at most this many values.
+const MOST = 64;
+
+/** The id the year's shelf is kept under, so the recap finds it again, edited or not. */
+export const yearShelfId = (year: number) => `rewind-${year}`;
+
+/** The games the recap shows for its year, as a shelf of those apps in the recap's order. */
+export function yearShelfOf(w: Wording): Doc {
+  const apps = yearGames(w)
+    .flatMap((e) => (e.appId === undefined ? [] : [e.appId]))
+    .slice(0, MOST);
+  const source = {
+    type: "filter",
+    filter: {
+      condition: {
+        match: "all",
+        conditions: [{ field: "game.appId", operator: "isAnyOf", value: apps }],
+      },
     },
-  },
-});
-
-interface FilterSource {
-  readonly type?: unknown;
-  readonly filter?: { readonly condition?: { readonly conditions?: unknown } };
-}
-
-const namesOnly = (year: string) => (c: unknown) => {
-  const { field, value } = (c ?? {}) as { field?: unknown; value?: unknown };
-  return field === PLAYED_YEARS && JSON.stringify(value) === JSON.stringify([year]);
-};
-
-// A shelf keeps the year while its filter tests the launches of that year alone, edited or not.
-function holdsYear(shelf: Doc, year: string): boolean {
-  const source = (shelf.source ?? {}) as FilterSource;
-  const conditions = source.type === "filter" ? source.filter?.condition?.conditions : undefined;
-  return Array.isArray(conditions) && conditions.some(namesOnly(year));
+  };
+  const title = w.t("rewind_shelf_title", { year: w.edition.year });
+  return {
+    ...shelfDraftOf(title, source, () => 0),
+    id: yearShelfId(w.edition.year),
+    limit: Math.max(1, apps.length),
+    sort: "manual",
+    sortReverse: false,
+    manualOrder: apps,
+  };
 }
 
 /** The shelf kept for the year, if any. */
 export function yearShelf(doc: Doc | undefined, year: number): Doc | undefined {
   const shelves = Array.isArray(doc?.shelves) ? (doc.shelves as Doc[]) : [];
-  return shelves.find((s) => holdsYear(s, String(year)));
+  return shelves.find((s) => s.id === yearShelfId(year));
 }
 
-async function makeYearShelf(screen: Screen, year: number): Promise<void> {
-  const t = screen.texts.current();
-  const random = screen.facade.ports.environment?.random ?? Math.random;
-  const draft = shelfDraftOf(t("rewind_shelf_title", { year }), yearSource(year), random);
-  const row = await screen.facade.commands.addFirst(draft);
-  if (row) toast(screen, "success", t("toast_shelf_created"), "shelves");
+async function makeYearShelf(screen: Screen, w: Wording): Promise<void> {
+  const row = await screen.facade.commands.addFirst(yearShelfOf(w));
+  if (row) toast(screen, "success", w.t("toast_shelf_created"), "shelves");
 }
 
-/** Makes the year's shelf, or opens the one kept, leaving the story for its editor. */
-export function useYearShelfButton(year: number, close: () => void): ReactNode {
+/** What X does on the last card, with its footer text: makes the year's shelf, or opens the one
+ *  kept in its editor, leaving the story. */
+export function useYearShelf(w: Wording, close: () => void) {
   const screen = useScreen();
   const t = useTexts();
-  const kept = yearShelf(useDoc(), year);
-  if (!kept) {
-    const make = () => void makeYearShelf(screen, year);
-    return <ShButton onActivate={make}>{t("rewind_create_shelf")}</ShButton>;
-  }
-  const open = () => {
+  const kept = yearShelf(useDoc(), w.edition.year);
+  if (!kept) return { label: t("rewind_create_shelf"), run: () => void makeYearShelf(screen, w) };
+  const edit = () => {
     close();
     openEditor(screen, kept, { kind: "shelf", mode: "edit" });
   };
-  return <ShButton onActivate={open}>{t("rewind_open_shelf")}</ShButton>;
+  return { label: t("edit_shelf"), run: edit };
 }

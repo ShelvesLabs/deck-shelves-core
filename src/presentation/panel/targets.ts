@@ -1,7 +1,13 @@
 // The panel's sections and rows as the search finds them: each with its text, the section and row
 // above it and what it needs on to be drawn. The panel marks each one it draws with the same id.
 import type { Target } from "../../search/search";
-import { type InterfaceLevel, isLevelField, LEVEL_ROW, levelShowing } from "../../settings/level";
+import {
+  type InterfaceLevel,
+  isLevelField,
+  LEVEL_ROW,
+  levelNeeds,
+  levelShowing,
+} from "../../settings/level";
 
 type Doc = Record<string, unknown>;
 
@@ -37,16 +43,22 @@ const SHOWCASE: Need = ["showcaseModeEnabled", true];
 const LOGO: Need = ["globalEnableLogo", true];
 const DESCRIPTION: Need = ["globalEnableDescription", true];
 
+const section = (id: string, label: string, needs: readonly Need[] = []): SectionDeclared => ({
+  id,
+  label,
+  needs: [...needs, ...levelNeeds(id)],
+});
+
 const SECTIONS: readonly SectionDeclared[] = [
-  { id: "profiles", label: "profile_section_title" },
-  { id: "behavior", label: "section_behavior" },
-  { id: "additional", label: "section_additional_features" },
-  { id: "navigation", label: "section_navigation", needs: [NOT_LIGHT] },
-  { id: "online", label: "section_online" },
-  { id: "experimental", label: "section_experimental" },
-  { id: "shelves", label: "shelves_section" },
-  { id: "smart", label: "smart_section_header", needs: [ON] },
-  { id: "visual_global", label: "section_visual_global", needs: [ON] },
+  section("profiles", "profile_section_title"),
+  section("behavior", "section_behavior"),
+  section("additional", "section_additional_features"),
+  section("navigation", "section_navigation"),
+  section("online", "section_online"),
+  section("experimental", "section_experimental"),
+  section("shelves", "shelves_section"),
+  section("smart", "smart_section_header", [ON]),
+  section("visual_global", "section_visual_global", [ON]),
 ];
 
 const visual = (key: string, label: string, needs?: readonly Need[]): RowDeclared => ({
@@ -123,6 +135,13 @@ const ROWS: readonly RowDeclared[] = [
     section: "navigation",
     under: "contextSearchEnabled",
     label: "context_search_on_enter",
+    needs: [["contextSearchEnabled", true]],
+  },
+  {
+    key: "contextSearchLook",
+    section: "navigation",
+    under: "contextSearchEnabled",
+    label: "context_search_look",
     needs: [["contextSearchEnabled", true]],
   },
   { key: "sideNavEnabled", section: "navigation", label: "side_nav_toggle" },

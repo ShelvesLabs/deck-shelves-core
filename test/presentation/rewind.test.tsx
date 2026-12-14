@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import english from "../../texts/en-US.json";
+import english from "../../i18n/en-US.json";
 import type { Edition } from "../../src/rewind/edition";
 import { APP_ID, archived, edition } from "../support/editions";
 import type { BackendHandler } from "../support/fakes";
@@ -89,6 +89,7 @@ function handlerOf(props: ReturnType<typeof focusProps>, button: keyof typeof CO
   const named: Partial<Record<keyof typeof CODES, Handler>> = {
     OK: props.onActivate as Handler,
     CANCEL: props.onCancelButton as Handler,
+    SECONDARY: props.onSecondaryButton as Handler,
     OPTIONS: props.onOptionsButton as Handler,
   };
   if (button in named) return named[button];
@@ -247,8 +248,7 @@ describe("the recap's story", () => {
     await press(p, "BUMPER_RIGHT");
     await press(p, "OK");
     await press(p, "DIR_LEFT");
-    await press(p, "BUMPER_LEFT");
-    expect(position()).toBe("3 of 11");
+    expect(position()).toBe("4 of 11");
     await press(p, "CANCEL");
     expect(story()).toBeNull();
     const [entry] = await featuresOf(p).rewind.editions();
@@ -283,31 +283,47 @@ describe("the recap's story", () => {
     await p.close();
   });
 
-  it("offers the year's shelf on the last card: made first on the Home, then opened", async () => {
-    const p = await withEditions({ ...BASE, unifiedListEnabled: true });
+  it("makes the year's shelf on X from the last card, with the recap's games, then edits it", async () => {
+    const p = await withEditions({ ...BASE, unifiedListEnabled: true }, { focus: true });
     await play(p);
-    for (let i = 0; i < 10; i++) await key(p, "ArrowRight");
-    await p.click(p.button(t("rewind_create_shelf"), story() as HTMLElement));
+    for (let i = 0; i < 10; i++) await press(p, "DIR_RIGHT");
+    expect(() => p.button(t("rewind_create_shelf"), story() as HTMLElement)).toThrow();
+    const footer = () => focusProps(story() as HTMLElement).onSecondaryActionDescription;
+    expect(footer()).toBe(t("rewind_create_shelf"));
+    await press(p, "SECONDARY", story());
     const made = (p.saved().shelves as Doc[])[0] as Doc;
     expect(made).toMatchObject({
+      id: "rewind-2026",
       title: "Rewind 2026",
+      sort: "manual",
+      manualOrder: [APP_ID, 777],
       source: {
         type: "filter",
         filter: {
-          sort: "recent",
           condition: {
             match: "all",
-            conditions: [{ field: "history.playedYears", operator: "hasAnyOf", value: ["2026"] }],
+            conditions: [{ field: "game.appId", operator: "isAnyOf", value: [APP_ID, 777] }],
           },
         },
       },
     });
     expect((p.saved().allShelvesOrder as string[])[0]).toBe(made.id);
     expect(p.toasts.at(-1)).toMatchObject({ body: t("toast_shelf_created") });
-    await p.click(p.button(t("rewind_open_shelf"), story() as HTMLElement));
+    expect(footer()).toBe(t("edit_shelf"));
+    await press(p, "SECONDARY", story());
     expect(story()).toBeNull();
     expect(document.body.textContent).toContain(t("editing", { name: "Rewind 2026" }));
     expect((p.saved().shelves as Doc[]).filter((s) => s.title === "Rewind 2026")).toHaveLength(1);
+    await p.close();
+  });
+
+  it("gives X nothing to do before the last card", async () => {
+    const p = await withEditions(BASE, { focus: true });
+    await play(p);
+    expect(focusProps(story() as HTMLElement).onSecondaryActionDescription).toBeUndefined();
+    const saved = p.saved().shelves;
+    await press(p, "SECONDARY", story());
+    expect(p.saved().shelves).toEqual(saved);
     await p.close();
   });
 
@@ -348,6 +364,21 @@ describe("the recap's story", () => {
     await p.click(radio(t("rewind_all_accounts")));
     expect(position()).toBe("6 of 11");
     expect(story()?.textContent).toContain("15 h");
+    await p.close();
+  });
+
+  it("turns the layout by L1 as by L2, on any card, and R1 still moves on", async () => {
+    const p = await withEditions(BASE, { focus: true });
+    await play(p);
+    const layout = () => story()?.getAttribute("data-rw-orientation");
+    const footer = () => focusProps(story() as HTMLElement).actionDescriptionMap as Doc;
+    expect(footer()[CODES.BUMPER_LEFT]).toBe(t("rewind_vertical"));
+    await press(p, "DIR_RIGHT");
+    await press(p, "BUMPER_LEFT");
+    expect(layout()).toBe("vertical");
+    expect(position()).toBe("2 of 11");
+    await press(p, "BUMPER_RIGHT");
+    expect(position()).toBe("3 of 11");
     await p.close();
   });
 

@@ -3,7 +3,6 @@
 import {
   ShButton,
   ShButtonSet,
-  ShFocusable,
   ShDropdownRow,
   ShIcon,
   ShKeyValue,
@@ -11,7 +10,9 @@ import {
   type ShLogLevel,
   ShRow,
   ShToggleRow,
+  ShActionGroup,
 } from "@shelveslabs/ui";
+import { iconAction } from "../icon-action";
 import { ShBarList, ShMeter } from "@shelveslabs/ui/charts";
 import { useState } from "react";
 import type { Condition } from "../../conditions";
@@ -329,22 +330,21 @@ function Log() {
       count={entries.length}
       icon={<DocsIcon size={14} />}
       after={
-        <ShFocusable className="ds-row-buttons" flow="horizontal">
-          <ShButton
-            shape="square"
-            ariaLabel={t("settings_advanced_logs_copy")}
-            disabled={!entries.length}
-            icon={<CopyIcon size={12} />}
-            onActivate={copy}
-          />
-          <ShButton
-            shape="square"
-            ariaLabel={t("settings_advanced_logs_clear")}
-            disabled={!entries.length}
-            icon={<TrashIcon size={12} />}
-            onActivate={() => facade.log.clear()}
-          />
-        </ShFocusable>
+        <ShActionGroup
+          compact
+          actions={[
+            iconAction("copy", <CopyIcon size={12} />, t("settings_advanced_logs_copy"), copy, {
+              disabled: !entries.length,
+            }),
+            iconAction(
+              "clear",
+              <TrashIcon size={12} />,
+              t("settings_advanced_logs_clear"),
+              () => facade.log.clear(),
+              { disabled: !entries.length },
+            ),
+          ]}
+        />
       }
     >
       <PrefToggle

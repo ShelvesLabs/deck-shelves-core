@@ -1,10 +1,12 @@
 // The pieces every section of the panel is made of: what the panel knows of the document, a
 // section that remembers whether it was open, and the rows bound to one preference each.
 import {
+  createShSectionMemory,
   ShCircleButton,
-  ShCollapsible,
   ShDropdownRow,
   type ShChoiceOption,
+  ShKeptSection,
+  type ShSectionMemory,
   ShSliderRow,
   ShToggleRow,
 } from "@shelveslabs/ui";
@@ -15,7 +17,7 @@ import type { Presentation } from "../facade";
 import { Target, useOpenedBySeek } from "../search-field";
 import { EyeIcon, EyeOffIcon } from "../icons";
 import { useMeanwhile } from "../native/kept";
-import { useReading, useScreen, useTexts } from "../screen";
+import { useKeptOpen, useReading, useScreen, useTexts } from "../screen";
 import type { Translate } from "../texts";
 import { isRowTarget, rowTarget, sectionTarget } from "./targets";
 
@@ -122,21 +124,16 @@ export interface PanelPlaces {
   readonly tourText?: (facade: Presentation, step: string) => ReactNode;
 }
 
-/** The sections' open state, kept by id across the panel's openings. */
-export interface KeptSections {
-  open(id: string): boolean | undefined;
-  keep(id: string, open: boolean): void;
-}
-
 export interface PanelState {
-  readonly sections: KeptSections;
+  /** The sections' open state, kept by id across the panel's openings. */
+  readonly sections: ShSectionMemory;
   readonly places: PanelPlaces;
   /** The column beside the panel, when the place lets a row open it. */
   readonly column?: ColumnControl;
 }
 
 export const PanelContext = createContext<PanelState>({
-  sections: { open: () => undefined, keep: () => {} },
+  sections: createShSectionMemory(),
   places: {},
 });
 
@@ -252,12 +249,13 @@ export function usePlaceRows(): PlaceRows {
 const sectionHidden = (doc: Doc, id: string) =>
   Array.isArray(doc.qamHiddenSections) && (doc.qamHiddenSections as string[]).includes(id);
 
-/** A hidden section the panel draws while the client's tab lacks its section: only the rows that
- *  tab mirrors. */
+/** A hidden section the panel draws while the client's tab lacks its section: whole when the tab
+ *  stands in for all of it, otherwise only the rows that tab mirrors. */
 function SectionRows({ id, children }: { id: string; children: ReactNode }) {
   const view = useContext(ViewContext);
   const meanwhile = useMeanwhile(useScreen().facade);
-  if (!view || view.column || !sectionHidden(view.doc, id)) return children;
+  if (!view || view.column || !sectionHidden(view.doc, id) || meanwhile.whole.has(id))
+    return children;
   return (
     <ViewProvider value={{ ...view, isHidden: (key) => !meanwhile.keys.has(key) }}>
       {children}
@@ -271,29 +269,30 @@ export function Section(p: {
   title: string;
   count: number;
   initialOpen?: boolean;
+  /** Never hidden from the panel, so the column gives it no eye. */
+  fixed?: boolean;
   children: ReactNode;
 }) {
   const { sections } = useContext(PanelContext);
   const column = useContext(ViewContext)?.column === true;
-  const [open, setOpen] = useState(() => sections.open(p.id) ?? p.initialOpen ?? p.count > 0);
-  const toggle = (next: boolean) => {
-    setOpen(next);
-    sections.keep(p.id, next);
-  };
-  useOpenedBySeek(sectionTarget(p.id), open, () => toggle(true));
+  // Until the user chooses, the section opens as its count was when it was first drawn.
+  const [byDefault] = useState(() => p.initialOpen ?? p.count > 0);
+  const open = useKeptOpen(sections, p.id, byDefault);
+  useOpenedBySeek(sectionTarget(p.id), open, () => sections.keep(p.id, true));
   return (
     <Target id={sectionTarget(p.id)}>
-      <ShCollapsible
+      <ShKeptSection
+        id={p.id}
+        memory={sections}
+        defaultOpen={byDefault}
         icon={p.icon}
         title={p.title}
         count={p.count > 0 ? p.count : undefined}
         countOnlyClosed
-        after={column ? <SectionEye id={p.id} /> : undefined}
-        open={open}
-        onToggle={toggle}
+        after={column && !p.fixed ? <SectionEye id={p.id} /> : undefined}
       >
         <SectionRows id={p.id}>{p.children}</SectionRows>
-      </ShCollapsible>
+      </ShKeptSection>
     </Target>
   );
 }

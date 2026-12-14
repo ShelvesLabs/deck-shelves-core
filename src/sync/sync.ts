@@ -322,6 +322,7 @@ export function cloudSync(options: SyncOptions) {
   async function recordSync(at: number, planned: Planned, still: () => boolean) {
     lastKnown = planned.mergedJson;
     account.markSynced();
+    log?.debug("sync: the settings are in sync", { adopted: planned.adopted === true });
     if (planned.adopted || at !== planned.cloud?.updatedAt)
       await patchVerified(
         { cloudSyncLastSyncedAt: at },

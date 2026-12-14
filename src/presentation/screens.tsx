@@ -1,6 +1,13 @@
 // What an edition hands the start: the screens of one activation, registered through the ports it
 // filled, and removed before the features stop.
-import { ShMarkedIcon, ShProvider, type HostUiPort, type ShIconMark } from "@shelveslabs/ui";
+import {
+  createShSectionMemory,
+  ShMarkedIcon,
+  ShProvider,
+  type HostUiPort,
+  type ShIconMark,
+  type ShSectionMemory,
+} from "@shelveslabs/ui";
 import { keepsDefaultButton } from "../bindings/bindings";
 import { listenBindings } from "../bindings/input";
 import { whileHeld } from "../coexistence/copies";
@@ -15,7 +22,7 @@ import { askSharedText } from "./sharing/import-shared";
 import { Column, type ColumnControl, columnControl, GENERAL_TAB } from "./column/column";
 import { TAB_ICON_MARKUP, TabIcon } from "./icons";
 import { Panel, TitleRow } from "./panel/panel";
-import { type KeptSections, PanelContext, type PanelPlaces, type PanelState } from "./panel/rows";
+import { PanelContext, type PanelPlaces, type PanelState } from "./panel/rows";
 import {
   FailWhen,
   PLUGIN_ID,
@@ -46,23 +53,11 @@ export interface ScreensOptions extends Omit<ScreenEdition, "pages"> {
   readonly catalogs?: CatalogLoader;
 }
 
-function keptSections(storage: StoragePort | undefined): KeptSections {
-  let kept: Record<string, boolean> = {};
-  void storage?.read(SECTIONS_KEY).then(
-    (value) => {
-      if (value && typeof value === "object")
-        kept = { ...(value as Record<string, boolean>), ...kept };
-    },
-    () => {},
+const keptSections = (storage: StoragePort | undefined): ShSectionMemory =>
+  createShSectionMemory(
+    storage && { get: (key) => storage.read(key), set: (key, value) => storage.write(key, value) },
+    { key: SECTIONS_KEY },
   );
-  return {
-    open: (id) => kept[id],
-    keep(id, open) {
-      kept = { ...kept, [id]: open };
-      void storage?.write(SECTIONS_KEY, kept).catch(() => {});
-    },
-  };
-}
 
 /** The panel's notice as the icon's mark, worded by the notice's own title. */
 export function markOf(facade: Presentation, t: Translate): PanelMark | undefined {

@@ -4,6 +4,7 @@
 // earlier line's records, the account, the game lists, the sync, the domain over them, the rules,
 // the profiles and their triggers. The teardown stops them in the reverse order. With other copies
 // of the plugin running, each effect waits until this copy holds it.
+import type { ArtStore } from "@shelveslabs/data/art";
 import { type Activation, type ActivationOptions, activate } from "./activation";
 import { type Accounts, accounts } from "./accounts/accounts";
 import { type Alerts, createAlerts } from "./alerts/alerts";
@@ -174,6 +175,8 @@ export interface CoreBindings extends PortBindings {
   readonly network?: NetworkPort;
   /** How running copies of the plugin find each other. */
   readonly coexistence?: CoexistencePort;
+  /** The store's art kept on the device, so a card draws it at once after a start. */
+  readonly images?: ArtStore;
 }
 
 export interface CoreDiagnostics {
@@ -309,6 +312,8 @@ export interface CoreStart {
   diagnostics(): CoreDiagnostics;
   /** The last entries the core logged. */
   readonly log: LogBook;
+  /** Writes into the book and on to the edition's logger, as the core does. */
+  readonly logger: Logger;
   /** The core's own timings and counts, for the diagnostics. */
   readonly measures: Measures;
   /** Stops everything this activation started; a second call does nothing. */
@@ -400,6 +405,16 @@ interface Parts {
 
 /** How long after the Home's first draw the recap's editions due are generated. */
 const REWIND_DELAY_MS = 5_000;
+const KEPT_ART_DELAY_MS = 5_000;
+const KEPT_ART_HELD = 64;
+
+// The newest kept art comes into memory a while after the Home's first draw, then the old goes.
+function holdKeptArt(environment: EnvironmentPort, images: ArtStore | undefined): () => void {
+  if (!images) return () => {};
+  return environment.timers.set(KEPT_ART_DELAY_MS, () => {
+    void images.warm(KEPT_ART_HELD).then(() => images.expire());
+  });
+}
 
 /** The account by its key, never by the port's id; none while it is read. */
 const byKey = (people: Accounts): AccountPort => ({
@@ -521,6 +536,7 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
     online: () => onlineOn(document.current() as OnlineSwitches),
     environment,
     library,
+    images: bindings.images,
     account: byKey(people),
     providerAccount: providerAccounts(people, environment),
     appEvents,
@@ -574,6 +590,7 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
     readJson: saved.readJson,
     now: () => environment.clock.now(),
     version: version.current,
+    log: options.log,
   });
   const sync = cloudSync({
     roaming: bindings.roamingStorage,
@@ -594,6 +611,7 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
     files: { write: saved.writeJson, read: saved.readJson },
     copyWord: options.copyWord,
     notify: (notice) => notices.tell({ area: "profiles", notice }),
+    log: options.log,
   });
   const rules = activation.rules;
   const triggers = profileTriggers({
@@ -605,7 +623,10 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
     },
     environment,
     storage,
-    notify: (notice) => notices.tell({ area: "triggers", notice }),
+    notify: (notice) => {
+      options.log?.info("profiles: a trigger switched the profile", { kind: notice.kind });
+      notices.tell({ area: "triggers", notice });
+    },
     fixtureBuild,
     fixtureTag: FIXTURE_TAG,
   });
@@ -638,6 +659,7 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
     storage: userStorage,
     newSession: bindings.lifecycle?.newSession,
     placeAsks: bindings.lifecycle?.safeMode === true,
+    log: options.log,
   });
   const notice = panelNoticeOf({
     state: () => ({
@@ -768,7 +790,7 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
     () => rewindTimer?.(),
     () => rewind.stop(),
   );
-  const usage = usageCounts({ source: history.usage, environment });
+  const usage = usageCounts({ source: history.usage, environment, log: options.log });
   stops.push(() => usage.stop());
   stops.push(
     activation.search.subscribe((landing) => {
@@ -816,6 +838,7 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
       },
       refreshes: (listener) => refreshed.add(listener),
       fieldsInUse: activation.fieldsInUse,
+      log: options.log,
     });
     row = made;
     const unheard = made.subscribe(() => rowHeard.tell());
@@ -928,7 +951,7 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
     restorePoint,
     files,
     home,
-    preferences: preferences(store),
+    preferences: preferences(store, options.log),
     savedFilters: savedFilters(store, environment.random),
     alerts,
     alertCommands: alertCommands(store, environment.random),
@@ -949,6 +972,7 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
         if (!drawn) {
           drawn = true;
           rewindSoon();
+          stops.push(holdKeptArt(environment, bindings.images));
         }
       },
     },
@@ -1005,6 +1029,7 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
     for (const stop of stops.splice(0).reverse()) stop();
     home.teardown();
     await activation.teardown();
+    bindings.images?.end();
     store.stop();
   }
 
@@ -1054,10 +1079,12 @@ export function startCore(bindings: CoreBindings, options: StartOptions): CoreSt
   const now = () => environment?.clock.now() ?? 0;
   const book = logBook({ now });
   const measured = measures(now);
+  const logger = book.logger(options.log);
   if (!lifecycle || !environment) {
     return {
       version,
       log: book,
+      logger,
       measures: measured,
       copies: NOTHING_STARTED,
       diagnostics: () => ({
@@ -1070,7 +1097,7 @@ export function startCore(bindings: CoreBindings, options: StartOptions): CoreSt
     };
   }
   const began = now();
-  const logged: StartOptions = { ...options, log: book.logger(options.log) };
+  const logged: StartOptions = { ...options, log: logger };
   // Before any effect starts, so the copy knows which ones it holds.
   const copies = copiesOf({
     port: bindings.coexistence,
@@ -1120,6 +1147,7 @@ export function startCore(bindings: CoreBindings, options: StartOptions): CoreSt
     features,
     copies,
     log: book,
+    logger,
     measures: measured,
     diagnostics: () => ({
       portsVersion: PORTS_VERSION,

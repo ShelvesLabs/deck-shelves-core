@@ -273,8 +273,10 @@ export function createOnline(o: OnlineOptions) {
         given,
         on: on(),
       };
-      const written = await Promise.all(loadsFor(fields, asked, library, loading));
-      tell([...OUTSIDE_FIELDS, ...DETAILED, "game.pricesKnown"], written.flat());
+      const written = (await Promise.all(loadsFor(fields, asked, library, loading))).flat();
+      if (written.length > 0)
+        o.log?.debug("online: the store described games", { games: written.length });
+      tell([...OUTSIDE_FIELDS, ...DETAILED, "game.pricesKnown"], written);
     },
     /** Before a shelf whose sort reads a value the store details fill sorts: asks the details of
      *  the first games that pass, lack one and were not asked; the games whose details came. */

@@ -1,6 +1,6 @@
 // The screens' texts: one catalog per language, picked from the place's locale. English is in the
-// bundle; an edition loads the others from the package's `texts` folder its own way.
-import english from "../../texts/en-US.json";
+// bundle; an edition loads the others from the package's `i18n` folder its own way.
+import english from "../../i18n/en-US.json";
 import { ENGLISH, languageOf } from "../languages";
 import type { EnvironmentPort } from "../ports";
 import type { PluginTexts } from "../public-api/translations";
@@ -9,7 +9,7 @@ export { LANGUAGES, languageOf } from "../languages";
 
 /** A language's texts, by key. */
 export type Catalog = Readonly<Record<string, string>>;
-/** A language's catalog, as the edition reaches the package's `texts/<language>.json`. */
+/** A language's catalog, as the edition reaches the package's `i18n/<language>.json`. */
 export type CatalogLoader = (language: string) => Promise<Catalog | undefined>;
 /**
  * Looks a key up in the current language, filling `{{name}}` from `values`; a `count` picks the

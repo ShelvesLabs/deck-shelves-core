@@ -1,9 +1,9 @@
 // A game an online shelf holds that the library does not list: its store art and name, the
 // discount badge, and A opening its store page. It has no status, install or compatibility mark.
 import { cx, ShFocusable, type ShPress, type ShPressButton } from "@shelveslabs/ui";
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { DiscountBadge, type Discounted } from "./badge";
-import { type CardRow, footer, useArtChain, verticalSteps } from "./cards";
+import { CardImage, type CardRow, footer, useArtTries, verticalSteps } from "./cards";
 
 const PRESS_GAP_MS = 400;
 
@@ -23,36 +23,10 @@ interface ArtProps {
   readonly title: string;
 }
 
-function Img(p: {
-  src: string;
-  title: string;
-  featured: boolean;
-  row: CardRow;
-  loaded: boolean;
-  onLoad: () => void;
-  onError: () => void;
-}) {
-  return (
-    <img
-      className={cx("ds-card-img", p.row.classes?.image)}
-      src={p.src}
-      alt={p.title}
-      decoding="async"
-      loading={p.featured ? "eager" : "lazy"}
-      data-ds-loaded={p.loaded ? "true" : undefined}
-      onLoad={p.onLoad}
-      onError={p.onError}
-    />
-  );
-}
-
 function Art({ row, appId, featured, title }: ArtProps) {
-  const chain = useArtChain(row.art, appId, featured);
-  const [tried, setTried] = useState(0);
-  const [loaded, setLoaded] = useState(false);
-  const src = chain?.[tried];
+  const tries = useArtTries(row.art, appId, featured);
   const box = cx("ds-card-art", row.classes?.art);
-  if (chain !== undefined && tried >= chain.length)
+  if (tries.failed)
     return (
       <div className={box} data-ds-part="card-art">
         <span className="ds-card-text" data-ds-part="card-text">
@@ -60,11 +34,10 @@ function Art({ row, appId, featured, title }: ArtProps) {
         </span>
       </div>
     );
-  const img = { title, featured, row, loaded, onLoad: () => setLoaded(true) };
   return (
     <div className={box} data-ds-part="card-art">
-      {src && <Img key={src} src={src} {...img} onError={() => setTried((n) => n + 1)} />}
-      {!loaded && <div className="ds-card-shimmer" aria-hidden="true" />}
+      <CardImage tries={tries} alt={title} featured={featured} className={row.classes?.image} />
+      {tries.shown === undefined && <div className="ds-card-shimmer" aria-hidden="true" />}
     </div>
   );
 }

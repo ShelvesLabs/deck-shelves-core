@@ -13,11 +13,12 @@ import { pluginTexts } from "../../src/public-api/translations";
 import { themeCss } from "../../src/presentation/theme";
 import { toast } from "../../src/presentation/toast";
 import { NETWORK_HOSTS, type Toast } from "../../src/ports";
-import english from "../../texts/en-US.json";
+import english from "../../i18n/en-US.json";
+import { recordingLog } from "../support/fakes";
 
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
 
-const TEXTS = join(import.meta.dirname, "..", "..", "texts");
+const TEXTS = join(import.meta.dirname, "..", "..", "i18n");
 
 const catalog = (language: string): Record<string, string> =>
   JSON.parse(readFileSync(join(TEXTS, `${language}.json`), "utf8"));
@@ -125,12 +126,8 @@ function fakeFacade(doc: Record<string, unknown> = {}, snapshots: unknown[] = []
   const facade = {
     document: { current: () => doc, subscribe: () => () => {} },
     backups: { list: async () => snapshots },
-    ports: {
-      notifications: {
-        toast: (t: Toast) => toasts.push(t),
-        log: { error: (message: string) => errors.push(message) },
-      },
-    },
+    ports: { notifications: { toast: (t: Toast) => toasts.push(t) } },
+    logger: { ...recordingLog(), error: (message: string) => errors.push(message) },
   } as unknown as Presentation;
   return { facade, toasts, errors };
 }

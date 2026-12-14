@@ -120,6 +120,26 @@ function HideRow({ area }: { area: NativeArea }) {
   );
 }
 
+function UnreadDotRow() {
+  const { facade, doc, t } = usePanelView();
+  return (
+    <ShToggleRow
+      label={t("native_unread_dot")}
+      checked={doc.notificationsUnreadDotHidden !== true}
+      onChange={(on) => void facade.preferences.set("notificationsUnreadDotHidden", !on)}
+    />
+  );
+}
+
+function AreaOptions({ area }: { area: NativeArea }) {
+  return (
+    <>
+      <HideRow area={area} />
+      {area === "notifications" ? <UnreadDotRow /> : null}
+    </>
+  );
+}
+
 function AreaRow({ area }: { area: NativeArea }) {
   const screen = useScreen();
   const { facade, doc, t } = usePanelView();
@@ -137,7 +157,7 @@ function AreaRow({ area }: { area: NativeArea }) {
         checked={areasOn(doc).includes(area)}
         onChange={turn}
       >
-        <HideRow area={area} />
+        <AreaOptions area={area} />
       </ShToggleRow>
       {status === "failed" ? (
         <ShButtonSet align="start">
@@ -159,12 +179,7 @@ export function NativeIntegrations() {
     next ? turnOn(screen) : void facade.preferences.set("nativeIntegrationsEnabled", false);
   return (
     <>
-      <ShToggleRow
-        label={t("native_integrations_enabled")}
-        description={t("native_integrations_desc")}
-        checked={on}
-        onChange={turn}
-      />
+      <ShToggleRow label={t("native_integrations_enabled")} checked={on} onChange={turn} />
       {on ? (
         <Section
           id="nativeIntegrations"
@@ -172,6 +187,7 @@ export function NativeIntegrations() {
           title={t("native_integrations_manage")}
           count={areasOn(doc).length}
           initialOpen={false}
+          fixed
         >
           {NATIVE_AREAS.map((area) => (
             <AreaRow key={area} area={area} />

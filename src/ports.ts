@@ -467,7 +467,7 @@ export interface LibraryPort {
   /** Opens the store at an app's page, at the user's wishlist or at its specials. */
   openStore?(at: number | "wishlist" | "specials"): void;
   /** Hears the library load and change, friends' activity included; `apps` names the apps that
-   *  changed, all when left out. */
+   *  changed, all when left out. An empty `apps` tells that every app's art was renewed. */
   subscribe(listener: (change: { readonly apps?: readonly number[] }) => void): () => void;
 }
 
@@ -587,6 +587,9 @@ export interface Toast {
   readonly icon?: unknown;
   /** Runs when the user presses the toast, for a place that lets them. */
   readonly onActivate?: () => void;
+  /** The core lists it in its section of the client's Notifications tab and the user keeps it
+   *  only there: a place that also lists toasts leaves it out of that list and still shows it. */
+  readonly listedInClientTab?: boolean;
 }
 
 /** How the plugin tells the user something: a toast and the log. */

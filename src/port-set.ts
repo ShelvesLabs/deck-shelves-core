@@ -2,7 +2,7 @@
 // leave out. A port or member left unfilled is unavailable, and the features that need it stay off.
 
 /** Raised in its major when a member goes or narrows, in its minor when an optional one arrives. */
-export const PORTS_VERSION = "2.5.0";
+export const PORTS_VERSION = "2.6.0";
 
 interface PortRule {
   /** Every port but Lifecycle and Environment is optional. */
@@ -88,6 +88,7 @@ export const PORTS = {
   network: { members: ["request", "wishlist", "country"], optional: ["wishlist", "country"] },
   hostPage: { members: ["open", "openAddress", "pages"], optional: ["openAddress", "pages"] },
   coexistence: { members: ["publish", "others", "subscribe"] },
+  images: { members: ["peek", "ask", "keep", "warm", "expire", "clear", "measure", "end"] },
   environment: {
     required: true,
     members: [

@@ -3,7 +3,7 @@
 // against the states of the 3.4.2 condition editor.
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import english from "../../texts/en-US.json";
+import english from "../../i18n/en-US.json";
 import { FILTER_TYPES, TYPE_TEXTS } from "../../src/editor/conditions";
 import type { LibraryApp } from "../../src/ports";
 import { fakeLibrary } from "../support/library";

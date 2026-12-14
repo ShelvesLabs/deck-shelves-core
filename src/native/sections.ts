@@ -134,6 +134,7 @@ export function nativeSections(o: NativeSectionsOptions) {
       return;
     }
     Object.assign(state, { handle, label, ended: undefined });
+    o.log?.debug("a section was added to the client's tab", { area, tab, anchor });
   }
 
   // Placed already, or failed and left out until the user asks again.

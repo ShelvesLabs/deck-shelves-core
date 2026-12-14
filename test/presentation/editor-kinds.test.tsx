@@ -2,7 +2,7 @@
 // One editor for every shelf kind: the tabs and fields each kind shows, and what a save keeps.
 import { act } from "react";
 import { describe, expect, it } from "vitest";
-import english from "../../texts/en-US.json";
+import english from "../../i18n/en-US.json";
 import { openCreate } from "../../src/presentation/editor/create";
 import { openEditor } from "../../src/presentation/editor/editor";
 import { editFilter } from "../../src/presentation/filters/filter-details";
