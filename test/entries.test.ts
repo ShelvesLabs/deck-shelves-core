@@ -112,6 +112,7 @@ describe("the core's entries", () => {
       "languageOf",
       "presentation",
       "screens",
+      "tabSectionsOver",
       "translator",
       "useTexts",
     ]);
