@@ -2,7 +2,7 @@
 // leave out. A port or member left unfilled is unavailable, and the features that need it stay off.
 
 /** Raised in its major when a member goes or narrows, in its minor when an optional one arrives. */
-export const PORTS_VERSION = "2.4.0";
+export const PORTS_VERSION = "2.5.0";
 
 interface PortRule {
   /** Every port but Lifecycle and Environment is optional. */

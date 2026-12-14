@@ -219,11 +219,13 @@ describe("the row", () => {
     const h = await draw({ ...home(byName("a")), globalMatchNativeSize: true }, { appearance });
     const style = h.shelfOf("a").getAttribute("style") ?? "";
     expect(style).toContain("--ds-card-w: 150px");
+    expect(style).toContain("--ds-card-scale: 1.119");
     expect(style).toContain("--ds-card-radius: 6px");
     expect(h.shelfOf("a").classList.contains("native-row")).toBe(true);
     expect(h.cards("a")[0]?.classList.contains("native-card")).toBe(true);
     const plain = await draw(home(byName("a")), { appearance });
     expect(plain.shelfOf("a").getAttribute("style")).toContain("--ds-card-w: 134px");
+    expect(plain.shelfOf("a").getAttribute("style")).toContain("--ds-card-scale: 1;");
     const none = await draw(home(byName("a")));
     expect(none.shelfOf("a").getAttribute("style")).not.toContain("--ds-card-radius");
     expect(none.cards("a")[0]?.className).toBe("sh-focusable ds-card");
@@ -368,6 +370,40 @@ describe("the game card", () => {
     expect(shelfCss).toContain("color: var(--ds-compat-verified, rgb(89, 191, 64))");
     expect(shelfCss).toContain("color: var(--ds-compat-playable, rgb(255, 200, 44))");
     expect(shelfCss).toContain("color: var(--ds-compat-unsupported, rgb(220, 222, 223))");
+  });
+
+  it("draws the client's own compatibility mark when the edition gives it, and its own once that throws", async () => {
+    const ratings = ["verified", "playable", "unsupported"];
+    const apps = games(3, (i) => ({ deckCompatibility: ratings[i] }));
+    const everyGame = {
+      type: "filter",
+      filter: { condition: { filter: "hidden", options: { mode: "exclude" } } },
+    };
+    const shelf = home(byName("a", { source: everyGame }));
+    const ClientMark = (props: { category: number; className: string }) => (
+      <div className={`pill ${props.className}`} data-category={props.category} />
+    );
+    const h = await draw(shelf, { apps, appearance: { compatibilityMark: ClientMark } });
+    const mark = (id: number) => h.card("a", id).querySelector(".ds-compat");
+    expect(mark(101)?.className).toBe("ds-compat ds-compat--client ds-compat-verified");
+    expect(mark(101)?.querySelector("svg")).toBeNull();
+    const categories = [101, 102, 103].map((id) =>
+      mark(id)?.querySelector(".pill.ds-compat-client")?.getAttribute("data-category"),
+    );
+    expect(categories).toEqual(["3", "2", "1"]);
+
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const Broken = () => {
+      throw new Error("the client's mark");
+    };
+    const own = await draw(shelf, { apps, appearance: { compatibilityMark: Broken } });
+    const drawn = own.card("a", 102).querySelector(".ds-compat");
+    expect(drawn?.className).toBe("ds-compat ds-compat-playable");
+    expect(drawn?.querySelectorAll("svg")).toHaveLength(2);
+    // Either mark sits as the client's own row draws it: scaled with the card, fading in on focus.
+    expect(shelfCss).toContain("transform: scale(var(--ds-card-scale, 1));");
+    expect(shelfCss).toContain("transition: opacity 0.6s cubic-bezier(0, 0.73, 0.48, 1);");
+    expect(shelfCss).toContain("color: var(--ds-compat-device, rgb(220, 222, 223));");
   });
 
   it("features a quarter of the games of a random shelf with random highlights, at the native size too", async () => {

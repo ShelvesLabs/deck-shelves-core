@@ -32,6 +32,7 @@ import {
 } from "./cards";
 import { Hero, type HeroItem, type HeroPlace, heroLook, heroShows, rowRoom } from "./hero";
 import {
+  CARD_WIDTH,
   cardButtons,
   highlighted,
   highlightPatch,
@@ -175,6 +176,8 @@ function cardVars(measures: Measures, appearance: CardAppearance | undefined) {
     "--ds-feat-w": `${measures.featuredWidth}px`,
     "--ds-feat-art-h": `${Math.min(measures.featuredArtHeight, measures.height)}px`,
     "--ds-card-gap": `${measures.gap}px`,
+    // The client draws its cards at its own width and scales the whole row to the one measured.
+    "--ds-card-scale": String(Math.round((measures.width / CARD_WIDTH) * 1000) / 1000),
     ...(appearance?.radius ? { "--ds-card-radius": appearance.radius } : {}),
   };
 }
@@ -553,6 +556,7 @@ export function ShelfRow({
     shelfId: id,
     look,
     classes: appearance?.classes,
+    clientMark: appearance?.compatibilityMark,
     buttons: cardButtons(doc),
     preview,
     refreshable: !preview || !!onRefresh,

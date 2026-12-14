@@ -195,8 +195,8 @@ button.ds-shelf-title {
 
 .ds-compat {
   position: absolute;
-  right: 4px;
-  bottom: 4px;
+  right: calc(4px * var(--ds-card-scale, 1));
+  bottom: calc(4px * var(--ds-card-scale, 1));
   z-index: 3;
   display: var(--ds-compat-display, flex);
   align-items: center;
@@ -207,13 +207,28 @@ button.ds-shelf-title {
   background: rgba(0, 0, 0, 0.7);
   pointer-events: none;
   opacity: 0;
-  transition: opacity 0.15s ease;
+  transform: scale(var(--ds-card-scale, 1));
+  transform-origin: 100% 100%;
 }
 .ds-card:focus .ds-compat,
 .ds-card.sh-focus .ds-compat,
-.ds-card:hover .ds-compat { opacity: var(--ds-compat-opacity, 1); }
+.ds-card:hover .ds-compat {
+  opacity: var(--ds-compat-opacity, 1);
+  transition: opacity 0.6s cubic-bezier(0, 0.73, 0.48, 1);
+}
 .ds-compat svg { flex-shrink: 0; width: 20px; height: 20px; }
-.ds-compat-device { display: inline-flex; color: var(--ds-compat-device, rgba(255, 255, 255, 0.84)); }
+.ds-compat-device {
+  display: inline-flex;
+  color: var(--ds-compat-device, rgb(220, 222, 223));
+  opacity: 0.84;
+}
+.ds-compat.ds-compat--client {
+  width: auto;
+  height: auto;
+  padding: 0;
+  background: none;
+  color: var(--ds-compat-device, rgb(220, 222, 223));
+}
 .ds-compat-verdict { display: inline-flex; }
 .ds-compat-verified .ds-compat-verdict { color: var(--ds-compat-verified, rgb(89, 191, 64)); }
 .ds-compat-playable .ds-compat-verdict { color: var(--ds-compat-playable, rgb(255, 200, 44)); }

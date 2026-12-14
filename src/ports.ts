@@ -687,6 +687,11 @@ export interface CardAppearance {
   /** A CSS length. */
   readonly radius?: string;
   readonly classes?: CardClasses;
+  /**
+   * The client's own compatibility mark, drawn in place of the plugin's: a component given the
+   * verdict as `category` (1 unsupported, 2 playable, 3 verified) and a `className`.
+   */
+  readonly compatibilityMark?: unknown;
 }
 
 export interface HomeAreaHandle {

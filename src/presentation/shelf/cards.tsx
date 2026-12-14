@@ -9,6 +9,9 @@ import {
   type ShPressButton,
 } from "@shelveslabs/ui";
 import {
+  Component,
+  type ComponentType,
+  createElement,
   type ReactNode,
   useCallback,
   useContext,
@@ -56,6 +59,8 @@ export interface CardRow {
   readonly shelfId: string;
   readonly look: RowLook;
   readonly classes?: CardClasses;
+  /** The client's own compatibility mark, when the edition gives it. */
+  readonly clientMark?: unknown;
   readonly buttons: Partial<Record<CardAction, ShPressButton>>;
   readonly preview: boolean;
   /** The Refresh card answers A; in the preview only when the editor draws the draft again. */
@@ -213,6 +218,12 @@ const SIGNS = new Map([
   ["playable", `${DISC}M10 4.6a1.4 1.4 0 1 0 0 2.8a1.4 1.4 0 1 0 0-2.8ZM8.8 8.6h2.4v6.4H8.8Z`],
   ["unsupported", `${RING}M5.83 4.41l9.76 9.76-1.42 1.42-9.76-9.76Z`],
 ]);
+// The client's number for each verdict.
+const CATEGORIES = new Map([
+  ["unsupported", 1],
+  ["playable", 2],
+  ["verified", 3],
+]);
 
 function VerdictMark({ sign }: { sign: string }) {
   return (
@@ -222,20 +233,7 @@ function VerdictMark({ sign }: { sign: string }) {
   );
 }
 
-function CompatMark({ app, row }: { app: LibraryApp; row: CardRow }) {
-  const { look } = row;
-  if (look.hideCompatIcons || (look.hideNonSteamBadge && app.kind === "shortcut")) return null;
-  if (row.system !== undefined && row.system !== "steamos") {
-    const full = app.controllerSupport === "partial" || app.controllerSupport === "full";
-    return (
-      <div className="ds-compat ds-compat--controller" data-ds-part="compat">
-        {full ? <GamepadIcon size={18} /> : <KeyboardIcon size={18} />}
-      </div>
-    );
-  }
-  const rating = ratingHere(app, row.family) ?? "";
-  const sign = SIGNS.get(rating);
-  if (!sign) return null;
+function OwnCompatMark({ rating, sign }: { rating: string; sign: string }) {
   return (
     <div className={`ds-compat ds-compat-${rating}`} data-ds-part="compat">
       <span className="ds-compat-device">
@@ -246,6 +244,69 @@ function CompatMark({ app, row }: { app: LibraryApp; row: CardRow }) {
       </span>
     </div>
   );
+}
+
+// A client's mark that threw is not drawn again; the plugin's own takes its place.
+const refused = new WeakSet<object>();
+
+const usableMark = (
+  mark: unknown,
+): mark is ComponentType<{ category: number; className: string }> =>
+  typeof mark === "function" && !refused.has(mark);
+
+class ClientMarkBoundary extends Component<
+  { mark: object; fallback: ReactNode; children?: ReactNode },
+  { failed: boolean }
+> {
+  override state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  override componentDidCatch() {
+    refused.add(this.props.mark);
+  }
+  override render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
+
+// The mark shows unless the look hides it, for every card or for the shortcuts'.
+const showsMark = (app: LibraryApp, look: RowLook) =>
+  !look.hideCompatIcons && !(look.hideNonSteamBadge && app.kind === "shortcut");
+
+// Off the client's own system the mark tells the game's controller support.
+const onDesktop = (row: CardRow) => row.system !== undefined && row.system !== "steamos";
+
+function ControllerMark({ app }: { app: LibraryApp }) {
+  const full = app.controllerSupport === "partial" || app.controllerSupport === "full";
+  return (
+    <div className="ds-compat ds-compat--controller" data-ds-part="compat">
+      {full ? <GamepadIcon size={18} /> : <KeyboardIcon size={18} />}
+    </div>
+  );
+}
+
+function VerdictPill({ rating, sign, mark }: { rating: string; sign: string; mark: unknown }) {
+  const own = <OwnCompatMark rating={rating} sign={sign} />;
+  if (!usableMark(mark)) return own;
+  return (
+    <ClientMarkBoundary mark={mark} fallback={own}>
+      <div className={`ds-compat ds-compat--client ds-compat-${rating}`} data-ds-part="compat">
+        {createElement(mark, {
+          category: CATEGORIES.get(rating) ?? 0,
+          className: "ds-compat-client",
+        })}
+      </div>
+    </ClientMarkBoundary>
+  );
+}
+
+function CompatMark({ app, row }: { app: LibraryApp; row: CardRow }) {
+  if (!showsMark(app, row.look)) return null;
+  if (onDesktop(row)) return <ControllerMark app={app} />;
+  const rating = ratingHere(app, row.family) ?? "";
+  const sign = SIGNS.get(rating);
+  return sign ? <VerdictPill rating={rating} sign={sign} mark={row.clientMark} /> : null;
 }
 
 // A library game's card marks an installed game, and a card without art.
