@@ -166,12 +166,13 @@ function smartSource(stored: Stored, pass: Building): Source {
   const answer = pass.answer(stored);
   if (!answer) return { kind: "provided", id, family: "smart" };
   const condition = filterOf(pass, stored.condition);
+  const childFilter = filterOf(pass, stored.childFilter);
   const listed = new Set(pass.snapshot.items);
   const items =
     narrows(condition) && answer.items
       ? answer.items.filter((app) => listed.has(app))
       : answer.items;
-  return { kind: "provided", id, family: "smart", ...answer, items, condition };
+  return { kind: "provided", id, family: "smart", ...answer, items, condition, childFilter };
 }
 
 const sortOf = (keys: unknown, reverse: unknown): Sort | undefined =>
@@ -306,7 +307,8 @@ function providedSource(stored: Stored, pass: Building): Source {
   const answer = pass.answer(stored);
   const family = stored.type === "builtin" ? "list" : "external";
   const id = String(stored.sourceId ?? "");
-  return answer ? { kind: "provided", id, family, ...answer } : { kind: "provided", id, family };
+  const childFilter = filterOf(pass, stored.childFilter);
+  return { kind: "provided", id, family, ...answer, childFilter };
 }
 
 function compositeSource(stored: Stored, pass: Building, depth: number): Source {

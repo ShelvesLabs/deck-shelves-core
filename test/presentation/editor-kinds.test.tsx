@@ -279,6 +279,7 @@ const CASES: readonly Case[] = [
     open: edit(builtin),
     tabs: {
       edit_tab_source: SHELF_SOURCE("source_builtin"),
+      edit_tab_additional_filters: FILTERS,
       ...LOOK,
       edit_tab_decoration: [],
       edit_tab_auto: AUTO,
@@ -297,6 +298,7 @@ const CASES: readonly Case[] = [
         "sort_random_hold",
         "limit",
       ),
+      edit_tab_additional_filters: FILTERS,
       ...LOOK,
       edit_tab_decoration: [],
       edit_tab_auto: AUTO,

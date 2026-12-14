@@ -309,6 +309,27 @@ describe("live shelves", () => {
     expect(t.heard.pinned?.map((r) => r.ids)).toEqual([[4], [1, 4]]);
   });
 
+  it("keeps only the games of a plugin's source or recipe that pass its child filter", async () => {
+    const childFilter = {
+      match: "all",
+      conditions: [{ filter: "playtimeRange", options: { minHours: 1 } }],
+    };
+    const t = start({
+      shelves: [
+        shelf("plugin", { type: "external", sourceId: "acme.list", childFilter }),
+        shelf("recipe", { type: "smart", mode: "acme.pick", childFilter }),
+      ],
+    });
+    const api = t.core.runtime.global.api;
+    api.registerShelfSource({ id: "acme.list", resolve: () => [1, 3, 4] });
+    api.registerSmartShelfSource({ id: "acme.pick", resolve: () => [1, 3, 4] });
+    t.show("plugin");
+    t.show("recipe");
+    await t.settle();
+    expect(t.heard.plugin?.at(-1)?.ids).toEqual([4]);
+    expect(t.heard.recipe?.at(-1)?.ids).toEqual([4]);
+  });
+
   it("drops a held result once the request, account or activation changed", async () => {
     let release = () => {};
     const t = start({

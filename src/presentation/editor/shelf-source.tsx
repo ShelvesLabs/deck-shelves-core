@@ -36,6 +36,7 @@ import {
   type SourceOrder,
   shownSort,
   sourceTypes,
+  takesChildFilter,
   withChildValue,
   withoutSource,
   withSourceType,
@@ -273,8 +274,6 @@ const FIRST_PICKERS: Partial<Record<SourceType, (e: ShelfEditing) => ReactNode>>
   store: (e) => <Hint>{e.t("source_store_hint")}</Hint>,
 };
 
-const LOCAL_FILTERED: ReadonlySet<string> = new Set(["collection", "tab", "wishlist", "store"]);
-
 /** A new type starts at its first choice; the filter tabs it no longer has close. */
 function changeType(e: ShelfEditing, type: SourceType) {
   const { t, tab, setTab } = e;
@@ -289,7 +288,7 @@ function changeType(e: ShelfEditing, type: SourceType) {
     }),
   );
   if (type !== "filter" && tab === "filters") setTab("source");
-  if (!LOCAL_FILTERED.has(type) && tab === "childFilters") setTab("source");
+  if (!takesChildFilter(type) && tab === "childFilters") setTab("source");
 }
 
 function TypeRow({ e }: { e: ShelfEditing }) {

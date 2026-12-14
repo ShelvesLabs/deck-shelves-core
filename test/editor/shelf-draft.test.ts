@@ -367,6 +367,22 @@ describe("where the filter areas go", () => {
     ).toMatchObject({ label: "edit_tab_filters", showJoined: true });
   });
 
+  it("give every source but a filter one child filters of their own, kept on save and reopen", () => {
+    const installed = { match: "all" as const, conditions: [{ filter: "installed" }] };
+    for (const source of [
+      { type: "external", sourceId: "acme.played" },
+      { type: "builtin", sourceId: "pinned_games" },
+      { type: "smart", mode: "daily_pick" },
+    ]) {
+      const draft = load({ ...source, childFilter: installed });
+      expect(filterTabPlan(draft)).toMatchObject({ showTab: true, firstLocal: true });
+      expect(draft.childFilter).toEqual(installed);
+      expect(firstSource(draft)).toEqual({ ...source, childFilter: installed });
+    }
+    expect(filterTabPlan(draftOf({ sourceType: "smart" })).showTab).toBe(true);
+    expect(filterTabPlan(draftOf({ sourceType: "filter" })).showTab).toBe(false);
+  });
+
   it("put the joined area in the Filters tab of a filter source with only local ones", () => {
     const plan = filterTabPlan(draftOf({ additionalSources: [{ type: "tab", tab: "all" }] }));
     expect([plan.joinedInFilters, plan.showTab]).toEqual([true, false]);
