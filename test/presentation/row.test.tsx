@@ -309,7 +309,7 @@ describe("the game card", () => {
           { playtimeMinutes: 210, deckCompatibility: "verified" },
           { installed: false, deckCompatibility: "playable" },
           { updatePending: true, deckCompatibility: "unsupported" },
-          { added: NOW - 2 * DAY },
+          { added: NOW - 2 * DAY, deckCompatibility: "unknown" },
           { kind: "shortcut", deckCompatibility: "verified" },
           { machineCompatibility: "playable", deckCompatibility: "verified" },
         ][i] ?? {},
@@ -337,10 +337,11 @@ describe("the game card", () => {
     expect(h.card("a", 104).textContent).toContain(t("badge_new"));
     expect(h.card("a", 101).textContent).not.toContain(t("badge_new"));
     const compat = (id: number) => h.card("a", id).querySelector(".ds-compat")?.className;
-    expect([compat(101), compat(102), compat(103), compat(105), compat(106)]).toEqual([
+    expect([101, 102, 103, 104, 105, 106].map(compat)).toEqual([
       "ds-compat ds-compat-verified",
       "ds-compat ds-compat-playable",
       "ds-compat ds-compat-unsupported",
+      undefined,
       undefined,
       "ds-compat ds-compat-verified",
     ]);
@@ -360,6 +361,13 @@ describe("the game card", () => {
     expect(desktop.card("a", 101).querySelector(".ds-compat")?.className).toBe(
       "ds-compat ds-compat--controller",
     );
+    // Each verdict is a filled disc in its colour, which a theme can change.
+    const sign = (id: number) => h.card("a", id).querySelector(".ds-compat-verdict path");
+    for (const id of [101, 102, 103]) expect(sign(id)?.getAttribute("fill-rule")).toBe("evenodd");
+    expect(new Set([101, 102, 103].map((id) => sign(id)?.getAttribute("d"))).size).toBe(3);
+    expect(shelfCss).toContain("color: var(--ds-compat-verified, rgb(89, 191, 64))");
+    expect(shelfCss).toContain("color: var(--ds-compat-playable, rgb(255, 200, 44))");
+    expect(shelfCss).toContain("color: var(--ds-compat-unsupported, rgb(220, 222, 223))");
   });
 
   it("features a quarter of the games of a random shelf with random highlights, at the native size too", async () => {

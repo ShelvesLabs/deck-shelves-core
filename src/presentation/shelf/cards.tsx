@@ -29,11 +29,9 @@ import type {
 } from "../../ports";
 import {
   AddIcon,
-  BanIcon,
   CheckIcon,
   DownloadIcon,
   GamepadIcon,
-  InfoCircleIcon,
   KeyboardIcon,
   PlayIcon,
   RefreshIcon,
@@ -207,11 +205,22 @@ function HandheldMark() {
   );
 }
 
-const VERDICTS: Record<string, { readonly tone: string; readonly icon: ReactNode }> = {
-  verified: { tone: "verified", icon: <CheckIcon size={16} color="currentColor" /> },
-  playable: { tone: "playable", icon: <InfoCircleIcon size={16} /> },
-  unsupported: { tone: "unsupported", icon: <BanIcon size={16} /> },
-};
+// A verdict is a disc in its colour with the sign cut out of it, or a struck ring.
+const DISC = "M10 1a9 9 0 1 0 0 18a9 9 0 1 0 0-18Z";
+const RING = `${DISC}M10 3a7 7 0 1 0 0 14a7 7 0 1 0 0-14Z`;
+const SIGNS = new Map([
+  ["verified", `${DISC}M5.3 10.4l1.6-1.6 1.9 1.9 4.4-4.4 1.6 1.6-6 6Z`],
+  ["playable", `${DISC}M10 4.6a1.4 1.4 0 1 0 0 2.8a1.4 1.4 0 1 0 0-2.8ZM8.8 8.6h2.4v6.4H8.8Z`],
+  ["unsupported", `${RING}M5.83 4.41l9.76 9.76-1.42 1.42-9.76-9.76Z`],
+]);
+
+function VerdictMark({ sign }: { sign: string }) {
+  return (
+    <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+      <path d={sign} fill="currentColor" fillRule="evenodd" />
+    </svg>
+  );
+}
 
 function CompatMark({ app, row }: { app: LibraryApp; row: CardRow }) {
   const { look } = row;
@@ -224,14 +233,17 @@ function CompatMark({ app, row }: { app: LibraryApp; row: CardRow }) {
       </div>
     );
   }
-  const verdict = VERDICTS[ratingHere(app, row.family) ?? ""];
-  if (!verdict) return null;
+  const rating = ratingHere(app, row.family) ?? "";
+  const sign = SIGNS.get(rating);
+  if (!sign) return null;
   return (
-    <div className={`ds-compat ds-compat-${verdict.tone}`} data-ds-part="compat">
+    <div className={`ds-compat ds-compat-${rating}`} data-ds-part="compat">
       <span className="ds-compat-device">
         <HandheldMark />
       </span>
-      <span className="ds-compat-verdict">{verdict.icon}</span>
+      <span className="ds-compat-verdict">
+        <VerdictMark sign={sign} />
+      </span>
     </div>
   );
 }

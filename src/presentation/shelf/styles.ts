@@ -198,7 +198,7 @@ button.ds-shelf-title {
   right: 4px;
   bottom: 4px;
   z-index: 3;
-  display: flex;
+  display: var(--ds-compat-display, flex);
   align-items: center;
   width: 40px;
   height: 20px;
@@ -211,19 +211,19 @@ button.ds-shelf-title {
 }
 .ds-card:focus .ds-compat,
 .ds-card.sh-focus .ds-compat,
-.ds-card:hover .ds-compat { opacity: 1; }
+.ds-card:hover .ds-compat { opacity: var(--ds-compat-opacity, 1); }
 .ds-compat svg { flex-shrink: 0; width: 20px; height: 20px; }
-.ds-compat-device { display: inline-flex; color: rgba(255, 255, 255, 0.84); }
+.ds-compat-device { display: inline-flex; color: var(--ds-compat-device, rgba(255, 255, 255, 0.84)); }
 .ds-compat-verdict { display: inline-flex; }
-.ds-compat-verified .ds-compat-verdict { color: var(--sh-ok); }
-.ds-compat-playable .ds-compat-verdict { color: var(--sh-warning); }
-.ds-compat-unsupported .ds-compat-verdict { color: var(--sh-text); }
+.ds-compat-verified .ds-compat-verdict { color: var(--ds-compat-verified, rgb(89, 191, 64)); }
+.ds-compat-playable .ds-compat-verdict { color: var(--ds-compat-playable, rgb(255, 200, 44)); }
+.ds-compat-unsupported .ds-compat-verdict { color: var(--ds-compat-unsupported, rgb(220, 222, 223)); }
 .ds-compat--controller {
   width: 24px;
   justify-content: center;
   border-radius: 10px;
-  background: var(--sh-page-bg, rgb(14, 20, 27));
-  color: rgba(255, 255, 255, 0.84);
+  background: var(--ds-compat-bg, rgb(14, 20, 27));
+  color: var(--ds-compat-device, rgba(255, 255, 255, 0.84));
 }
 
 .ds-friend-avatars {
