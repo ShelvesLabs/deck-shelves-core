@@ -300,6 +300,30 @@ describe("the row still loading", () => {
     await act(async () => root.unmount());
     box.remove();
   });
+
+  it("draws its grey cards for a result still loading with no cards, then the cards", async () => {
+    const h = await draw(home(byName("a")));
+    const facade = presentation(h.start, h.bindings);
+    if (!facade) throw new Error("no facade");
+    const screen = screenOf(facade, liveTexts(undefined), h.bindings.ui.components);
+    const result = await settled(h.env, facade.preview(byName("b", { limit: 4 })));
+    const box = document.body.appendChild(document.createElement("div"));
+    const root = createRoot(box);
+    const row = (shown: typeof result) => (
+      <Surface screen={screen} surface="modal">
+        <ShelfRow shelf={byName("b", { limit: 4 })} smart={false} result={shown} />
+      </Surface>
+    );
+    await act(async () => root.render(row({ ...result, state: "loading", ids: [] })));
+    expect(box.querySelector(".ds-shelf--placeholder")).not.toBeNull();
+    expect(box.querySelectorAll(".ds-card[data-appid]")).toHaveLength(0);
+    await act(async () => root.render(row(result)));
+    await h.flush();
+    expect(box.querySelector(".ds-shelf--placeholder")).toBeNull();
+    expect(box.querySelectorAll(".ds-card[data-appid]")).toHaveLength(4);
+    await act(async () => root.unmount());
+    box.remove();
+  });
 });
 
 describe("the game card", () => {

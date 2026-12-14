@@ -76,8 +76,33 @@ function useReached(root: { readonly current: HTMLElement | null }, order: reado
   return reached;
 }
 
-// A row draws while it has no result yet or has games.
-const draws = (result: Result | undefined) => result === undefined || result.ids.length > 0;
+const SCROLLS = new Set(["auto", "scroll"]);
+
+// The Home's list is the area's nearest ancestor that scrolls up and down; the client's other
+// blocks sit in it beside the area, and a page opened from a card does not.
+function onHome(area: HTMLElement, to: Node | null): boolean {
+  const view = area.ownerDocument.defaultView;
+  if (!to || !view) return false;
+  for (let at = area.parentElement; at; at = at.parentElement)
+    if (SCROLLS.has(view.getComputedStyle(at).overflowY)) return at.contains(to);
+  return false;
+}
+
+// A row draws while it has no result yet, is still loading or has games.
+const draws = (result: Result | undefined) =>
+  result === undefined || result.state === "loading" || result.ids.length > 0;
+const answered = (result: Result | undefined) => result !== undefined && result.state !== "loading";
+
+/** The first row that draws, once every row has its answer or 3 s after the rows changed: a row
+ *  still loading may yet come first. */
+export function firstRow(
+  rows: readonly HomeRow[],
+  results: ReadonlyMap<string, Result | undefined>,
+  settled: boolean,
+): string | undefined {
+  if (!settled && !rows.every((r) => answered(results.get(r.id)))) return undefined;
+  return rows.find((r) => draws(results.get(r.id)))?.id;
+}
 
 function SurpriseRow({ row, eager, layer }: { row: HomeRow; eager: boolean; layer: number }) {
   const { facade } = useScreen();
@@ -111,7 +136,6 @@ export function HomeArea({ tracker }: { tracker: HomeTracker }) {
   const root = useRef<HTMLDivElement>(null);
   const plain = !!doc && plainHiding(doc, failed || blocked);
   const [settled, setSettled] = useState(false);
-  const allIn = rows.every((r) => results.get(r.id) !== undefined);
 
   useEffect(() => {
     setSettled(false);
@@ -119,8 +143,7 @@ export function HomeArea({ tracker }: { tracker: HomeTracker }) {
     return () => stop?.();
   }, [rows, facade]);
 
-  const first =
-    plain && (settled || allIn) ? rows.find((r) => draws(results.get(r.id)))?.id : undefined;
+  const first = plain ? firstRow(rows, results, settled) : undefined;
   const interleaved =
     first !== undefined && doc?.unifiedListEnabled !== true && doc?.smartShelvesAtBottom !== true;
   const ordered = interleaved && first ? underFirst(rows, first) : rows;
@@ -151,7 +174,8 @@ export function HomeArea({ tracker }: { tracker: HomeTracker }) {
       if (shelfId && appId > 0) tracker.focused(shelfId, appId);
     };
     const out = (e: Event) => {
-      if (!el.contains((e as FocusEvent).relatedTarget as Node | null)) tracker.left();
+      const to = (e as FocusEvent).relatedTarget as Node | null;
+      if (!el.contains(to)) tracker.left(onHome(el, to));
     };
     el.addEventListener("focusin", into);
     el.addEventListener("focusout", out);

@@ -162,6 +162,61 @@ describe("the data broker", () => {
     expect(s3?.cells.get("a.x")?.get("3")?.state).toBe("unknown");
   });
 
+  it("reads a cell it answered as it was while another call asks it again", async () => {
+    const a = recording("a", [field("a.x"), field("a.y"), field("a.z")]);
+    const { env, broker } = brokerWith([a.descriptor]);
+    const first = broker.snapshot({ scope: "game", entities: ["1"], fields: ["a.x"] });
+    await env.advance(0);
+    a.held[0]?.({ cells: { 1: { "a.x": { known: false } } }, complete: true });
+    await settled(env, first);
+    const mine = broker.snapshot({ scope: "game", entities: ["1"], fields: ["a.x", "a.y"] });
+    await env.advance(0);
+    // Asks a.x of 1 again, as one call covers every entity with every field it asks.
+    const other = broker.snapshot({ scope: "game", entities: ["1", "2"], fields: ["a.x", "a.z"] });
+    await env.advance(0);
+    expect(a.calls.slice(1).map((c) => [c.entities, c.fields])).toEqual([
+      [["1"], ["a.y"]],
+      [
+        ["1", "2"],
+        ["a.x", "a.z"],
+      ],
+    ]);
+    a.held[1]?.({ cells: { 1: { "a.y": { known: true, value: 5 } } }, complete: true });
+    const snap = await settled(env, mine);
+    expect(snap.cells.get("a.x")?.get("1")).toEqual({ state: "unknown" });
+    expect(snap.completeness).toBe("complete");
+    a.held[2]?.(each(a.calls[2] as DataQuery, () => 1));
+    await settled(env, other);
+  });
+
+  it("holds the snapshot for the call asking a cell it reads that went stale, after its own call ends", async () => {
+    const a = recording("a", [field("a.x"), field("a.y")]);
+    const { env, broker } = brokerWith([a.descriptor]);
+    const first = broker.snapshot({ scope: "game", entities: ["1"], fields: ["a.x"] });
+    await env.advance(0);
+    a.held[0]?.({ cells: { 1: { "a.x": { known: false } } }, complete: true });
+    await settled(env, first);
+    let done = false;
+    const mine = broker
+      .snapshot({ scope: "game", entities: ["1"], fields: ["a.x", "a.y"] })
+      .finally(() => {
+        done = true;
+      });
+    await env.advance(0);
+    broker.invalidate("a", { fields: ["a.x"] });
+    await env.advance(0);
+    const other = broker.snapshot({ scope: "game", entities: ["1"], fields: ["a.x"] });
+    await env.advance(0);
+    expect(a.calls.slice(1).map((c) => c.fields)).toEqual([["a.y"], ["a.x"]]);
+    a.held[1]?.({ cells: { 1: { "a.y": { known: true, value: 5 } } }, complete: true });
+    await env.advance(0);
+    expect(done).toBe(false);
+    a.held[2]?.({ cells: { 1: { "a.x": { known: true, value: 7 } } }, complete: true });
+    const snap = await settled(env, mine);
+    expect(snap.cells.get("a.x")?.get("1")).toEqual({ state: "known", value: 7 });
+    await settled(env, other);
+  });
+
   it("keeps two calls per provider in flight, in order, and aborts one silent past 10 s", async () => {
     const a = recording("a", [field("a.x")]);
     const { env, broker } = brokerWith([a.descriptor]);
@@ -296,6 +351,12 @@ describe("the data broker", () => {
       broker.snapshot({ scope: "game", entities: ["1"], fields: ["game.x"] }),
     );
     expect(loading.completeness).toBe("loading");
+    // Also where no app is listed yet.
+    const none = await settled(
+      env,
+      broker.snapshot({ scope: "game", entities: [], fields: ["game.x"] }),
+    );
+    expect(none.completeness).toBe("loading");
     expect(a.calls).toHaveLength(0);
     broker.release("game");
     await env.advance(0);

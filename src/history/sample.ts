@@ -24,10 +24,15 @@ const EVENT_KINDS = ["renamed", "look", "filter", "sort", "visibility", "reorder
 
 /** Where an invented year is written: the history's data under the account, read in its clock. */
 export interface SampleTarget {
+  /** The history's data. */
   readonly data: Data;
+  /** The account the year is written under. */
   readonly account: string;
+  /** The clock the days are counted by. */
   readonly clock: Clock;
+  /** The apps the year's plays come from. */
   readonly apps: readonly LibraryApp[];
+  /** The ids of the shelves the year's views are spread over. */
   readonly shelves: readonly string[];
 }
 

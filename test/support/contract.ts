@@ -79,6 +79,12 @@ function friendsOf(games: readonly ContractGame[]): FriendsActivity {
     playingNow: by((g) => number(g.values["game.friendsPlayingNow"]) ?? 0),
     playedRecently: games.filter((g) => g.values["game.friendsPlayedRecently"]).map((g) => g.id),
     owners: by((g) => texts(g.values["game.friendOwners"])),
+    lastPlayed: Object.fromEntries(
+      games.flatMap((g) => {
+        const time = number(g.values["game.friendsLastPlayed"]);
+        return time === undefined ? [] : [[String(g.id), time] as const];
+      }),
+    ),
   };
 }
 

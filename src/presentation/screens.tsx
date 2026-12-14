@@ -35,6 +35,10 @@ import { toastNewEditions } from "./rewind/entries";
 import { followHighlight, rewindMark, useHighlight } from "./rewind/highlight";
 import { type CatalogLoader, liveTexts, type Translate } from "./texts";
 
+/**
+ * What an edition adds to the screens: its own rows, its pages and links, and how its catalogs
+ * load.
+ */
 export interface ScreensOptions extends Omit<ScreenEdition, "pages"> {
   /** The edition's own rows in the panel's named places. */
   readonly places?: PanelPlaces;
@@ -146,6 +150,18 @@ function columnBindings(screen: Screen, column: ColumnControl, bindings: CoreBin
   };
 }
 
+/**
+ * The screens as the start's `screens` option takes them: the Home's area, the panel, the pages and
+ * the toasts, drawn over the edition's ports. It draws nothing without the UI port; the function it
+ * returns tears the screens down.
+ *
+ * @example
+ * ```ts
+ * import { screens } from "@deck-shelves/core/presentation";
+ *
+ * const options = { screens: screens({ catalogs: (language) => loadCatalog(language) }) };
+ * ```
+ */
 export function screens(options: ScreensOptions = {}): Screens {
   return (start, bindings) => {
     const facade = presentation(start, bindings);

@@ -140,6 +140,9 @@ function start(extra: Doc = {}, storage = memoryStorage()) {
     launch() {
       for (const l of [...eventListeners]) l({ kind: "start", at: 0 });
     },
+    appEvent(kind: AppEvent["kind"]) {
+      for (const l of [...eventListeners]) l({ kind, at: 0 });
+    },
     switchAccount(next: string) {
       account = next;
       for (const l of [...accountListeners]) l();
@@ -328,6 +331,18 @@ describe("live shelves", () => {
     await t.settle();
     expect(t.heard.plugin?.at(-1)?.ids).toEqual([4]);
     expect(t.heard.recipe?.at(-1)?.ids).toEqual([4]);
+  });
+
+  it("resolves again on resume a shelf that resolved while its data was suspended", async () => {
+    const t = start({ shelves: [shelf("all", byPlaytime)] });
+    t.appEvent("suspend");
+    t.show("all");
+    await t.settle();
+    expect(t.heard.all?.map((r) => r.state)).toEqual(["loading"]);
+    t.appEvent("resume");
+    await t.settle();
+    await t.settle();
+    expect(t.live.current("all")?.state).toBe("ready");
   });
 
   it("drops a held result once the request, account or activation changed", async () => {

@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
+import type { Result } from "@santojon/resolver";
 import { act } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { BOOTS_KEY, boots } from "../../src/home/boots";
 import type { AppMenuContext, AppMenuEntry } from "../../src/ports";
+import { firstRow } from "../../src/presentation/home/area";
 import { focusAfterLeaving } from "../../src/presentation/home/leaving";
-import { surpriseModes } from "../../src/visibility/home";
+import { type HomeRow, surpriseModes } from "../../src/visibility/home";
 import { memoryStorage } from "../support/fakes";
-import { byName, drawHome } from "../support/rows";
+import { byName, drawHome, games } from "../support/rows";
 import en from "../../texts/en-US.json";
 import type { Doc } from "../../src/settings/values";
 
@@ -156,6 +158,45 @@ describe("the placed Home", () => {
     expect(hidden.nav).toContain("row b");
     const shown = await draw(home(byName("a")));
     expect(shown.nav).toEqual(["recents"]);
+  });
+
+  it("draws the rows as loading while the library lists no game yet, and asks the first row's focus once it does", async () => {
+    const h = await draw({ ...home(byName("a"), byName("b")), hideRecents: true }, { apps: [] });
+    const placeholders = () =>
+      [...h.container.querySelectorAll(".ds-shelf--placeholder")].map((s) =>
+        s.getAttribute("data-shelfid"),
+      );
+    expect(placeholders()).toEqual(["a", "b"]);
+    expect(h.nav).toEqual([]);
+    await act(async () => h.library.replace(games(14)));
+    await h.flush();
+    expect(placeholders()).toEqual([]);
+    expect(h.nav).toEqual(["row a"]);
+  });
+
+  it("picks the first row only once no row is still loading, or 3 s after the rows changed", () => {
+    const rows = ["a", "b", "store"].map((id) => ({ id, smart: false }) as HomeRow);
+    const result = (state: Result["state"], ids: number[] = []): Result =>
+      ({
+        ids,
+        state,
+        absent: [],
+        revision: `${state} ${ids.join()}`,
+        from: new Map(),
+        children: [],
+        complete: true,
+        cut: [],
+      }) as Result;
+    const results = new Map([
+      ["a", result("loading")],
+      ["b", result("loading")],
+      ["store", result("ready", [7])],
+    ]);
+    expect(firstRow(rows, results, false)).toBeUndefined();
+    expect(firstRow(rows, results, true)).toBe("a");
+    results.set("a", result("empty"));
+    results.set("b", result("ready", [1]));
+    expect(firstRow(rows, results, false)).toBe("b");
   });
 
   it("asks for the focus back on the last card when the Home is built again", async () => {

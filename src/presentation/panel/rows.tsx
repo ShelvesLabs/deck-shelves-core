@@ -48,7 +48,9 @@ const hiddenInPanel = (key: string, hidden: readonly string[], meanwhile: Readon
 /** How an edition's rows join the panel or the column: `row` leaves a row out of the panel while
  *  the user hid it, and gives it its eye in the column. */
 export interface PlaceRows {
+  /** Whether the rows are in the sidecar column rather than the panel. */
   readonly column: boolean;
+  /** Wraps an edition's row so the panel's hidden rows leave it out. */
   row(key: string, node: ReactNode): ReactNode;
   /** Asks one question the way the screen's own dialogs do; the answer closes it. */
   confirm(question: PlaceQuestion): () => void;
@@ -57,18 +59,27 @@ export interface PlaceRows {
 /** A question an edition's row asks: plain texts, so an edition needs none of the UI library's
  *  types. */
 export interface PlaceQuestion {
+  /** The question's heading. */
   readonly title: string;
+  /** More words under the heading. */
   readonly description?: string;
+  /** The label of the button that confirms. */
   readonly confirmLabel: string;
+  /** The label of the button that cancels. */
   readonly cancelLabel?: string;
+  /** A hint shown with the confirming button. */
   readonly confirmHint?: string;
+  /** Runs when the user confirms. */
   readonly onConfirm: () => void;
 }
 
 /** A shelf editor's draft, field by field, for an edition's rows in it. */
 export interface DraftFields {
+  /** Whether the draft is a smart shelf. */
   readonly smart: boolean;
+  /** A field of the draft. */
   get(field: string): unknown;
+  /** Changes a field of the draft. */
   set(field: string, value: unknown): void;
 }
 

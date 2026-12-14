@@ -109,6 +109,7 @@ import { type SeenSuggestions, seenSuggestions } from "./usage/seen";
 import { type UsageCounts, usageCounts } from "./usage/usage";
 import { type Version, versionOf } from "./version";
 
+/** How this activation of the plugin began. */
 export interface LifecyclePort {
   /** New for every activation. */
   readonly activationId: string;
@@ -118,31 +119,60 @@ export interface LifecyclePort {
   readonly newSession?: boolean;
 }
 
+/**
+ * The ports an edition fills for its place. Every port is optional; the core leaves out what
+ * depends on one that is missing.
+ */
 export interface CoreBindings extends PortBindings {
+  /** How this activation began. */
   readonly lifecycle?: LifecyclePort;
+  /** The place's name, clock, timers and device readings; without it nothing starts. */
   readonly environment?: EnvironmentPort;
+  /** The user's library; without it nothing starts. */
   readonly library?: LibraryPort;
+  /** The plugin's private storage. */
   readonly storage?: StoragePort;
+  /** The signed-in account. */
   readonly account?: AccountPort;
+  /** App and device lifecycle events. */
   readonly appEvents?: AppEventsPort;
+  /** The call into the Python backend; the user's state needs it. */
   readonly backend?: BackendPort;
+  /** Storage that follows the user across devices, for the cloud sync. */
   readonly roamingStorage?: RoamingStoragePort;
+  /** The earlier line's records, read for the import. */
   readonly earlierRecords?: EarlierRecordsPort;
+  /** What the screens draw with. */
   readonly ui?: UiPort;
+  /** The plugin's panel in the Quick Access menu. */
   readonly quickAccess?: QuickAccessPort;
+  /** Sections inside the client's own tabs. */
   readonly tabSections?: TabSectionsPort;
+  /** Toasts and the log. */
   readonly notifications?: NotificationsPort;
+  /** Full pages under the plugin's path. */
   readonly pages?: PagesPort;
+  /** The place's own pages for the plugin. */
   readonly hostPage?: HostPagePort;
+  /** The client's idle timeouts and screensaver. */
   readonly clientSettings?: ClientSettingsPort;
+  /** The column beside the Quick Access menu. */
   readonly sidecar?: SidecarPort;
+  /** The place's file and folder dialog. */
   readonly filePicker?: FilePickerPort;
+  /** Controller and keyboard input. */
   readonly input?: InputPort;
+  /** The client's Home. */
   readonly home?: HomePort;
+  /** The place's app menu. */
   readonly appMenu?: AppMenuPort;
+  /** Focus moves on the Home. */
   readonly navigation?: NavigationPort;
+  /** The client's recents row. */
   readonly recents?: RecentsPort;
+  /** Requests to the hosts in `NETWORK_HOSTS`. */
   readonly network?: NetworkPort;
+  /** How running copies of the plugin find each other. */
   readonly coexistence?: CoexistencePort;
 }
 
@@ -261,18 +291,25 @@ export interface CoreFeatures {
   readonly earlier: EarlierSettings;
 }
 
+/**
+ * What `startCore` gives back: the version, the activation and the user's state, the diagnostics,
+ * and `teardown`.
+ */
 export interface CoreStart {
   /** The version the screens, the public API and the files show: the one the start was given,
    *  until the edition refines it. */
   readonly version: Version;
+  /** The activation, once the place gave an environment and a lifecycle. */
   readonly activation?: Activation;
   /** The user's state, when the edition gave a backend. */
   readonly features?: CoreFeatures;
   /** Which effects this copy holds while other copies run, for the edition's own tab. */
   readonly copies: CopiesRead;
+  /** The ports version, the ports left out, the registrations and the copies' states, now. */
   diagnostics(): CoreDiagnostics;
   /** The last entries the core logged. */
   readonly log: LogBook;
+  /** The core's own timings and counts, for the diagnostics. */
   readonly measures: Measures;
   /** Stops everything this activation started; a second call does nothing. */
   teardown(): Promise<void>;
@@ -995,6 +1032,21 @@ const NOTHING_STARTED: CopiesRead = {
 
 const copiesRead = (copies: CopiesRead) => ({ self: copies.self(), others: copies.others() });
 
+/**
+ * Starts the core over the ports an edition filled. A port left out turns off what needs it;
+ * `unavailable` and the diagnostics list them. Without an environment or a lifecycle nothing
+ * starts, and the result only logs.
+ *
+ * @example
+ * ```ts
+ * import { startCore } from "@deck-shelves/core/integrations";
+ * import { screens } from "@deck-shelves/core/presentation";
+ *
+ * const start = startCore(bindings, { host: window, edition: "My edition", screens: screens() });
+ * // on unload
+ * await start.teardown();
+ * ```
+ */
 export function startCore(bindings: CoreBindings, options: StartOptions): CoreStart {
   const missing = unavailable(bindings);
   const { lifecycle, environment, library, backend } = bindings;

@@ -24,8 +24,11 @@ interface Entry {
 
 /** The global object: a window in the client, anything with these members in a test. */
 export interface Host {
+  /** The public API's global, once installed. */
   deckShelves?: DeckShelvesGlobal;
+  /** Sends an event on the host, as `window` does. */
   dispatchEvent?(event: Event): boolean;
+  /** The registrations made before the runtime started, which it takes up. */
   [QUEUE]?: Entry[];
 }
 

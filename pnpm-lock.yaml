@@ -176,8 +176,8 @@ importers:
   .:
     dependencies:
       '@open-gaming-tools/game-criteria':
-        specifier: 0.1.0
-        version: 0.1.0(@santojon/resolver@0.2.0)
+        specifier: link:../game-criteria
+        version: link:../game-criteria
       '@santojon/resolver':
         specifier: 0.2.0
         version: 0.2.0
@@ -382,11 +382,6 @@ packages:
     peerDependencies:
       '@emnapi/core': ^1.7.1 || 2.0.0-beta.2
       '@emnapi/runtime': ^1.7.1 || 2.0.0-beta.2
-
-  '@open-gaming-tools/game-criteria@0.1.0':
-    resolution: {integrity: sha512-hk+QzWdJqQ2s/9bxwdJdlP3DDAvK+qrFrcWuZi5dpzFpsdkyOhxdmxPpfIvM/qKlt04p6iKDHXUMD6yzdm7KCA==}
-    peerDependencies:
-      '@santojon/resolver': ^0.2.0
 
   '@oxc-project/types@0.156.0':
     resolution: {integrity: sha512-1Duyg48TdJNdyhEB8Xn1L36bT9Pv6GUtlKjHxOys8xkaF/rQq3XJE+bAurSK/AgIz5mGFsb77cn9Pb20+WCScw==}
@@ -1657,10 +1652,6 @@ snapshots:
       '@emnapi/runtime': 2.0.0-beta.2
       '@tybys/wasm-util': 0.10.4
     optional: true
-
-  '@open-gaming-tools/game-criteria@0.1.0(@santojon/resolver@0.2.0)':
-    dependencies:
-      '@santojon/resolver': 0.2.0
 
   '@oxc-project/types@0.156.0': {}
 

@@ -23,6 +23,17 @@ against reference data of the 3.x line in `test/fixtures/reference`.
 | `./reference`, `./reference/fixtures/*` | The reference world and its files, for an edition's tests |
 | `./texts/*` | The screens' catalogs, one JSON per language |
 
+## Install
+
+Releases come out on the `next` tag until the first stable one. The API and the UI library are
+peers, and they come from `next` too:
+
+```sh
+pnpm add @deck-shelves/core@next @deck-shelves/api@next @shelveslabs/ui@next
+```
+
+React 18 or newer is a peer as well; an edition uses the one its place gives it.
+
 ## Build
 
 `@deck-shelves/api` and `@shelveslabs/ui` are built from their repositories. Build them first,

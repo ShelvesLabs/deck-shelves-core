@@ -10,8 +10,13 @@ export const NAV_ACTIONS = [
   "navSidecarClose",
 ] as const;
 export const ACTIONS = [...CARD_ACTIONS, ...NAV_ACTIONS] as const;
+/** A card or navigation action a button or key combination can be bound to. */
 export type BindingAction = (typeof ACTIONS)[number];
 
+/**
+ * The controller combination each action has until the user changes it, as button names joined by
+ * `+`.
+ */
 export const DEFAULT_BUTTONS: Readonly<Record<BindingAction, string>> = {
   cardHideRemove: "X",
   cardHighlightToggle: "Y",

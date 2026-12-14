@@ -294,6 +294,36 @@ describe("the condition editor", () => {
     await p.close();
   });
 
+  it("offers the friends' window below a day, keeping a stored number of days", async () => {
+    const p = await withFilters({
+      match: "all",
+      conditions: [
+        { filter: "friendsPlayedRecently", options: { days: 9 } },
+        { filter: "friendsPlayedRecently", options: { days: 0.25 } },
+      ],
+    });
+    const window = async (at: number) => {
+      await p.click(p.headers()[at] as HTMLElement);
+      return p.boxOf(p.headers()[at] as HTMLElement).querySelector<HTMLElement>("[role='slider']");
+    };
+    const left = async (slider: HTMLElement) => {
+      await act(async () => {
+        slider.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+      });
+    };
+    const nine = (await window(0)) as HTMLElement;
+    expect(nine.getAttribute("aria-valuetext")).toBe("9 d");
+    const quarter = (await window(1)) as HTMLElement;
+    expect(quarter.getAttribute("aria-valuetext")).toBe("6 h");
+    await left(quarter);
+    expect(quarter.getAttribute("aria-valuetext")).toBe("1 h");
+    await left(quarter);
+    expect(quarter.getAttribute("aria-valuetext")).toBe("15 min");
+    const saved = await p.save();
+    expect(saved.conditions.map((c) => c.options)).toEqual([{ days: 9 }, { days: 15 / 1440 }]);
+    await p.close();
+  });
+
   it("lists the library's developers sorted, two to a line, and its publishers", async () => {
     const p = await withFilters({ match: "all", conditions: [{ filter: "developer" }] });
     await p.click(p.headers()[0] as HTMLElement);

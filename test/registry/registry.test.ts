@@ -257,7 +257,7 @@ describe("the official providers", () => {
     });
     const fields = core.broker.fields();
     const of = (id: string) => fields.get(id)?.descriptor;
-    expect(fields.size).toBe(84);
+    expect(fields.size).toBe(85);
     expect(of("game.name")?.uses).toEqual(["filter"]);
     expect(of("game.inLibrary")).toMatchObject({ type: "boolean", uses: ["filter"] });
     expect(of("game.sortName")?.uses).toEqual(["sort"]);
@@ -281,6 +281,7 @@ describe("the official providers", () => {
         "game.customTags",
         "game.discount",
         "game.friendOwners",
+        "game.friendsLastPlayed",
         "game.friendsOwning",
         "game.friendsPlayedRecently",
         "game.friendsPlayingNow",

@@ -7,8 +7,8 @@ export interface HomeTracker {
   /** Asks for the first focus: the first visible row's under plain hiding, else the recents row's. */
   askFirstFocus(plain: boolean, first: string | undefined): void;
   focused(shelfId: string, appId: number): void;
-  /** The focus went out of the area. */
-  left(): void;
+  /** The focus went out of the area, `elsewhere` when to another block of the Home. */
+  left(elsewhere?: boolean): void;
   /** The area's root element, as it draws. */
   rooted(root: HTMLElement | null): void;
 }
@@ -23,6 +23,16 @@ export interface HomeView {
   readonly leftFrom?: { readonly shelfId: string; readonly appId: number };
   /** One of the area's cards holds the focus. */
   readonly holding: boolean;
+  /** The focus last went from the area to another block of the Home. */
+  readonly elsewhere?: boolean;
+}
+
+// Back to the card the focus left the area from as the client draws its Home again, or to the one
+// that holds it; none when it went to another block of the Home, which the client gives it back.
+export function returnTo(view: HomeView, inside: boolean): HomeView["lastFocus"] {
+  if (inside) return view.lastFocus;
+  if (view.elsewhere) return undefined;
+  return view.leftFrom ?? view.lastFocus;
 }
 
 export function homeTracker(hooks: {
@@ -54,11 +64,12 @@ export function homeTracker(hooks: {
     completed: () => hooks.completed(),
     askFirstFocus: (plain, first) => hooks.askFirstFocus(plain, first),
     focused(shelfId, appId) {
-      view = { ...view, lastFocus: { shelfId, appId }, holding: true };
+      view = { ...view, lastFocus: { shelfId, appId }, holding: true, elsewhere: false };
       hooks.holding?.(view.lastFocus);
     },
-    left() {
-      view = { ...view, holding: false, leftFrom: view.holding ? view.lastFocus : view.leftFrom };
+    left(elsewhere = false) {
+      const leftFrom = view.holding ? view.lastFocus : view.leftFrom;
+      view = { ...view, holding: false, leftFrom, elsewhere };
       hooks.holding?.(undefined);
     },
   };

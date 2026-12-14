@@ -948,6 +948,7 @@ export const MoreDotsIcon = () => (
 );
 
 // The tab's mark, as markup for a place that takes it; the mark of a notice is drawn apart.
+/** The plugin's icon as SVG markup, for a place that takes markup; it draws in `currentColor`. */
 export const TAB_ICON_MARKUP =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><rect x="3.1" y="7.15" width="4.9" height="11.35" rx="0.8"/><rect x="9.5" y="3.4" width="4.95" height="15.1" rx="0.8"/><rect x="16.7" y="6.65" width="4.35" height="11.85" rx="0.77" transform="rotate(-6 18.6 18.5)"/><rect x="2.2" y="19.75" width="19.6" height="2.65" rx="0.78"/></svg>';
 

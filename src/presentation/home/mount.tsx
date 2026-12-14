@@ -24,7 +24,7 @@ import {
 } from "./menu";
 import { cardFocus } from "./focus";
 import { type FocusTarget, focusAfterLeaving } from "./leaving";
-import { homeTracker } from "./tracker";
+import { homeTracker, returnTo } from "./tracker";
 import { CARD_ACTIONS } from "../../bindings/bindings";
 import { listenBindings } from "../../bindings/input";
 import { CardActionsContext, cardActions } from "../shelf/actions";
@@ -102,13 +102,10 @@ export function mountHome(home: HomePort, screen: Screen, facade: Presentation):
     step: focuser.step,
   };
   const focusCard = focuser.focus;
-  // Back to the card the focus left the area from, as the client draws its Home again; with the
-  // focus inside the area at that moment, to the card that holds it.
   const refocusLast = () => {
-    const view = tracker.view();
     const root = tracker.root();
     const inside = root?.contains(root.ownerDocument.activeElement) === true;
-    const last = inside ? view.lastFocus : (view.leftFrom ?? view.lastFocus);
+    const last = returnTo(tracker.view(), inside);
     if (last) focusCard(last.shelfId, last.appId);
   };
   const state: HomeState = {

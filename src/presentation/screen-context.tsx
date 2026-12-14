@@ -26,6 +26,10 @@ export function useImage(value: string | undefined): string | undefined {
   return useSyncExternalStore(images.subscribe, () => images.address(value));
 }
 
+/**
+ * The translation function of the language showing, drawn again when the language or the plugins'
+ * texts change. Call it inside a screen.
+ */
 export function useTexts(): Translate {
   const { texts } = useScreen();
   return useSyncExternalStore(texts.subscribe, texts.current, texts.current);

@@ -30,7 +30,15 @@ import {
   type SelectionMark,
   statusText,
 } from "./cards";
-import { Hero, type HeroItem, type HeroPlace, heroLook, heroShows, rowRoom } from "./hero";
+import {
+  Hero,
+  type HeroItem,
+  type HeroLook,
+  type HeroPlace,
+  heroLook,
+  heroShows,
+  rowRoom,
+} from "./hero";
 import {
   CARD_WIDTH,
   cardButtons,
@@ -45,6 +53,7 @@ import {
   showsMore,
   showsRefresh,
 } from "./look";
+import { useCentering } from "./centering";
 import { collapsedRows } from "./collapsed";
 import { observeNear } from "./near";
 import { hookOn } from "./theme-hooks";
@@ -181,6 +190,15 @@ function cardVars(measures: Measures, appearance: CardAppearance | undefined) {
     ...(appearance?.radius ? { "--ds-card-radius": appearance.radius } : {}),
   };
 }
+
+// A result still loading with nothing to show draws as no result yet, never as an empty row.
+const drawnResult = (result: Result | undefined, count: number) =>
+  result?.state === "loading" && count === 0 ? undefined : result;
+
+// A row on the Home with its cards drawn comes to the middle when the focus comes into it.
+const centers = (onHome: boolean, near: boolean, cards: number) => onHome && near && cards > 0;
+// Under plain hiding the first row stays at the top, unless it fills the page.
+const pinnedTop = (place: HeroPlace, hero: HeroLook) => place === "first" && !hero.fullPage;
 
 /** Grey cards in the row's place, under its title. */
 function Placeholder({
@@ -504,11 +522,19 @@ export function ShelfRow({
     const height = outer.current?.offsetHeight ?? 0;
     if (height > 0) heights.set(id, Math.round(height));
   });
+  const hero = heroLook(shelf, doc, look, place === "first");
+  useCentering(
+    outer,
+    centers(onHome, near, items.length),
+    pinnedTop(place, hero),
+    environment?.timers,
+  );
 
   if (!smart && (shelf.enabled === false || shelf.hidden === true)) return null;
   const hideTitle = look.hideShelfTitle;
   const vars = cardVars(measures, appearance);
-  if (!result)
+  const answer = drawnResult(result, items.length);
+  if (!answer)
     return (
       <Placeholder shelf={shelf} count={Math.min(limit, 8)} hideTitle={hideTitle} vars={vars} />
     );
@@ -527,7 +553,7 @@ export function ShelfRow({
       );
     const source = (shelf.source ?? {}) as Doc;
     const sourceId = String(source.sourceId ?? "");
-    const unknown = source.type === "external" && result.absent.includes(`source ${sourceId}`);
+    const unknown = source.type === "external" && answer.absent.includes(`source ${sourceId}`);
     if (!sourceId || !unknown) return null;
     return (
       <div className="ds-shelf-unavailable">
@@ -677,7 +703,7 @@ export function ShelfRow({
     }
   };
 
-  // The focused card goes to the middle of the row; the place scrolls the page to the row.
+  // The focused card goes to the middle of the row, and the row to the middle of the Home.
   const center = (e: FocusEvent) => {
     const el = scroller.current;
     const target = (e.target as HTMLElement).closest?.(".ds-card") as HTMLElement | null;
@@ -691,7 +717,6 @@ export function ShelfRow({
     el.scrollLeft = Math.round(Math.max(0, Math.min(max, left)));
   };
 
-  const hero = heroLook(shelf, doc, look, place === "first");
   const showsHero = !preview && heroShows(hero);
   const room = showsHero ? rowRoom(hero, place === "first") : { top: 0, bottom: 0 };
   const heroItems: HeroItem[] = items.map((item) =>

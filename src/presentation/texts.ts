@@ -7,9 +7,14 @@ import type { PluginTexts } from "../public-api/translations";
 
 export { LANGUAGES, languageOf } from "../languages";
 
+/** A language's texts, by key. */
 export type Catalog = Readonly<Record<string, string>>;
 /** A language's catalog, as the edition reaches the package's `texts/<language>.json`. */
 export type CatalogLoader = (language: string) => Promise<Catalog | undefined>;
+/**
+ * Looks a key up in the current language, filling `{{name}}` from `values`; a `count` picks the
+ * plural form. A key without text comes back as itself.
+ */
 export type Translate = (key: string, values?: Readonly<Record<string, unknown>>) => string;
 
 const PLACEHOLDER = /\{\{\s*([\w.]+)\s*\}\}/g;

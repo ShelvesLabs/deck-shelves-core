@@ -1,12 +1,16 @@
 // The whole start over the kit's fakes: every part of the user's state composed in order, used,
 // and torn down with nothing left running.
+import { createHash } from "node:crypto";
 import type { DataProviderDescriptor, DataQuery } from "@deck-shelves/api";
 import type { Result } from "@santojon/resolver";
 import { describe, expect, it } from "vitest";
+import { type LibraryApp, NetworkError } from "../src/ports";
 import type { Registry } from "../src/registry/registry";
+import { parseSettings } from "../src/settings/model";
 import { startCore } from "../src/start";
 import { fakeHost } from "./support/host";
 import { FILE, kit, started, THURSDAY_3PM } from "./support/kit";
+import { fakeLibrary, worldLibrary } from "./support/library";
 import { settled } from "./support/settle";
 import type { Doc } from "../src/settings/values";
 
@@ -33,6 +37,111 @@ function recordQueries(registry: Registry): DataQuery[] {
   };
   registry.register("dataProvider", "plugin", provider);
   return queries;
+}
+
+const HOME = parseSettings({
+  enabled: true,
+  smartShelvesEnabled: true,
+  globalDedupeByName: true,
+  onlineFeaturesEnabled: true,
+  onlineWishlistEnabled: true,
+  onlinePriceSortEnabled: true,
+  onlinePrivacyAccepted: true,
+  shelves: [
+    {
+      id: "local",
+      enabled: true,
+      source: {
+        type: "filter",
+        filter: {
+          sort: ["controller_support", "deck_compat"],
+          condition: { filter: "multiplayerType", options: { kind: "local" } },
+        },
+      },
+    },
+    {
+      id: "busy",
+      enabled: true,
+      source: {
+        type: "filter",
+        filter: { sort: "recent", condition: { filter: "updatePending" } },
+      },
+    },
+    {
+      id: "noMusic",
+      enabled: true,
+      source: {
+        type: "filter",
+        filter: {
+          sort: "added",
+          condition: { filter: "shortcutType", options: { kinds: ["music"] }, negate: true },
+        },
+      },
+    },
+    {
+      id: "deals",
+      enabled: true,
+      source: {
+        type: "composite",
+        combine: "union",
+        sources: [{ type: "store" }, { type: "wishlist", excludeOwned: true }],
+      },
+      sort: ["discount_high", "original_price_high"],
+    },
+  ],
+  smartShelves: [{ id: "friends", enabled: true, mode: "friends_playing", sort: "recent" }],
+}).document;
+
+// A library past the broker's cap of cells, with a digest and a network that answer later and a
+// wished game outside the library.
+function bigHome() {
+  const k = kit();
+  const env = k.bindings.environment;
+  const later = <T>(ms: number, value: () => T | Promise<T>) =>
+    new Promise<T>((resolve) => env.timers.set(ms, () => resolve(value())));
+  const base = worldLibrary().apps();
+  const apps = Array.from({ length: 2500 }, (_, i) => ({
+    ...base[i % base.length],
+    appId: 100_000 + i,
+    name: `App ${i}`,
+  }));
+  const library = fakeLibrary(apps);
+  const bindings = {
+    ...k.bindings,
+    library,
+    environment: {
+      ...env,
+      digest: (text: string) => later(40, () => createHash("sha256").update(text).digest("hex")),
+    },
+    backend: {
+      ...k.bindings.backend,
+      call: (method: string, args?: Record<string, unknown>) =>
+        method === "get_settings"
+          ? Promise.resolve({ ok: true, state: HOME, rev: 1 })
+          : k.bindings.backend.call(method, args),
+    },
+    network: {
+      request: () => later(300, () => Promise.reject(new NetworkError("failed"))),
+      wishlist: () => later(300, () => [100_001, 777]),
+    },
+  };
+  return { env: k.env, library, start: startCore(bindings, { host: fakeHost() }) };
+}
+
+// A shelf's results over a library that says it is loaded with no app, and lists `later` 2 s on.
+async function statesOver(later: LibraryApp[] | undefined) {
+  const k = kit();
+  const library = fakeLibrary([], {}, true);
+  const start = startCore({ ...k.bindings, library }, { host: fakeHost() });
+  const states: string[] = [];
+  start.activation?.live.subscribe("installed", (r) =>
+    states.push(`${r.state} ${r.ids.join(",")}`),
+  );
+  await k.env.advance(2_000);
+  if (later) library.replace(later);
+  await k.env.advance(10_000);
+  await start.teardown();
+  return states;
 }
 
 describe("the whole start", () => {
@@ -210,6 +319,29 @@ describe("the whole start", () => {
     expect(doc.accountSettings).toEqual((FILE as Doc).accountSettings);
     expect(s.features.notice.current()).toBeUndefined();
     await s.start.teardown();
+  });
+
+  it("resolves the Home's shelves over a loaded library that tells a change only during the start", async () => {
+    const { env, library, start } = bigHome();
+    const live = start.activation?.live;
+    if (!start.features || !live) throw new Error("no features");
+    const ids = ["local", "busy", "noMusic", "deals", "friends"];
+    await env.advance(300);
+    for (const id of ids) live.subscribe(id, () => {});
+    // The change comes just before the account is known.
+    await env.advance(4_450);
+    library.change();
+    await settled(env, start.features.started, 100);
+    await env.advance(10_000);
+    expect(ids.filter((id) => live.current(id)?.state === "loading")).toEqual([]);
+    await start.teardown();
+  });
+
+  it("keeps the shelves loading while a loaded library lists no app yet, and reads one with none as empty 10 s on", async () => {
+    expect(await statesOver([{ appId: 10, name: "Alpha", kind: "game", installed: true }])).toEqual(
+      ["loading ", "ready 10"],
+    );
+    expect(await statesOver(undefined)).toEqual(["loading ", "empty "]);
   });
 
   it("starts the user's state and the screens with a backend and no library", async () => {
