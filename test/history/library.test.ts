@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import type { Data } from "@shelveslabs/data";
+import { describe, expect, it, vi } from "vitest";
 import {
   GAMES,
   LIBRARY,
@@ -101,4 +102,68 @@ describe("the library's history", () => {
     ]);
     expect(await valuesOf(l.data, PLAYTIME, "playtime")).toMatchObject({ 13: 40, 14: 5 });
   });
+
+  it("observes nothing before what the account holds is read, then only what changed", async () => {
+    const apps = Array.from({ length: 1_900 }, (_, i) => ({
+      appId: 10 + i,
+      name: `G${i}`,
+      playtimeMinutes: i % 7,
+    }));
+    const l = await reading(apps);
+    l.records.read();
+    await l.collector.flush();
+    const held = () =>
+      Promise.all(
+        [...PLAYTIME, GAMES].map((part) => l.data.listDocuments(part, { account: ACCOUNT })),
+      );
+    const stored = async () => JSON.stringify(await held()) + JSON.stringify(await documents(l));
+    const before = await stored();
+    const next = libraryRecords({
+      data: l.data,
+      collector: l.collector,
+      clock: l.clock,
+      library: { loaded: true, apps: () => apps } as unknown as LibraryPort,
+    });
+    next.read();
+    next.stopped();
+    expect(l.collector.waiting()).toBe(0);
+    await next.reload();
+    next.read();
+    await l.collector.flush();
+    expect(await stored()).toBe(before);
+  });
+
+  it("observes nothing while the stored playtimes cannot be read", async () => {
+    const l = await reading([{ appId: 10, name: "Ten", playtimeMinutes: 30 }]);
+    const failing = {
+      ...l.data,
+      listDocuments: async () => ({ ok: false, code: "unavailable", params: {} }),
+    } as unknown as Data;
+    const library = { loaded: true, apps: () => l.apps } as unknown as LibraryPort;
+    const records = libraryRecords({
+      data: failing,
+      collector: l.collector,
+      clock: l.clock,
+      library,
+    });
+    await records.reload();
+    records.read();
+    records.stopped();
+    expect(l.collector.waiting()).toBe(0);
+  });
+
+  it("leaves the games' document alone when a named game is not in the library", async () => {
+    const l = await reading([{ appId: 10, name: "Ten", playtimeMinutes: 30 }]);
+    l.records.read();
+    await l.collector.flush();
+    const transaction = vi.spyOn(l.data, "transaction");
+    l.records.named(99);
+    await l.collector.flush();
+    expect(transaction).not.toHaveBeenCalled();
+  });
 });
+
+async function documents(l: { data: Data }) {
+  const read = await l.data.readDocument(GAMES, { account: ACCOUNT });
+  return read.ok ? read.value?.value : undefined;
+}
