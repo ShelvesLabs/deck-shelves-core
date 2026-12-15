@@ -937,6 +937,9 @@ export interface HomePort {
   /** Puts the plugin's area on the Home, after the recents row; `failed` hears that the place could
    *  not draw it. */
   mount(content: () => unknown, failed: (detail: string) => void): HomeAreaHandle;
+  /** Puts a block of the plugin's at the top of the Home, above the client's recents row, in any
+   *  arrangement of the rows under it; `failed` hears that the place could not draw it. */
+  mountTop?(content: () => unknown, failed: (detail: string) => void): HomeAreaHandle;
   /** Hides one of the client's blocks while the area is on the Home; the answer shows it again. */
   hideNative?(block: HomeBlock): () => void;
   /** Hears the client build its Home again, as when it comes back to it. */

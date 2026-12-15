@@ -9,7 +9,7 @@ Feather icons (MIT License)
 https://feathericons.com  ·  https://github.com/feathericons/feather
 -------------------------------------------------------------------------------
 
-Twenty-one of the built-in icons (src/presentation/icons.tsx, shipped in dist/)
+Twenty-two of the built-in icons (src/presentation/icons.tsx, shipped in dist/)
 follow these Feather icons, on the same 24x24 grid. Change says how a drawing
 differs from the Feather one.
 
@@ -32,6 +32,7 @@ differs from the Feather one.
   ChevronLeftIcon   chevron-left   none
   StackIcon         menu           none
   RefreshIcon       refresh-cw     none
+  RewindIcon        rewind         none
   DocsIcon          book           the same outline, traced from another corner
   GearIcon          settings       each tooth's arcs joined into one
   EyeOffIcon        eye-off        radii adjusted

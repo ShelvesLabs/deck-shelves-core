@@ -324,9 +324,11 @@ describe("the Home's card", () => {
     expect(await h.rewind.highlight()).toMatchObject({ year: 2027, kind: "final" });
   });
 
-  it("is left out after January and with the seasonal entry off", async () => {
+  it("is left out after 6 January and with the seasonal entry off", async () => {
     const { h } = await generated("2028-01-02");
-    await h.env.advance(31 * DAY);
+    await h.env.advance(4 * DAY);
+    expect(await h.rewind.highlight()).toMatchObject({ year: 2027 });
+    await h.env.advance(DAY);
     expect(await h.rewind.highlight()).toBeUndefined();
     const off = await generated("2027-12-24", {
       options: { document: () => ({ rewindSeasonalEntry: false }) },

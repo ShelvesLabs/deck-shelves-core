@@ -13,6 +13,7 @@ import type { Presentation } from "../facade";
 import { FailWhen, type Screen, Surface } from "../screen";
 import { type HomeRows, HomeRowsContext, RowMenusContext, type RowMenus } from "../shelf/row";
 import { homeOverlays } from "../overlays/overlays";
+import { RewindNotice } from "../rewind/highlight";
 import { focusAbove, HomeArea, plainHiding, shelfShown } from "./area";
 import {
   cardEntries,
@@ -63,6 +64,7 @@ export function mountHome(home: HomePort, screen: Screen, facade: Presentation):
   const stops: (() => void)[] = [];
   const blocks = blockKeeper(home);
   let area: HomeAreaHandle | undefined;
+  let top: HomeAreaHandle | undefined;
   let ended = false;
   let lists: GameLists | undefined;
   let hidingRecents = false;
@@ -194,7 +196,7 @@ export function mountHome(home: HomePort, screen: Screen, facade: Presentation):
               <CardActionsContext.Provider value={held}>
                 <HomeRowsContext.Provider value={rows}>
                   <FailWhen place="home">
-                    <HomeArea tracker={tracker} />
+                    <HomeArea tracker={tracker} notice={!home.mountTop} />
                   </FailWhen>
                 </HomeRowsContext.Provider>
               </CardActionsContext.Provider>
@@ -205,6 +207,7 @@ export function mountHome(home: HomePort, screen: Screen, facade: Presentation):
       (detail) => facade.mounts.report("home", true, detail),
     );
     area = handle;
+    mountTop();
     let shown = false;
     const show = () => {
       if (shown || area !== handle || !facade.document.current() || library?.loaded === false)
@@ -231,10 +234,27 @@ export function mountHome(home: HomePort, screen: Screen, facade: Presentation):
     settle();
   }
 
+  // The recap's card at the top of the Home, where the place has a top of its own.
+  function mountTop() {
+    top = home.mountTop?.(
+      () => (
+        <Surface screen={screen} surface="page">
+          <div data-ds-top="">
+            <RewindNotice />
+          </div>
+        </Surface>
+      ),
+      (detail) => facade.logger.warn("home: the top of the Home could not be drawn", { detail }),
+    );
+    top?.ready();
+  }
+
   function unmount() {
     if (area) facade.logger.debug("home: the shelves left the Home");
     area?.remove();
     area = undefined;
+    top?.remove();
+    top = undefined;
     facade.focusedCard.set(null);
     settle();
   }
@@ -304,6 +324,8 @@ export function mountHome(home: HomePort, screen: Screen, facade: Presentation):
     blocks.release();
     area?.remove();
     area = undefined;
+    top?.remove();
+    top = undefined;
     facade.focusedCard.set(null);
   };
 }

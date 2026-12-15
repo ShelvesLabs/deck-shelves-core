@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { QuickAccessPanel } from "../../src/ports";
 import type { Edition } from "../../src/rewind/edition";
 import { archived, edition } from "../support/editions";
-import { byName, drawHome, pressOn } from "../support/rows";
+import { focusAbove } from "../../src/presentation/home/area";
+import { byName, drawHome, type HomeOptions, pressOn } from "../support/rows";
 import { settled } from "../support/settle";
 import type { Doc } from "../../src/settings/values";
 
@@ -53,7 +54,7 @@ afterEach(async () => {
 });
 
 // The Home with a Pages port and the Quick Access panel's icon drawn beside it.
-async function draw(fields: Doc = onHome()) {
+async function draw(fields: Doc = onHome(), options: HomeOptions = {}) {
   const opened: string[] = [];
   const panels: QuickAccessPanel[] = [];
   const pages = { register: () => () => {}, open: (path: string) => opened.push(path), back() {} };
@@ -64,7 +65,7 @@ async function draw(fields: Doc = onHome()) {
     },
     subscribeShown: () => () => {},
   };
-  const h = await drawHome(fields, { overlay: true, ports: { pages, quickAccess } });
+  const h = await drawHome(fields, { ...options, overlay: true, ports: { pages, quickAccess } });
   const box = document.body.appendChild(document.createElement("div"));
   const root = createRoot(box);
   await act(async () => root.render(panels[0]?.icon() as ReactNode));
@@ -134,6 +135,10 @@ describe("the recap's card on the Home", () => {
     const area = h.container.querySelector(".deck-shelves-root");
     expect(area?.firstElementChild).toBe(card(h));
     expect(card(h)?.textContent).toContain(READY);
+    // The shelf with the recap's symbol is its only drawing, over the covers of the year's games.
+    expect(card(h)?.querySelectorAll("svg")).toHaveLength(1);
+    expect(card(h)?.querySelector("svg")?.classList.contains("ds-rewind-notice__art")).toBe(true);
+    expect(card(h)?.querySelectorAll(".ds-rewind-notice__covers > *").length).toBeGreaterThan(0);
     expect(document.activeElement?.closest(".ds-rewind-card")).toBeNull();
     expect(mark(box)?.getAttribute("title")).toBe(READY);
     expect((await navLabels(h))[0]).toBe("Deck Shelves Rewind 2026");
@@ -149,12 +154,24 @@ describe("the recap's card on the Home", () => {
     expect(mark(box)).not.toBeNull();
   });
 
-  it("does not show in February or with the seasonal entry off", async () => {
+  it("lies on its plain ground when the edition names no game", async () => {
+    const { h } = await draw();
+    await later(h, TO_RELEASE);
+    await hold(h, { ...released, chapters: [] });
+    expect(card(h)?.textContent).toContain(READY);
+    expect(card(h)?.querySelector(".ds-rewind-notice__covers")).toBeNull();
+  });
+
+  it("does not show after 6 January or with the seasonal entry off", async () => {
     const { h, box } = await draw();
     await later(h, TO_RELEASE);
     await hold(h, released);
     expect(card(h)).not.toBeNull();
-    await later(h, 41 * DAY);
+    await later(h, 14 * DAY);
+    await h.rebuild();
+    await h.flush();
+    expect(card(h)).not.toBeNull();
+    await later(h, DAY);
     await h.rebuild();
     await h.flush();
     expect(card(h)).toBeNull();
@@ -204,5 +221,87 @@ describe("the recap's card on the Home", () => {
     expect(await playing(h)).toBe(false);
     expect(opened).toEqual([]);
     expect(card(h)).not.toBeNull();
+  });
+});
+
+describe("the recap's card at the end of its year's shelf", () => {
+  const END = [{ text: "The end", position: 99 }];
+  const yearShelf = (fields: Doc = {}) =>
+    onHome({
+      shelves: [
+        byName("a"),
+        byName("rewind-2026", { sort: "random", limit: 1, syntheticCards: END }),
+      ],
+      ...fields,
+    });
+  const ends = (h: Home, id: string) =>
+    Array.from(h.shelfOf(id).querySelectorAll<HTMLElement>("[data-ds-card]")).map((c) =>
+      c.getAttribute("data-ds-card"),
+    );
+
+  it("comes last, after Refresh, View more and a decoration, and plays the recap", async () => {
+    const { h, opened } = await draw(yearShelf());
+    await later(h, TO_RELEASE);
+    await hold(h, released);
+    expect(ends(h, "rewind-2026").slice(-4)).toEqual(["refresh", "more", "decoration", "rewind"]);
+    const last = h.shelfOf("rewind-2026").querySelector<HTMLElement>('[data-ds-card="rewind"]');
+    expect(last?.textContent).toBe("Rewind");
+    await h.press(last as HTMLElement, "OK");
+    expect(await playing(h)).toBe(true);
+    expect(opened).toEqual([]);
+  });
+
+  it("stays when the Refresh card is hidden, and is not on other shelves", async () => {
+    const { h } = await draw(yearShelf({ globalHideRefreshCard: true }));
+    await later(h, TO_RELEASE);
+    await hold(h, released);
+    expect(ends(h, "rewind-2026").slice(-3)).toEqual(["more", "decoration", "rewind"]);
+    expect(ends(h, "a")).not.toContain("rewind");
+  });
+
+  it("is not drawn while the archive has no edition of that year", async () => {
+    const { h } = await draw(yearShelf());
+    await hold(h, edition(2025));
+    expect(ends(h, "rewind-2026")).not.toContain("rewind");
+    await hold(h, released);
+    expect(ends(h, "rewind-2026").at(-1)).toBe("rewind");
+  });
+
+  it("takes the place of the Home's card, the icon's mark and the nav's first row", async () => {
+    const { h, box } = await draw(yearShelf());
+    await later(h, TO_RELEASE);
+    await hold(h, released);
+    expect(card(h)).toBeNull();
+    expect(mark(box)).toBeNull();
+    expect(await navLabels(h)).toEqual(["Recents", "A", "REWIND-2026"]);
+  });
+});
+
+describe("the recap's card drawn at the top of the Home", () => {
+  it("goes above the recents in the place's block, and leaves with the Home", async () => {
+    const { h } = await draw(onHome(), { top: true });
+    await later(h, TO_RELEASE);
+    await hold(h, released);
+    expect(h.topBox.querySelector("[data-ds-top] .ds-rewind-card")?.textContent).toContain(READY);
+    expect(card(h)).toBeNull();
+    expect(h.tops[0]?.ready).toBe(true);
+
+    await act(async () => h.start.teardown());
+    expect(h.tops[0]?.removed).toBe(true);
+  });
+
+  it("does not count the block as the recents row the focus is on", () => {
+    const list = document.body.appendChild(document.createElement("div"));
+    list.style.overflowY = "auto";
+    list.innerHTML = [
+      '<div data-ds-top=""><button id="top"></button></div>',
+      '<button id="recents"></button><div id="area"></div>',
+    ].join("");
+    const area = list.querySelector<HTMLElement>("#area") ?? undefined;
+    list.querySelector<HTMLElement>("#top")?.focus();
+    expect(focusAbove(area)).toBe(false);
+    list.querySelector<HTMLElement>("#recents")?.focus();
+    expect(focusAbove(area)).toBe(true);
+    list.remove();
   });
 });

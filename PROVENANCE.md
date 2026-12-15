@@ -49,7 +49,8 @@ written anew from a functional description of 3.4.2's, not from its code. Each s
 row changes, and the fields some of them change along, keep the author's 3.4.2 behavior, written as
 one preference command over the settings table. Their texts are the author's 3.4.2 catalogs, the
 traditional Chinese one translated from the English text, and the built-in icons are the author's
-3.4.2 drawings, twenty-one of them after Feather icons, credited in `THIRD_PARTY_NOTICES`.
+3.4.2 drawings and the recap's, twenty-two of them after Feather icons, credited in
+`THIRD_PARTY_NOTICES`.
 The online feature (the store and wishlist sources, the store requests and their records, prices,
 the catalog and names, the discount badge and the Refresh that drops the records) keeps the
 meaning, limits and ages of the author's 3.4.2 code, rewritten over the Network and Storage ports

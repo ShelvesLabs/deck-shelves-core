@@ -27,7 +27,7 @@ import {
   GaugeIcon,
   PlayIcon,
   RefreshIcon,
-  SparkleIcon,
+  RewindIcon,
   TrashIcon,
 } from "../icons";
 import { openAlertsPreview } from "../alerts/preview";
@@ -382,7 +382,7 @@ function RewindPreview() {
   };
   return (
     <ShRow
-      icon={<SparkleIcon size={14} />}
+      icon={<RewindIcon size={14} />}
       label={t("dev_rewind_preview_title")}
       description={t("dev_rewind_preview_desc")}
       action={{ label: t("dev_rewind_preview_open"), onActivate: () => void open() }}

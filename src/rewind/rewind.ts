@@ -24,6 +24,7 @@ import {
 import { type Generated, generateEdition, type Request, type Sources } from "./generate";
 import { spanOf } from "./months";
 import type { RuleSet } from "./personalities";
+import { yearShelf } from "./shelf";
 import { toldMarks } from "./told";
 
 type Doc = Record<string, unknown>;
@@ -280,10 +281,13 @@ async function preview(c: Context): Promise<Edition | undefined> {
 
 type Marks = ReturnType<typeof toldMarks>;
 
-// The newest edition while it is unseen and its card is due and not put away.
+// The newest edition while it is unseen and its card is due and not put away; a shelf of its year
+// takes the card's place.
 async function highlighted(c: Context, away: Marks): Promise<EditionEntry | undefined> {
   const [newest] = await editionsOf(c);
-  if (!newest || newest.seen || c.o.document()?.rewindSeasonalEntry === false) return undefined;
+  const doc = c.o.document();
+  if (!newest || newest.seen || doc?.rewindSeasonalEntry === false || yearShelf(doc, newest.year))
+    return undefined;
   const generated = localDay(zoneOfPlace(c.o.environment), newest.edition.generatedAt);
   if (!cardShows(todayOf(c), generated, newest.year)) return undefined;
   return (await away.has(keyOf(newest.edition))) ? undefined : entryOf(newest);

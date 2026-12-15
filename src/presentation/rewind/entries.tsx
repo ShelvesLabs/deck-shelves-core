@@ -6,7 +6,7 @@ import { ShNavRow, ShTag } from "@shelveslabs/ui";
 import { useEffect, useState } from "react";
 import { inSeason } from "../../rewind/calendar";
 import type { EditionEntry } from "../../rewind/rewind";
-import { SparkleIcon } from "../icons";
+import { RewindIcon } from "../icons";
 import { type PREVIEW, useDoc } from "../pages/page";
 import { type Screen, useScreen, useTexts } from "../screen";
 import { toast } from "../toast";
@@ -56,7 +56,7 @@ function EditionRow({ entry }: { entry: EditionEntry }) {
   const period = rangeText(t, locale, entry.period);
   return (
     <ShNavRow
-      icon={<SparkleIcon size={16} />}
+      icon={<RewindIcon size={16} />}
       label={t("rewind_title", { year: entry.year })}
       description={entry.kind === "preview" ? `${period} · ${t("rewind_preview")}` : period}
       meta={entry.seen ? undefined : <ShTag tone="accent" label={t("settings_suggestions_new")} />}
@@ -87,7 +87,7 @@ const seasonal = (screen: Screen, doc: Doc | undefined) =>
   doc?.rewindSeasonalEntry !== false &&
   inSeason(screen.facade.rewind.today());
 
-/** The newest edition in the panel, from its release day to 31 January. */
+/** The newest edition in the panel, from its release day to 6 January. */
 export function RewindPanelRow() {
   const screen = useScreen();
   const doc = useDoc();

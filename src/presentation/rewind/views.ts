@@ -39,14 +39,11 @@ export const ORIENTATIONS = ["horizontal", "vertical", "square"] as const;
 
 export type Orientation = (typeof ORIENTATIONS)[number];
 
-const NEXT: Readonly<Record<Orientation, Orientation>> = {
-  horizontal: "vertical",
-  vertical: "square",
-  square: "horizontal",
-};
-
-/** The layout after this one, the first again after the last. */
-export const nextOrientation = (orientation: Orientation): Orientation => NEXT[orientation];
+/** The orientation after this one in that order, which closes on itself: square turns to wide. */
+export function turnedFrom(orientation: Orientation): Orientation {
+  const next = (ORIENTATIONS.indexOf(orientation) + 1) % ORIENTATIONS.length;
+  return ORIENTATIONS[next] ?? orientation;
+}
 
 /** A ranking longer than this takes a slide of its own beside the card's other figures. */
 const SHORT_LIST = 5;

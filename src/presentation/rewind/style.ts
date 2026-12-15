@@ -429,6 +429,53 @@ ${P} .ds-rewind-story .ds-rewind-slide { width: min(100cqw, 100cqh * 16 / 9); }
 ${P} .ds-rewind-story .ds-rewind-slide${TALL} { width: min(100cqw, 100cqh * 9 / 16); }
 ${P} .ds-rewind-story .ds-rewind-slide${SQUARE} { width: min(100cqw, 100cqh); }
 
+/* The export's preview: as tall as the picture at the dialog's width, giving up height to the
+ * dialog's controls and buttons; inside it the picture is as large as both its width and height
+ * allow. */
+${P} .ds-rewind-export__preview {
+  display: grid; place-items: center; flex: 0 1 auto; min-height: 6em;
+  aspect-ratio: var(--ds-export-ratio); container-type: size;
+}
+${P} .ds-rewind-export__preview > .sh-picture-preview {
+  width: min(100cqw, 100cqh * var(--ds-export-ratio));
+}
+
+/* The Home's card of a new edition: the shelf with the recap's symbol and the text, over the
+ * year's covers faded into the card's ground, the buttons sharing its whole width. */
+${P} .ds-rewind-notice {
+  --rw-ground: var(--ds-page-bg, #0e141b);
+  position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 12px;
+  overflow: hidden; padding: 14px 16px 16px; border-radius: var(--ds-radius-md, 6px);
+  background:
+    linear-gradient(var(--ds-surface, transparent), var(--ds-surface, transparent)),
+    var(--rw-ground);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+/* The covers lean as the poster's collage does, each lying a little over the one before. */
+${P} .ds-rewind-notice__covers {
+  position: absolute; inset: -12% -4% -12% 30%; z-index: -2; display: flex;
+  justify-content: flex-end; align-items: center; pointer-events: none; transform: rotate(-4deg);
+}
+${P} .ds-rewind-notice__covers > * {
+  height: 100%; aspect-ratio: 2 / 3; flex-shrink: 0; object-fit: cover; border-radius: 4px;
+  background: var(--ds-surface-hi, rgba(255, 255, 255, 0.08));
+  box-shadow: -6px 0 12px rgba(0, 0, 0, 0.45);
+}
+${P} .ds-rewind-notice__covers > * + * { margin-inline-start: -2.5%; }
+${P} .ds-rewind-notice::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(90deg, var(--rw-ground) 35%,
+    color-mix(in srgb, var(--rw-ground) 55%, transparent) 75%,
+    color-mix(in srgb, var(--rw-ground) 35%, transparent));
+}
+${P} .ds-rewind-notice__main { display: flex; align-items: center; gap: 16px; }
+${P} .ds-rewind-notice__art { height: 4.2em; width: auto; flex-shrink: 0; }
+${P} .ds-rewind-notice__text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+${P} .ds-rewind-notice__title {
+  color: var(--sh-text-strong, #fff); font-size: 1.15em; font-weight: 700;
+}
+${P} .ds-rewind-notice__about { color: var(--ds-text-dim, #b8bcbf); }
+
 /* Entrances, in the story only: bars and columns grow, the shelves and the lead figures rise. None
  * with reduced motion, the recap's or the system's. */
 @keyframes ds-rewind-grow-x { from { transform: scaleX(0); } }

@@ -19,7 +19,7 @@ import { RewindCard } from "./card";
 import { openExport } from "./export";
 import { type Held, useOffered, useOrientation, useWording } from "./held";
 import { scopesOf } from "./figures";
-import { nextOrientation, ORIENTATIONS, type Orientation, type Slide, slidesOf } from "./views";
+import { ORIENTATIONS, type Orientation, type Slide, slidesOf, turnedFrom } from "./views";
 import { useYearShelf } from "./year-shelf";
 
 const LAYOUT_TEXTS: Readonly<Record<Orientation, string>> = {
@@ -65,7 +65,7 @@ function useTurn(orientation: Orientation, setOrientation: (next: Orientation) =
   const t = useTexts();
   const onPress = (press: ShPress) => {
     if (!TURNS.has(press.button)) return false;
-    setOrientation(nextOrientation(orientation));
+    setOrientation(turnedFrom(orientation));
     return true;
   };
   const label = t("rewind_switch");

@@ -734,14 +734,15 @@ export function CardSlot({ featured }: { featured: boolean }) {
   );
 }
 
-function EndCard({
+/** A card after a row's games, drawn the same for each kind: its art holds an icon and a line. */
+export function EndCard({
   kind,
   label,
   onActivate,
   row,
   children,
 }: {
-  kind: "refresh" | "more";
+  kind: "refresh" | "more" | "rewind";
   label: string;
   onActivate?: () => void;
   row: CardRow;

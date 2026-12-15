@@ -2,7 +2,7 @@
 // leave out. A port or member left unfilled is unavailable, and the features that need it stay off.
 
 /** Raised in its major when a member goes or narrows, in its minor when an optional one arrives. */
-export const PORTS_VERSION = "2.6.0";
+export const PORTS_VERSION = "2.7.0";
 
 interface PortRule {
   /** Every port but Lifecycle and Environment is optional. */
@@ -66,8 +66,23 @@ export const PORTS = {
   },
   appEvents: { members: ["subscribe"] },
   home: {
-    members: ["mount", "hideNative", "overlay", "subscribeRebuilt", "cardAppearance", "recentsRow"],
-    optional: ["hideNative", "overlay", "subscribeRebuilt", "cardAppearance", "recentsRow"],
+    members: [
+      "mount",
+      "mountTop",
+      "hideNative",
+      "overlay",
+      "subscribeRebuilt",
+      "cardAppearance",
+      "recentsRow",
+    ],
+    optional: [
+      "mountTop",
+      "hideNative",
+      "overlay",
+      "subscribeRebuilt",
+      "cardAppearance",
+      "recentsRow",
+    ],
   },
   recents: { members: ["claim", "holder", "provide", "statuses", "requestRender"] },
   appMenu: { members: ["entries", "openForCard"], optional: ["entries", "openForCard"] },

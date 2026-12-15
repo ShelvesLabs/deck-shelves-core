@@ -1,11 +1,13 @@
 // The plugin's area on the Home: the rows of the Home's order as the user meets them. Under plain
 // hiding the first row that draws sits on top, held open, with the smart rows under it.
 import type { Result } from "@santojon/resolver";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { HomeRow } from "../../visibility/home";
-import { RewindCard } from "../rewind/highlight";
+import { openRewind } from "../rewind/entries";
+import { RewindNotice } from "../rewind/highlight";
 import { useReading, useScreen, useTexts } from "../screen";
 import type { HeroPlace } from "../shelf/hero";
+import { RewindPlayer } from "../shelf/rewind-card";
 import { LiveShelfRow, ShelfRow } from "../shelf/row";
 import { clientRecents } from "../shelf/theme-hooks";
 import { DebugPanel } from "./debug";
@@ -88,11 +90,14 @@ function onHome(area: HTMLElement, to: Node | null): boolean {
   return false;
 }
 
+// The plugin's own block at the top of the Home, above the recents row.
+const TOP = "[data-ds-top]";
+
 // The area goes right under the client's recents row, so the focus on the Home's list above the
-// area is on that row.
+// area is on that row, unless it is on the plugin's block at the top.
 export function focusAbove(area: HTMLElement | undefined): boolean {
   const focused = area?.ownerDocument.activeElement;
-  if (!area || !focused || area.contains(focused)) return false;
+  if (!area || !focused || area.contains(focused) || focused.closest(TOP)) return false;
   const after = focused.compareDocumentPosition(area) & area.DOCUMENT_POSITION_FOLLOWING;
   return after !== 0 && onHome(area, focused);
 }
@@ -125,8 +130,12 @@ function SurpriseRow({ row, eager, layer }: { row: HomeRow; eager: boolean; laye
   return <ShelfRow shelf={shelf} smart result={result} eager={eager} layer={layer} />;
 }
 
-export function HomeArea({ tracker }: { tracker: HomeTracker }) {
-  const { facade } = useScreen();
+/** The area; `notice` draws the recap's card on its top, for a place that has no top of the Home
+ *  of its own. */
+export function HomeArea({ tracker, notice }: { tracker: HomeTracker; notice: boolean }) {
+  const screen = useScreen();
+  const { facade } = screen;
+  const play = useCallback((year: number) => void openRewind(screen, year), [screen]);
   const doc = (useReading(facade.document) ?? undefined) as Stored | undefined;
   const rows = useReading(facade.home);
   const failed = useReading({
@@ -236,27 +245,29 @@ export function HomeArea({ tracker }: { tracker: HomeTracker }) {
       data-ds-client-recents={clientRecents(plain, filled)}
       hidden={rows.length === 0}
     >
-      <RewindCard />
-      {ordered.map((row, index) =>
-        row.mode !== undefined ? (
-          <SurpriseRow
-            key={row.id}
-            row={row}
-            eager={eagerAt(index, reached)}
-            layer={ordered.length - index}
-          />
-        ) : (
-          <LiveShelfRow
-            key={row.id}
-            shelfId={row.id}
-            smart={row.smart}
-            eager={eagerAt(index, reached)}
-            locked={plain && row.id === first}
-            place={placeOf(index)}
-            layer={ordered.length - index}
-          />
-        ),
-      )}
+      {notice ? <RewindNotice /> : null}
+      <RewindPlayer.Provider value={play}>
+        {ordered.map((row, index) =>
+          row.mode !== undefined ? (
+            <SurpriseRow
+              key={row.id}
+              row={row}
+              eager={eagerAt(index, reached)}
+              layer={ordered.length - index}
+            />
+          ) : (
+            <LiveShelfRow
+              key={row.id}
+              shelfId={row.id}
+              smart={row.smart}
+              eager={eagerAt(index, reached)}
+              locked={plain && row.id === first}
+              place={placeOf(index)}
+              layer={ordered.length - index}
+            />
+          ),
+        )}
+      </RewindPlayer.Provider>
       {doc.advancedModeEnabled === true && doc.debugOverlayEnabled === true ? (
         <DebugPanel rows={ordered} />
       ) : null}

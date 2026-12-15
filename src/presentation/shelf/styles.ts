@@ -2,6 +2,9 @@
 // come in as variables on each row; a theme that sets the same --ds-* names keeps winning. A font is
 // set by its parts: a shorthand holding a variable is dropped whole when the variable falls back to a
 // keyword such as inherit.
+/** The room the rows keep at both sides of the Home, kept too by what lines up with them. */
+export const ROW_INSET = "2.8vw";
+
 export const shelfCss = `
 .deck-shelves-root { background: transparent; }
 
@@ -20,7 +23,7 @@ export const shelfCss = `
   align-items: center;
   gap: 8px;
   margin-bottom: 8px;
-  padding: 0 2.8vw;
+  padding: 0 ${ROW_INSET};
   color: var(--ds-native-heading-color, var(--sh-text));
   font-size: 22px;
   font-weight: 700;
@@ -45,12 +48,12 @@ button.ds-shelf-title {
   gap: var(--ds-card-gap, 12px);
   overflow-x: auto;
   overflow-y: visible;
-  padding: 16px 0 var(--ds-label-room, 60px) 2.8vw;
+  padding: 16px 0 var(--ds-label-room, 60px) ${ROW_INSET};
   scrollbar-width: none;
 }
 .ds-row-scroll::-webkit-scrollbar { display: none; }
 .ds-row-scroll--placeholder { overflow: hidden; padding-bottom: 24px; }
-.ds-row-end { min-width: 2.8vw; min-height: 1px; flex-shrink: 0; pointer-events: none; }
+.ds-row-end { min-width: ${ROW_INSET}; min-height: 1px; flex-shrink: 0; pointer-events: none; }
 
 .ds-card,
 .ds-card-slot,
@@ -75,7 +78,7 @@ button.ds-shelf-title {
   background: var(--ds-card-bg, rgba(50, 50, 55, 0.55));
   scroll-margin-top: 90px;
   scroll-margin-bottom: 52px;
-  scroll-margin-inline-end: 2.8vw;
+  scroll-margin-inline-end: ${ROW_INSET};
   transition:
     filter 0.4s cubic-bezier(0, 0.73, 0.48, 1),
     box-shadow 0.4s cubic-bezier(0, 0.73, 0.48, 1),
@@ -386,7 +389,8 @@ button.ds-shelf-title {
   background: linear-gradient(313deg, rgba(51, 51, 51, 0.667), rgba(85, 85, 85, 0.667));
 }
 .ds-more-card-text { font-size: 16px; font-weight: 400; line-height: 1.35; text-align: center; white-space: pre-line; }
-.ds-refresh-icon { display: inline-flex; }
+.ds-refresh-icon,
+.ds-end-card-icon { display: inline-flex; }
 .ds-refresh-spinning { animation: ds-refresh-spin 0.7s cubic-bezier(0.4, 0.05, 0.4, 1); }
 @keyframes ds-refresh-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 .ds-decoration-art { background: transparent; filter: none; box-shadow: none; }

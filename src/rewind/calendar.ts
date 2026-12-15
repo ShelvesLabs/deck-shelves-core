@@ -40,10 +40,13 @@ export function dueEditions(o: CalendarInput): Due[] {
     .filter(notMade);
 }
 
-/** From the release day to 31 January, when the recap shows in the panel and tells of a new
+/** The season's last day, `MM-DD`. */
+const SEASON_END = "01-06";
+
+/** From the release day to 6 January, when the recap shows in the panel and tells of a new
  *  edition. */
 export const inSeason = (today: string) =>
-  today.slice(5, 7) === "01" || today >= releaseDay(Number(today.slice(0, 4)));
+  today.slice(5) <= SEASON_END || today >= releaseDay(Number(today.slice(0, 4)));
 
 /** Whether the Home's card shows for an unseen edition of `year` generated on the day `generated`:
  *  in the season, and on any day for an earlier year's edition generated outside it. */

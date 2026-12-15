@@ -1,6 +1,6 @@
 // An invented year of history, from 1 January to yesterday, over the place's own games and
 // shelves: what a simulator build shows the recap with. In January the year is the one before,
-// whose edition the season shows. Written once under the account, beside what it already holds.
+// whose edition is the newest then. Written once under the account, beside what it already holds.
 import type { Clock, Data } from "@shelveslabs/data";
 import { type Entry, type HistoryDataset, recordWriter } from "@shelveslabs/data/history";
 import { dayStart, daysBefore, localDay, nextDay } from "../local-time";

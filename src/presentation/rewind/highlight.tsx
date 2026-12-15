@@ -1,15 +1,18 @@
-// A new edition of the recap on the Home: a wide card above the area's first row, the shelf nav's
-// first row and a mark on the plugin's icon, all while the edition waits to be opened. One reading
-// per activation feeds the three, so they come and go together.
-import { ShBanner, type ShIconMark } from "@shelveslabs/ui";
+// A new edition of the recap on the Home: a wide card at the top of the Home, the shelf nav's first
+// row and a mark on the plugin's icon, all while the edition is still unopened. One reading per
+// activation feeds the three, so they come and go together.
+import { ShButton, ShButtonSet, type ShIconMark } from "@shelveslabs/ui";
 import type { CSSProperties } from "react";
 import type { EditionEntry } from "../../rewind/rewind";
+import { shelfYears } from "../../rewind/shelf";
 import type { Presentation, Reading } from "../facade";
-import { SparkleIcon } from "../icons";
+import { RewindIcon } from "../icons";
 import type { NavLead } from "../overlays/shelf-nav";
 import { type Screen, useReading, useScreen, useTexts } from "../screen";
+import { ROW_INSET } from "../shelf/styles";
 import type { Translate } from "../texts";
 import { openRewind } from "./entries";
+import { NoticeCovers, RewindShelfArt, useCoverApps } from "./notice";
 
 type Highlight = EditionEntry | undefined;
 
@@ -19,8 +22,9 @@ const NONE: Reading<Highlight> = { current: () => undefined, subscribe: () => ()
 
 const keyOf = (entry: Highlight) => (entry ? `${entry.year}:${entry.kind}` : "");
 
-// In line with the rows' own inset.
-const CARD_BOX: CSSProperties = { margin: "16px 2.8vw 0" };
+// As wide as a shelf, edge to edge; inside, in line with the shelves' titles and cards.
+const CARD_BOX: CSSProperties = { marginTop: 16 };
+const CARD_INSIDE: CSSProperties = { paddingInline: ROW_INSET };
 
 /** Follows the edition the card stands for, for the screens of one activation; the answer stops. */
 export function followHighlight(screen: Screen): () => void {
@@ -43,12 +47,15 @@ export function followHighlight(screen: Screen): () => void {
       () => {},
     );
   };
-  // Of the document, only the seasonal entry's switch changes the card.
-  const seasonal = () => facade.document.current()?.rewindSeasonalEntry !== false;
-  let wasSeasonal = seasonal();
+  // Of the document, the seasonal entry's switch and the years kept as shelves change the card.
+  const switches = () => {
+    const doc = facade.document.current();
+    return `${doc?.rewindSeasonalEntry !== false}:${shelfYears(doc)}`;
+  };
+  let was = switches();
   const switched = () => {
-    if (seasonal() === wasSeasonal) return;
-    wasSeasonal = seasonal();
+    if (switches() === was) return;
+    was = switches();
     read();
   };
   readings.set(facade, {
@@ -79,29 +86,41 @@ function open(screen: Screen, entry: EditionEntry) {
   if (openRewind(screen, entry.year)) void screen.facade.rewind.putAway(entry);
 }
 
-/** The card above the Home's first row. */
-export function RewindCard() {
+/** The wide card at the top of the Home. */
+export function RewindNotice() {
   const screen = useScreen();
-  const t = useTexts();
   const entry = useReading(highlightOf(screen));
-  if (!entry) return null;
+  return entry ? <NoticeOf screen={screen} entry={entry} /> : null;
+}
+
+function NoticeOf({ screen, entry }: { screen: Screen; entry: EditionEntry }) {
+  const t = useTexts();
+  const apps = useCoverApps(entry.year);
   const about = t("rewind_summary");
   return (
     <div className="ds-rewind-card" style={CARD_BOX}>
-      <ShBanner
-        state="info"
-        icon={<SparkleIcon size={24} />}
-        title={t("rewind_ready_toast", { year: entry.year })}
-        action={{ label: t("rewind_open"), onActivate: () => open(screen, entry) }}
-        more={[
-          {
-            label: t("dismiss"),
-            onActivate: () => void screen.facade.rewind.putAway(entry),
-          },
-        ]}
-      >
-        {entry.kind === "preview" ? `${about} · ${t("rewind_preview")}` : about}
-      </ShBanner>
+      <div className="ds-rewind-notice" role="status" style={CARD_INSIDE}>
+        <NoticeCovers apps={apps} />
+        <div className="ds-rewind-notice__main">
+          <RewindShelfArt />
+          <div className="ds-rewind-notice__text">
+            <span className="ds-rewind-notice__title">
+              {t("rewind_ready_toast", { year: entry.year })}
+            </span>
+            <span className="ds-rewind-notice__about">
+              {entry.kind === "preview" ? `${about} · ${t("rewind_preview")}` : about}
+            </span>
+          </div>
+        </div>
+        <ShButtonSet fill>
+          <ShButton variant="primary" onActivate={() => open(screen, entry)}>
+            {t("rewind_open")}
+          </ShButton>
+          <ShButton onActivate={() => void screen.facade.rewind.putAway(entry)}>
+            {t("dismiss")}
+          </ShButton>
+        </ShButtonSet>
+      </div>
     </div>
   );
 }
@@ -112,7 +131,7 @@ export function rewindNavLead(screen: Screen, close: () => void): NavLead | unde
   if (!entry) return undefined;
   return {
     label: screen.texts.current()("rewind_title", { year: entry.year }),
-    icon: <SparkleIcon size={16} />,
+    icon: <RewindIcon size={16} />,
     open() {
       close();
       open(screen, entry);

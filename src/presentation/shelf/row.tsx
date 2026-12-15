@@ -56,6 +56,7 @@ import {
 import { useCentering } from "./centering";
 import { collapsedRows } from "./collapsed";
 import { observeNear } from "./near";
+import { RewindShelfCard, useRewindYear } from "./rewind-card";
 import { hookOn } from "./theme-hooks";
 import { badgeModes } from "./badge";
 import { OutsideCard } from "./outside-card";
@@ -245,6 +246,7 @@ type Item =
   | { readonly kind: "outside"; readonly key: string; readonly appId: number }
   | { readonly kind: "refresh"; readonly key: string }
   | { readonly kind: "more"; readonly key: string }
+  | { readonly kind: "rewind"; readonly key: string; readonly year: number }
   | {
       readonly kind: "decoration";
       readonly key: string;
@@ -331,6 +333,12 @@ function itemsOf(
   return items;
 }
 
+// The recap's card closes the row, after its decorations; a row with no game has none.
+const withRewind = (items: Item[], id: string, year: number | undefined): Item[] =>
+  year === undefined || items.length === 0
+    ? items
+    : [...items, { kind: "rewind", key: `${id}__rewind`, year }];
+
 const moreLabel = (shelf: Doc) => {
   const type = (shelf.source as Doc | undefined)?.type;
   return type === "wishlist"
@@ -415,9 +423,10 @@ export function ShelfRow({
   const scroller = useRef<HTMLDivElement>(null);
   const outer = useRef<HTMLDivElement>(null);
 
+  const rewindYear = useRewindYear(id);
   const items = useMemo(
-    () => (result ? itemsOf(shelf, doc, result, apps, limit) : []),
-    [shelf, doc, result, apps, limit],
+    () => withRewind(result ? itemsOf(shelf, doc, result, apps, limit) : [], id, rewindYear),
+    [shelf, doc, result, apps, limit, id, rewindYear],
   );
   useOutsideGames(facade, items);
   const stepRows = homeOnly(homeRows, preview);
@@ -681,6 +690,8 @@ export function ShelfRow({
             onOpen={moreAction(shelf, preview, library)}
           />
         );
+      case "rewind":
+        return <RewindShelfCard key={item.key} row={row} year={item.year} />;
       case "decoration":
         return (
           <DecorationCard

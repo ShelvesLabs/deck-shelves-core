@@ -49,8 +49,8 @@ describe("the recap's calendar", () => {
     expect(due("2027-12-24", { made: ["2027:preview"] })).toEqual([{ year: 2027, kind: "final" }]);
   });
 
-  it("runs the season from the release day to 31 January", () => {
-    expect(["2027-12-23", "2027-12-24", "2028-01-31", "2028-02-01"].map(inSeason)).toEqual([
+  it("keeps the season from the release day to 6 January", () => {
+    expect(["2027-12-23", "2027-12-24", "2028-01-06", "2028-01-07"].map(inSeason)).toEqual([
       false,
       true,
       true,
@@ -61,8 +61,8 @@ describe("the recap's calendar", () => {
 
   it("shows the Home's card in the season, and any day for an earlier year's edition made outside it", () => {
     expect(cardShows("2027-12-24", "2027-12-24", 2027)).toBe(true);
-    expect(cardShows("2028-01-31", "2027-12-24", 2027)).toBe(true);
-    expect(cardShows("2028-02-02", "2027-12-24", 2027)).toBe(false);
+    expect(cardShows("2028-01-06", "2027-12-24", 2027)).toBe(true);
+    expect(cardShows("2028-01-07", "2027-12-24", 2027)).toBe(false);
     expect(cardShows("2028-11-30", "2028-01-01", 2027)).toBe(false);
     expect(cardShows("2028-03-10", "2028-03-10", 2027)).toBe(true);
     expect(cardShows("2027-12-10", "2027-12-02", 2027)).toBe(false);

@@ -1,10 +1,11 @@
 // Saving a card or the summary as a picture: the shape, first the one of the card's layout, whether
 // names show, and a preview that is the picture itself, drawn on the canvas the file is read from,
-// the games' art added as it loads.
+// the games' art added as it loads. The preview takes the room the dialog has left under its
+// controls, so the whole picture and the buttons show at once.
 import type { AccountScope } from "@deck-shelves/api";
 import { ShButton, ShButtonSet, ShModal, ShSegmented, ShToggleRow } from "@shelveslabs/ui";
 import { ShPicturePreview } from "@shelveslabs/ui/slides";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { PICTURE_FORMATS, type PictureFormat, pictureName } from "../../rewind/pictures";
 import { copyImage } from "../clipboard";
 import { type Screen, useScreen, useTexts } from "../screen";
@@ -32,7 +33,6 @@ const FORMAT_OF: Readonly<Record<Orientation, PictureFormat>> = {
   vertical: "story",
   square: "square",
 };
-const PREVIEW_HEIGHT = 360;
 
 const SUMMARY: Slide = { kind: "summary" };
 
@@ -169,14 +169,18 @@ function ExportDialog(p: { asked: ExportAsked; close: () => void }) {
         options={FORMATS.map((f) => ({ value: f, label: PICTURE_FORMATS[f].ratio }))}
       />
       <ShToggleRow label={t("rewind_hide_names")} checked={hideNames} onChange={setHideNames} />
-      <ShPicturePreview
-        width={size.width}
-        height={size.height}
-        maxHeight={PREVIEW_HEIGHT}
-        label={t("rewind_picture", { ratio: size.ratio })}
+      <div
+        className="ds-rewind-export__preview"
+        style={{ "--ds-export-ratio": `${size.width} / ${size.height}` } as CSSProperties}
       >
-        <canvas ref={canvas} />
-      </ShPicturePreview>
+        <ShPicturePreview
+          width={size.width}
+          height={size.height}
+          label={t("rewind_picture", { ratio: size.ratio })}
+        >
+          <canvas ref={canvas} />
+        </ShPicturePreview>
+      </div>
     </ShModal>
   );
 }

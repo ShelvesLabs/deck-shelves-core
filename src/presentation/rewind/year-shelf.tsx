@@ -1,5 +1,6 @@
 // The shelf of the year's games the last card offers on X: made first on the Home, then edited.
 import { shelfDraftOf } from "../../editor/templates";
+import { yearShelf, yearShelfId } from "../../rewind/shelf";
 import { openEditor } from "../editor/editor";
 import { useDoc } from "../pages/page";
 import { type Screen, useScreen, useTexts } from "../screen";
@@ -11,9 +12,6 @@ type Doc = Record<string, unknown>;
 
 // A condition keeps at most this many values.
 const MOST = 64;
-
-/** The id the year's shelf is kept under, so the recap finds it again, edited or not. */
-export const yearShelfId = (year: number) => `rewind-${year}`;
 
 /** The games the recap shows for its year, as a shelf of those apps in the recap's order. */
 export function yearShelfOf(w: Wording): Doc {
@@ -38,12 +36,6 @@ export function yearShelfOf(w: Wording): Doc {
     sortReverse: false,
     manualOrder: apps,
   };
-}
-
-/** The shelf kept for the year, if any. */
-export function yearShelf(doc: Doc | undefined, year: number): Doc | undefined {
-  const shelves = Array.isArray(doc?.shelves) ? (doc.shelves as Doc[]) : [];
-  return shelves.find((s) => s.id === yearShelfId(year));
 }
 
 async function makeYearShelf(screen: Screen, w: Wording): Promise<void> {

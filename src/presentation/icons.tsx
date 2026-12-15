@@ -65,6 +65,15 @@ export function SparkleIcon({ size = 14, style }: IconProps) {
   );
 }
 
+export function RewindIcon({ size = 14, style }: IconProps) {
+  return (
+    <svg {...baseProps(size, style)} aria-hidden="true">
+      <polygon points="11 19 2 12 11 5 11 19" />
+      <polygon points="22 19 13 12 22 5 22 19" />
+    </svg>
+  );
+}
+
 export function BookmarkIcon({ size = 14, style }: IconProps) {
   return (
     <svg {...baseProps(size, style)} aria-hidden="true">

@@ -29,7 +29,7 @@ import type { DailyTotal, UsageSummary } from "../../usage/usage";
 import type { StatisticsGroup } from "../facade";
 import { FEATURE_TEXTS, featureLabel } from "../feature-names";
 import { confirmAction } from "../dialogs";
-import { GamepadIcon, PlayIcon, SlidersIcon, SparkleIcon, StackIcon, TrashIcon } from "../icons";
+import { GamepadIcon, PlayIcon, RewindIcon, SlidersIcon, StackIcon, TrashIcon } from "../icons";
 import { useReading, useScreen, useTexts } from "../screen";
 import type { Translate } from "../texts";
 import { RewindRows } from "../rewind/entries";
@@ -680,7 +680,7 @@ function ProviderArea({ group }: { group: StatisticsGroup }) {
 function RewindSection() {
   const t = useTexts();
   return (
-    <PageSection id="stat-rewind" title={t("rewind_section")} icon={<SparkleIcon size={14} />}>
+    <PageSection id="stat-rewind" title={t("rewind_section")} icon={<RewindIcon size={14} />}>
       <PrefToggle
         field="rewindSeasonalEntry"
         label={t("rewind_seasonal_entry")}
