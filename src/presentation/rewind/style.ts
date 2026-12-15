@@ -210,52 +210,76 @@ ${P} ${TALL} .ds-rewind-columns:has(> :nth-child(7)) > .ds-rewind-columns__colum
 ${P} ${TALL} .ds-rewind-columns:has(> :nth-child(7)) .ds-rewind-columns__label { align-self: start; writing-mode: vertical-rl; transform: rotate(180deg); }
 ${P} ${TALL} .ds-rewind-columns:has(> :nth-child(13)) .ds-rewind-columns__column:nth-child(even) .ds-rewind-columns__label { visibility: hidden; }
 
-/* The shares of a whole as a ring, its legend beside it; four tones in turn, each named. */
+/* The shares of a whole as a ring, its legend beside it; four tones in turn, each named. The ring
+ * takes the room its list leaves it and gives way first: its rows share that room, and the chart
+ * keeps to its height. */
 ${P} .ds-rewind-ring { display: flex; flex: 1 1 auto; min-height: 0; align-items: center; gap: calc(var(--u) * 5); }
-${P} .ds-rewind-ring__chart { flex: 0 0 auto; width: calc(var(--u) * 40); height: calc(var(--u) * 40); transform: rotate(-90deg); }
+${P} .ds-rewind-ring__chart { flex: none; width: auto; height: calc(var(--u) * 40); max-height: 100%; aspect-ratio: 1; transform: rotate(-90deg); }
 ${P} .ds-rewind-ring__chart circle { fill: none; stroke-width: 16; }
 ${P} .ds-rewind-ring [data-rw-part="0"] { --rw-arc: var(--rw-tone); }
 ${P} .ds-rewind-ring [data-rw-part="1"] { --rw-arc: rgba(255, 255, 255, 0.85); }
 ${P} .ds-rewind-ring [data-rw-part="2"] { --rw-arc: color-mix(in srgb, var(--rw-tone) 50%, var(--rw-ground)); }
 ${P} .ds-rewind-ring [data-rw-part="3"] { --rw-arc: rgba(255, 255, 255, 0.4); }
 ${P} .ds-rewind-ring__chart circle { stroke: var(--rw-arc); }
-${P} .ds-rewind-ring__legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--u) * 34), 1fr)); gap: calc(var(--u) * 1.6) calc(var(--u) * 4); flex: 1 1 auto; min-width: 0; }
-${P} .ds-rewind-ring__item { display: grid; grid-template-columns: calc(var(--u) * 2.4) auto minmax(0, 1fr); align-items: baseline; gap: calc(var(--u) * 1.6); padding: calc(var(--u) * 1.4) calc(var(--u) * 2); border-radius: calc(var(--u) * 1.4); background: var(--rw-panel); }
-${P} .ds-rewind-ring__item::before { content: ""; width: calc(var(--u) * 2.4); height: calc(var(--u) * 2.4); border-radius: 50%; background: var(--rw-arc); }
-${P} .ds-rewind-ring__value { font-size: calc(var(--u) * 5); font-weight: 800; font-variant-numeric: tabular-nums; }
-/* A name breaks only between words; one too long for its line ends in an ellipsis. */
+${P} .ds-rewind-ring__legend {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--u) * 34), 1fr));
+  grid-auto-rows: minmax(0, max-content); align-content: center; align-self: stretch;
+  gap: calc(var(--u) * 1.6) calc(var(--u) * 4); flex: 1 1 auto; min-width: 0; min-height: 0;
+}
+/* Each item is a container as high as its row, its own height while there is room: in it an em is
+ * a unit, and its words are sized to the row, a name to two lines of it, centred in it. */
+${P} .ds-rewind-ring__item {
+  --rw-value: 5em; --rw-name: 3.2em;
+  container-type: size; contain-intrinsic-block-size: 10.2em; font-size: var(--u);
+  display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: baseline; align-content: center;
+  gap: 0 1.6em; padding: 0 2em; border-radius: 1.4em; background: var(--rw-panel);
+}
+${P} .ds-rewind-ring__item::before { content: ""; width: min(2.4em, 40cqh); height: min(2.4em, 40cqh); border-radius: 50%; background: var(--rw-arc); }
+${P} .ds-rewind-ring__value { font-size: min(var(--rw-value), 75cqh); line-height: 1.15; font-weight: 800; font-variant-numeric: tabular-nums; }
+/* A name breaks only between words and ends in an ellipsis when a word is wider than its line or
+ * it would need more lines than it has: two, or one in a row too low for two. */
 ${P} .ds-rewind-ring__name {
-  font-size: calc(var(--u) * 3.2); color: var(--rw-dim);
+  font-size: min(var(--rw-name), 36cqh); line-height: 1.15; color: var(--rw-dim);
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
   overflow: hidden; text-overflow: ellipsis;
 }
-${P} .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-ring { flex-direction: column; align-items: stretch; }
-${P} .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-ring__chart { width: calc(var(--u) * 26); height: calc(var(--u) * 26); align-self: center; }
-${P} .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-ring__legend { grid-template-columns: 1fr; gap: calc(var(--u) * 1); }
-/* Tall or square, a ring sits beside a one-column legend and keeps the height its legend needs. */
-${P} ${STACKED} .ds-rewind-ring, ${P} ${STACKED} .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-ring { flex: none; flex-direction: row; align-items: center; gap: calc(var(--u) * 4); }
-${P} ${STACKED} .ds-rewind-ring__chart { width: calc(var(--u) * 20); height: calc(var(--u) * 20); }
+@container (height < 6em) {
+  ${P} .ds-rewind-ring__name { font-size: min(var(--rw-name), 75cqh); -webkit-line-clamp: 1; }
+}
+/* Wide, two lists stand in narrow columns: each chart goes over its legend and gives way to it. */
+${P} .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-ring { flex-direction: column; justify-content: center; gap: calc(var(--u) * 3); }
+${P} .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-ring__chart { flex: 0 1 calc(var(--u) * 26); height: auto; min-height: calc(var(--u) * 10); }
+${P} .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-ring__legend { flex: 0 1 auto; grid-template-columns: minmax(0, 1fr); gap: calc(var(--u) * 1); }
+${P} .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-stat[data-rw-lead] .ds-rewind-stat__value { font-size: calc(var(--u) * 14); }
+/* Tall or square, a ring sits beside a one-column legend under the numbers, and the lists share
+ * the height the numbers leave them. */
 ${P} ${STACKED} .ds-rewind-figs[data-rw-lists="2"] { grid-auto-rows: max-content; gap: calc(var(--u) * 2.4); }
-${P} ${STACKED} .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-ring__chart { width: calc(var(--u) * 11); height: calc(var(--u) * 11); }
-${P} ${STACKED} .ds-rewind-ring__legend, ${P} ${STACKED} .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-ring__legend { grid-template-columns: minmax(0, 1fr); gap: calc(var(--u) * 1); }
-${P} ${STACKED} .ds-rewind-ring__item { gap: calc(var(--u) * 1.2); padding: calc(var(--u) * 0.8) calc(var(--u) * 1.6); }
-${P} ${STACKED} .ds-rewind-ring__value { font-size: calc(var(--u) * 4); }
-${P} ${STACKED} .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-ring__item { padding: calc(var(--u) * 0.6) calc(var(--u) * 1.4); }
-${P} ${STACKED} .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-ring__value { font-size: calc(var(--u) * 3.4); }
-${P} ${STACKED} .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-ring__name { font-size: calc(var(--u) * 2.6); }
-${P} ${STACKED} .ds-rewind-ring__name { font-size: calc(var(--u) * 2.8); }
-/* A tall legend is narrow: each name goes under its value, across the item. */
-${P} ${TALL} .ds-rewind-ring__legend { gap: calc(var(--u) * 0.7); }
-${P} ${TALL} .ds-rewind-ring__item { row-gap: 0; padding-block: calc(var(--u) * 0.5); }
-${P} ${TALL} .ds-rewind-ring__value { font-size: calc(var(--u) * 3.4); }
-${P} ${TALL} .ds-rewind-ring__name { grid-column: 2 / -1; }
+${P} ${STACKED} .ds-rewind-figs:has(> .ds-rewind-figs__numbers):has(.ds-rewind-ring) { grid-template-rows: max-content; }
+${P} ${STACKED} .ds-rewind-figs:has(.ds-rewind-ring) { grid-auto-rows: minmax(0, max-content); }
+${P} ${STACKED} .ds-rewind-ring, ${P} ${STACKED} .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-ring { flex: 0 1 auto; flex-direction: row; gap: calc(var(--u) * 4); }
+${P} ${STACKED} .ds-rewind-ring__chart { height: calc(var(--u) * 20); }
+${P} ${STACKED} .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-ring__chart { flex: none; height: calc(var(--u) * 11); min-height: 0; }
+${P} ${STACKED} .ds-rewind-ring__legend, ${P} ${STACKED} .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-ring__legend { flex: 1 1 auto; grid-template-columns: minmax(0, 1fr); gap: calc(var(--u) * 1); }
+${P} ${STACKED} .ds-rewind-ring__item { --rw-value: 4em; --rw-name: 2.8em; contain-intrinsic-block-size: 8.1em; gap: 0 1.2em; padding-inline: 1.6em; }
+${P} ${STACKED} .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-ring__item { --rw-value: 3.4em; --rw-name: 2.6em; contain-intrinsic-block-size: 7.2em; padding-inline: 1.4em; }
 ${P} ${STACKED} .ds-rewind-figs:not([data-rw-lists="0"]) .ds-rewind-stat[data-rw-lead] .ds-rewind-stat__value { font-size: calc(var(--u) * 13); }
 ${P} ${STACKED} .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-stat[data-rw-lead] .ds-rewind-stat__value { font-size: calc(var(--u) * 10); }
+/* A tall card's two lists give way alike. A tall legend is narrow: when a lone ring's row has the
+ * room, each name goes under its value, across the item; in a lower row it goes back beside it, and
+ * past five parts the chart is smaller to leave the names the width. */
+${P} ${TALL} .ds-rewind-figs:has(.ds-rewind-ring) { display: flex; flex-direction: column; }
+${P} ${TALL} .ds-rewind-figs:has(.ds-rewind-ring) > .ds-rewind-list { flex: 0 1 auto; }
+${P} ${TALL} .ds-rewind-ring__legend { gap: calc(var(--u) * 0.7); }
+${P} ${TALL} .ds-rewind-figs[data-rw-lists="1"] .ds-rewind-ring:has(.ds-rewind-ring__item:nth-child(6)) .ds-rewind-ring__chart { height: calc(var(--u) * 12); }
+${P} ${TALL} .ds-rewind-figs[data-rw-lists="1"] .ds-rewind-ring__item { --rw-value: 3.4em; contain-intrinsic-block-size: 11.4em; }
+@container (height >= 11.4em) {
+  ${P} ${TALL} .ds-rewind-figs[data-rw-lists="1"] .ds-rewind-ring__name { grid-column: 2 / -1; }
+}
 /* Square, a ring is larger beside its legend, and two lists stand side by side under the numbers. */
-${P} ${SQUARE} .ds-rewind-ring__chart { width: calc(var(--u) * 30); height: calc(var(--u) * 30); }
+${P} ${SQUARE} .ds-rewind-ring__chart { height: calc(var(--u) * 30); }
 ${P} ${SQUARE} .ds-rewind-figs[data-rw-lists="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: calc(var(--u) * 5); }
 ${P} ${SQUARE} .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-figs__numbers { grid-column: 1 / -1; }
-${P} ${SQUARE} .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-ring__chart { width: calc(var(--u) * 16); height: calc(var(--u) * 16); }
+${P} ${SQUARE} .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-ring__chart { height: calc(var(--u) * 16); }
 
 /* Counts side by side, as tiles; a short ranking of things with no art, with its places and bars. */
 ${P} .ds-rewind-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--u) * 30), 1fr)); gap: calc(var(--u) * 2); }

@@ -34,7 +34,7 @@ export type Slide =
   | { readonly kind: "top"; readonly chapter: ChapterId; readonly card: Card }
   | { readonly kind: "summary" };
 
-/** The layouts a slide comes in, in the order the story switches them: wide, tall and square. */
+/** The layouts a slide comes in, in the order the archive offers them: wide, tall and square. */
 export const ORIENTATIONS = ["horizontal", "vertical", "square"] as const;
 
 export type Orientation = (typeof ORIENTATIONS)[number];
