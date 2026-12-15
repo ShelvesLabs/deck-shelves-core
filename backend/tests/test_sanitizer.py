@@ -175,6 +175,23 @@ class Sanitizer(unittest.TestCase):
         self.assertEqual(read, [(m, m) for m in modes] + [(None, None)])
         self.assertEqual(out["smartShelves"][0]["discountBadgeMode"], "half")
 
+    def test_the_recap_s_shelf_keeps_its_type_and_year(self):
+        shelves = [
+            shelf("year", kind="rewind", year=2026),
+            shelf("plain"),
+            shelf("odd", kind="recap", year=2026.5),
+            shelf("far", kind="rewind", year=12026),
+            shelf("flag", kind="rewind", year=True),
+        ]
+        out = sanitize({"shelves": shelves})
+        read = [(s.get("kind"), s.get("year")) for s in out["shelves"]]
+        self.assertEqual(
+            read,
+            [("rewind", 2026), (None, None), (None, None), ("rewind", None), ("rewind", None)],
+        )
+        self.assertNotIn("kind", out["shelves"][1])
+        self.assertEqual(sanitize(out), out)
+
     def test_a_random_hold_is_a_whole_number_of_hours_up_to_a_week(self):
         holds = [None, 0, 6, 500, -3, 2.5, "6"]
         shelves = [shelf(f"s{i}", randomHoldHours=h) for i, h in enumerate(holds)]

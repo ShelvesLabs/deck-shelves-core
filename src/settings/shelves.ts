@@ -221,6 +221,13 @@ function readModes(value: unknown, at: string, issues: Issues): string[] | undef
     .slice(0, rule?.maxItems);
 }
 
+// A year as a whole number in the table's range; any other value is dropped, never moved.
+const readYear: Read = (value, at, issues) => {
+  const rule = TABLE.shelf.year;
+  const fits = Number.isInteger(value) && (value as number) >= (rule?.min ?? -Infinity);
+  return fits && (value as number) <= (rule?.max ?? Infinity) ? value : dropped(value, at, issues);
+};
+
 function shelfFields(trees: Trees): Record<string, Read> {
   return {
     ...commonFields(TABLE.shelf),
@@ -228,6 +235,8 @@ function shelfFields(trees: Trees): Record<string, Read> {
     syntheticCards: readCards,
     discountBadgeMode: oneOf(TABLE.shelf.discountBadgeMode),
     discountBadgeFocusMode: oneOf(TABLE.shelf.discountBadgeFocusMode),
+    kind: oneOf(TABLE.shelf.kind),
+    year: readYear,
   };
 }
 

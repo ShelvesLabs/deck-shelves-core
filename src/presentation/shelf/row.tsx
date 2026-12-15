@@ -341,14 +341,11 @@ function itemsOf(
   return items;
 }
 
-// The recap's card comes right after the row's last game, before any card that ends the row; a row
-// with no game has none.
-function withRewind(items: Item[], id: string, year: number | undefined): Item[] {
-  const after = items.reduce((at, item, i) => (isCard(item) ? i + 1 : at), 0);
-  if (year === undefined || after === 0) return items;
-  const card: Item = { kind: "rewind", key: `${id}__rewind`, year };
-  return [...items.slice(0, after), card, ...items.slice(after)];
-}
+// The recap's card closes the row, after its decorations; a row with no game has none.
+const withRewind = (items: Item[], id: string, year: number | undefined): Item[] =>
+  year === undefined || items.length === 0
+    ? items
+    : [...items, { kind: "rewind", key: `${id}__rewind`, year }];
 
 const moreLabel = (shelf: Doc) => {
   const type = (shelf.source as Doc | undefined)?.type;

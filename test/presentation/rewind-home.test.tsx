@@ -238,11 +238,11 @@ describe("the recap's card on its year's shelf", () => {
       c.getAttribute("data-ds-card"),
     );
 
-  it("comes right after the games, before a decoration, and plays the recap", async () => {
+  it("comes last, after the games and a decoration, and plays the recap", async () => {
     const { h, opened } = await draw(yearShelf());
     await later(h, TO_RELEASE);
     await hold(h, released);
-    expect(ends(h, "year")).toEqual(["game", "rewind", "decoration"]);
+    expect(ends(h, "year")).toEqual(["game", "decoration", "rewind"]);
     const own = h.shelfOf("year").querySelector<HTMLElement>('[data-ds-card="rewind"]');
     expect(own?.textContent).toBe("Rewind");
     await h.press(own as HTMLElement, "OK");
@@ -255,7 +255,7 @@ describe("the recap's card on its year's shelf", () => {
     expect(ends(h, "year")).toEqual(["game", "decoration"]);
     await later(h, TO_RELEASE);
     await hold(h, released);
-    expect(ends(h, "year")).toEqual(["game", "rewind", "decoration"]);
+    expect(ends(h, "year")).toEqual(["game", "decoration", "rewind"]);
     expect(ends(h, "a")).toEqual(expect.arrayContaining(["refresh", "more"]));
     expect(ends(h, "a")).not.toContain("rewind");
   });

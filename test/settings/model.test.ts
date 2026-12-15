@@ -423,6 +423,40 @@ describe("settings model", () => {
     expect(parse(sanitized)).toEqual(doc);
   });
 
+  it("keeps the recap's shelf type and year, alike on both sides, and adds neither", () => {
+    const raw = {
+      shelves: [
+        shelf("year", { kind: "rewind", year: 2026 }),
+        shelf("plain"),
+        shelf("odd", { kind: "recap", year: 2026.5 }),
+        shelf("far", { kind: "rewind", year: 12026 }),
+        shelf("text", { kind: "rewind", year: "2026" }),
+      ],
+    };
+    const document = parse(raw);
+    const shelves = document.shelves as Doc[];
+    const read = shelves.map((s) => [s.kind, s.year]);
+    expect(read).toEqual([
+      ["rewind", 2026],
+      [undefined, undefined],
+      [undefined, undefined],
+      ["rewind", undefined],
+      ["rewind", undefined],
+    ]);
+    expect(shelves[1]).not.toHaveProperty("kind");
+    expect(shelves[1]).not.toHaveProperty("year");
+    expect(parseSettings(raw).issues).toEqual([
+      "shelves.2.kind",
+      "shelves.2.year",
+      "shelves.3.year",
+      "shelves.4.year",
+    ]);
+    const sanitized = sanitizeInBackend([raw])[0] as Doc;
+    expect((sanitized.shelves as Doc[]).map((s) => [s.kind, s.year])).toEqual(read);
+    expect(parse(sanitized)).toEqual(document);
+    expect(parse(document)).toEqual(document);
+  });
+
   it("reads a random hold as whole hours up to a week, alike on both sides", () => {
     const holds = [undefined, 0, 6, 500, -3, 2.5, "6"];
     const raw = {

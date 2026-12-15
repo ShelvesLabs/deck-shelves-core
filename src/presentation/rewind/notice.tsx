@@ -48,17 +48,17 @@ export function NoticeCovers({ apps }: { apps: readonly number[] }) {
   );
 }
 
-// The two arrows of the recap's symbol in the coordinates of the plugin's mark, where its games
-// stand: within the span of the games, no taller than the tallest, as far above the shelf.
-const LEADING = "566,604.5 798,474 798,735";
-const TRAILING = "785,604.5 1017,474 1017,735";
+// The two arrows of the recap's symbol in the coordinates of the plugin's mark: centered on its
+// shelf, narrower and lower than its games, and a little higher above the shelf than they stand.
+const LEADING = "590.5,612 790.5,499.5 790.5,724.5";
+const TRAILING = "779.5,612 979.5,499.5 979.5,724.5";
 
 /** One arrow drawn as the mark's games are: one color, a black edge and rounded corners. */
 function Arrow({ points, fill }: { points: string; fill: string }) {
   return (
     <>
-      <polygon points={points} fill="#000000" stroke="#000000" strokeWidth="22" />
-      <polygon points={points} fill={fill} stroke={fill} strokeWidth="18" />
+      <polygon points={points} fill="#000000" stroke="#000000" strokeWidth="19" />
+      <polygon points={points} fill={fill} stroke={fill} strokeWidth="15" />
     </>
   );
 }
@@ -69,7 +69,7 @@ export function RewindShelfArt() {
     <svg
       className="ds-rewind-notice__art"
       xmlns="http://www.w3.org/2000/svg"
-      viewBox="30 118 452 279"
+      viewBox="30 139 452 258"
       aria-hidden="true"
     >
       <g transform="translate(-340.6,-224.7) scale(0.76)" strokeLinejoin="round">

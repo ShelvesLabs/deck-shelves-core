@@ -360,7 +360,9 @@
     "hideSeeMore": { "default": false },
     "hideRefreshCard": { "default": false },
     "discountBadgeMode": { "values": ["percent", "price", "both", "percent_price"] },
-    "discountBadgeFocusMode": { "values": ["percent", "price", "both", "percent_price"] }
+    "discountBadgeFocusMode": { "values": ["percent", "price", "both", "percent_price"] },
+    "kind": { "values": ["rewind"] },
+    "year": { "min": 1970, "max": 9999 }
   },
   "smartShelf": {
     "id": { "maxLength": 64 },

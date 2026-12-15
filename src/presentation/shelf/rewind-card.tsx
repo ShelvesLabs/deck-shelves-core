@@ -1,6 +1,5 @@
-// The card of the shelf the recap made for a year, right after its games: it plays that year's
-// recap while the archive holds the edition. It is drawn like the refresh card, which that shelf
-// never has.
+// The last card of the shelf the recap made for a year: it plays that year's recap while the
+// archive holds the edition. It is drawn like the refresh card, which that shelf never has.
 import { createContext, useContext, useEffect, useState } from "react";
 import { shelfYear } from "../../rewind/shelf";
 import { RewindIcon } from "../icons";
