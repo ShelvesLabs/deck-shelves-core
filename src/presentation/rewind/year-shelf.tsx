@@ -1,6 +1,6 @@
 // The shelf of the year's games the last card offers on X: made first on the Home, then edited.
 import { shelfDraftOf } from "../../editor/templates";
-import { yearShelf, yearShelfId } from "../../rewind/shelf";
+import { yearShelf, yearShelfType } from "../../rewind/shelf";
 import { openEditor } from "../editor/editor";
 import { useDoc } from "../pages/page";
 import { type Screen, useScreen, useTexts } from "../screen";
@@ -29,8 +29,8 @@ export function yearShelfOf(w: Wording): Doc {
   };
   const title = w.t("rewind_shelf_title", { year: w.edition.year });
   return {
-    ...shelfDraftOf(title, source, () => 0),
-    id: yearShelfId(w.edition.year),
+    ...shelfDraftOf(title, source, Math.random),
+    ...yearShelfType(w.edition.year),
     limit: Math.max(1, apps.length),
     sort: "manual",
     sortReverse: false,

@@ -469,7 +469,7 @@ ${P} .ds-rewind-notice::after {
     color-mix(in srgb, var(--rw-ground) 35%, transparent));
 }
 ${P} .ds-rewind-notice__main { display: flex; align-items: center; gap: 16px; }
-${P} .ds-rewind-notice__art { height: 4.2em; width: auto; flex-shrink: 0; }
+${P} .ds-rewind-notice__art { height: 3em; width: auto; flex-shrink: 0; }
 ${P} .ds-rewind-notice__text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 ${P} .ds-rewind-notice__title {
   color: var(--sh-text-strong, #fff); font-size: 1.15em; font-weight: 700;

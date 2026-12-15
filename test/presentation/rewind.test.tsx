@@ -304,7 +304,8 @@ describe("the recap's story", () => {
     await press(p, "SECONDARY", story());
     const made = (p.saved().shelves as Doc[])[0] as Doc;
     expect(made).toMatchObject({
-      id: "rewind-2026",
+      kind: "rewind",
+      year: 2026,
       title: "Rewind 2026",
       sort: "manual",
       manualOrder: [APP_ID, 777],

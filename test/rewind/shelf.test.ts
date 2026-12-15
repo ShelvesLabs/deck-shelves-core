@@ -1,20 +1,28 @@
 import { describe, expect, it } from "vitest";
-import { shelfYear, shelfYears, yearShelf } from "../../src/rewind/shelf";
+import { shelfYear, shelfYears, yearShelf, yearShelfType } from "../../src/rewind/shelf";
 
 describe("the recap's year shelves", () => {
-  it("knows a year's shelf by its id alone", () => {
-    expect(shelfYear("rewind-2026")).toBe(2026);
-    expect(["rewind-26", "rewind-2026-b", "my-rewind-2026", 2026].map(shelfYear)).toEqual([
+  it("knows a year's shelf by its type alone, never by its id or title", () => {
+    expect(shelfYear({ id: "s_1", title: "Games", ...yearShelfType(2026) })).toBe(2026);
+    const others = [
+      { id: "rewind-2026", title: "Rewind 2026" },
+      { id: "s_2", title: "Rewind 2026", year: 2026 },
+      { id: "s_3", kind: "rewind" },
+      { id: "s_4", kind: "rewind", year: "2026" },
+      { id: "s_5", kind: "recap", year: 2026 },
+      "rewind-2026",
       undefined,
-      undefined,
-      undefined,
-      undefined,
-    ]);
+    ];
+    expect(others.map(shelfYear)).toEqual(others.map(() => undefined));
   });
 
   it("finds the years kept in the document, edited or not", () => {
     const doc = {
-      shelves: [{ id: "a" }, { id: "rewind-2027", title: "Mine" }, { id: "rewind-2025" }],
+      shelves: [
+        { id: "rewind-2026", title: "Rewind 2026" },
+        { id: "s_a", title: "Mine", ...yearShelfType(2027) },
+        { id: "s_b", ...yearShelfType(2025) },
+      ],
     };
     expect(shelfYears(doc)).toEqual([2027, 2025]);
     expect(yearShelf(doc, 2027)?.title).toBe("Mine");

@@ -8,6 +8,7 @@ import { archived, edition } from "../support/editions";
 import { focusAbove } from "../../src/presentation/home/area";
 import { byName, drawHome, type HomeOptions, pressOn } from "../support/rows";
 import { settled } from "../support/settle";
+import { yearShelfType } from "../../src/rewind/shelf";
 import type { Doc } from "../../src/settings/values";
 
 type Home = Awaited<ReturnType<typeof drawHome>>;
@@ -224,14 +225,12 @@ describe("the recap's card on the Home", () => {
   });
 });
 
-describe("the recap's card at the end of its year's shelf", () => {
+describe("the recap's card on its year's shelf", () => {
   const END = [{ text: "The end", position: 99 }];
+  const ROW = { sort: "random", limit: 1, syntheticCards: END };
   const yearShelf = (fields: Doc = {}) =>
     onHome({
-      shelves: [
-        byName("a"),
-        byName("rewind-2026", { sort: "random", limit: 1, syntheticCards: END }),
-      ],
+      shelves: [byName("a", ROW), byName("year", { ...ROW, ...yearShelfType(2026) })],
       ...fields,
     });
   const ends = (h: Home, id: string) =>
@@ -239,32 +238,49 @@ describe("the recap's card at the end of its year's shelf", () => {
       c.getAttribute("data-ds-card"),
     );
 
-  it("comes last, after Refresh, View more and a decoration, and plays the recap", async () => {
+  it("comes right after the games, before a decoration, and plays the recap", async () => {
     const { h, opened } = await draw(yearShelf());
     await later(h, TO_RELEASE);
     await hold(h, released);
-    expect(ends(h, "rewind-2026").slice(-4)).toEqual(["refresh", "more", "decoration", "rewind"]);
-    const last = h.shelfOf("rewind-2026").querySelector<HTMLElement>('[data-ds-card="rewind"]');
-    expect(last?.textContent).toBe("Rewind");
-    await h.press(last as HTMLElement, "OK");
+    expect(ends(h, "year")).toEqual(["game", "rewind", "decoration"]);
+    const own = h.shelfOf("year").querySelector<HTMLElement>('[data-ds-card="rewind"]');
+    expect(own?.textContent).toBe("Rewind");
+    await h.press(own as HTMLElement, "OK");
     expect(await playing(h)).toBe(true);
     expect(opened).toEqual([]);
   });
 
-  it("stays when the Refresh card is hidden, and is not on other shelves", async () => {
-    const { h } = await draw(yearShelf({ globalHideRefreshCard: true }));
+  it("goes without Refresh and View more, held or not, which other shelves keep", async () => {
+    const { h } = await draw(yearShelf());
+    expect(ends(h, "year")).toEqual(["game", "decoration"]);
     await later(h, TO_RELEASE);
     await hold(h, released);
-    expect(ends(h, "rewind-2026").slice(-3)).toEqual(["more", "decoration", "rewind"]);
+    expect(ends(h, "year")).toEqual(["game", "rewind", "decoration"]);
+    expect(ends(h, "a")).toEqual(expect.arrayContaining(["refresh", "more"]));
     expect(ends(h, "a")).not.toContain("rewind");
+  });
+
+  it("is only on a shelf of the recap's type, whatever another shelf's title or id", async () => {
+    const lookalikes = [
+      byName("rewind-2026", { ...ROW, title: "Rewind 2026" }),
+      byName("s_rewind", { ...ROW, title: "Rewind 2026", year: 2026 }),
+    ];
+    const { h } = await draw(onHome({ shelves: lookalikes }));
+    await later(h, TO_RELEASE);
+    await hold(h, released);
+    expect(card(h)).not.toBeNull();
+    for (const id of ["rewind-2026", "s_rewind"]) {
+      expect(ends(h, id)).not.toContain("rewind");
+      expect(ends(h, id)).toContain("refresh");
+    }
   });
 
   it("is not drawn while the archive has no edition of that year", async () => {
     const { h } = await draw(yearShelf());
     await hold(h, edition(2025));
-    expect(ends(h, "rewind-2026")).not.toContain("rewind");
+    expect(ends(h, "year")).not.toContain("rewind");
     await hold(h, released);
-    expect(ends(h, "rewind-2026").at(-1)).toBe("rewind");
+    expect(ends(h, "year")).toContain("rewind");
   });
 
   it("takes the place of the Home's card, the icon's mark and the nav's first row", async () => {
@@ -273,7 +289,7 @@ describe("the recap's card at the end of its year's shelf", () => {
     await hold(h, released);
     expect(card(h)).toBeNull();
     expect(mark(box)).toBeNull();
-    expect(await navLabels(h)).toEqual(["Recents", "A", "REWIND-2026"]);
+    expect(await navLabels(h)).toEqual(["Recents", "A", "YEAR"]);
   });
 });
 

@@ -18,6 +18,7 @@ import {
 import type { CardAppearance, EnvironmentPort, LibraryApp, LibraryPort } from "../../ports";
 import { type CardWindow, cardWindow, sameWindow } from "../../shelves/card-window";
 import { searchable } from "../../home/search";
+import { shelfYear } from "../../rewind/shelf";
 import { isOnlineSource } from "../../settings/sources";
 import { useReading, useScreen, useTexts } from "../screen";
 import {
@@ -298,6 +299,15 @@ function moreAction(shelf: Doc, preview: boolean, library: LibraryPort | undefin
   return () => library?.openSource?.(shelf.source, String(shelf.title ?? ""));
 }
 
+// Refresh and View more; the recap's shelf of a year, a fixed list, has neither.
+function endCards(shelf: Doc, doc: Doc, total: number | undefined, id: string): Item[] {
+  if (shelfYear(shelf) !== undefined) return [];
+  const ends: Item[] = [];
+  if (showsRefresh(shelf, doc)) ends.push({ kind: "refresh", key: `${id}__refresh` });
+  if (showsMore(shelf, doc, total)) ends.push({ kind: "more", key: `${id}__more` });
+  return ends;
+}
+
 function itemsOf(
   shelf: Doc,
   doc: Doc,
@@ -314,9 +324,7 @@ function itemsOf(
     if (games.length === limit) break;
   }
   if (games.length === 0) return games;
-  const items = [...games];
-  if (showsRefresh(shelf, doc)) items.push({ kind: "refresh", key: `${id}__refresh` });
-  if (showsMore(shelf, doc, result.total)) items.push({ kind: "more", key: `${id}__more` });
+  const items = [...games, ...endCards(shelf, doc, result.total, id)];
   const decorations = Array.isArray(shelf.syntheticCards) ? (shelf.syntheticCards as Doc[]) : [];
   const placed = decorations
     .map((card, index) => ({ card, index }))
@@ -333,11 +341,14 @@ function itemsOf(
   return items;
 }
 
-// The recap's card closes the row, after its decorations; a row with no game has none.
-const withRewind = (items: Item[], id: string, year: number | undefined): Item[] =>
-  year === undefined || items.length === 0
-    ? items
-    : [...items, { kind: "rewind", key: `${id}__rewind`, year }];
+// The recap's card comes right after the row's last game, before any card that ends the row; a row
+// with no game has none.
+function withRewind(items: Item[], id: string, year: number | undefined): Item[] {
+  const after = items.reduce((at, item, i) => (isCard(item) ? i + 1 : at), 0);
+  if (year === undefined || after === 0) return items;
+  const card: Item = { kind: "rewind", key: `${id}__rewind`, year };
+  return [...items.slice(0, after), card, ...items.slice(after)];
+}
 
 const moreLabel = (shelf: Doc) => {
   const type = (shelf.source as Doc | undefined)?.type;
@@ -423,7 +434,7 @@ export function ShelfRow({
   const scroller = useRef<HTMLDivElement>(null);
   const outer = useRef<HTMLDivElement>(null);
 
-  const rewindYear = useRewindYear(id);
+  const rewindYear = useRewindYear(shelf);
   const items = useMemo(
     () => withRewind(result ? itemsOf(shelf, doc, result, apps, limit) : [], id, rewindYear),
     [shelf, doc, result, apps, limit, id, rewindYear],

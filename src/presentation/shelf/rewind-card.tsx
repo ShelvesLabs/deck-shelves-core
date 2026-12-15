@@ -1,5 +1,6 @@
-// The last card of the shelf the recap made for a year: it plays that year's recap while the
-// archive holds the edition. It is drawn like the refresh card and stays when that one is hidden.
+// The card of the shelf the recap made for a year, right after its games: it plays that year's
+// recap while the archive holds the edition. It is drawn like the refresh card, which that shelf
+// never has.
 import { createContext, useContext, useEffect, useState } from "react";
 import { shelfYear } from "../../rewind/shelf";
 import { RewindIcon } from "../icons";
@@ -9,11 +10,11 @@ import { type CardRow, EndCard } from "./cards";
 /** Plays a year's recap, where the recap can be opened from a row. */
 export const RewindPlayer = createContext<((year: number) => void) | undefined>(undefined);
 
-/** The year a shelf's last card plays: the shelf's own, while its edition is held and something
- *  plays it; none for any other shelf. */
-export function useRewindYear(shelfId: string): number | undefined {
+/** The year the recap's card of a shelf plays: the year of a recap's shelf, while its edition is
+ *  held and something plays it; none for any other shelf. */
+export function useRewindYear(shelf: unknown): number | undefined {
   const { facade } = useScreen();
-  const year = useContext(RewindPlayer) ? shelfYear(shelfId) : undefined;
+  const year = useContext(RewindPlayer) ? shelfYear(shelf) : undefined;
   const [held, setHeld] = useState<number>();
   useEffect(() => {
     if (year === undefined) return;
