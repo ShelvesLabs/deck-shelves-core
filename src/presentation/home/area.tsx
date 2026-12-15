@@ -130,6 +130,11 @@ function SurpriseRow({ row, eager, layer }: { row: HomeRow; eager: boolean; laye
   return <ShelfRow shelf={shelf} smart result={result} eager={eager} layer={layer} />;
 }
 
+// The recap's card on the area's top, for a place that has no top of the Home of its own.
+function AreaNotice({ drawn }: { drawn: boolean }) {
+  return drawn ? <RewindNotice /> : null;
+}
+
 /** The area; `notice` draws the recap's card on its top, for a place that has no top of the Home
  *  of its own. */
 export function HomeArea({ tracker, notice }: { tracker: HomeTracker; notice: boolean }) {
@@ -245,7 +250,7 @@ export function HomeArea({ tracker, notice }: { tracker: HomeTracker; notice: bo
       data-ds-client-recents={clientRecents(plain, filled)}
       hidden={rows.length === 0}
     >
-      {notice ? <RewindNotice /> : null}
+      <AreaNotice drawn={notice} />
       <RewindPlayer.Provider value={play}>
         {ordered.map((row, index) =>
           row.mode !== undefined ? (
