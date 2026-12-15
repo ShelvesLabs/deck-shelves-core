@@ -8,7 +8,7 @@ const P = ':where([data-sh-plugin="io.github.shelveslabs.deck-shelves"])';
 const MODAL =
   ':where([data-sh-plugin="io.github.shelveslabs.deck-shelves"][data-sh-surface="modal"])';
 // The tall layout and the square one stack a card's parts the same way; the square one has the
-// tall one's height and twice its width, and lays some parts side by side again.
+// tall one's height and nearly twice its width (16/9), and lays some parts side by side again.
 const TALL = '[data-rw-orientation="vertical"]';
 const SQUARE = '[data-rw-orientation="square"]';
 const STACKED = `:is(${TALL}, ${SQUARE})`;
@@ -223,11 +223,16 @@ ${P} .ds-rewind-ring__legend { display: grid; grid-template-columns: repeat(auto
 ${P} .ds-rewind-ring__item { display: grid; grid-template-columns: calc(var(--u) * 2.4) auto minmax(0, 1fr); align-items: baseline; gap: calc(var(--u) * 1.6); padding: calc(var(--u) * 1.4) calc(var(--u) * 2); border-radius: calc(var(--u) * 1.4); background: var(--rw-panel); }
 ${P} .ds-rewind-ring__item::before { content: ""; width: calc(var(--u) * 2.4); height: calc(var(--u) * 2.4); border-radius: 50%; background: var(--rw-arc); }
 ${P} .ds-rewind-ring__value { font-size: calc(var(--u) * 5); font-weight: 800; font-variant-numeric: tabular-nums; }
-${P} .ds-rewind-ring__name { font-size: calc(var(--u) * 3.2); overflow-wrap: break-word; color: var(--rw-dim); }
+/* A name breaks only between words; one too long for its line ends in an ellipsis. */
+${P} .ds-rewind-ring__name {
+  font-size: calc(var(--u) * 3.2); color: var(--rw-dim);
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  overflow: hidden; text-overflow: ellipsis;
+}
 ${P} .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-ring { flex-direction: column; align-items: stretch; }
 ${P} .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-ring__chart { width: calc(var(--u) * 26); height: calc(var(--u) * 26); align-self: center; }
 ${P} .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-ring__legend { grid-template-columns: 1fr; gap: calc(var(--u) * 1); }
-/* Tall, a ring sits beside a one-column legend and keeps the height its legend needs. */
+/* Tall or square, a ring sits beside a one-column legend and keeps the height its legend needs. */
 ${P} ${STACKED} .ds-rewind-ring, ${P} ${STACKED} .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-ring { flex: none; flex-direction: row; align-items: center; gap: calc(var(--u) * 4); }
 ${P} ${STACKED} .ds-rewind-ring__chart { width: calc(var(--u) * 20); height: calc(var(--u) * 20); }
 ${P} ${STACKED} .ds-rewind-figs[data-rw-lists="2"] { grid-auto-rows: max-content; gap: calc(var(--u) * 2.4); }
@@ -239,6 +244,11 @@ ${P} ${STACKED} .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-ring__item { paddi
 ${P} ${STACKED} .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-ring__value { font-size: calc(var(--u) * 3.4); }
 ${P} ${STACKED} .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-ring__name { font-size: calc(var(--u) * 2.6); }
 ${P} ${STACKED} .ds-rewind-ring__name { font-size: calc(var(--u) * 2.8); }
+/* A tall legend is narrow: each name goes under its value, across the item. */
+${P} ${TALL} .ds-rewind-ring__legend { gap: calc(var(--u) * 0.7); }
+${P} ${TALL} .ds-rewind-ring__item { row-gap: 0; padding-block: calc(var(--u) * 0.5); }
+${P} ${TALL} .ds-rewind-ring__value { font-size: calc(var(--u) * 3.4); }
+${P} ${TALL} .ds-rewind-ring__name { grid-column: 2 / -1; }
 ${P} ${STACKED} .ds-rewind-figs:not([data-rw-lists="0"]) .ds-rewind-stat[data-rw-lead] .ds-rewind-stat__value { font-size: calc(var(--u) * 13); }
 ${P} ${STACKED} .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-stat[data-rw-lead] .ds-rewind-stat__value { font-size: calc(var(--u) * 10); }
 /* Square, a ring is larger beside its legend, and two lists stand side by side under the numbers. */
@@ -372,7 +382,7 @@ ${P} ${SQUARE} .ds-rewind-poster .ds-rewind-persona[data-rw-main] .ds-rewind-per
 ${P} ${SQUARE} .ds-rewind-poster__lists { grid-template-columns: repeat(2, minmax(0, 1fr)); align-self: start; }
 
 /* The story: a modal that draws no box of its own over the screen, its top line over the card,
- * which takes all the room a wide or a tall card can. */
+ * which takes all the room a wide, tall or square card can. */
 ${P} .sh-modal:has(.ds-rewind-story) {
   box-sizing: border-box; width: min(1180px, calc(100cqw - 16px)); height: calc(100cqh - 16px); max-height: none;
   padding: 10px 16px 14px; background: rgba(10, 12, 17, 0.94); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);

@@ -1,7 +1,7 @@
 // One slide of the recap as a card of its own: the client's dark ground tinted by the game the slide
 // is about, that game's art behind it, the chapter's name over it, and what the slide says, laid
-// out for a wide or a tall card. The same card draws in the story, in the archive and, through the
-// picture, in a saved file.
+// out for a wide, tall or square card. The same card draws in the story, in the archive and,
+// through the picture, in a saved file.
 import type { AccountScope } from "@deck-shelves/api";
 import type { CSSProperties } from "react";
 import type { Personality } from "../../rewind/edition";
