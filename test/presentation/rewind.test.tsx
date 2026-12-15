@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { act } from "react";
+import { act, type ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import english from "../../i18n/en-US.json";
 import type { Edition } from "../../src/rewind/edition";
@@ -14,6 +15,13 @@ const t = (key: string, values: Doc = {}) =>
   ((english as Record<string, string>)[key] ?? key).replace(/\{\{(\w+)\}\}/g, (_, n) =>
     String(values[n] ?? ""),
   );
+
+// A node a toast carries, drawn on its own.
+function drawn(node: unknown) {
+  const box = document.createElement("div");
+  box.innerHTML = renderToStaticMarkup(node as ReactElement);
+  return box;
+}
 
 const SETTINGS = "/deck-shelves/settings";
 const REWIND = "/deck-shelves/rewind";
@@ -209,6 +217,9 @@ describe("the recap's entries", () => {
     expect(rowLabels(p.container)).toEqual(["Deck Shelves Rewind 2026"]);
     const told = p.toasts.filter((x) => x.body === t("rewind_ready_toast", { year: 2026 }));
     expect(told).toHaveLength(1);
+    expect(told[0]?.kind).toBe("rewind");
+    expect(drawn(told[0]?.icon).querySelector("polygon")).not.toBeNull();
+    expect(drawn(told[0]?.picture).querySelector("svg.ds-rewind-notice__art")).not.toBeNull();
     await settled(p.env, rewind.regenerate(2026), 1_000);
     await p.flush();
     expect(p.toasts.filter((x) => x.body === told[0]?.body)).toHaveLength(1);

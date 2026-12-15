@@ -357,6 +357,19 @@ describe("the notices in the client's tab", () => {
     await p.close();
   });
 
+  it("draws a new edition of the recap with the recap's icon by its title", async () => {
+    const { p, tabs, screen } = await placed();
+    toast(screen, "rewind", "Ready");
+    toast(screen, "info", "Plain");
+    const section = await drawSection(tabs, "notifications");
+    const icon = (text: string) =>
+      noticeIn(section.container, text).querySelector(".sh-notice__title svg")?.innerHTML;
+    expect(icon("Ready")).toContain('points="11 19 2 12 11 5 11 19"');
+    expect(icon("Plain")).not.toBe(icon("Ready"));
+    await section.close();
+    await p.close();
+  });
+
   it("marks the new ones until the section closes, unless the dot is turned off", async () => {
     const { p, tabs, screen } = await placed();
     toast(screen, "info", "First");

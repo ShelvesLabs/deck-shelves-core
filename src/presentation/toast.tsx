@@ -10,6 +10,7 @@ import {
   InfoCircleIcon,
   PersonIcon,
   RefreshIcon,
+  RewindIcon,
   SparkleIcon,
   TrashIcon,
   UploadIcon,
@@ -35,6 +36,7 @@ const ICONS: Readonly<Record<ToastKind, Glyph>> = {
   copy: CopyIcon,
   profile: PersonIcon,
   delete: TrashIcon,
+  rewind: RewindIcon,
 };
 
 /** The kind's icon, as the toast and the client's Notifications tab draw it. */
@@ -63,7 +65,7 @@ export function toast(
   kind: ToastKind,
   body: string,
   area?: string,
-  extra: Pick<Toast, "durationMs" | "onActivate"> = {},
+  extra: Pick<Toast, "durationMs" | "onActivate" | "picture"> = {},
 ): void {
   const notifications = screen.facade.ports.notifications;
   if (!notifications || silenced(screen, area)) return;

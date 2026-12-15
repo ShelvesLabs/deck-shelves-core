@@ -12,6 +12,7 @@ import { type Screen, useScreen, useTexts } from "../screen";
 import { toast } from "../toast";
 import { rangeText } from "./figures";
 import { heldOf, useLocale } from "./held";
+import { RewindShelfArt } from "./notice";
 import { openStory } from "./story";
 
 type Doc = Record<string, unknown>;
@@ -101,8 +102,9 @@ async function tellNewest(screen: Screen) {
   const [newest] = await facade.rewind.editions();
   if (!newest || newest.seen || !(await facade.rewind.toldOnce(newest))) return;
   const t = screen.texts.current();
-  toast(screen, "suggestion", t("rewind_ready_toast", { year: newest.year }), undefined, {
+  toast(screen, "rewind", t("rewind_ready_toast", { year: newest.year }), undefined, {
     onActivate: () => openRewind(screen, newest.year),
+    picture: <RewindShelfArt />,
   });
 }
 

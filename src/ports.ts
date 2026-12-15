@@ -571,7 +571,9 @@ export type ToastKind =
   | "reset"
   | "copy"
   | "profile"
-  | "delete";
+  | "delete"
+  /** A new edition of the yearly recap. */
+  | "rewind";
 
 /** A short message the place shows the user. */
 export interface Toast {
@@ -585,6 +587,9 @@ export interface Toast {
   readonly kind: ToastKind;
   /** The kind's icon as a node, for a place that draws one. */
   readonly icon?: unknown;
+  /** A picture of the toast's own, as a node, that a place drawing a large picture shows in place
+   *  of the plugin's mark. */
+  readonly picture?: unknown;
   /** Runs when the user presses the toast, for a place that lets them. */
   readonly onActivate?: () => void;
   /** The core lists it in its section of the client's Notifications tab and the user keeps it
