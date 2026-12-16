@@ -35,6 +35,9 @@ const PARENTS: Readonly<Record<string, string>> = {
   onlineHideOwnedNonSteamCloud: "onlineHideOwnedNonSteam",
   smartShelvesAtBottom: "smartShelvesEnabled",
   smartSurpriseMe: "smartShelvesEnabled",
+  nativeHideQuickSettings: "nativeAreaQuickSettings",
+  nativeHideNotifications: "nativeAreaNotifications",
+  notificationsUnreadDotHidden: "nativeAreaNotifications",
 };
 
 export function hiddenWithParents(key: string, hidden: readonly string[]): boolean {
@@ -269,8 +272,6 @@ export function Section(p: {
   title: string;
   count: number;
   initialOpen?: boolean;
-  /** Never hidden from the panel, so the column gives it no eye. */
-  fixed?: boolean;
   children: ReactNode;
 }) {
   const { sections } = useContext(PanelContext);
@@ -289,7 +290,7 @@ export function Section(p: {
         title={p.title}
         count={p.count > 0 ? p.count : undefined}
         countOnlyClosed
-        after={column && !p.fixed ? <SectionEye id={p.id} /> : undefined}
+        after={column ? <SectionEye id={p.id} /> : undefined}
       >
         <SectionRows id={p.id}>{p.children}</SectionRows>
       </ShKeptSection>
