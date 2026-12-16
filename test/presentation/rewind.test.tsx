@@ -357,6 +357,63 @@ describe("the recap's story", () => {
     await p.close();
   });
 
+  it("gives X back, and fills the year's shelf, once the year gains a game", async () => {
+    const empty = {
+      id: "s_empty",
+      title: "My year",
+      kind: "rewind",
+      year: 2026,
+      enabled: true,
+      source: {
+        type: "filter",
+        filter: {
+          condition: {
+            match: "all",
+            conditions: [{ field: "game.appId", operator: "isAnyOf", value: [] }],
+          },
+        },
+      },
+      limit: 1,
+      sort: "manual",
+      manualOrder: [],
+    };
+    const p = await drawPanel({ ...BASE, shelves: [empty] }, { pages: true, focus: true });
+    const lifetime = {
+      id: "deck-shelves.now.lifetime",
+      status: "now" as const,
+      value: [{ entity: String(APP_ID), value: 900, position: 1 }],
+      covered: [],
+      provenance: "deck-shelves",
+    };
+    const year = {
+      id: "year" as const,
+      cards: [{ id: "lifetime", origins: [], metrics: [lifetime] }],
+    };
+    const footer = () => focusProps(story() as HTMLElement).onSecondaryActionDescription;
+    const toSummary = async () => {
+      await play(p);
+      while (kind() !== "summary") await press(p, "DIR_RIGHT");
+    };
+    await held(p, { edition: edition(2026, { chapters: [year] }) });
+    await toSummary();
+    expect(footer()).toBeUndefined();
+    await press(p, "CANCEL");
+    await held(p, { edition: edition(2026, { chapters: [year], now: [playedInYear()] }) });
+    await toSummary();
+    expect(footer()).toBe(t("rewind_create_shelf"));
+    await press(p, "SECONDARY", story());
+    const shelves = p.saved().shelves as Doc[];
+    expect(shelves).toHaveLength(1);
+    expect(shelves[0]).toMatchObject({
+      id: "s_empty",
+      title: "My year",
+      manualOrder: [10],
+      source: { filter: { condition: { conditions: [{ value: [10] }] } } },
+    });
+    expect(footer()).toBe(t("edit_shelf"));
+    await p.close();
+  });
+
   it("fills the year's shelf made with no game on the next X, keeping it", async () => {
     const empty = {
       id: "s_empty",
