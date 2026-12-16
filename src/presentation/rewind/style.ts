@@ -356,13 +356,11 @@ ${P} .ds-rewind-export__preview > .sh-picture-preview {
 }
 
 /* The Home's card of a new edition: the shelf with the recap's symbol and the text, over the
- * year's covers faded into the card's ground, the buttons sharing its whole width. It stands about
- * as tall as a shelf of cards, its content in the middle. */
+ * year's covers faded into the card's ground, the buttons sharing its whole width. */
 ${P} .ds-rewind-notice {
   --rw-ground: var(--ds-page-bg, #0e141b);
-  position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 16px;
-  justify-content: center; box-sizing: border-box; min-height: calc(var(--ds-card-h, 201px) + 2em);
-  overflow: hidden; padding: 16px; border-radius: var(--ds-radius-md, 6px);
+  position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 12px;
+  overflow: hidden; padding: 14px 16px 16px; border-radius: var(--ds-radius-md, 6px);
   background:
     linear-gradient(var(--ds-surface, transparent), var(--ds-surface, transparent)),
     var(--rw-ground);
@@ -387,7 +385,6 @@ ${P} .ds-rewind-notice::after {
 }
 ${P} .ds-rewind-notice__main { display: flex; align-items: center; gap: 16px; }
 ${P} .ds-rewind-notice__art { height: 3em; width: auto; flex-shrink: 0; }
-${P} .ds-rewind-notice .ds-rewind-notice__art { height: 4.5em; }
 ${P} .ds-rewind-notice__text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 ${P} .ds-rewind-notice__title {
   color: var(--sh-text-strong, #fff); font-size: 1.15em; font-weight: 700;
