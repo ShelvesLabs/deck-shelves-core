@@ -35,9 +35,9 @@ const onHome = (fields: Doc = {}): Doc => ({
   ...fields,
 });
 
-// The 2026 edition, out on 23 December; an earlier preview of the same year.
+// The 2026 edition, out on 18 December; an earlier preview of the same year.
 const released = edition(2026, {
-  period: { from: "2026-01-01", to: "2026-12-23" },
+  period: { from: "2026-01-01", to: "2026-12-18" },
   generatedAt: Date.UTC(2026, 11, 23, 12),
 });
 const preview = edition(2026, {
@@ -60,7 +60,7 @@ const LIFETIME = {
   ],
 };
 // From the test's start, 15 October, to the release day.
-const TO_RELEASE = 69 * DAY;
+const TO_RELEASE = 64 * DAY;
 
 let open: { close(): Promise<void> }[] = [];
 afterEach(async () => {
@@ -195,7 +195,7 @@ describe("the recap's card on the Home", () => {
     await later(h, TO_RELEASE);
     await hold(h, released);
     expect(card(h)).not.toBeNull();
-    await later(h, 14 * DAY);
+    await later(h, 19 * DAY);
     await h.rebuild();
     await h.flush();
     expect(card(h)).not.toBeNull();

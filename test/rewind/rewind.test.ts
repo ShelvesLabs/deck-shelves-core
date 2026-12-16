@@ -40,24 +40,24 @@ describe("the recap's editions", () => {
   it("come out once, on the year's release day, through the day before", async () => {
     const h = await harness({ now: noon("2027-12-01") });
     expect(await settled(h.env, h.rewind.check())).toBe(0);
-    await h.env.advance(22 * DAY);
+    await h.env.advance(21 * DAY);
     expect(await settled(h.env, h.rewind.check())).toBe(0);
     await h.env.advance(DAY);
     expect(await settled(h.env, h.rewind.check())).toBe(1);
     const edition = await h.rewind.read(2027);
     expect(edition).toMatchObject({ kind: "final", revision: 1 });
-    expect(edition?.period).toEqual({ from: "2027-01-01", to: "2027-12-24" });
-    expect(edition?.coverage.last).toBe("2027-12-23");
+    expect(edition?.period).toEqual({ from: "2027-01-01", to: "2027-12-23" });
+    expect(edition?.coverage.last).toBe("2027-12-22");
     await h.env.advance(9 * DAY);
     expect(await settled(h.env, h.rewind.check())).toBe(0);
-    expect(await h.rewind.read(2027)).toMatchObject({ revision: 1, period: { to: "2027-12-24" } });
+    expect(await h.rewind.read(2027)).toMatchObject({ revision: 1, period: { to: "2027-12-23" } });
     expect(await h.rewind.editions()).toHaveLength(1);
   });
 
   it("cover up to the day before the release day when generated later", async () => {
     const { edition } = await generated("2028-02-10");
-    expect(edition?.period).toEqual({ from: "2027-01-01", to: "2027-12-24" });
-    expect(edition?.coverage).toMatchObject({ last: "2027-12-23", days: 357, partial: false });
+    expect(edition?.period).toEqual({ from: "2027-01-01", to: "2027-12-23" });
+    expect(edition?.coverage).toMatchObject({ last: "2027-12-22", days: 356, partial: false });
   });
 
   it("state their real period when coverage starts late and has a gap", async () => {
@@ -66,14 +66,14 @@ describe("the recap's editions", () => {
       { from: "2027-08-01", to: "2028-01-01" },
     ];
     const { edition } = await generated("2028-01-02", { covered, baseline: false });
-    expect(edition?.period).toEqual({ from: "2027-03-10", to: "2027-12-24" });
+    expect(edition?.period).toEqual({ from: "2027-03-10", to: "2027-12-23" });
     expect(edition?.coverage).toMatchObject({
       first: "2027-03-10",
-      last: "2027-12-23",
+      last: "2027-12-22",
       partial: true,
     });
-    expect(edition?.coverage.days).toBe(258);
-    expect(edition?.coverage.share).toBeCloseTo(258 / 357);
+    expect(edition?.coverage.days).toBe(257);
+    expect(edition?.coverage.share).toBeCloseTo(257 / 356);
     expect(metric(card(edition, "launches"), own("launches"))?.status).toBe("partial");
   });
 
@@ -107,7 +107,7 @@ describe("the recap's editions", () => {
     expect(card(edition, "profiles")).toBeUndefined();
     expect(card(edition, "library")?.origins).toEqual(["now"]);
     expect(card(edition, "launches")?.origins).toEqual(["ds"]);
-    expect(figureOf(edition, "launches", own("launches"))).toBe(357 + 119 + 36);
+    expect(figureOf(edition, "launches", own("launches"))).toBe(356 + 119 + 36);
     expect(figureOf(edition, "launches", "deck-shelves.rewind.monthsLaunched")).toBe(12);
     expect(figureOf(edition, "growth", own("libraryGrowth"))).toBe(36);
     expect(figureOf(edition, "playtime", own("playtime"))).toBe(12 * 120);
@@ -272,7 +272,7 @@ describe("a final edition generated again", () => {
       value: figureOf(edition, "launches", own("launches")),
       kept: true,
     });
-    expect(again?.coverage.days).toBe(357);
+    expect(again?.coverage.days).toBe(356);
   });
 
   it("counts the earlier records once they join the account", async () => {
@@ -307,10 +307,10 @@ describe("the developer's preview", () => {
   });
 
   it("leaves the edition held as it is", async () => {
-    const { h } = await generated("2027-12-24");
+    const { h } = await generated("2027-12-23");
     await h.env.advance(DAY);
     const preview = await settled(h.env, h.rewind.preview());
-    expect(preview?.period.to).toBe("2027-12-25");
+    expect(preview?.period.to).toBe("2027-12-24");
     expect(await h.rewind.editions()).toMatchObject([
       { year: 2027, kind: "final", revision: 1, seen: false, original: false },
     ]);
@@ -351,7 +351,7 @@ describe("removing editions", () => {
 
 describe("the Home's card", () => {
   it("stands for the newest unseen edition from its release day until put away", async () => {
-    const { h } = await generated("2027-12-24");
+    const { h } = await generated("2027-12-23");
     expect(await h.rewind.highlight()).toMatchObject({ year: 2027, kind: "final" });
     await h.rewind.putAway({ year: 2027, kind: "final" });
     expect(await h.rewind.highlight()).toBeUndefined();
@@ -371,7 +371,7 @@ describe("the Home's card", () => {
     });
     expect((await h.rewind.editions())[0]).toMatchObject({ year: 2027, kind: "preview" });
     await h.rewind.putAway({ year: 2027, kind: "preview" });
-    await h.env.advance(14 * DAY);
+    await h.env.advance(13 * DAY);
     expect(await settled(h.env, h.rewind.check())).toBe(1);
     expect(await h.rewind.read(2027)).toMatchObject({ kind: "final", revision: 2 });
     expect(await h.rewind.highlight()).toMatchObject({ year: 2027, kind: "final" });
@@ -383,7 +383,7 @@ describe("the Home's card", () => {
     expect(await h.rewind.highlight()).toMatchObject({ year: 2027 });
     await h.env.advance(DAY);
     expect(await h.rewind.highlight()).toBeUndefined();
-    const off = await generated("2027-12-24", {
+    const off = await generated("2027-12-23", {
       options: { document: () => ({ rewindSeasonalEntry: false }) },
     });
     expect(await off.h.rewind.highlight()).toBeUndefined();
@@ -432,7 +432,7 @@ const activeTime = (id: string, scopes: ("signed-in" | "device")[]) => ({
 
 describe("the other plugins' figures", () => {
   it("show by provider and scope, the device's apart, and only with an official meaning", async () => {
-    const h = await harness({ now: noon("2027-12-24") });
+    const h = await harness({ now: noon("2027-12-23") });
     h.allowed.push("quick", "whole");
     h.register(
       provider(
@@ -466,7 +466,7 @@ describe("the other plugins' figures", () => {
   });
 
   it("leave out a provider that times out or answers out of shape", async () => {
-    const h = await harness({ now: noon("2027-12-24") });
+    const h = await harness({ now: noon("2027-12-23") });
     h.allowed.push("slow", "odd", "fine");
     h.register(provider("slow", [activeTime("slow", ["signed-in"])], () => new Promise(() => {})));
     h.register(
@@ -511,7 +511,7 @@ describe("the other plugins' figures", () => {
   });
 
   it("are kept when an allowed provider leaves", async () => {
-    const h = await harness({ now: noon("2027-12-24") });
+    const h = await harness({ now: noon("2027-12-23") });
     h.allowed.push("gone");
     const leave = h.register(
       provider("gone", [activeTime("gone", ["signed-in"])], async (q) =>

@@ -15,14 +15,14 @@ describe("the recap in a started core", () => {
     ]);
     s.features.history.cardLaunched(10, "installed");
     await s.env.advance(5_000);
-    await s.env.advance(69 * DAY);
+    await s.env.advance(64 * DAY);
     s.features.safeMode.completed();
     expect(await s.features.rewind.editions()).toEqual([]);
     const told = new Promise<void>((resolve) => s.features.rewind.subscribe(resolve));
     await settled(s.env, told, 1_000);
     const [entry] = await s.features.rewind.editions();
     expect(entry).toMatchObject({ year: 2026, kind: "final", seen: false });
-    expect(entry?.period).toEqual({ from: "2026-10-15", to: "2026-12-23" });
+    expect(entry?.period).toEqual({ from: "2026-10-15", to: "2026-12-18" });
     const edition = await s.features.rewind.read(2026);
     expect(edition?.chapters.flatMap((c) => c.cards.map((card) => card.id))).toContain(
       "shelvesNow",
@@ -35,7 +35,7 @@ describe("the recap in a started core", () => {
     const { history, rewind, safeMode } = s.features;
     await settled(s.env, history.ready, 1_000);
     history.cardLaunched(10, "installed");
-    await s.env.advance(69 * DAY);
+    await s.env.advance(64 * DAY);
     safeMode.completed();
     await settled(s.env, new Promise<void>((resolve) => rewind.subscribe(resolve)), 1_000);
     expect(await settled(s.env, history.archive.list(), 1_000)).toHaveLength(1);

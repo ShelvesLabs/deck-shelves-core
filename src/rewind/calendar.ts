@@ -1,4 +1,4 @@
-// When each year's edition comes out: on one day from 22 to 24 December that the year itself gives,
+// When each year's edition comes out: on one day from 15 to 23 December that the year itself gives,
 // the same everywhere, over the days up to the one before. A start on or after that day generates
 // the edition of each year that has none, once.
 export type EditionKind = "preview" | "final";
@@ -25,8 +25,9 @@ export interface CalendarInput {
 
 export const madeKey = (due: Due) => `${due.year}:${due.kind}`;
 
-/** The day a year's edition comes out, `YYYY-MM-DD`: 22, 23 or 24 December, in turn. */
-export const releaseDay = (year: number) => `${year}-12-${22 + (year % 3)}`;
+/** The day a year's edition comes out, `YYYY-MM-DD`: one day from 15 to 23 December, going
+ *  through all nine before one comes again. */
+export const releaseDay = (year: number) => `${year}-12-${15 + ((5 * year + 7) % 9)}`;
 
 /** The editions due now, oldest first. A preview held of a year does not count: the year's
  *  edition takes its place. */

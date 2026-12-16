@@ -207,7 +207,7 @@ describe("the recap's entries", () => {
   it("show the newest in the panel and toast it once, from the release day, with the seasonal entry on", async () => {
     const p = await withEditions();
     expect(rowLabels(p.container)).toEqual([]);
-    await p.env.advance(68 * DAY);
+    await p.env.advance(63 * DAY);
     const { rewind } = featuresOf(p);
     await settled(p.env, rewind.regenerate(2026), 1_000);
     await p.flush();
@@ -237,7 +237,7 @@ describe("the recap's entries", () => {
     for (const options of [{}, { pages: false }]) {
       const fields = "pages" in options ? BASE : { ...BASE, rewindSeasonalEntry: false };
       const p = await withEditions(fields, options);
-      await p.env.advance(69 * DAY);
+      await p.env.advance(64 * DAY);
       await settled(p.env, featuresOf(p).rewind.regenerate(2026), 1_000);
       await p.flush();
       expect(rowLabels(p.container)).toEqual([]);

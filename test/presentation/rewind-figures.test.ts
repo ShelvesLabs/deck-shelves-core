@@ -323,7 +323,7 @@ describe("the recap's words", () => {
     );
     expect(pictureName(2026, 'a/b: "c"')).toBe("Deck Shelves Rewind 2026 - a-b- -c-.png");
     expect(initialsOf("alpha quest deluxe")).toBe("AQ");
-    expect(["2026-12-23", "2027-01-06", "2027-01-07", "2026-12-22"].map(inSeason)).toEqual([
+    expect(["2026-12-18", "2027-01-06", "2027-01-07", "2026-12-17"].map(inSeason)).toEqual([
       true,
       true,
       false,
