@@ -160,7 +160,7 @@ function Story({ held, start, close }: StoryProps) {
           onOptions={
             offered ? () => openExport(screen, { w, slide, scope, orientation }) : undefined
           }
-          optionsLabel={offered ? t("rewind_export") : undefined}
+          optionsLabel={offered ? t("save") : undefined}
           okLabel={t("rewind_next")}
           onPress={turn.onPress}
           reducedMotion={doc?.rewindReducedMotion === true}

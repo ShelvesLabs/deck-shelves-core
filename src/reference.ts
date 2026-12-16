@@ -5,7 +5,12 @@
 import type { FriendsActivity, LibraryApp, LibraryList, LibraryPort } from "./ports";
 
 export { withSampleAlerts } from "./alerts/sample";
-export { type HistorySample, type SampleTarget, sampleYear } from "./history/sample";
+export {
+  type HistorySample,
+  type SampleTarget,
+  sampleYear,
+  sampleYearOfUses,
+} from "./history/sample";
 
 const NONE: readonly never[] = [];
 

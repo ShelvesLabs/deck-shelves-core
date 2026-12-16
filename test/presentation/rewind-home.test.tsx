@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 import type { QuickAccessPanel } from "../../src/ports";
 import type { Edition } from "../../src/rewind/edition";
-import { archived, edition } from "../support/editions";
+import { APP_ID, archived, edition } from "../support/editions";
 import { focusAbove } from "../../src/presentation/home/area";
 import { byName, drawHome, type HomeOptions, pressOn } from "../support/rows";
 import { settled } from "../support/settle";
@@ -45,6 +45,20 @@ const preview = edition(2026, {
   period: { from: "2026-01-01", to: "2026-12-02" },
   generatedAt: Date.UTC(2026, 11, 2, 12),
 });
+// The client's ranking of all time, which names no game of the year.
+const LIFETIME = {
+  id: "lifetime",
+  origins: ["now" as const],
+  metrics: [
+    {
+      id: "deck-shelves.now.lifetime",
+      status: "now" as const,
+      value: [{ entity: String(APP_ID), value: 900, position: 1 }],
+      covered: [],
+      provenance: "deck-shelves",
+    },
+  ],
+};
 // From the test's start, 15 October, to the release day.
 const TO_RELEASE = 69 * DAY;
 
@@ -155,12 +169,21 @@ describe("the recap's card on the Home", () => {
     expect(mark(box)).not.toBeNull();
   });
 
-  it("lies on its plain ground when the edition names no game", async () => {
+  it("lies on its plain ground when the edition names no game of its year", async () => {
     const { h } = await draw();
     await later(h, TO_RELEASE);
-    await hold(h, { ...released, chapters: [] });
+    await hold(h, { ...released, chapters: [{ id: "year", cards: [LIFETIME] }] });
     expect(card(h)?.textContent).toContain(READY);
     expect(card(h)?.querySelector(".ds-rewind-notice__covers")).toBeNull();
+  });
+
+  it("draws no card, icon mark or nav row for an edition with no game", async () => {
+    const { h, box } = await draw();
+    await later(h, TO_RELEASE);
+    await hold(h, { ...released, chapters: [] });
+    expect(card(h)).toBeNull();
+    expect(mark(box)).toBeNull();
+    expect(await navLabels(h)).toEqual(["Recents", "A", "B"]);
   });
 
   it("does not show after 6 January or with the seasonal entry off", async () => {

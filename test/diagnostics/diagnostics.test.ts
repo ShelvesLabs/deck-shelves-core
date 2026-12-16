@@ -1,6 +1,8 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { sizeText } from "../../src/diagnostics/caches";
-import { logBook } from "../../src/diagnostics/log";
+import { type LogLevel, logBook } from "../../src/diagnostics/log";
 import { measures } from "../../src/diagnostics/measures";
 import {
   logText,
@@ -41,6 +43,17 @@ describe("the log book", () => {
     expect(into.entries.map((e) => e.message)).not.toContain("quiet");
     book.clear();
     expect(book.current()).toEqual([]);
+  });
+  it("has a label for every level in every language", () => {
+    const levels: Record<LogLevel, true> = { debug: true, info: true, warn: true, error: true };
+    const texts = join(import.meta.dirname, "..", "..", "i18n");
+    for (const file of readdirSync(texts)) {
+      const catalog = JSON.parse(readFileSync(join(texts, file), "utf8"));
+      const missing = Object.keys(levels).filter(
+        (level) => !(`settings_advanced_logs_level_${level}` in catalog),
+      );
+      expect([file, missing]).toEqual([file, []]);
+    }
   });
 });
 

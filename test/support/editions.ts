@@ -28,6 +28,17 @@ const activeTime = (scope: "signed-in" | "device", value: number): EditionMetric
 
 export const APP_ID = 1_000_123;
 
+/** The games last played in the year, as an edition keeps them: one of the kit's apps. */
+export const playedInYear = (
+  entries: readonly [string, number][] = [["10", 90]],
+): EditionMetric => ({
+  id: "deck-shelves.now.played",
+  status: "now",
+  value: rank(entries),
+  covered: [],
+  provenance: "deck-shelves",
+});
+
 export function edition(year: number, fields: Partial<Edition> = {}): Edition {
   return {
     year,

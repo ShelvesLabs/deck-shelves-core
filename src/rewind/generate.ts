@@ -31,7 +31,7 @@ import {
   withArchived,
 } from "./months";
 import { personalitiesOf, RULES_V1, type RuleSet } from "./personalities";
-import { presentReadings } from "./present";
+import { NOW, presentReadings } from "./present";
 
 type Doc = Record<string, unknown>;
 
@@ -130,7 +130,8 @@ async function ownFigures(s: Sources, r: Request, period: DayRange): Promise<Fig
   const metrics = ownMetrics(inputs);
   for (const m of derivedMetrics(metrics)) metrics.set(m.id, m);
   // A revision keeps the readings its edition was first made with.
-  const now = r.archived?.now ?? presentReadings(s.library, s.document());
+  const now =
+    r.archived?.now ?? presentReadings(s.library, s.document(), spanOf(s.zone, yearOf(r)));
   for (const m of now) metrics.set(m.id, m);
   return { inputs, metrics, now };
 }
@@ -177,9 +178,11 @@ function chaptersFor(p: Parts, rules: RuleSet) {
   return { personalities, chapters };
 }
 
+// The games the cards show, and those played in the year, which stand in for them without any.
 function named(p: Parts, chapters: readonly Chapter[]) {
   const shown = chapters.flatMap((c) => c.cards.flatMap((card) => card.metrics));
-  const apps = rankEntities(shown.filter((m) => !SHELF_RANKS.has(m.id)));
+  const played = p.figures.now.filter((m) => m.id === NOW.played);
+  const apps = rankEntities([...shown.filter((m) => !SHELF_RANKS.has(m.id)), ...played]);
   const shelves = rankEntities(shown.filter((m) => SHELF_RANKS.has(m.id)));
   return {
     games: namesOf(apps, p.kept, p.s.library),

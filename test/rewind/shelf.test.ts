@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { shelfYear, shelfYears, yearShelf, yearShelfType } from "../../src/rewind/shelf";
+import {
+  emptyYearShelf,
+  shelfYear,
+  shelfYears,
+  yearShelf,
+  yearShelfType,
+} from "../../src/rewind/shelf";
+
+const holding = (value: unknown) => ({
+  type: "filter",
+  filter: {
+    condition: { match: "all", conditions: [{ field: "game.appId", operator: "isAnyOf", value }] },
+  },
+});
 
 describe("the recap's year shelves", () => {
   it("knows a year's shelf by its type alone, never by its id or title", () => {
@@ -28,5 +41,18 @@ describe("the recap's year shelves", () => {
     expect(yearShelf(doc, 2027)?.title).toBe("Mine");
     expect(yearShelf(doc, 2026)).toBeUndefined();
     expect(shelfYears(undefined)).toEqual([]);
+  });
+
+  it("leaves out a year's shelf made with no game, and finds it to fill", () => {
+    const empty = { id: "s_e", ...yearShelfType(2026), source: holding([]), manualOrder: [] };
+    const edited = { id: "s_m", ...yearShelfType(2025), source: { type: "collection" } };
+    const doc = { shelves: [empty, edited] };
+    expect(yearShelf(doc, 2026)).toBeUndefined();
+    expect(emptyYearShelf(doc, 2026)?.id).toBe("s_e");
+    expect(yearShelf(doc, 2025)?.id).toBe("s_m");
+    expect(emptyYearShelf(doc, 2025)).toBeUndefined();
+    const filled = { ...empty, source: holding([10]), manualOrder: [10] };
+    expect(yearShelf({ shelves: [filled] }, 2026)?.id).toBe("s_e");
+    expect(emptyYearShelf({ shelves: [filled] }, 2026)).toBeUndefined();
   });
 });

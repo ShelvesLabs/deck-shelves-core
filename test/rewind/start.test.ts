@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { started } from "../support/kit";
+import { started, THURSDAY_3PM } from "../support/kit";
 import { settled } from "../support/settle";
 
 const DAY = 86_400_000;
@@ -9,6 +9,10 @@ describe("the recap in a started core", () => {
   it("generates the year's edition a while after the first Home draw of its release day", async () => {
     const s = await started();
     await settled(s.env, s.features.history.ready, 1_000);
+    s.library.replace([
+      ...s.library.apps(),
+      { appId: 40, name: "Delta", kind: "game", playtimeMinutes: 90, lastPlayed: THURSDAY_3PM },
+    ]);
     s.features.history.cardLaunched(10, "installed");
     await s.env.advance(5_000);
     await s.env.advance(69 * DAY);
@@ -23,6 +27,21 @@ describe("the recap in a started core", () => {
     expect(edition?.chapters.flatMap((c) => c.cards.map((card) => card.id))).toContain(
       "shelvesNow",
     );
+    await s.start.teardown();
+  });
+
+  it("offers no edition, card or preview while the year shows no game", async () => {
+    const s = await started();
+    const { history, rewind, safeMode } = s.features;
+    await settled(s.env, history.ready, 1_000);
+    history.cardLaunched(10, "installed");
+    await s.env.advance(69 * DAY);
+    safeMode.completed();
+    await settled(s.env, new Promise<void>((resolve) => rewind.subscribe(resolve)), 1_000);
+    expect(await settled(s.env, history.archive.list(), 1_000)).toHaveLength(1);
+    expect(await rewind.editions()).toEqual([]);
+    expect(await settled(s.env, rewind.highlight(), 1_000)).toBeUndefined();
+    expect(await settled(s.env, rewind.preview(), 1_000)).toBeUndefined();
     await s.start.teardown();
   });
 

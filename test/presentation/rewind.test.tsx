@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import english from "../../i18n/en-US.json";
 import type { Edition } from "../../src/rewind/edition";
-import { APP_ID, archived, edition } from "../support/editions";
+import { APP_ID, archived, edition, playedInYear } from "../support/editions";
 import type { BackendHandler } from "../support/fakes";
 import { CODES, focusProps } from "../support/rows";
 import { BASE, drawPanel, type PanelOptions } from "../support/screens";
@@ -69,7 +69,9 @@ async function held(p: Panel, ...editions: { edition: Edition; seen?: boolean }[
 
 async function withEditions(fields: Doc = BASE, options: PanelOptions = {}) {
   const p = await drawPanel(fields, { pages: true, ...options });
-  await held(p, { edition: edition(2025), seen: true }, { edition: edition(2026) });
+  // A generation again keeps the readings of the present, the games played in the year among them.
+  const played = edition(2026, { now: [playedInYear()] });
+  await held(p, { edition: edition(2025), seen: true }, { edition: played });
   return p;
 }
 
@@ -326,6 +328,82 @@ describe("the recap's story", () => {
     expect(story()).toBeNull();
     expect(document.body.textContent).toContain(t("editing", { name: "Rewind 2026" }));
     expect((p.saved().shelves as Doc[]).filter((s) => s.title === "Rewind 2026")).toHaveLength(1);
+    await p.close();
+  });
+
+  it("makes no shelf on X while the year names no game, and says so", async () => {
+    const p = await drawPanel(BASE, { pages: true, focus: true });
+    const lifetime = {
+      id: "deck-shelves.now.lifetime",
+      status: "now" as const,
+      value: [{ entity: String(APP_ID), value: 900, position: 1 }],
+      covered: [],
+      provenance: "deck-shelves",
+    };
+    const year = {
+      id: "year" as const,
+      cards: [{ id: "lifetime", origins: [], metrics: [lifetime] }],
+    };
+    await held(p, { edition: edition(2026, { chapters: [year] }) });
+    await play(p);
+    while (kind() !== "summary") await press(p, "DIR_RIGHT");
+    const shelves = p.saved().shelves;
+    await press(p, "SECONDARY", story());
+    expect(p.saved().shelves).toEqual(shelves);
+    expect(p.toasts.at(-1)).toMatchObject({ body: t("rewind_shelf_no_games") });
+    await p.close();
+  });
+
+  it("fills the year's shelf made with no game on the next X, keeping it", async () => {
+    const empty = {
+      id: "s_empty",
+      title: "My year",
+      kind: "rewind",
+      year: 2026,
+      enabled: true,
+      source: {
+        type: "filter",
+        filter: {
+          condition: {
+            match: "all",
+            conditions: [{ field: "game.appId", operator: "isAnyOf", value: [] }],
+          },
+        },
+      },
+      limit: 1,
+      sort: "manual",
+      manualOrder: [],
+    };
+    const p = await withEditions({ ...BASE, shelves: [empty] }, { focus: true });
+    await play(p);
+    for (let i = 0; i < 10; i++) await press(p, "DIR_RIGHT");
+    const footer = () => focusProps(story() as HTMLElement).onSecondaryActionDescription;
+    expect(footer()).toBe(t("rewind_create_shelf"));
+    await press(p, "SECONDARY", story());
+    const shelves = p.saved().shelves as Doc[];
+    expect(shelves).toHaveLength(1);
+    expect(shelves[0]).toMatchObject({
+      id: "s_empty",
+      title: "My year",
+      limit: 2,
+      manualOrder: [APP_ID, 777],
+      source: { filter: { condition: { conditions: [{ value: [APP_ID, 777] }] } } },
+    });
+    expect(footer()).toBe(t("edit_shelf"));
+    await p.close();
+  });
+
+  it("names Y Save on every card and in the archive", async () => {
+    const p = await withEditions(BASE, { focus: true, methods: SAVE });
+    await play(p);
+    const y = () => focusProps(slides() as HTMLElement).onOptionsActionDescription;
+    expect(y()).toBe(t("save"));
+    await press(p, "DIR_RIGHT");
+    expect(y()).toBe(t("save"));
+    await press(p, "CANCEL");
+    await openArchive(p);
+    const item = p.page.querySelector<HTMLElement>(".ds-rewind-archive__item");
+    expect(focusProps(item as HTMLElement).onOptionsActionDescription).toBe(t("save"));
     await p.close();
   });
 

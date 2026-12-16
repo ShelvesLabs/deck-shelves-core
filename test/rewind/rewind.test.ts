@@ -4,6 +4,8 @@ import { PLAYTIME } from "../../src/history/datasets";
 import { HISTORY_PROVIDER } from "../../src/history/metrics";
 import { recapArchive } from "../../src/history/archive";
 import type { Card, Edition, EditionMetric } from "../../src/rewind/edition";
+import { NOW } from "../../src/rewind/present";
+import { fakeLibrary } from "../support/library";
 import { settled } from "../support/settle";
 import { ACCOUNT, harness, SHORTCUT } from "./support";
 
@@ -111,6 +113,27 @@ describe("the recap's editions", () => {
     ]);
     expect(edition?.shelves).toEqual({ couch: "Couch", backlog: "Backlog" });
     expect(edition?.games[SHORTCUT]).toEqual({ name: "Emulator", steam: false });
+  });
+
+  it("keep the games last played within the year, the most played first", async () => {
+    const game = (appId: number, minutes: number, day: string) => ({
+      appId,
+      name: `Game ${appId}`,
+      kind: "game",
+      playtimeMinutes: minutes,
+      lastPlayed: noon(day),
+    });
+    const library = fakeLibrary([
+      game(100, 50, "2027-03-01"),
+      game(101, 90, "2027-11-01"),
+      game(102, 500, "2026-12-30"),
+      game(103, 40, "2027-12-28"),
+    ]);
+    const { edition } = await generated("2028-01-10", { options: { library } });
+    expect(edition?.now?.find((m) => m.id === NOW.played)?.value).toEqual([
+      { entity: "101", value: 90, position: 1 },
+      { entity: "100", value: 50, position: 2 },
+    ]);
   });
 
   it("leave out what they do not have, and never stand a zero for it", async () => {

@@ -14,9 +14,30 @@ export function shelfYear(shelf: unknown): number | undefined {
 const shelvesOf = (doc: Doc | undefined) =>
   Array.isArray(doc?.shelves) ? (doc.shelves as Doc[]) : [];
 
-/** The recap's shelf of the year, if any. */
+interface Condition {
+  readonly field?: unknown;
+  readonly value?: unknown;
+}
+
+// The shelf as the recap makes it when the year names no game: one condition on the app that
+// takes no app. An edited shelf is the user's, whatever it holds.
+function madeEmpty(shelf: Doc): boolean {
+  const source = shelf.source as { type?: unknown; filter?: Doc } | undefined;
+  const condition = source?.filter?.condition as { conditions?: readonly Condition[] } | undefined;
+  const conditions = condition?.conditions ?? [];
+  const only = conditions.length === 1 ? conditions[0] : undefined;
+  return source?.type === "filter" && only?.field === "game.appId" && noValues(only.value);
+}
+
+const noValues = (value: unknown) => Array.isArray(value) && value.length === 0;
+
+/** The recap's shelf of the year, if any; one made with no game does not count. */
 export const yearShelf = (doc: Doc | undefined, year: number): Doc | undefined =>
-  shelvesOf(doc).find((s) => shelfYear(s) === year);
+  shelvesOf(doc).find((s) => shelfYear(s) === year && !madeEmpty(s));
+
+/** The recap's shelf of the year made with no game, which the next one made takes the place of. */
+export const emptyYearShelf = (doc: Doc | undefined, year: number): Doc | undefined =>
+  shelvesOf(doc).find((s) => shelfYear(s) === year && madeEmpty(s));
 
 /** The years the document keeps a recap's shelf for, in its order. */
 export const shelfYears = (doc: Doc | undefined): number[] =>

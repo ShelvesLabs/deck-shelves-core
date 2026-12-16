@@ -116,7 +116,7 @@ function useSave(p: ItemProps, scope: AccountScope) {
   const t = useTexts();
   if (!p.offered) return {};
   const asked = { w: p.w, slide: p.slide, scope, orientation: p.orientation };
-  return { onOptions: () => openExport(screen, asked), optionsLabel: t("rewind_export") };
+  return { onOptions: () => openExport(screen, asked), optionsLabel: t("save") };
 }
 
 // X switches a provider's card between the account and the device, when it answers both.

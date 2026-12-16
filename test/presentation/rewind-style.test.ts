@@ -1,0 +1,34 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { rewindCss } from "../../src/presentation/rewind/style";
+
+const PLUGIN = ':where([data-sh-plugin="io.github.shelveslabs.deck-shelves"])';
+const SQUARE = '[data-rw-orientation="square"]';
+
+// Every top-level rule, @media and @keyframes whole, on one line and without comments.
+const rulesOf = (css: string) =>
+  (css.replace(/\/\*[\s\S]*?\*\//g, "").match(/[^{}]+\{(?:[^{}]|\{[^{}]*\})*\}/g) ?? []).map((r) =>
+    r.trim().replace(/\s+/g, " "),
+  );
+
+const square = (rule: string) => rule.includes(SQUARE);
+// The Home's card and the export's preview are not slides.
+const slides = (rule: string) => !/ds-rewind-notice|ds-rewind-export/.test(rule);
+
+describe("the recap's slides stylesheet", () => {
+  it("draws the wide and the tall slides with the rules kept beside it", () => {
+    const kept = readFileSync(join(import.meta.dirname, "../fixtures/rewind/slides.css"), "utf8");
+    const drawn = rulesOf(rewindCss).filter((r) => !square(r) && slides(r));
+    expect(drawn).toEqual(kept.trimEnd().split("\n"));
+  });
+
+  it("scopes every square rule to the square slide alone", () => {
+    const own = rulesOf(rewindCss).filter(square);
+    expect(own.length).toBeGreaterThan(0);
+    for (const rule of own) {
+      const selectors = rule.slice(0, rule.indexOf("{")).split(PLUGIN).slice(1);
+      expect(selectors.every((s) => s.includes(SQUARE))).toBe(true);
+    }
+  });
+});

@@ -1,6 +1,7 @@
 // An invented year of history, from 1 January to yesterday, over the place's own games and
-// shelves: what a simulator build shows the recap with. In January the year is the one before,
-// whose edition is the newest then. Written once under the account, beside what it already holds.
+// shelves, or over its shelves alone: what a simulator or test build shows the recap with. In
+// January the year is the one before, whose edition is the newest then. Written once under the
+// account, beside what it already holds.
 import type { Clock, Data } from "@shelveslabs/data";
 import { type Entry, type HistoryDataset, recordWriter } from "@shelveslabs/data/history";
 import { dayStart, daysBefore, localDay, nextDay } from "../local-time";
@@ -148,6 +149,25 @@ const names = (y: Year) =>
     ]),
   );
 
+// The days' shelf and feature uses, the library's size and the shelves' changes: a year that
+// names no game.
+async function writeUses(y: Year) {
+  await put(
+    y,
+    LIBRARY,
+    observed(y, "total", undefined, (m) => y.t.apps.length + m),
+  );
+  await put(y, USAGE, usageOf(y));
+  await y.t.data.transaction((t) => {
+    for (const [id, events] of eventsOf(y))
+      t.update(
+        SHELVES,
+        (was) => ({ events: [...events, ...(was?.events ?? [])], days: was?.days ?? [] }),
+        { account: y.t.account, id },
+      );
+  });
+}
+
 async function write(y: Year) {
   await put(
     y,
@@ -156,21 +176,9 @@ async function write(y: Year) {
   );
   await put(y, DISCOVERY, discoveriesOf(y));
   await put(y, PLAYTIME_LATER, playtimeOf(y));
-  await put(
-    y,
-    LIBRARY,
-    observed(y, "total", undefined, (m) => y.t.apps.length + m),
-  );
-  await put(y, USAGE, usageOf(y));
-  const account = y.t.account;
+  await writeUses(y);
   await y.t.data.transaction((t) => {
-    for (const [id, events] of eventsOf(y))
-      t.update(
-        SHELVES,
-        (was) => ({ events: [...events, ...(was?.events ?? [])], days: was?.days ?? [] }),
-        { account, id },
-      );
-    t.update(GAMES, (was) => ({ apps: { ...names(y), ...was?.apps } }), { account });
+    t.update(GAMES, (was) => ({ apps: { ...names(y), ...was?.apps } }), { account: y.t.account });
   });
 }
 
@@ -182,22 +190,33 @@ function daysOf(clock: Clock): string[] {
   return out;
 }
 
-async function written(t: SampleTarget, first: string): Promise<boolean> {
-  const read = await t.data.readDocument(LAUNCHES, { account: t.account, id: first.slice(0, 7) });
+async function written(t: SampleTarget, dataset: HistoryDataset, first: string): Promise<boolean> {
+  const read = await t.data.readDocument(dataset, { account: t.account, id: first.slice(0, 7) });
   const coverage = read.ok ? (read.value?.value.coverage ?? []) : [];
   return coverage.some((c) => c.origin.device === ORIGIN.device);
+}
+
+// The store's games lead, as the art a simulator serves is theirs.
+const usedGames = (apps: readonly LibraryApp[]) =>
+  apps
+    .filter((app) => app.kind !== "dlc")
+    .sort((a, b) => Number(a.kind === "shortcut") - Number(b.kind === "shortcut"))
+    .slice(0, GAMES_USED);
+
+async function unlessWritten(y: Year, dataset: HistoryDataset, write: (y: Year) => Promise<void>) {
+  if (!(await written(y.t, dataset, y.days[0] as string))) await write(y);
 }
 
 /** A year of launches, uses, discoveries, playtime and shelf changes up to yesterday. */
 export function sampleYear(): HistorySample {
   return async (t) => {
-    const days = daysOf(t.clock);
-    // The store's games lead, as the art a simulator serves is theirs.
-    const games = t.apps
-      .filter((app) => app.kind !== "dlc")
-      .sort((a, b) => Number(a.kind === "shortcut") - Number(b.kind === "shortcut"))
-      .slice(0, GAMES_USED);
-    if (games.length === 0 || (await written(t, days[0] as string))) return;
-    await write({ t, days, games });
+    const y = { t, days: daysOf(t.clock), games: usedGames(t.apps) };
+    if (y.games.length > 0) await unlessWritten(y, LAUNCHES, write);
   };
+}
+
+/** A year of shelf and feature uses and shelf changes up to yesterday, with no game launched or
+ *  played: a year the recap has nothing to show of. */
+export function sampleYearOfUses(): HistorySample {
+  return (t) => unlessWritten({ t, days: daysOf(t.clock), games: [] }, USAGE, writeUses);
 }
