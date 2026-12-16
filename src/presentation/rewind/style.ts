@@ -300,7 +300,9 @@ ${P} .ds-rewind-poster__numbers .ds-rewind-stat__label { font-size: calc(var(--u
 ${P} .ds-rewind-poster .ds-rewind-persona { grid-area: persona; align-self: end; }
 ${P} .ds-rewind-poster .ds-rewind-persona[data-rw-main] .ds-rewind-persona__name { font-size: calc(var(--u) * 6); }
 ${P} .ds-rewind-poster .ds-rewind-persona :is(.ds-rewind-persona__desc, .ds-rewind-persona__evidence) { display: none; }
-${P} .ds-rewind-poster__lists { grid-area: lists; align-self: end; display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 4); position: relative; }
+${P} .ds-rewind-poster__lists { grid-area: lists; align-self: end; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(var(--u) * 4); position: relative; }
+/* On a wide card the rankings also take the gap beside the personality, never its own column. */
+${P} [data-rw-orientation="horizontal"] .ds-rewind-poster__lists { margin-inline-start: calc(var(--u) * -6); }
 ${P} .ds-rewind-poster__list ol { display: flex; flex-direction: column; gap: calc(var(--u) * 0.6); margin-top: calc(var(--u) * 1); counter-reset: rw; }
 ${P} .ds-rewind-poster__list li { display: flex; gap: calc(var(--u) * 1.6); font-size: calc(var(--u) * 3.2); counter-increment: rw; }
 ${P} .ds-rewind-poster__list li::before { content: counter(rw); min-width: calc(var(--u) * 3); font-weight: 800; color: var(--rw-tone); }

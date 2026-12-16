@@ -194,7 +194,8 @@
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-rewind-poster .ds-rewind-persona { grid-area: persona; align-self: end; }
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-rewind-poster .ds-rewind-persona[data-rw-main] .ds-rewind-persona__name { font-size: calc(var(--u) * 6); }
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-rewind-poster .ds-rewind-persona :is(.ds-rewind-persona__desc, .ds-rewind-persona__evidence) { display: none; }
-:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-rewind-poster__lists { grid-area: lists; align-self: end; display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 4); position: relative; }
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-rewind-poster__lists { grid-area: lists; align-self: end; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(var(--u) * 4); position: relative; }
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) [data-rw-orientation="horizontal"] .ds-rewind-poster__lists { margin-inline-start: calc(var(--u) * -6); }
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-rewind-poster__list ol { display: flex; flex-direction: column; gap: calc(var(--u) * 0.6); margin-top: calc(var(--u) * 1); counter-reset: rw; }
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-rewind-poster__list li { display: flex; gap: calc(var(--u) * 1.6); font-size: calc(var(--u) * 3.2); counter-increment: rw; }
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-rewind-poster__list li::before { content: counter(rw); min-width: calc(var(--u) * 3); font-weight: 800; color: var(--rw-tone); }
