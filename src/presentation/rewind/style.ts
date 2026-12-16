@@ -331,9 +331,10 @@ ${P} .sh-modal:has(.ds-rewind-story) {
 }
 ${P} .sh-modal-band:has(.ds-rewind-story) { padding: 0; }
 /* A modal stack draws over the whole window: there the story takes the room the plugin's own
- * dialog layer has, between the client's top bar and its footer. */
+ * dialog layer has, between the client's top bar and its footer, and the band's own room under
+ * the top bar would only push it down. */
 ${MODAL} .sh-modal-band:has(.ds-rewind-story) {
-  position: fixed; inset: var(--ds-status-bar-height, 40px) 0 var(--ds-footer-bar-height, 42px); container-type: size;
+  position: fixed; inset: var(--ds-status-bar-height, 40px) 0 var(--ds-footer-bar-height, 42px); margin: 0; container-type: size;
   display: flex; align-items: center; justify-content: center; overflow: hidden;
 }
 ${P} .sh-modal:has(.ds-rewind-story) > .sh-modal__title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
