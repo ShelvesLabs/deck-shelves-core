@@ -56,25 +56,22 @@ async function filled(screen: Screen, w: Wording, empty: Doc | undefined): Promi
 }
 
 async function makeYearShelf(screen: Screen, w: Wording): Promise<void> {
-  if (yearApps(w).length === 0) {
-    toast(screen, "info", w.t("rewind_shelf_no_games"));
-    return;
-  }
   const empty = emptyYearShelf(screen.facade.document.current() as Doc | undefined, w.edition.year);
   if (await filled(screen, w, empty))
     toast(screen, "success", w.t("toast_shelf_created"), "shelves");
 }
 
 /** What X does on the last card, with its footer text: makes the year's shelf, or opens the one
- *  kept in its editor, leaving the story. */
+ *  kept in its editor, leaving the story; nothing while the year has no game for a shelf. */
 export function useYearShelf(w: Wording, close: () => void) {
   const screen = useScreen();
   const t = useTexts();
   const kept = yearShelf(useDoc(), w.edition.year);
-  if (!kept) return { label: t("rewind_create_shelf"), run: () => void makeYearShelf(screen, w) };
+  if (!kept && yearApps(w).length === 0) return undefined;
+  if (!kept) return { label: t("rewind_create_shelf"), act: () => void makeYearShelf(screen, w) };
   const edit = () => {
     close();
     openEditor(screen, kept, { kind: "shelf", mode: "edit" });
   };
-  return { label: t("edit_shelf"), run: edit };
+  return { label: t("edit_shelf"), act: edit };
 }

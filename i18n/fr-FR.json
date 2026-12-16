@@ -2174,7 +2174,6 @@
   "rewind_archive": "Archives",
   "rewind_open_archive": "Ouvrir les archives",
   "rewind_create_shelf": "Créer une étagère",
-  "rewind_shelf_no_games": "Aucun jeu de cette année à mettre sur une étagère pour l'instant.",
   "rewind_shelf_title": "Rewind {{year}}",
   "rewind_orientation": "Format",
   "rewind_horizontal": "Horizontal",

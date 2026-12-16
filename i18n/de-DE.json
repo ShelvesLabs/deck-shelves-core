@@ -2174,7 +2174,6 @@
   "rewind_archive": "Archiv",
   "rewind_open_archive": "Archiv öffnen",
   "rewind_create_shelf": "Regal erstellen",
-  "rewind_shelf_no_games": "Noch kein Spiel aus diesem Jahr für ein Regal.",
   "rewind_shelf_title": "Rewind {{year}}",
   "rewind_orientation": "Format",
   "rewind_horizontal": "Quer",

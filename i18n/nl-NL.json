@@ -2174,7 +2174,6 @@
   "rewind_archive": "Archief",
   "rewind_open_archive": "Archief openen",
   "rewind_create_shelf": "Plank maken",
-  "rewind_shelf_no_games": "Nog geen game van dit jaar om op een plank te zetten.",
   "rewind_shelf_title": "Rewind {{year}}",
   "rewind_orientation": "Indeling",
   "rewind_horizontal": "Liggend",

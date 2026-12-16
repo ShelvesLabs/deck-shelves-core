@@ -2174,7 +2174,6 @@
   "rewind_archive": "封存",
   "rewind_open_archive": "開啟封存",
   "rewind_create_shelf": "建立遊戲架",
-  "rewind_shelf_no_games": "還沒有今年的遊戲可以放上遊戲架。",
   "rewind_shelf_title": "Rewind {{year}}",
   "rewind_orientation": "版面",
   "rewind_horizontal": "橫向",

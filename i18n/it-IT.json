@@ -2174,7 +2174,6 @@
   "rewind_archive": "Archivio",
   "rewind_open_archive": "Apri l'archivio",
   "rewind_create_shelf": "Crea uno scaffale",
-  "rewind_shelf_no_games": "Ancora nessun gioco di quest'anno da mettere su uno scaffale.",
   "rewind_shelf_title": "Rewind {{year}}",
   "rewind_orientation": "Formato",
   "rewind_horizontal": "Orizzontale",

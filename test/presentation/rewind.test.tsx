@@ -331,7 +331,7 @@ describe("the recap's story", () => {
     await p.close();
   });
 
-  it("makes no shelf on X while the year names no game, and says so", async () => {
+  it("names no X on the last card while the year has no game, and X does nothing", async () => {
     const p = await drawPanel(BASE, { pages: true, focus: true });
     const lifetime = {
       id: "deck-shelves.now.lifetime",
@@ -347,10 +347,13 @@ describe("the recap's story", () => {
     await held(p, { edition: edition(2026, { chapters: [year] }) });
     await play(p);
     while (kind() !== "summary") await press(p, "DIR_RIGHT");
+    expect(focusProps(story() as HTMLElement).onSecondaryActionDescription).toBeUndefined();
     const shelves = p.saved().shelves;
+    const toasts = p.toasts.length;
     await press(p, "SECONDARY", story());
     expect(p.saved().shelves).toEqual(shelves);
-    expect(p.toasts.at(-1)).toMatchObject({ body: t("rewind_shelf_no_games") });
+    expect(p.toasts).toHaveLength(toasts);
+    expect(kind()).toBe("summary");
     await p.close();
   });
 

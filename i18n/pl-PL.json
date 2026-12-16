@@ -2174,7 +2174,6 @@
   "rewind_archive": "Archiwum",
   "rewind_open_archive": "Otwórz archiwum",
   "rewind_create_shelf": "Utwórz półkę",
-  "rewind_shelf_no_games": "Na razie brak gier z tego roku do postawienia na półce.",
   "rewind_shelf_title": "Rewind {{year}}",
   "rewind_orientation": "Układ",
   "rewind_horizontal": "Poziomo",

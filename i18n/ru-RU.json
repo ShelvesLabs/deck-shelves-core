@@ -2174,7 +2174,6 @@
   "rewind_archive": "Архив",
   "rewind_open_archive": "Открыть архив",
   "rewind_create_shelf": "Создать полку",
-  "rewind_shelf_no_games": "Пока нет игр этого года, чтобы поставить их на полку.",
   "rewind_shelf_title": "Rewind {{year}}",
   "rewind_orientation": "Макет",
   "rewind_horizontal": "Горизонтально",

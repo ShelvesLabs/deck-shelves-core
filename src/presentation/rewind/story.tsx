@@ -145,8 +145,8 @@ function Story({ held, start, close }: StoryProps) {
       <ShFocusable
         className="ds-rewind-story"
         data-rw-orientation={orientation}
-        onSecondary={atEnd ? shelf.run : undefined}
-        secondaryLabel={atEnd ? shelf.label : undefined}
+        onSecondary={atEnd ? shelf?.act : undefined}
+        secondaryLabel={atEnd ? shelf?.label : undefined}
         {...turn}
       >
         <ShSlides

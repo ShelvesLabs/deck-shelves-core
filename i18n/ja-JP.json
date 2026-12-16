@@ -2174,7 +2174,6 @@
   "rewind_archive": "アーカイブ",
   "rewind_open_archive": "アーカイブを開く",
   "rewind_create_shelf": "シェルフを作成",
-  "rewind_shelf_no_games": "シェルフに並べる今年のゲームはまだありません。",
   "rewind_shelf_title": "Rewind {{year}}",
   "rewind_orientation": "レイアウト",
   "rewind_horizontal": "横",

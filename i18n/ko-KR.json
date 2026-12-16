@@ -2174,7 +2174,6 @@
   "rewind_archive": "보관함",
   "rewind_open_archive": "보관함 열기",
   "rewind_create_shelf": "셸프 만들기",
-  "rewind_shelf_no_games": "아직 셸프에 넣을 올해의 게임이 없습니다.",
   "rewind_shelf_title": "Rewind {{year}}",
   "rewind_orientation": "레이아웃",
   "rewind_horizontal": "가로",

@@ -2174,7 +2174,6 @@
   "rewind_archive": "Arşiv",
   "rewind_open_archive": "Arşivi aç",
   "rewind_create_shelf": "Raf oluştur",
-  "rewind_shelf_no_games": "Henüz rafa konacak bu yıla ait bir oyun yok.",
   "rewind_shelf_title": "Rewind {{year}}",
   "rewind_orientation": "Düzen",
   "rewind_horizontal": "Yatay",
