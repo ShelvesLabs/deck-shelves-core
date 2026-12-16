@@ -6,9 +6,8 @@ import {
   acceptedPatch,
   areaPatch,
   areasOn,
-  type HideState,
+  hiddenFromPanel,
   hiddenPatch,
-  hideState,
   NATIVE_AREAS,
   type NativeArea,
   nativeOn,
@@ -19,25 +18,21 @@ import type { NativeStatus } from "../../native/sections";
 import { PuzzleIcon } from "../icons";
 import { Section, Toggle, useEye, usePanelView } from "../panel/rows";
 import { type Screen, useScreen, useTexts } from "../screen";
-import type { Translate } from "../texts";
 import { nativeOf, useNativeStatuses } from "./kept";
 
 const AREA_LABELS: Readonly<Record<NativeArea, string>> = {
   "quick-settings": "native_area_quick_settings",
-  notifications: "native_area_notifications",
 };
 
 // The keys the column hides each area's rows by.
 const AREA_KEYS: Readonly<Record<NativeArea, { row: string; hide: string }>> = {
   "quick-settings": { row: "nativeAreaQuickSettings", hide: "nativeHideQuickSettings" },
-  notifications: { row: "nativeAreaNotifications", hide: "nativeHideNotifications" },
 };
 
 const NATIVE_SECTION = "nativeIntegrations";
 
 const CONSENT_ITEMS: Readonly<Record<NativeArea, string>> = {
   "quick-settings": "native_consent_area_quick_settings",
-  notifications: "native_consent_area_notifications",
 };
 
 const STATUS_TEXTS: Partial<Record<NativeStatus, string>> = {
@@ -108,49 +103,23 @@ function turnOn(screen: Screen, area?: NativeArea) {
   void facade.preferences.setFields(patch);
 }
 
-function hideNote(t: Translate, state: HideState, meanwhile: boolean): string | undefined {
-  if (meanwhile) return t("native_hide_shown_meanwhile");
-  return state === "partial" ? t("native_hide_partial") : undefined;
-}
-
 function HideRow({ area }: { area: NativeArea }) {
   const view = usePanelView();
   const { facade, doc, t } = view;
   const key = AREA_KEYS[area].hide;
   const eye = useEye(key);
   if (!view.column && view.isHidden(key)) return null;
-  const state = hideState(doc, area);
   const hide = (on: boolean) =>
     void facade.preferences.setFields(on ? hiddenPatch(doc, area) : shownPatch(doc, area));
+  const meanwhile = nativeOf(facade)?.meanwhile(area) === true;
   return (
     <ShToggleRow
       label={t("native_hide_from_panel")}
-      description={hideNote(t, state, nativeOf(facade)?.meanwhile(area) === true)}
-      checked={state === "on"}
+      description={meanwhile ? t("native_hide_shown_meanwhile") : undefined}
+      checked={hiddenFromPanel(doc, area)}
       after={eye}
       onChange={hide}
     />
-  );
-}
-
-function UnreadDotRow() {
-  const { facade, doc, t } = usePanelView();
-  return (
-    <Toggle
-      field="notificationsUnreadDotHidden"
-      label={t("native_unread_dot")}
-      checked={doc.notificationsUnreadDotHidden !== true}
-      onChange={(on) => void facade.preferences.set("notificationsUnreadDotHidden", !on)}
-    />
-  );
-}
-
-function AreaOptions({ area }: { area: NativeArea }) {
-  return (
-    <>
-      <HideRow area={area} />
-      {area === "notifications" ? <UnreadDotRow /> : null}
-    </>
   );
 }
 
@@ -175,7 +144,7 @@ function AreaRow({ area }: { area: NativeArea }) {
         after={eye}
         onChange={turn}
       >
-        <AreaOptions area={area} />
+        <HideRow area={area} />
       </ShToggleRow>
       {status === "failed" ? (
         <ShButtonSet align="start">

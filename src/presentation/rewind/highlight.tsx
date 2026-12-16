@@ -1,7 +1,7 @@
 // A new edition of the recap on the Home: a wide card at the top of the Home, the shelf nav's first
 // row and a mark on the plugin's icon, all while the edition is still unopened. One reading per
 // activation feeds the three, so they come and go together.
-import { ShButton, ShButtonSet, type ShIconMark } from "@shelveslabs/ui";
+import { ShButton, ShButtonSet, ShFocusable, type ShIconMark } from "@shelveslabs/ui";
 import type { CSSProperties } from "react";
 import type { EditionEntry } from "../../rewind/rewind";
 import { shelfYears } from "../../rewind/shelf";
@@ -112,14 +112,17 @@ function NoticeOf({ screen, entry }: { screen: Screen; entry: EditionEntry }) {
             </span>
           </div>
         </div>
-        <ShButtonSet fill>
-          <ShButton variant="primary" onActivate={() => open(screen, entry)}>
-            {t("rewind_open")}
-          </ShButton>
-          <ShButton onActivate={() => void screen.facade.rewind.putAway(entry)}>
-            {t("dismiss")}
-          </ShButton>
-        </ShButtonSet>
+        {/* One row of the Home's for the controller, as a shelf's cards are. */}
+        <ShFocusable className="ds-rewind-notice__actions" flow="horizontal">
+          <ShButtonSet fill>
+            <ShButton variant="primary" onActivate={() => open(screen, entry)}>
+              {t("rewind_open")}
+            </ShButton>
+            <ShButton onActivate={() => void screen.facade.rewind.putAway(entry)}>
+              {t("dismiss")}
+            </ShButton>
+          </ShButtonSet>
+        </ShFocusable>
       </div>
     </div>
   );

@@ -114,7 +114,6 @@ const FLAGS = [
   "profileTriggersEnabled",
   "autoCollapseEnabled",
   "notificationsDisabled",
-  "notificationsUnreadDotHidden",
   "showcaseSeen",
   "setupWizardSeen",
   "cardActionShortcutsEnabled",

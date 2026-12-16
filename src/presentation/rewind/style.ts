@@ -321,11 +321,11 @@ ${P} [data-rw-orientation="vertical"] .ds-rewind-poster .ds-rewind-persona[data-
 ${P} [data-rw-orientation="vertical"] .ds-rewind-poster .ds-rewind-persona__role { font-size: calc(var(--u) * 2.8); }
 ${P} [data-rw-orientation="vertical"] .ds-rewind-poster__lists { display: none; }
 
-/* The story: a modal that draws no box of its own over the screen, its top line over the card,
- * which takes all the room a wide or a tall card can. */
+/* The story: a modal over the whole room between the client's top bar and its footer, its top
+ * line over the card, which takes all the room a wide or a tall card can. */
 ${P} .sh-modal:has(.ds-rewind-story) {
-  box-sizing: border-box; width: min(1180px, calc(100cqw - 16px)); height: calc(100cqh - 16px); max-height: none;
-  padding: 10px 16px 14px; background: rgba(10, 12, 17, 0.94); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+  box-sizing: border-box; width: 100cqw; max-width: none; height: 100cqh; max-height: none; border-radius: 0;
+  padding: 10px 16px 14px; background: rgba(10, 12, 17, 0.94); box-shadow: none;
 }
 ${P} .sh-modal-band:has(.ds-rewind-story) { padding: 0; }
 /* A modal stack draws over the whole window: there the story takes the room the plugin's own
@@ -356,11 +356,13 @@ ${P} .ds-rewind-export__preview > .sh-picture-preview {
 }
 
 /* The Home's card of a new edition: the shelf with the recap's symbol and the text, over the
- * year's covers faded into the card's ground, the buttons sharing its whole width. */
+ * year's covers faded into the card's ground, the buttons sharing its whole width. It stands about
+ * as tall as a shelf of cards, its content in the middle. */
 ${P} .ds-rewind-notice {
   --rw-ground: var(--ds-page-bg, #0e141b);
-  position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 12px;
-  overflow: hidden; padding: 14px 16px 16px; border-radius: var(--ds-radius-md, 6px);
+  position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 16px;
+  justify-content: center; box-sizing: border-box; min-height: calc(var(--ds-card-h, 201px) + 2em);
+  overflow: hidden; padding: 16px; border-radius: var(--ds-radius-md, 6px);
   background:
     linear-gradient(var(--ds-surface, transparent), var(--ds-surface, transparent)),
     var(--rw-ground);
@@ -385,6 +387,7 @@ ${P} .ds-rewind-notice::after {
 }
 ${P} .ds-rewind-notice__main { display: flex; align-items: center; gap: 16px; }
 ${P} .ds-rewind-notice__art { height: 3em; width: auto; flex-shrink: 0; }
+${P} .ds-rewind-notice .ds-rewind-notice__art { height: 4.5em; }
 ${P} .ds-rewind-notice__text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 ${P} .ds-rewind-notice__title {
   color: var(--sh-text-strong, #fff); font-size: 1.15em; font-weight: 700;

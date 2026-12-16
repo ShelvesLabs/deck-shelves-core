@@ -243,12 +243,12 @@ ${rewindCss}
   height: 32px;
   min-height: 32px;
 }
-/* The row that opens the column stays short, its label on one line in the narrow panel. */
-:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-column-row {
+/* A row that opens another place stays short, its label on one line in the narrow panel. */
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-short-row {
   --sh-row-h: 40px;
   padding-block: 6px;
 }
-:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-column-row .sh-row__label {
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-short-row .sh-row__label {
   overflow: hidden;
   font-size: 13px;
   text-overflow: ellipsis;
@@ -1147,14 +1147,5 @@ ${rewindCss}
   gap: 8px;
   font-size: 11px;
   opacity: 0.6;
-}
-:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-native-section {
-  padding-bottom: 8px;
-}
-/* Above the client's own notifications, which have no title of their own to set them apart. */
-:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-native-divider {
-  height: 1px;
-  margin: 8px var(--sh-pad-x, 16px) 0;
-  background: var(--sh-border-strong);
 }
 `;

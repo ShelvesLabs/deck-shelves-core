@@ -32,3 +32,27 @@ describe("the recap's slides stylesheet", () => {
     }
   });
 });
+
+describe("the Home's card of a new edition", () => {
+  const rule = (selector: string) =>
+    rulesOf(rewindCss).find((r) => r.startsWith(`${PLUGIN} ${selector} {`)) ?? "";
+
+  it("stands about as tall as a shelf of cards, its content in the middle", () => {
+    expect(rule(".ds-rewind-notice")).toContain("min-height: calc(var(--ds-card-h, 201px) + 2em)");
+    expect(rule(".ds-rewind-notice")).toContain("justify-content: center");
+  });
+
+  it("draws the recap's symbol larger on the Home than in a toast's picture", () => {
+    expect(rule(".ds-rewind-notice__art")).toContain("height: 3em");
+    expect(rule(".ds-rewind-notice .ds-rewind-notice__art")).toContain("height: 4.5em");
+  });
+});
+
+describe("the story's dialog", () => {
+  it("takes the whole room between the client's top bar and its footer, with no corner", () => {
+    const modal = rulesOf(rewindCss).find((r) => r.includes(".sh-modal:has(.ds-rewind-story) {"));
+    for (const part of ["width: 100cqw", "height: 100cqh", "max-width: none", "max-height: none"])
+      expect(modal).toContain(part);
+    expect(modal).toContain("border-radius: 0");
+  });
+});

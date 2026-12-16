@@ -121,8 +121,8 @@ describe("a preference", () => {
     const p = preferences(store);
     const accepted = {
       nativeIntegrationsEnabled: true,
-      nativeIntegrationAreas: ["notifications"],
-      nativeIntegrationsConsented: ["quick-settings", "notifications"],
+      nativeIntegrationAreas: ["quick-settings"],
+      nativeIntegrationsConsented: ["quick-settings"],
     };
     expect(await p.setFields(accepted)).toBe(true);
     expect(await p.setFields(accepted)).toBe(false);

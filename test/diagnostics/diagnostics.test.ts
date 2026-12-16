@@ -158,20 +158,18 @@ describe("the system", () => {
     expect(lines[9]).toBe("Global visual on: highlight-first");
     expect(lines[10]).toBe("Global visual hidden: see-more");
     expect(lines[11]).toContain("logo —/80%/—");
-    expect(lines[12]).toBe(
-      "Native integrations: off · quick-settings off, hidden off, — · notifications off, hidden off, —",
-    );
+    expect(lines[12]).toBe("Native integrations: off · quick-settings off, hidden off, —");
   });
 
   it("sums up each native area: on, hidden from the panel and its section's status", () => {
     const doc = {
       nativeIntegrationsEnabled: true,
-      nativeIntegrationAreas: ["notifications"],
+      nativeIntegrationAreas: ["quick-settings"],
       qamHiddenSections: ["profiles"],
     };
-    const native = { "quick-settings": "off", notifications: "waiting" };
+    const native = { "quick-settings": "waiting" };
     expect(configSummary(doc, false, undefined, native).at(-1)).toBe(
-      "Native integrations: on · quick-settings off, hidden on, off · notifications on, hidden off, waiting",
+      "Native integrations: on · quick-settings on, hidden on, waiting",
     );
   });
 

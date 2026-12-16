@@ -25,8 +25,8 @@ async function openSections(root: HTMLElement, click: (e: HTMLElement) => Promis
 // under it.
 const EVERYTHING_ON = {
   nativeIntegrationsEnabled: true,
-  nativeIntegrationsConsented: ["quick-settings", "notifications"],
-  nativeIntegrationAreas: ["quick-settings", "notifications"],
+  nativeIntegrationsConsented: ["quick-settings"],
+  nativeIntegrationAreas: ["quick-settings"],
   advancedModeEnabled: true,
   smartShelvesEnabled: true,
   hideRecents: true,
@@ -41,9 +41,7 @@ const EVERYTHING_ON = {
 const NATIVE_ROWS = [
   "native_integrations_enabled",
   "native_area_quick_settings",
-  "native_area_notifications",
   "native_hide_from_panel",
-  "native_unread_dot",
 ];
 
 const EYE = ".sh-circle-btn[aria-pressed]";
@@ -121,15 +119,22 @@ describe("the column beside the panel", () => {
     const doc = {
       ...BASE,
       ...EVERYTHING_ON,
-      qamHiddenToggles: ["nativeAreaNotifications", "nativeHideQuickSettings"],
+      qamHiddenToggles: ["nativeHideQuickSettings"],
     };
     const p = await drawPanel(doc, { ports: { tabSections: tabs.port } });
     await p.openAll();
     const shown = labels(p.container);
     expect(shown).toContain(t("native_area_quick_settings"));
-    for (const key of ["native_area_notifications", "native_hide_from_panel", "native_unread_dot"])
-      expect(shown).not.toContain(t(key));
+    expect(shown).not.toContain(t("native_hide_from_panel"));
     await p.close();
+    const area = await drawPanel(
+      { ...doc, qamHiddenToggles: ["nativeAreaQuickSettings"] },
+      { ports: { tabSections: tabs.port } },
+    );
+    await area.openAll();
+    for (const key of ["native_area_quick_settings", "native_hide_from_panel"])
+      expect(labels(area.container)).not.toContain(t(key));
+    await area.close();
     const hidden = await drawPanel(
       {
         ...doc,

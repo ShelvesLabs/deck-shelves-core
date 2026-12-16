@@ -1,4 +1,9 @@
-import type { HistoryProviderDescriptor, HistoryResult, PeriodQuery } from "@deck-shelves/api";
+import type {
+  HistoryProviderDescriptor,
+  HistoryResult,
+  PeriodQuery,
+  RankEntry,
+} from "@deck-shelves/api";
 import { describe, expect, it } from "vitest";
 import { PLAYTIME } from "../../src/history/datasets";
 import { HISTORY_PROVIDER } from "../../src/history/metrics";
@@ -134,6 +139,31 @@ describe("the recap's editions", () => {
       { entity: "101", value: 90, position: 1 },
       { entity: "100", value: 50, position: 2 },
     ]);
+  });
+
+  it("rank only what the user plays, never a tool or a soundtrack the client counted", async () => {
+    const app = (appId: number, kind: string | undefined, minutes: number) => ({
+      appId,
+      name: `App ${appId}`,
+      kind,
+      playtimeMinutes: minutes,
+      lastPlayed: noon("2027-06-01"),
+    });
+    const library = fakeLibrary([
+      app(200, "tool", 900),
+      app(201, "game", 300),
+      app(202, "soundtrack", 200),
+      app(203, undefined, 100),
+      app(204, "shortcut", 50),
+    ]);
+    const { edition } = await generated("2028-01-10", { options: { library } });
+    const ranked = (id: string) =>
+      ((edition?.now?.find((m) => m.id === id)?.value ?? []) as readonly RankEntry[]).map(
+        (e) => e.entity,
+      );
+    expect(ranked(NOW.lifetime)).toEqual(["201", "203", "204"]);
+    expect(ranked(NOW.played)).toEqual(["201", "203", "204"]);
+    expect(edition?.games["200"]).toBeUndefined();
   });
 
   it("leave out what they do not have, and never stand a zero for it", async () => {

@@ -4,7 +4,6 @@
 import type { AccountScope } from "@deck-shelves/api";
 import {
   focusElement,
-  ShButton,
   ShFocusable,
   ShModal,
   type ShPress,
@@ -80,38 +79,15 @@ interface StoryProps {
   readonly close: () => void;
 }
 
-// The last card leads to the archive, where the edition's own actions are, unless this is the
-// developer's preview, which the archive does not hold.
-function useArchiveButton({ held, close }: Pick<StoryProps, "held" | "close">): ReactNode {
-  const screen = useScreen();
-  const t = useTexts();
-  const { pages } = screen.edition;
-  if (held.preview || !pages) return null;
-  const archive = () => {
-    close();
-    pages.open("rewind", String(held.edition.year));
-  };
-  return <ShButton onActivate={archive}>{t("rewind_open_archive")}</ShButton>;
-}
-
 interface TopLine {
   readonly slide: Slide;
   readonly scope: AccountScope;
   readonly setScope: (scope: AccountScope) => void;
-  readonly end: ReactNode;
 }
 
-// The top line holds only what a card asks for: the accounts on a card that has two, the archive
-// on the last one.
+// The top line holds only what a card asks for: the accounts on a card that has two.
 function topActions(p: TopLine): ReactNode {
-  const scopes = twoScopes(p.slide) ? <ScopeSwitch scope={p.scope} onChange={p.setScope} /> : null;
-  if (!scopes && !p.end) return undefined;
-  return (
-    <>
-      {scopes}
-      {p.end}
-    </>
-  );
+  return twoScopes(p.slide) ? <ScopeSwitch scope={p.scope} onChange={p.setScope} /> : undefined;
 }
 
 function Story({ held, start, close }: StoryProps) {
@@ -124,7 +100,6 @@ function Story({ held, start, close }: StoryProps) {
   const root = useRef<HTMLElement>(null);
   const [orientation, setOrientation] = useOrientation();
   const turn = useTurn(orientation, setOrientation);
-  const archive = useArchiveButton({ held, close });
   const shelf = useYearShelf(w, close);
   const slides = slidesOf(held.edition);
   const last = slides.length - 1;
@@ -155,7 +130,7 @@ function Story({ held, start, close }: StoryProps) {
           onIndexChange={setIndex}
           label={t("rewind_title", { year: held.edition.year })}
           positionText={t("rewind_position", { at: index + 1, total: slides.length })}
-          actions={topActions({ slide, scope, setScope, end: atEnd ? archive : null })}
+          actions={topActions({ slide, scope, setScope })}
           onCancel={close}
           onOptions={
             offered ? () => openExport(screen, { w, slide, scope, orientation }) : undefined

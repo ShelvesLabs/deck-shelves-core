@@ -381,13 +381,13 @@ describe("settings model", () => {
   it("keeps the native areas as short unique texts, alike on both sides, and never exports them", () => {
     const raw = {
       nativeIntegrationsEnabled: 1,
-      nativeIntegrationAreas: ["notifications", "notifications", 3, "x".repeat(40)],
+      nativeIntegrationAreas: ["quick-settings", "quick-settings", 3, "x".repeat(40)],
       nativeIntegrationsConsented: "quick-settings",
     };
     const { document, issues } = parseSettings(raw);
     const doc = document as Doc;
     expect(doc.nativeIntegrationsEnabled).toBe(true);
-    expect(doc.nativeIntegrationAreas).toEqual(["notifications"]);
+    expect(doc.nativeIntegrationAreas).toEqual(["quick-settings"]);
     expect(doc.nativeIntegrationsConsented).toEqual([]);
     expect(issues.length).toBeGreaterThan(0);
     expect(parse(sanitizeInBackend([raw])[0])).toEqual(doc);

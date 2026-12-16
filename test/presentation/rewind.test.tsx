@@ -269,7 +269,7 @@ describe("the recap's story", () => {
     await p.close();
   });
 
-  it("moves by the arrows and the halves of the screen, with no button over the cards; the poster leads to the archive", async () => {
+  it("moves by the arrows and the halves of the screen, with no button over the cards, the poster's included", async () => {
     const p = await withEditions();
     await play(p);
     await key(p, "ArrowRight");
@@ -290,9 +290,7 @@ describe("the recap's story", () => {
     expect(kind()).toBe("summary");
     expect(story()?.textContent).toContain(t("rewind_p_curator"));
     expect(story()?.textContent).toContain("Jan 1 – Dec 31");
-    await p.click(p.button(t("rewind_open_archive"), story() as HTMLElement));
-    expect(story()).toBeNull();
-    expect(p.opened.at(-1)).toBe(REWIND);
+    expect(story()?.querySelector(".sh-slides__actions")).toBeNull();
     await p.close();
   });
 

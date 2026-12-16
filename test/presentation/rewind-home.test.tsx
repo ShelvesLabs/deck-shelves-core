@@ -6,7 +6,7 @@ import type { QuickAccessPanel } from "../../src/ports";
 import type { Edition } from "../../src/rewind/edition";
 import { APP_ID, archived, edition } from "../support/editions";
 import { focusAbove } from "../../src/presentation/home/area";
-import { byName, drawHome, type HomeOptions, pressOn } from "../support/rows";
+import { byName, drawHome, focusProps, type HomeOptions, pressOn } from "../support/rows";
 import { settled } from "../support/settle";
 import { yearShelfType } from "../../src/rewind/shelf";
 import type { Doc } from "../../src/settings/values";
@@ -155,6 +155,10 @@ describe("the recap's card on the Home", () => {
     expect(card(h)?.querySelector("svg")?.classList.contains("ds-rewind-notice__art")).toBe(true);
     expect(card(h)?.querySelectorAll(".ds-rewind-notice__covers > *").length).toBeGreaterThan(0);
     expect(document.activeElement?.closest(".ds-rewind-card")).toBeNull();
+    // Its buttons are one row for the controller, between the search and the first shelf.
+    const actions = card(h)?.querySelector(".ds-rewind-notice__actions");
+    expect(focusProps(actions as Element)["flow-children"]).toBe("row");
+    expect(actions?.querySelectorAll(".sh-btn")).toHaveLength(2);
     expect(mark(box)?.getAttribute("title")).toBe(READY);
     expect((await navLabels(h))[0]).toBe("Deck Shelves Rewind 2026");
 

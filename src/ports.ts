@@ -592,9 +592,6 @@ export interface Toast {
   readonly picture?: unknown;
   /** Runs when the user presses the toast, for a place that lets them. */
   readonly onActivate?: () => void;
-  /** The core lists it in its section of the client's Notifications tab and the user keeps it
-   *  only there: a place that also lists toasts leaves it out of that list and still shows it. */
-  readonly listedInClientTab?: boolean;
 }
 
 /** How the plugin tells the user something: a toast and the log. */
@@ -943,7 +940,9 @@ export interface HomePort {
    *  not draw it. */
   mount(content: () => unknown, failed: (detail: string) => void): HomeAreaHandle;
   /** Puts a block of the plugin's at the top of the Home, above the client's recents row, in any
-   *  arrangement of the rows under it; `failed` hears that the place could not draw it. */
+   *  arrangement of the rows under it, with room for its whole height so no row under it is cut,
+   *  and its focus stops on the D-pad's way from the Home's top to the rows; `failed` hears that
+   *  the place could not draw it. */
   mountTop?(content: () => unknown, failed: (detail: string) => void): HomeAreaHandle;
   /** Hides one of the client's blocks while the area is on the Home; the answer shows it again. */
   hideNative?(block: HomeBlock): () => void;

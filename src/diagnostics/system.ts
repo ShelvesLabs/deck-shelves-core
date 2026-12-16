@@ -1,7 +1,7 @@
 // What the Diagnostics section reads of the system through the backend, as the section and the
 // copied text write it, and the configuration summary. The summary stays in English so a copied
 // one reads the same in every language.
-import { hideState, NATIVE_AREAS, nativeOn, switchedOn } from "../native/areas";
+import { hiddenFromPanel, NATIVE_AREAS, nativeOn, switchedOn } from "../native/areas";
 import type { BackendPort } from "../ports";
 
 type Doc = Record<string, unknown>;
@@ -202,7 +202,7 @@ function alertsLine(doc: Doc, counts: AlertCounts): string {
 function nativeLine(doc: Doc, statuses: Readonly<Record<string, string>> | undefined): string {
   const areas = NATIVE_AREAS.map(
     (area) =>
-      `${area} ${onOff(switchedOn(doc, area))}, hidden ${hideState(doc, area)}, ${statuses?.[area] ?? DASH}`,
+      `${area} ${onOff(switchedOn(doc, area))}, hidden ${onOff(hiddenFromPanel(doc, area))}, ${statuses?.[area] ?? DASH}`,
   );
   return `Native integrations: ${onOff(nativeOn(doc))} · ${areas.join(" · ")}`;
 }

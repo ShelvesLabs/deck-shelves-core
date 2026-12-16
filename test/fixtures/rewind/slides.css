@@ -211,7 +211,7 @@
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) [data-rw-orientation="vertical"] .ds-rewind-poster .ds-rewind-persona[data-rw-main] .ds-rewind-persona__name { font-size: calc(var(--u) * 5); }
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) [data-rw-orientation="vertical"] .ds-rewind-poster .ds-rewind-persona__role { font-size: calc(var(--u) * 2.8); }
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) [data-rw-orientation="vertical"] .ds-rewind-poster__lists { display: none; }
-:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .sh-modal:has(.ds-rewind-story) { box-sizing: border-box; width: min(1180px, calc(100cqw - 16px)); height: calc(100cqh - 16px); max-height: none; padding: 10px 16px 14px; background: rgba(10, 12, 17, 0.94); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6); }
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .sh-modal:has(.ds-rewind-story) { box-sizing: border-box; width: 100cqw; max-width: none; height: 100cqh; max-height: none; border-radius: 0; padding: 10px 16px 14px; background: rgba(10, 12, 17, 0.94); box-shadow: none; }
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .sh-modal-band:has(.ds-rewind-story) { padding: 0; }
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"][data-sh-surface="modal"]) .sh-modal-band:has(.ds-rewind-story) { position: fixed; inset: var(--ds-status-bar-height, 40px) 0 var(--ds-footer-bar-height, 42px); container-type: size; display: flex; align-items: center; justify-content: center; overflow: hidden; }
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .sh-modal:has(.ds-rewind-story) > .sh-modal__title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

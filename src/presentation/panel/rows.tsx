@@ -16,7 +16,6 @@ import type { ColumnControl } from "../column/column";
 import type { Presentation } from "../facade";
 import { Target, useOpenedBySeek } from "../search-field";
 import { EyeIcon, EyeOffIcon } from "../icons";
-import { useMeanwhile } from "../native/kept";
 import { useKeptOpen, useReading, useScreen, useTexts } from "../screen";
 import type { Translate } from "../texts";
 import { isRowTarget, rowTarget, sectionTarget } from "./targets";
@@ -36,8 +35,6 @@ const PARENTS: Readonly<Record<string, string>> = {
   smartShelvesAtBottom: "smartShelvesEnabled",
   smartSurpriseMe: "smartShelvesEnabled",
   nativeHideQuickSettings: "nativeAreaQuickSettings",
-  nativeHideNotifications: "nativeAreaNotifications",
-  notificationsUnreadDotHidden: "nativeAreaNotifications",
 };
 
 export function hiddenWithParents(key: string, hidden: readonly string[]): boolean {
@@ -45,10 +42,6 @@ export function hiddenWithParents(key: string, hidden: readonly string[]): boole
   const parent = PARENTS[key];
   return parent ? hiddenWithParents(parent, hidden) : false;
 }
-
-// A row the client's tab mirrors shows in the panel while that tab's section is away.
-const hiddenInPanel = (key: string, hidden: readonly string[], meanwhile: ReadonlySet<string>) =>
-  !meanwhile.has(key) && hiddenWithParents(key, hidden);
 
 /** How an edition's rows join the panel or the column: `row` leaves a row out of the panel while
  *  the user hid it, and gives it its eye in the column. */
@@ -173,7 +166,6 @@ export function usePanelDocument(column = false): PanelView | undefined {
     current: () => facade.mounts.failure("home"),
     subscribe: facade.mounts.subscribe,
   });
-  const meanwhile = useMeanwhile(facade);
   if (!doc) return undefined;
   const hidden = hiddenRowKeys(Array.isArray(doc.qamHiddenToggles) ? doc.qamHiddenToggles : []);
   return {
@@ -184,9 +176,7 @@ export function usePanelDocument(column = false): PanelView | undefined {
     light: doc.lightModeEnabled === true,
     advanced: doc.advancedModeEnabled === true,
     column,
-    isHidden: column
-      ? (key) => hidden.includes(key)
-      : (key) => hiddenInPanel(key, hidden, meanwhile.keys),
+    isHidden: column ? (key) => hidden.includes(key) : (key) => hiddenWithParents(key, hidden),
     set: (field, value) => void facade.preferences.set(field, value),
   };
 }
@@ -249,23 +239,6 @@ export function usePlaceRows(): PlaceRows {
   };
 }
 
-const sectionHidden = (doc: Doc, id: string) =>
-  Array.isArray(doc.qamHiddenSections) && (doc.qamHiddenSections as string[]).includes(id);
-
-/** A hidden section the panel draws while the client's tab lacks its section: whole when the tab
- *  stands in for all of it, otherwise only the rows that tab mirrors. */
-function SectionRows({ id, children }: { id: string; children: ReactNode }) {
-  const view = useContext(ViewContext);
-  const meanwhile = useMeanwhile(useScreen().facade);
-  if (!view || view.column || !sectionHidden(view.doc, id) || meanwhile.whole.has(id))
-    return children;
-  return (
-    <ViewProvider value={{ ...view, isHidden: (key) => !meanwhile.keys.has(key) }}>
-      {children}
-    </ViewProvider>
-  );
-}
-
 export function Section(p: {
   id: string;
   icon: ReactNode;
@@ -292,7 +265,7 @@ export function Section(p: {
         countOnlyClosed
         after={column ? <SectionEye id={p.id} /> : undefined}
       >
-        <SectionRows id={p.id}>{p.children}</SectionRows>
+        {p.children}
       </ShKeptSection>
     </Target>
   );

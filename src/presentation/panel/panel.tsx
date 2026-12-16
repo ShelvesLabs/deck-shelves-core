@@ -66,7 +66,7 @@ function ColumnRow() {
   if (!column) return null;
   return (
     <ShNavRow
-      className="ds-column-row"
+      className="ds-short-row"
       icon={<GearIcon size={16} />}
       label={t("qam_sidecar_toggle")}
       okLabel={t("qam_sidecar_toggle")}
@@ -108,7 +108,7 @@ export function Panel() {
   const on = doc.enabled === true;
   const shelves = Array.isArray(doc.shelves) ? doc.shelves : [];
   const smartShelves = Array.isArray(doc.smartShelves) ? doc.smartShelves : [];
-  const hidden = (id: string) => sectionHidden(doc, id, meanwhile.sections);
+  const hidden = (id: string) => sectionHidden(doc, id, meanwhile);
   return (
     <ViewProvider value={view}>
       <SeekContext.Provider value={seek}>
