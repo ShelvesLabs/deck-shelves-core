@@ -88,12 +88,12 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/shelveslabs/deck-shelves-core.git"
+    "url": "git+https://github.com/ShelvesLabs/deck-shelves-core.git"
   },
   "bugs": {
-    "url": "https://github.com/shelveslabs/deck-shelves-core/issues"
+    "url": "https://github.com/ShelvesLabs/deck-shelves-core/issues"
   },
-  "homepage": "https://github.com/shelveslabs/deck-shelves-core#readme",
+  "homepage": "https://github.com/ShelvesLabs/deck-shelves-core#readme",
   "dependencies": {
     "@open-gaming-tools/game-criteria": "link:../game-criteria",
     "@santojon/resolver": "0.2.0",
