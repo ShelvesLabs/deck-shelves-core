@@ -508,13 +508,14 @@ describe("conditions holding others", () => {
 });
 
 describe("plugins' conditions", () => {
-  const provider = (fields: Doc[]) => ({
+  const provider = (fields: Doc[], label?: string) => ({
     id: "acme",
     displayName: "Acme",
     fields,
     aliases: [
       {
         filterType: "acme.short",
+        displayName: label,
         condition: { field: "acme.minutes", operator: "lessThan", value: 60 },
       },
     ],
@@ -593,6 +594,19 @@ describe("plugins' conditions", () => {
       match: "all",
       conditions: [{ filter: "acme.short", options: {} }],
     });
+    await p.close();
+  });
+
+  it("names a plugin's filter type by its alias's label, stored and on offer", async () => {
+    const p = await withFilters({ match: "all", conditions: [{ filter: "acme.short" }] });
+    const labelled = provider(FIELDS, "Short games");
+    p.start.activation?.runtime.global.api.registerDataProvider(labelled as never);
+    await p.flush();
+    expect(p.title(p.headers()[0] as HTMLElement)).toBe("Short games");
+    await p.click(p.headers()[0] as HTMLElement);
+    await p.choose(t("filter_condition_type"), acme("Minutes"));
+    await p.choose(t("filter_condition_type"), "Short games");
+    expect((await p.save()).conditions).toEqual([{ filter: "acme.short", options: {} }]);
     await p.close();
   });
 

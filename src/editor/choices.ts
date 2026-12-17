@@ -323,6 +323,7 @@ interface ProviderDescriptor extends NamedDescriptor {
   readonly aliases?: readonly {
     readonly sortKey?: string;
     readonly filterType?: string;
+    readonly displayName?: string;
     readonly joined?: boolean;
   }[];
 }
@@ -370,13 +371,17 @@ function ownFields(registrations: ChoiceRegistrations): ConditionField[] {
     .flatMap((p) => fieldsFor(p, "filter").map((f) => conditionField(f)));
 }
 
+/** An alias's filter type or sort key, by the alias's name, else by itself. */
+const aliasChoice = (id: string, displayName?: string): Choice => ({
+  id,
+  label: { name: displayName || id },
+});
+
 /** A provider's sorts: its sort keys, then its fields declared for sorting. */
 function providerSorts(p: ProviderDescriptor): PluginChoice[] {
   const provider = providerOf(p);
   return [
-    ...(p.aliases ?? []).flatMap((a) =>
-      a.sortKey ? [{ id: a.sortKey, label: { name: a.sortKey } }] : [],
-    ),
+    ...(p.aliases ?? []).flatMap((a) => (a.sortKey ? [aliasChoice(a.sortKey, a.displayName)] : [])),
     ...fieldsFor(p, "sort").map((f) => ({
       id: f.id,
       label: { name: f.displayName || f.id },
@@ -409,8 +414,8 @@ export interface EditorChoices {
   readsJoined(tree: unknown): boolean;
   /** Whether a provider's alias holds the filter type, an official one included. */
   knowsFilter(type: string): boolean;
-  /** The filter types the plugins' providers hold, by id. */
-  pluginFilters(): readonly string[];
+  /** The filter types the plugins' providers hold. */
+  pluginFilters(): readonly PluginChoice[];
   /** The game fields a condition can test, offered for filters: the core's own providers' first,
    *  then the plugins'. */
   conditionFields(): readonly ConditionField[];
@@ -494,7 +499,9 @@ export function editorChoices(registrations: ChoiceRegistrations): EditorChoices
         .some((p) => (p.aliases ?? []).some((a) => a.filterType === type)),
     pluginFilters: () =>
       foreign<ProviderDescriptor>("dataProvider").flatMap((p) =>
-        (p.aliases ?? []).flatMap((a) => (a.filterType ? [a.filterType] : [])),
+        (p.aliases ?? []).flatMap((a) =>
+          a.filterType ? [aliasChoice(a.filterType, a.displayName)] : [],
+        ),
       ),
     conditionFields: () => [
       ...ownFields(registrations),

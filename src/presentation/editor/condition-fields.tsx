@@ -21,6 +21,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import type { Condition, FieldCondition } from "../../conditions";
+import type { PluginChoice } from "../../editor/choices";
 import {
   boundsOf,
   COMPAT_LEVELS,
@@ -53,7 +54,7 @@ export interface Editing {
   readonly language: string;
   readonly onlineFeaturesOn: boolean;
   readonly collections: readonly LibraryList[];
-  readonly pluginFilters: readonly string[];
+  readonly pluginFilters: readonly PluginChoice[];
   readonly fields: ReadonlyMap<string, ConditionField>;
   knows(type: string): boolean;
   /** Whether a condition reads as it states, the types and fields it names known. */
