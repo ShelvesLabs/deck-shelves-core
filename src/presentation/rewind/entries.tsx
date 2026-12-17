@@ -6,12 +6,13 @@ import { ShNavRow, ShTag } from "@shelveslabs/ui";
 import { useEffect, useState } from "react";
 import { inSeason } from "../../rewind/calendar";
 import type { EditionEntry } from "../../rewind/rewind";
-import { SparkleIcon } from "../icons";
+import { RewindIcon } from "../icons";
 import { type PREVIEW, useDoc } from "../pages/page";
 import { type Screen, useScreen, useTexts } from "../screen";
 import { toast } from "../toast";
 import { rangeText } from "./figures";
 import { heldOf, useLocale } from "./held";
+import { RewindShelfArt } from "./notice";
 import { openStory } from "./story";
 
 type Doc = Record<string, unknown>;
@@ -56,7 +57,7 @@ function EditionRow({ entry }: { entry: EditionEntry }) {
   const period = rangeText(t, locale, entry.period);
   return (
     <ShNavRow
-      icon={<SparkleIcon size={16} />}
+      icon={<RewindIcon size={16} />}
       label={t("rewind_title", { year: entry.year })}
       description={entry.kind === "preview" ? `${period} · ${t("rewind_preview")}` : period}
       meta={entry.seen ? undefined : <ShTag tone="accent" label={t("settings_suggestions_new")} />}
@@ -87,7 +88,7 @@ const seasonal = (screen: Screen, doc: Doc | undefined) =>
   doc?.rewindSeasonalEntry !== false &&
   inSeason(screen.facade.rewind.today());
 
-/** The newest edition in the panel, from its release day to 31 January. */
+/** The newest edition in the panel, from its release day to 6 January. */
 export function RewindPanelRow() {
   const screen = useScreen();
   const doc = useDoc();
@@ -101,8 +102,9 @@ async function tellNewest(screen: Screen) {
   const [newest] = await facade.rewind.editions();
   if (!newest || newest.seen || !(await facade.rewind.toldOnce(newest))) return;
   const t = screen.texts.current();
-  toast(screen, "suggestion", t("rewind_ready_toast", { year: newest.year }), undefined, {
+  toast(screen, "rewind", t("rewind_ready_toast", { year: newest.year }), undefined, {
     onActivate: () => openRewind(screen, newest.year),
+    picture: <RewindShelfArt />,
   });
 }
 
@@ -110,7 +112,7 @@ async function tellNewest(screen: Screen) {
 export function toastNewEditions(screen: Screen): () => void {
   const tell = () =>
     void tellNewest(screen).catch((error) =>
-      screen.facade.ports.notifications?.log.error("rewind: the toast was not shown", {
+      screen.facade.logger.error("rewind: the toast was not shown", {
         error: String(error),
       }),
     );

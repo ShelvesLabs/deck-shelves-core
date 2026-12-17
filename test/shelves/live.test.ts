@@ -140,6 +140,9 @@ function start(extra: Doc = {}, storage = memoryStorage()) {
     launch() {
       for (const l of [...eventListeners]) l({ kind: "start", at: 0 });
     },
+    appEvent(kind: AppEvent["kind"]) {
+      for (const l of [...eventListeners]) l({ kind, at: 0 });
+    },
     switchAccount(next: string) {
       account = next;
       for (const l of [...accountListeners]) l();
@@ -307,6 +310,39 @@ describe("live shelves", () => {
     await t.settle();
     expect(t.count("pinned")).toBe(3);
     expect(t.heard.pinned?.map((r) => r.ids)).toEqual([[4], [1, 4]]);
+  });
+
+  it("keeps only the games of a plugin's source or recipe that pass its child filter", async () => {
+    const childFilter = {
+      match: "all",
+      conditions: [{ filter: "playtimeRange", options: { minHours: 1 } }],
+    };
+    const t = start({
+      shelves: [
+        shelf("plugin", { type: "external", sourceId: "acme.list", childFilter }),
+        shelf("recipe", { type: "smart", mode: "acme.pick", childFilter }),
+      ],
+    });
+    const api = t.core.runtime.global.api;
+    api.registerShelfSource({ id: "acme.list", resolve: () => [1, 3, 4] });
+    api.registerSmartShelfSource({ id: "acme.pick", resolve: () => [1, 3, 4] });
+    t.show("plugin");
+    t.show("recipe");
+    await t.settle();
+    expect(t.heard.plugin?.at(-1)?.ids).toEqual([4]);
+    expect(t.heard.recipe?.at(-1)?.ids).toEqual([4]);
+  });
+
+  it("resolves again on resume a shelf that resolved while its data was suspended", async () => {
+    const t = start({ shelves: [shelf("all", byPlaytime)] });
+    t.appEvent("suspend");
+    t.show("all");
+    await t.settle();
+    expect(t.heard.all?.map((r) => r.state)).toEqual(["loading"]);
+    t.appEvent("resume");
+    await t.settle();
+    await t.settle();
+    expect(t.live.current("all")?.state).toBe("ready");
   });
 
   it("drops a held result once the request, account or activation changed", async () => {

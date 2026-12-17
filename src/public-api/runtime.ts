@@ -3,7 +3,7 @@
 // shared queue, which outlives every activation, so each new one judges them again. Only the copy
 // that holds the global installs it; one that loses it ends its mounts as at teardown.
 import type { DeckShelvesGlobal, DeckShelvesIntegration } from "@deck-shelves/api";
-import type { EnvironmentPort } from "../ports";
+import type { EnvironmentPort, Logger } from "../ports";
 import type { Registry } from "../registry/registry";
 import { type OwnedApi, ownedApi, type Reads } from "./api";
 import { isRange, satisfies } from "./range";
@@ -24,8 +24,11 @@ interface Entry {
 
 /** The global object: a window in the client, anything with these members in a test. */
 export interface Host {
+  /** The public API's global, once installed. */
   deckShelves?: DeckShelvesGlobal;
+  /** Sends an event on the host, as `window` does. */
   dispatchEvent?(event: Event): boolean;
+  /** The registrations made before the runtime started, which it takes up. */
   [QUEUE]?: Entry[];
 }
 
@@ -64,7 +67,7 @@ export interface RuntimeOptions {
   readonly environment: EnvironmentPort;
   readonly contractVersion: string;
   readonly journal?: Journal;
-  readonly log?: (message: string, fields: Record<string, unknown>) => void;
+  readonly log?: Logger;
   /** Whether this copy holds the global now, and its changes; held throughout without it. */
   readonly held?: { current(): boolean; subscribe(listener: () => void): () => void };
   /** Hears a registration judged or changing state. */
@@ -242,11 +245,17 @@ export function startRuntime(options: RuntimeOptions): Runtime {
 
   function settle(m: Mount, ok: boolean, failure: string | undefined) {
     if (m.end) return;
-    if (ok) return moved(m.record, "mounted");
+    if (ok) {
+      options.log?.info("api: an integration mounted", { name: m.record.name });
+      return moved(m.record, "mounted");
+    }
     release(m);
     m.record.message = failure ?? "";
     moved(m.record, "failed");
-    options.log?.("integration failed", { name: m.record.name, message: m.record.message });
+    options.log?.warn("api: an integration failed", {
+      name: m.record.name,
+      message: m.record.message,
+    });
   }
 
   // The unmount callback runs only for a mount that completed.
@@ -293,7 +302,7 @@ export function startRuntime(options: RuntimeOptions): Runtime {
     const reason = reasonFor(entry.integration);
     if (reason) {
       record(entry.integration, "refused", { reason });
-      options.log?.("integration refused", { reason });
+      options.log?.warn("api: an integration was refused", { reason });
       return cancel;
     }
     live.set(entry, () => void end(entry));

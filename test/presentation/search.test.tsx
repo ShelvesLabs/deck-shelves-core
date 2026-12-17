@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { act } from "react";
 import { describe, expect, it } from "vitest";
-import english from "../../texts/en-US.json";
+import english from "../../i18n/en-US.json";
 import { panelTargets } from "../../src/presentation/panel/targets";
 import { themeCss } from "../../src/presentation/theme";
 import { BASE as FIRST_RUN, drawPanel as drawFirst } from "../support/screens";
@@ -11,7 +11,7 @@ import type { Doc } from "../../src/settings/values";
 
 const t = (key: string) => (english as Record<string, string>)[key] ?? key;
 const portuguese = JSON.parse(
-  readFileSync(join(import.meta.dirname, "..", "..", "texts", "pt-BR.json"), "utf8"),
+  readFileSync(join(import.meta.dirname, "..", "..", "i18n", "pt-BR.json"), "utf8"),
 ) as Record<string, string>;
 
 // The first-run tour is done and the account question answered later, so no dialog over the
@@ -161,6 +161,19 @@ describe("the panel's search", () => {
     await p.click(metadata as HTMLElement);
     expect(p.saved().advancedModeEnabled).toBe(true);
     expect(focusedTarget()).toBe("row:onlineMetadataEnabled");
+    await p.close();
+  });
+
+  it("marks the rows of a section only Advanced draws, and a pick switches to it", async () => {
+    const p = await drawPanel(BASE);
+    await search(p, t("showcase_mode_enabled"));
+    const [showcase] = results(p);
+    expect(showcase?.textContent).toContain(
+      t("search_available_in").replace("{{level}}", t("interface_level_advanced")),
+    );
+    await p.click(showcase as HTMLElement);
+    expect(p.saved().advancedModeEnabled).toBe(true);
+    expect(focusedTarget()).toBe("row:showcaseModeEnabled");
     await p.close();
   });
 

@@ -3,7 +3,7 @@
 // kit's fakes, against the 3.4.2 Decoration tab.
 import { act } from "react";
 import { afterEach, describe, expect, it } from "vitest";
-import english from "../../texts/en-US.json";
+import english from "../../i18n/en-US.json";
 import { localImages } from "../../src/presentation/images";
 import { fakeLibrary } from "../support/library";
 import { scriptedBackend } from "../support/fakes";

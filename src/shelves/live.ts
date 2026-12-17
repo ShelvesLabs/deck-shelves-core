@@ -3,7 +3,7 @@
 import type { Result } from "@santojon/resolver";
 import type { Broker } from "../broker/broker";
 import { localClock, nextMidnight } from "../local-time";
-import type { AccountPort, AppEventsPort, EnvironmentPort, LibraryPort } from "../ports";
+import type { AccountPort, AppEventsPort, EnvironmentPort, LibraryPort, Logger } from "../ports";
 import type { DocumentSource } from "../public-api/reads";
 import type { Registry } from "../registry/registry";
 import { SURPRISE_MODES, SURPRISE_PREFIX } from "../visibility/home";
@@ -34,6 +34,9 @@ export interface LiveShelvesOptions {
   readonly fieldsInUse?: FieldsInUse;
   /** Where a shelf that resolves too often is stopped, and brought back by its refresh. */
   readonly stopped?: StoppedShelves;
+  /** Hears the library's games let go once it lists them, or once it is taken as empty. */
+  readonly released?: (listener: () => void) => () => void;
+  readonly log?: Logger;
 }
 
 export interface LiveShelves {
@@ -75,6 +78,11 @@ interface Found {
 const MAX_RUNS = 20;
 const RUNS_MS = 10_000;
 
+// A shelf resolved while its data was suspended or held has nothing but loading cells to show.
+const stillLoading = (_: ShelfReads, live: Live) => live.result?.state === "loading";
+const afterResume = (reads: ShelfReads, live: Live) =>
+  reads.time || reads.device || stillLoading(reads, live);
+
 function countRun(live: Live, now: number): number {
   live.runs = [...live.runs.filter((at) => at > now - RUNS_MS), now];
   return live.runs.length;
@@ -113,6 +121,10 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
   let dayTimer: (() => void) | undefined;
   let ended = false;
   const accountOf = () => o.account?.current() ?? "";
+
+  const follow = (stop: (() => void) | undefined) => {
+    if (stop) stops.push(stop);
+  };
 
   function find(id: string): { shelf: Stored; smart: boolean } | undefined {
     const doc = o.document.current() as Stored;
@@ -215,8 +227,16 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
     const account = accountOf();
     const globalDedupe = track(live, found, account);
     const generation = ++live.generation;
+    const started = o.environment.clock.now();
     const result = await resolve(live, found, globalDedupe);
-    if (isLatest(live, generation, account)) deliver(live, result);
+    if (!isLatest(live, generation, account)) return;
+    o.log?.debug("shelves: a shelf resolved", {
+      shelf: live.id,
+      items: result.ids.length,
+      state: result.state,
+      ms: o.environment.clock.now() - started,
+    });
+    deliver(live, result);
   }
 
   function release(live: Live) {
@@ -302,11 +322,12 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
   // A shelf on a device field hears its cells through the broker; a recipe declares none.
   if (o.environment.device)
     stops.push(o.environment.device.subscribe(() => scheduleWhere(() => false)));
+  follow(o.released?.(() => scheduleWhere(stillLoading)));
   if (o.appEvents)
     stops.push(
       o.appEvents.subscribe((event) => {
         if (event.kind === "start" || event.kind === "stop") scheduleWhere((r) => r.launches);
-        if (event.kind === "resume") scheduleWhere((r) => r.time || r.device);
+        if (event.kind === "resume") scheduleWhere(afterResume);
       }),
     );
   // A result made for another account goes at once; one made while no account was known stays

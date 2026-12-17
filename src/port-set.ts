@@ -2,7 +2,7 @@
 // leave out. A port or member left unfilled is unavailable, and the features that need it stay off.
 
 /** Raised in its major when a member goes or narrows, in its minor when an optional one arrives. */
-export const PORTS_VERSION = "2.4.0";
+export const PORTS_VERSION = "2.8.0";
 
 interface PortRule {
   /** Every port but Lifecycle and Environment is optional. */
@@ -66,8 +66,23 @@ export const PORTS = {
   },
   appEvents: { members: ["subscribe"] },
   home: {
-    members: ["mount", "hideNative", "overlay", "subscribeRebuilt", "cardAppearance", "recentsRow"],
-    optional: ["hideNative", "overlay", "subscribeRebuilt", "cardAppearance", "recentsRow"],
+    members: [
+      "mount",
+      "mountTop",
+      "hideNative",
+      "overlay",
+      "subscribeRebuilt",
+      "cardAppearance",
+      "recentsRow",
+    ],
+    optional: [
+      "mountTop",
+      "hideNative",
+      "overlay",
+      "subscribeRebuilt",
+      "cardAppearance",
+      "recentsRow",
+    ],
   },
   recents: { members: ["claim", "holder", "provide", "statuses", "requestRender"] },
   appMenu: { members: ["entries", "openForCard"], optional: ["entries", "openForCard"] },
@@ -88,6 +103,7 @@ export const PORTS = {
   network: { members: ["request", "wishlist", "country"], optional: ["wishlist", "country"] },
   hostPage: { members: ["open", "openAddress", "pages"], optional: ["openAddress", "pages"] },
   coexistence: { members: ["publish", "others", "subscribe"] },
+  images: { members: ["peek", "ask", "keep", "warm", "expire", "clear", "measure", "end"] },
   environment: {
     required: true,
     members: [

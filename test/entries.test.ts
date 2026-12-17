@@ -78,7 +78,7 @@ describe("the core's entries", () => {
       "./presentation",
       "./reference",
       "./reference/fixtures/*",
-      "./texts/*",
+      "./i18n/*",
       "./package.json",
     ]);
   });
@@ -112,6 +112,7 @@ describe("the core's entries", () => {
       "languageOf",
       "presentation",
       "screens",
+      "tabSectionsOver",
       "translator",
       "useTexts",
     ]);

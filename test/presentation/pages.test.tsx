@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { describe, expect, it } from "vitest";
-import english from "../../texts/en-US.json";
+import english from "../../i18n/en-US.json";
 import { sharedCoexistence } from "../../src/coexistence/shared";
 import { settingsTabs } from "../../src/presentation/pages/settings";
 import type { ControllerButton, InputEvent, StoragePort } from "../../src/ports";
 import { memoryStorage } from "../support/fakes";
+import { focusProps, pressOn } from "../support/rows";
 import { BASE, drawPanel, type PanelOptions } from "../support/screens";
 import type { Doc } from "../../src/settings/values";
 
@@ -754,7 +755,9 @@ describe("the Backup and Advanced tabs", () => {
             model: "Steam Deck (OLED)",
             cpu: "APU",
             cpuCores: 8,
-            memTotalBytes: 16 * 1024 ** 3,
+            memTotalBytes: 12 * 1024 ** 3,
+            memInstalledBytes: 16 * 1024 ** 3,
+            memGpuBytes: 4 * 1024 ** 3,
             externalDisks: [],
             supported: true,
           }),
@@ -773,6 +776,10 @@ describe("the Backup and Advanced tabs", () => {
     const text = p.pageText();
     expect(text).toContain("Steam Deck (OLED)");
     expect(text).toContain("APU (8)");
+    expect(text).toContain(
+      t("hw_ram_split", { installed: "16 GB", system: "12 GB", gpu: "4.0 GB" }),
+    );
+    expect(p.page.querySelectorAll(".ds-diag-specs .ds-diag-spec")).toHaveLength(2);
     expect(text).toContain("SteamOS 3.7 (x86_64)");
     expect(text).toContain("Master: on");
     await p.drawPage(DOCS);
@@ -809,6 +816,10 @@ describe("the Backup and Advanced tabs", () => {
     await p.press(t("diag_copy"), p.page);
     await p.wait(10);
     expect(copied[0]).toContain(`${t("diag_version")}: ${STAMPED}`);
+    const after = (label: string) => (copied[0] as string).split(`${t(label)}:`)[1] ?? "";
+    expect(after("perf_title")).toContain(`\n${t("boot_title")}:\n  ${t("boot_origin")}: `);
+    expect(after("boot_title")).toContain(`  ${t("boot_supervisor")}: `);
+    expect(after("boot_title")).toContain(`${t("diag_config")}:`);
     await p.drawPage(DOCS);
     await p.tab(t("about"));
     expect(p.pageText()).toContain(`${t("about_version")}: ${STAMPED}`);
@@ -1256,6 +1267,20 @@ describe("the Statistics and Suggestions tabs", () => {
     await p.close();
   });
 
+  it("give the trends' figures a way across and each share bar a stop", async () => {
+    const p = await settingsPage(SHELVES, { focus: true });
+    p.start.features?.usage?.cardLaunched("game", "a");
+    const tab = named(p.page, '[role="tab"]', t("settings_card_statistics_title")) as HTMLElement;
+    await act(async () => pressOn(tab, "OK"));
+    await p.wait(100);
+    const kpis = p.page.querySelector(".ds-stat-kpis") as HTMLElement;
+    expect(focusProps(kpis)["flow-children"]).toBe("grid");
+    const meters = Array.from(p.page.querySelectorAll(".ds-stat-meter"));
+    expect(meters.length).toBeGreaterThan(0);
+    for (const meter of meters) expect(focusProps(meter).onActivate).toBeTypeOf("function");
+    await p.close();
+  });
+
   it("say the earlier records are pending the choice, with the way to it", async () => {
     const p = await settingsPage(SHELVES);
     const history = p.start.features?.history;
@@ -1268,17 +1293,20 @@ describe("the Statistics and Suggestions tabs", () => {
     await p.close();
   });
 
-  it("offer a first shelf, add it, and mark the suggestions seen", async () => {
+  it("offer a first shelf under its name, add it, and mark the suggestions seen", async () => {
     const p = await settingsPage({ enabled: true, shelves: [], showcaseSeen: true });
     await p.tab(t("settings_card_suggestions_title"));
     await p.wait(100);
     expect(p.pageText()).toContain(t("stat_suggestion_first_shelf"));
     expect(p.pageText()).toContain(t("settings_suggestions_new"));
-    await p.click(
-      Array.from(p.page.querySelectorAll<HTMLElement>(".sh-tile")).find((x) =>
-        x.textContent?.includes(t("settings_statistics_suggestion_apply")),
-      ) as HTMLElement,
+    const tile = Array.from(p.page.querySelectorAll<HTMLElement>(".sh-tile")).find((x) =>
+      x.textContent?.includes(t("stat_suggestion_first_shelf")),
+    ) as HTMLElement;
+    expect(tile.querySelector(".sh-tile__title")?.textContent).toBe(t("template_favorites"));
+    expect(tile.querySelector(".ds-suggestion__action")?.textContent).toBe(
+      t("settings_statistics_suggestion_apply"),
     );
+    await p.click(tile);
     expect(p.saved().shelves).toHaveLength(1);
     await p.close();
   });

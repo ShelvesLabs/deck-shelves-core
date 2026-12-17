@@ -34,7 +34,16 @@ export type Slide =
   | { readonly kind: "top"; readonly chapter: ChapterId; readonly card: Card }
   | { readonly kind: "summary" };
 
-export type Orientation = "horizontal" | "vertical";
+/** The layouts a slide comes in, in the order the archive offers them: wide, tall and square. */
+export const ORIENTATIONS = ["horizontal", "vertical", "square"] as const;
+
+export type Orientation = (typeof ORIENTATIONS)[number];
+
+/** The orientation after this one in that order, which closes on itself: square turns to wide. */
+export function turnedFrom(orientation: Orientation): Orientation {
+  const next = (ORIENTATIONS.indexOf(orientation) + 1) % ORIENTATIONS.length;
+  return ORIENTATIONS[next] ?? orientation;
+}
 
 /** A ranking longer than this takes a slide of its own beside the card's other figures. */
 const SHORT_LIST = 5;
@@ -169,9 +178,31 @@ const once = (entries: readonly FigureEntry[]) => [
   ...new Map(entries.map((e) => [e.key, e])).values(),
 ];
 
-/** The games the edition ranks, the most launched first. */
-export const yearGames = (w: Wording) =>
-  once(gamesIn(w.edition.chapters.flatMap((c) => c.cards.flatMap((card) => cardFigures(w, card)))));
+// The ranking of all time names games of other years.
+const ofTheYear = (f: FigureView) => f.id !== NOW.lifetime;
+
+const allFigures = (w: Wording) =>
+  w.edition.chapters.flatMap((c) => c.cards.flatMap((card) => cardFigures(w, card)));
+
+// The games the client last played within the year, which no card shows.
+function playedGames(w: Wording): FigureEntry[] {
+  const played = (w.edition.now ?? []).find((m) => m.id === NOW.played);
+  return played ? gamesIn([figureOf(w, played)]) : [];
+}
+
+/** The games the edition ranks for its year, the most launched first; without any, the games last
+ *  played in the year. */
+export function yearGames(w: Wording): FigureEntry[] {
+  const ranked = once(gamesIn(allFigures(w).filter(ofTheYear)));
+  return ranked.length ? ranked : once(playedGames(w));
+}
+
+/** The games the slides are drawn with: the year's, or every game the edition names when it names
+ *  none for its year. */
+export function slideGames(w: Wording): FigureEntry[] {
+  const year = yearGames(w);
+  return year.length ? year : once(gamesIn(allFigures(w)));
+}
 
 const POSTER_GAMES = 6;
 
@@ -189,14 +220,14 @@ const EARNED: Readonly<Record<string, (games: FigureEntry[], w: Wording) => Figu
 
 /** The games that earned the main personality. */
 export function earnedBy(w: Wording): FigureEntry[] {
-  const games = yearGames(w);
+  const games = slideGames(w);
   const picked = EARNED[w.edition.personalities.main?.id ?? ""]?.(games, w) ?? [];
   return picked.length ? picked : games;
 }
 
 // The year's games from a chapter's own place in them, so each chapter leads with another game.
 function turned(w: Wording, chapter: ChapterId): FigureEntry[] {
-  const games = yearGames(w);
+  const games = slideGames(w);
   const from = CHAPTERS.indexOf(chapter) % Math.max(1, games.length);
   return [...games.slice(from), ...games.slice(0, from)];
 }
@@ -204,14 +235,16 @@ function turned(w: Wording, chapter: ChapterId): FigureEntry[] {
 /** A chapter's games, or the year's when its cards name none. */
 export function chapterGames(w: Wording, chapter: ChapterId): FigureEntry[] {
   if (chapter === "dna") return earnedBy(w);
-  const own = once(gamesIn(chapterCards(w, chapter).flatMap((card) => cardFigures(w, card))));
+  const own = once(
+    gamesIn(chapterCards(w, chapter).flatMap((card) => cardFigures(w, card).filter(ofTheYear))),
+  );
   return own.length ? own : turned(w, chapter);
 }
 
 /** The game a slide is about, whose art backs it and whose tone tints it: a card that names no
  *  game takes its chapter's. */
 export function keyGameOf(w: Wording, slide: Slide): FigureEntry | undefined {
-  if (slide.kind === "summary") return yearGames(w)[0];
+  if (slide.kind === "summary") return slideGames(w)[0];
   if (slide.kind === "opener") return chapterGames(w, slide.chapter)[0];
   if (slide.kind === "top") return topOf(w, slide.card)?.entry;
   if (slide.card.id === "personality") return earnedBy(w)[0];

@@ -2,6 +2,7 @@
 // ports the edition filled, so no screen reaches into the store, the registry or the broker. One
 // facade per activation; it goes with the teardown.
 import type { Result } from "@santojon/resolver";
+import type { ArtStore } from "@shelveslabs/data/art";
 import type { Activation } from "../activation";
 import type { FieldsInUse } from "../shelves/fields-in-use";
 import type { Accounts } from "../accounts/accounts";
@@ -58,7 +59,7 @@ import type { UsageCounts } from "../usage/usage";
 import { describer } from "../online/describe";
 import { type Discoveries, discoveries } from "../discovery/discovery";
 import { localNow } from "../local-time";
-import type { AppDescriptions } from "../ports";
+import type { AppDescriptions, Logger } from "../ports";
 import { type Folders, folders } from "./folders";
 import { type LocalImages, localImages } from "./images";
 import type { Discounted } from "./shelf/badge";
@@ -67,10 +68,17 @@ type Doc = Record<string, unknown>;
 
 /** A value the screens read now and hear change. */
 export interface Reading<T> {
+  /** The value now. */
   current(): T;
+  /** Hears the value change; the result stops listening. */
   subscribe(listener: () => void): () => void;
 }
 
+/**
+ * What the screens read and call, over one start: the settings and their commands, the Home's rows,
+ * the registrations, the history and the diagnostics. Each member is a view of the core, never a
+ * copy.
+ */
 export interface Presentation {
   /** The version shown, and its refinement by the edition. */
   readonly version: Reading<string>;
@@ -80,12 +88,15 @@ export interface Presentation {
   refresh(): Promise<void>;
   /** Whether the backend read the settings back from a copy at this start. */
   settingsRecovered(): Promise<boolean>;
+  /** Changes to the shelves and the settings, each checked before it is written. */
   readonly commands: ShelfCommands;
   /** One preference at a time, checked against the settings table. */
   readonly preferences: Preferences;
+  /** The user's saved filters. */
   readonly savedFilters: SavedFilters;
   /** The alerts' states and history, and checking one now. */
   readonly alerts: Omit<Alerts, "teardown">;
+  /** Creates, changes and removes alerts. */
   readonly alertCommands: AlertCommands;
   /** A shelf's or smart shelf's live result, by id; resolving while someone listens. */
   shelf(id: string): Reading<Result | undefined>;
@@ -111,7 +122,9 @@ export interface Presentation {
     known(kind: string): boolean;
     subscribe(listener: () => void): () => void;
   };
+  /** The user's profiles and what triggers them. */
   readonly profiles: Profiles;
+  /** What the screens read of the accounts and the sync between them. */
   readonly accounts: Pick<
     Accounts,
     | "question"
@@ -124,23 +137,32 @@ export interface Presentation {
     | "resumeSync"
     | "onSyncResumed"
   >;
+  /** The backups and restore points of the settings. */
   readonly backups: Backups;
+  /** The question whether an import or a restore goes on without a restore point. */
   readonly restorePoint: RestorePointQuestion;
+  /** The settings files the user exports and imports. */
   readonly files: SettingsFiles;
   /** Where the settings came from in the earlier line, and its import again. */
   readonly earlier: EarlierSettings;
+  /** Resets every setting; false when it was not done. */
   resetAll(): Promise<boolean>;
+  /** Saves everything to `path` and then resets; false when it was not done. */
   exportAndReset(path: string): Promise<boolean>;
+  /** Imports a backup file. */
   importBackup: CoreFeatures["importBackup"];
+  /** Erases the plugin's records, after the user confirms; false when it was not done. */
   eraseAll(): Promise<boolean>;
   /** The signed-in account's key, which a full backup of one account names. */
   accountKey(): string | undefined;
+  /** Resets the named categories of settings; false when it was not done. */
   resetCategories(categories: readonly string[]): Promise<boolean>;
   /** The game lists, once the device id is read and the earlier line's lists are in; the play
    *  history follows once the account settles. */
   readonly gameLists: Promise<GameLists>;
   /** The panel's notice and the icon's mark. */
   readonly notice: CoreFeatures["notice"];
+  /** The Home areas that failed to mount. */
   readonly mounts: MountFailures;
   /** Safe Mode, and the boots the Home's area records. */
   readonly safeMode: CoreFeatures["safeMode"];
@@ -148,6 +170,7 @@ export interface Presentation {
   readonly recents: CoreFeatures["recents"];
   /** The saved filters the Home's search finds, and the picks of them. */
   readonly filterSearch: FilterSearch;
+  /** What this copy shares with the others. */
   readonly sharing: Sharing;
   /** The core's search provider: the games the rows publish, and where its hits land. */
   readonly search: Pick<
@@ -160,6 +183,7 @@ export interface Presentation {
   readonly art: ArtBook;
   /** The texts plugins gave, looked up after the screens' own. */
   readonly texts: PluginTexts;
+  /** The update checks and what the last one found. */
   readonly updates: UpdateChecks;
   /** What the features tell the user, for the screens to word and show. */
   subscribeNotices(listener: (notice: CoreNotice) => void): () => void;
@@ -177,6 +201,7 @@ export interface Presentation {
   readonly images: LocalImages;
   /** The folders the core's file picker lists. */
   readonly folders: Folders;
+  /** The ports version, the ports left out, the registrations and the copies' states, now. */
   diagnostics(): CoreDiagnostics;
   /** Which effects this copy holds while other copies of the plugin run. */
   readonly copies: CopiesRead;
@@ -202,6 +227,7 @@ export interface Presentation {
     | "preview"
     | "previewed"
   > & { readonly pictures: RewindPictures };
+  /** Which suggestions the user has seen. */
   readonly suggestionsSeen: SeenSuggestions;
   /** The discoveries of the Suggestions tab, resolved when a screen asks. */
   readonly discoveries: Discoveries;
@@ -227,7 +253,11 @@ export interface Presentation {
     info(): Promise<SystemInfo | undefined>;
     hardware(): Promise<HardwareInfo | undefined>;
   };
+  /** The core's recent log lines. */
   readonly log: LogBook;
+  /** Writes a line into them and on to the edition's logger. */
+  readonly logger: Logger;
+  /** The core's own timings and counts. */
   readonly measures: Measures;
   /** The shelves the core stopped so they could not hold the client. */
   stoppedShelves(): readonly string[];
@@ -288,6 +318,19 @@ function rewindOf(rewind: Rewind, ports: CoreBindings): Presentation["rewind"] {
   };
 }
 
+// Sized in bytes: the store keeps image files, the other groups keep text.
+function storeArtGroup(store: ArtStore): CacheGroup {
+  return {
+    size: async () => {
+      const measured = await store.measure();
+      return measured.ok ? measured.value.keptBytes : 0;
+    },
+    clear: async () => {
+      await store.clear();
+    },
+  };
+}
+
 /** The facade over a start with its features; none without them. */
 export function presentation(start: CoreStart, ports: CoreBindings): Presentation | undefined {
   const { activation, features } = start;
@@ -317,6 +360,7 @@ export function presentation(start: CoreStart, ports: CoreBindings): Presentatio
       features.commands,
       {
         add: "shelf_create",
+        addFirst: "shelf_create",
         addSmart: "shelf_create",
         duplicate: "shelf_create",
         remove: "shelf_delete",
@@ -458,6 +502,7 @@ export function presentation(start: CoreStart, ports: CoreBindings): Presentatio
       ),
     caches: {
       images: { size: () => images.size(), clear: () => images.clear() },
+      ...(ports.images ? { store_art: storeArtGroup(ports.images) } : {}),
       smart_shelves: {
         size: () => activation.answers.size(),
         clear: () => activation.answers.clear(),
@@ -483,6 +528,7 @@ export function presentation(start: CoreStart, ports: CoreBindings): Presentatio
       hardware: () => readHardware(ports.backend),
     },
     log: start.log,
+    logger: start.logger,
     measures: start.measures,
     stoppedShelves: () => activation.stopped.list(),
     recipeReuses: () => activation.answers.reuses(),

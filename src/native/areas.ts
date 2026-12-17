@@ -1,46 +1,24 @@
-// The client tabs the plugin adds a section to, the panel rows each section repeats, and the
-// fields that say which areas are on and which the user accepted.
+// The client tabs the plugin adds a section to, what of the panel each section stands in for, and
+// the fields that say which areas are on and which the user accepted.
 import type { QamSectionAnchor, QamTab } from "../ports";
 
 type Doc = Record<string, unknown>;
 
 /** The areas in the panel's order. */
-export const NATIVE_AREAS = ["quick-settings", "notifications"] as const;
+export const NATIVE_AREAS = ["quick-settings"] as const;
 
 export type NativeArea = (typeof NATIVE_AREAS)[number];
 
 export interface AreaPlace {
   readonly tab: QamTab;
   readonly anchor: QamSectionAnchor;
-  /** The hide keys of the panel rows the section repeats. */
-  readonly mirrored: readonly string[];
+  /** The panel section the area's section stands in for, hidden and shown whole. */
+  readonly section: string;
 }
 
 export const AREA_PLACES: Readonly<Record<NativeArea, AreaPlace>> = {
-  "quick-settings": {
-    tab: "quick-settings",
-    anchor: "top",
-    mirrored: ["profileDropdown", "profileTriggers"],
-  },
-  notifications: { tab: "notifications", anchor: "end", mirrored: ["notificationsDisabled"] },
+  "quick-settings": { tab: "quick-settings", anchor: "top", section: "profiles" },
 };
-
-/** The rows of the panel sections that hold a mirrored row, by their hide keys. */
-const SECTION_ROWS: Readonly<Record<string, readonly string[]>> = {
-  profiles: ["profileDropdown", "profileTriggers", "profileList"],
-  behavior: [
-    "gameContextMenuEnabled",
-    "hideRecents",
-    "shelfHeroBackground",
-    "recentsReplaceSource",
-    "hideHomeTabs",
-    "autoCollapseEnabled",
-    "notificationsDisabled",
-  ],
-};
-
-export const sectionOf = (key: string): string | undefined =>
-  Object.keys(SECTION_ROWS).find((id) => SECTION_ROWS[id]?.includes(key));
 
 const listed = (doc: Doc | undefined, field: string): string[] => {
   const value = doc?.[field];
@@ -60,47 +38,26 @@ export const areasAccepted = (doc: Doc | undefined) =>
 export const switchedOn = (doc: Doc | undefined, area: NativeArea) =>
   nativeOn(doc) && areasOn(doc).includes(area);
 
-export type HideState = "on" | "off" | "partial";
-
-function hiddenRows(doc: Doc | undefined, area: NativeArea): string[] {
-  const keys = listed(doc, "qamHiddenToggles");
-  const sections = listed(doc, "qamHiddenSections");
-  return AREA_PLACES[area].mirrored.filter(
-    (key) => keys.includes(key) || sections.includes(sectionOf(key) ?? ""),
-  );
-}
-
-/** Whether the area's mirrored rows are hidden from the panel, read from the panel's own lists. */
-export function hideState(doc: Doc | undefined, area: NativeArea): HideState {
-  const hidden = hiddenRows(doc, area).length;
-  if (hidden === 0) return "off";
-  return hidden === AREA_PLACES[area].mirrored.length ? "on" : "partial";
-}
+/** Whether the panel section the area stands in for is hidden from the panel, by its id. */
+export const hiddenFromPanel = (doc: Doc | undefined, area: NativeArea): boolean =>
+  listed(doc, "qamHiddenSections").includes(AREA_PLACES[area].section);
 
 const joined = (list: readonly string[], more: readonly string[]) => [
   ...list,
   ...more.filter((item) => !list.includes(item)),
 ];
 
-/** The panel's lists with the area's mirrored rows hidden by their keys. */
+/** The panel's hidden sections with the area's section among them. */
 export function hiddenPatch(doc: Doc | undefined, area: NativeArea): Doc {
-  return { qamHiddenToggles: joined(listed(doc, "qamHiddenToggles"), AREA_PLACES[area].mirrored) };
+  return {
+    qamHiddenSections: joined(listed(doc, "qamHiddenSections"), [AREA_PLACES[area].section]),
+  };
 }
 
-/** The panel's lists with the area's mirrored rows shown and every other row as it was: a section
- *  that hid one is shown, and its other rows it hid are hidden by their own keys. */
+/** The panel's hidden sections without the area's section. */
 export function shownPatch(doc: Doc | undefined, area: NativeArea): Doc {
-  const mirrored = AREA_PLACES[area].mirrored;
-  const sections = listed(doc, "qamHiddenSections");
-  const opened = sections.filter((id) => mirrored.some((key) => sectionOf(key) === id));
-  const others = opened
-    .flatMap((id) => SECTION_ROWS[id] ?? [])
-    .filter((k) => !mirrored.includes(k));
-  const keys = joined(listed(doc, "qamHiddenToggles"), others);
-  return {
-    qamHiddenToggles: keys.filter((key) => !mirrored.includes(key)),
-    qamHiddenSections: sections.filter((id) => !opened.includes(id)),
-  };
+  const { section } = AREA_PLACES[area];
+  return { qamHiddenSections: listed(doc, "qamHiddenSections").filter((id) => id !== section) };
 }
 
 /** The areas a consent dialog lists: for the master, every area when none was ever accepted and

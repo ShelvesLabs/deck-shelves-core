@@ -1,14 +1,14 @@
 // The panel's lists: the shelves (or the unified list), the smart shelves and the saved filters,
 // each row with its menu, and the toolbars above them.
 import {
+  ShActionGroup,
   ShActionMenu,
-  ShButton,
-  ShButtonSet,
   ShContextBridge,
   type ShContextValue,
   type ShMenuAction,
   ShReorderList,
   type ShReorderTexts,
+  type ShHeaderAction,
   ShSliderRow,
   useSh,
 } from "@shelveslabs/ui";
@@ -41,6 +41,7 @@ import { shareEntry } from "../sharing/share-dialog";
 import { addAlertEntry, AlertBell, alertsGoing } from "../alerts/entries";
 import { SmartFirstRunNotice } from "./notices";
 import { isOnlineSource } from "../../settings/sources";
+import { iconAction } from "../icon-action";
 import { Target } from "../search-field";
 import { Note, PanelContext, Section, Toggle, usePanelView } from "./rows";
 import { entityTarget } from "./targets";
@@ -342,26 +343,9 @@ function ShelfList(p: { kind: Kind | "unified" }) {
   );
 }
 
-function ToolButton(p: { icon: ReactNode; label: string; onActivate?: () => void }) {
-  return (
-    <ShButton
-      shape="square"
-      icon={p.icon}
-      ariaLabel={p.label}
-      okLabel={p.label}
-      disabled={!p.onActivate}
-      onActivate={p.onActivate ?? (() => {})}
-    />
-  );
-}
-
-/** A row of icon buttons that share the panel's width, as small as the 3.4.2 toolbars. */
-function ToolRow({ children }: { children: ReactNode }) {
-  return (
-    <div className="ds-tool-row">
-      <ShButtonSet fill>{children}</ShButtonSet>
-    </div>
-  );
+/** A row of small icon buttons that share the panel's width. */
+function ToolRow({ actions }: { actions: ShHeaderAction[] }) {
+  return <ShActionGroup fill className="ds-tool-row" actions={actions} />;
 }
 
 /** The import types plugins registered for a list: one shows as itself, more as one button. */
@@ -405,7 +389,8 @@ export function runImportType(screen: Screen, type: ImportType): void {
   });
 }
 
-function ImportTypes({ target }: { target: "shelves" | "smart_shelves" }) {
+// The import types plugins registered for a list, as the toolbar's buttons.
+function useImportTypes(target: "shelves" | "smart_shelves"): ShHeaderAction[] {
   const screen = useScreen();
   const { facade, t } = usePanelView();
   useRegistrationChanges(facade);
@@ -422,18 +407,13 @@ function ImportTypes({ target }: { target: "shelves" | "smart_shelves" }) {
       run: () => runImportType(screen, d),
     };
   });
-  if (choices.length === 0) return null;
+  if (choices.length === 0) return [];
   if (choices.length === 1) {
     const [only] = choices as [ImportChoice];
-    return <ToolButton icon={only.icon} label={only.label} onActivate={only.run} />;
+    return [iconAction(`import:${only.id}`, only.icon, only.label, only.run)];
   }
-  return (
-    <ToolButton
-      icon={<MoreDotsIcon />}
-      label={t("import_more_options")}
-      onActivate={() => openImportChoices(screen, t("import_more_options"), choices)}
-    />
-  );
+  const more = () => openImportChoices(screen, t("import_more_options"), choices);
+  return [iconAction("import-more", <MoreDotsIcon />, t("import_more_options"), more)];
 }
 
 function ListToolbar(p: { smart?: boolean; scope: ResetScope }) {
@@ -442,30 +422,20 @@ function ListToolbar(p: { smart?: boolean; scope: ResetScope }) {
   const [add, imp, exp, reset] = p.smart
     ? ["smart_add_shelf", "import_smart_shelves", "export_smart_shelves", "reset_smart_shelves"]
     : ["add_shelf", "import_shelves", "export_shelves", "reset_shelves"];
+  const kind = p.smart ? "smart" : "shelves";
+  const types = useImportTypes(p.smart ? "smart_shelves" : "shelves");
   return (
-    <ToolRow>
-      <ToolButton
-        icon={<AddIcon />}
-        label={t(add as string)}
-        onActivate={() => openCreate(screen, p.smart ? "smart" : "standard")}
-      />
-      <ToolButton
-        icon={<ImportIcon />}
-        label={t(imp as string)}
-        onActivate={() => openImport(screen, p.smart ? "smart" : "shelves")}
-      />
-      <ToolButton
-        icon={<ExportIcon />}
-        label={t(exp as string)}
-        onActivate={() => openExport(screen, p.smart ? "smart" : "shelves")}
-      />
-      <ImportTypes target={p.smart ? "smart_shelves" : "shelves"} />
-      <ToolButton
-        icon={<ResetIcon />}
-        label={t(reset as string)}
-        onActivate={() => confirmReset(screen, p.scope)}
-      />
-    </ToolRow>
+    <ToolRow
+      actions={[
+        iconAction("add", <AddIcon />, t(add as string), () =>
+          openCreate(screen, p.smart ? "smart" : "standard"),
+        ),
+        iconAction("import", <ImportIcon />, t(imp as string), () => openImport(screen, kind)),
+        iconAction("export", <ExportIcon />, t(exp as string), () => openExport(screen, kind)),
+        ...types,
+        iconAction("reset", <ResetIcon />, t(reset as string), () => confirmReset(screen, p.scope)),
+      ]}
+    />
   );
 }
 
@@ -545,22 +515,14 @@ export function BottomToolbar() {
   const screen = useScreen();
   const { t } = usePanelView();
   return (
-    <ToolRow>
-      <ToolButton
-        icon={<ImportIcon />}
-        label={t("import_settings")}
-        onActivate={() => openImport(screen, "all")}
-      />
-      <ToolButton
-        icon={<ExportIcon />}
-        label={t("export_settings")}
-        onActivate={() => openExport(screen, "all")}
-      />
-      <ToolButton
-        icon={<ResetIcon />}
-        label={t("reset_all_button")}
-        onActivate={() => confirmReset(screen, "all")}
-      />
-    </ToolRow>
+    <ToolRow
+      actions={[
+        iconAction("import", <ImportIcon />, t("import_settings"), () => openImport(screen, "all")),
+        iconAction("export", <ExportIcon />, t("export_settings"), () => openExport(screen, "all")),
+        iconAction("reset", <ResetIcon />, t("reset_all_button"), () =>
+          confirmReset(screen, "all"),
+        ),
+      ]}
+    />
   );
 }

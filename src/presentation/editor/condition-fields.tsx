@@ -26,6 +26,7 @@ import {
   COMPAT_LEVELS,
   type ConditionField,
   dayOf,
+  MINUTES_A_DAY,
   optionsOf,
   rowType,
   SHORTCUT_KINDS,
@@ -33,6 +34,9 @@ import {
   splitList,
   STEAM_FEATURES,
   VR_LEVELS,
+  windowMinutes,
+  windowChoices,
+  windowUnit,
   withBounds,
 } from "../../editor/conditions";
 import { STATUS_GROUPS } from "../../providers/game";
@@ -135,6 +139,34 @@ function Slider(p: {
       formatValue={(v) => (p.open && v === 0 ? p.open : `${v}${unit}`)}
       onChange={p.onChange}
     />
+  );
+}
+
+function windowText(t: Translate, minutes: number) {
+  const { unit, value } = windowUnit(minutes);
+  return t(`filter_window_${unit}`, { value });
+}
+
+// The slider moves between the windows on offer, evenly spaced however far apart they are; the
+// stored days stay a plain number, a fraction for a window under a day.
+function FriendsWindow({ t, o, patch }: Ctx) {
+  const minutes = windowMinutes(o.days);
+  const choices = windowChoices(minutes);
+  const at = (i: number) => choices[i] ?? minutes;
+  return (
+    <>
+      <ShSliderRow
+        label={t("filter_friends_played_recently_within")}
+        value={choices.indexOf(minutes)}
+        min={0}
+        max={choices.length - 1}
+        step={1}
+        line="none"
+        formatValue={(i) => windowText(t, at(i))}
+        onChange={(i) => patch({ days: at(i) / MINUTES_A_DAY })}
+      />
+      <Dim>{t("filter_friends_played_recently_info")}</Dim>
+    </>
   );
 }
 
@@ -393,19 +425,7 @@ const FIELDS: Readonly<Record<string, (c: Ctx) => ReactNode>> = {
     />
   ),
   friendsPlayingNow: ({ t }) => <Dim>{t("filter_friends_playing_now_info")}</Dim>,
-  friendsPlayedRecently: ({ t, o, patch }) => (
-    <>
-      <Slider
-        label={t("filter_friends_played_recently_days")}
-        value={Number(o.days ?? 14)}
-        min={1}
-        max={30}
-        unit="d"
-        onChange={(days) => patch({ days })}
-      />
-      <Dim>{t("filter_friends_played_recently_info")}</Dim>
-    </>
-  ),
+  friendsPlayedRecently: (c) => <FriendsWindow {...c} />,
   priceRange: (c) => <PriceRange {...c} />,
   discount: ({ t, o, patch }) => {
     const low = Number(o.minDiscount ?? 10);
@@ -862,7 +882,7 @@ function FieldRow(p: { condition: FieldCondition; onChange: (next: Condition) =>
     return (
       <OwnEditorBoundary
         onError={(error) =>
-          facade.ports.notifications?.log.warn("a plugin's condition editor failed", {
+          facade.logger.warn("a plugin's condition editor failed", {
             field: field.id,
             error: String(error),
           })

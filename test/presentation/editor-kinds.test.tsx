@@ -2,7 +2,7 @@
 // One editor for every shelf kind: the tabs and fields each kind shows, and what a save keeps.
 import { act } from "react";
 import { describe, expect, it } from "vitest";
-import english from "../../texts/en-US.json";
+import english from "../../i18n/en-US.json";
 import { openCreate } from "../../src/presentation/editor/create";
 import { openEditor } from "../../src/presentation/editor/editor";
 import { editFilter } from "../../src/presentation/filters/filter-details";
@@ -279,6 +279,7 @@ const CASES: readonly Case[] = [
     open: edit(builtin),
     tabs: {
       edit_tab_source: SHELF_SOURCE("source_builtin"),
+      edit_tab_additional_filters: FILTERS,
       ...LOOK,
       edit_tab_decoration: [],
       edit_tab_auto: AUTO,
@@ -297,6 +298,7 @@ const CASES: readonly Case[] = [
         "sort_random_hold",
         "limit",
       ),
+      edit_tab_additional_filters: FILTERS,
       ...LOOK,
       edit_tab_decoration: [],
       edit_tab_auto: AUTO,

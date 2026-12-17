@@ -1,6 +1,8 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { sizeText } from "../../src/diagnostics/caches";
-import { logBook } from "../../src/diagnostics/log";
+import { type LogLevel, logBook } from "../../src/diagnostics/log";
 import { measures } from "../../src/diagnostics/measures";
 import {
   logText,
@@ -12,6 +14,7 @@ import {
   configSummary,
   cpuText,
   diskText,
+  memoryText,
   readHardware,
   readSystem,
   sizeOf,
@@ -20,25 +23,37 @@ import {
 import { recordingLog, scriptedBackend } from "../support/fakes";
 
 describe("the log book", () => {
-  it("keeps the last 50 entries newest first, the debug ones only while verbose, and passes them on", () => {
+  it("keeps the last 100 entries newest first, the debug ones only while verbose, and passes them on", () => {
     let now = 1_000;
     const into = recordingLog();
     const book = logBook({ now: () => now });
     const log = book.logger(into);
     log.debug("quiet");
-    for (let i = 0; i < 55; i++) {
+    for (let i = 0; i < 105; i++) {
       now += 1;
-      log.info(`entry ${i}`, i === 54 ? { shelf: "a" } : undefined);
+      log.info(`entry ${i}`, i === 104 ? { shelf: "a" } : undefined);
     }
     book.setVerbose(true);
     log.debug("loud");
     const entries = book.current();
-    expect(entries).toHaveLength(50);
+    expect(entries).toHaveLength(100);
     expect(entries[0]).toMatchObject({ level: "debug", message: "loud" });
-    expect(entries[1]).toMatchObject({ message: "entry 54", context: '{"shelf":"a"}' });
-    expect(into.entries.map((e) => e.message)).toContain("quiet");
+    expect(entries[1]).toMatchObject({ message: "entry 104", context: '{"shelf":"a"}' });
+    expect(into.entries.map((e) => e.message)).toContain("loud");
+    expect(into.entries.map((e) => e.message)).not.toContain("quiet");
     book.clear();
     expect(book.current()).toEqual([]);
+  });
+  it("has a label for every level in every language", () => {
+    const levels: Record<LogLevel, true> = { debug: true, info: true, warn: true, error: true };
+    const texts = join(import.meta.dirname, "..", "..", "i18n");
+    for (const file of readdirSync(texts)) {
+      const catalog = JSON.parse(readFileSync(join(texts, file), "utf8"));
+      const missing = Object.keys(levels).filter(
+        (level) => !(`settings_advanced_logs_level_${level}` in catalog),
+      );
+      expect([file, missing]).toEqual([file, []]);
+    }
   });
 });
 
@@ -105,6 +120,10 @@ describe("the system", () => {
     expect(hw?.externalDisks).toEqual([
       { label: "SD", totalBytes: 2 * 1024 ** 4, freeBytes: undefined },
     ]);
+    const split = "{{installed}} ({{system}} + {{gpu}})";
+    expect(memoryText(hw, split)).toBe("16 GB");
+    const deck = { ...hw, memInstalledBytes: 16 * 1024 ** 3, memGpuBytes: 4 * 1024 ** 3 };
+    expect(memoryText(deck, split)).toBe("16 GB (12 GB + 4.0 GB)");
     expect(sizeOf(1.5 * 1024 ** 3)).toBe("1.5 GB");
     expect(sizeOf(300 * 1024 ** 2)).toBe("300 MB");
     expect(sizeOf(undefined)).toBe("—");
@@ -139,20 +158,18 @@ describe("the system", () => {
     expect(lines[9]).toBe("Global visual on: highlight-first");
     expect(lines[10]).toBe("Global visual hidden: see-more");
     expect(lines[11]).toContain("logo —/80%/—");
-    expect(lines[12]).toBe(
-      "Native integrations: off · quick-settings off, hidden off, — · notifications off, hidden off, —",
-    );
+    expect(lines[12]).toBe("Native integrations: off · quick-settings off, hidden off, —");
   });
 
   it("sums up each native area: on, hidden from the panel and its section's status", () => {
     const doc = {
       nativeIntegrationsEnabled: true,
-      nativeIntegrationAreas: ["notifications"],
-      qamHiddenToggles: ["profileDropdown"],
+      nativeIntegrationAreas: ["quick-settings"],
+      qamHiddenSections: ["profiles"],
     };
-    const native = { "quick-settings": "off", notifications: "waiting" };
+    const native = { "quick-settings": "waiting" };
     expect(configSummary(doc, false, undefined, native).at(-1)).toBe(
-      "Native integrations: on · quick-settings off, hidden partial, off · notifications on, hidden off, waiting",
+      "Native integrations: on · quick-settings on, hidden on, waiting",
     );
   });
 
@@ -180,9 +197,12 @@ describe("the report", () => {
       empty: "",
     });
     const query = new URL(address).searchParams;
-    expect([...query.keys()]).toEqual(["template", "title", "context", "os"]);
+    expect([...query.keys()]).toEqual(["template", "context", "os"]);
     expect(query.get("template")).toBe("bug_report.yml");
-    expect(query.get("title")).toBe("[BUG] ");
+    const enhancement = new URL(
+      reportAddress("https://example.org/issues/new", "enhancement", "ctx"),
+    );
+    expect(enhancement.searchParams.get("template")).toBe("feature_request.yml");
   });
 
   it("puts the log newest first until its budget", () => {

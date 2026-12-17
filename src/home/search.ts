@@ -215,3 +215,11 @@ export function keyEdit(value: string, start: number, end: number, key: string):
   if (NAMED_KEY.test(key)) return null;
   return { value: value.slice(0, start) + key + value.slice(end), caret: start + key.length };
 }
+
+export const SEARCH_LOOKS = ["native", "clean"] as const;
+/** The search field over the Home: the library's field drawn as the client's, or the plain one. */
+export type SearchLook = (typeof SEARCH_LOOKS)[number];
+
+/** The look the settings ask for; the client-like field unless the plain one is chosen. */
+export const searchLookOf = (doc: Record<string, unknown>): SearchLook =>
+  doc.contextSearchLook === "clean" ? "clean" : "native";

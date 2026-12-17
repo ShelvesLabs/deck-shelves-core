@@ -104,6 +104,31 @@ describe("the Home's rows under the controller", () => {
     expect(h.calls).toEqual(["focus c 104"]);
   });
 
+  it("leave the focus to the client when it went from the area to another block of the Home", async () => {
+    const h = await draw(home(byName("a"), byName("b"), byName("c")));
+    // The Home's list, scrolling, with the client's recents row above the area.
+    const list = document.createElement("div");
+    list.style.overflowY = "auto";
+    const recents = document.createElement("div");
+    h.container.before(list);
+    list.append(recents, h.container);
+    const leave = async (card: Element, to: Element) => {
+      await focusIn(h, card);
+      await act(async () =>
+        card.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: to })),
+      );
+      h.calls.length = 0;
+      await h.rebuild();
+      await h.flush();
+    };
+    await leave(h.card("c", 104), recents);
+    expect(h.calls).toEqual([]);
+    // A page that opens from a card is outside the list.
+    await leave(h.card("b", 102), document.body);
+    expect(h.calls).toEqual(["focus b 102"]);
+    list.remove();
+  });
+
   it("go back to the card that holds the focus when the Home is built again with the focus inside", async () => {
     const h = await draw(home(byName("a"), byName("b"), byName("c")));
     const away = h.card("c", 104);

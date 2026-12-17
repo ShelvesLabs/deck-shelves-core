@@ -13,7 +13,9 @@ import type { Presentation } from "../facade";
 import { FailWhen, type Screen, Surface } from "../screen";
 import { type HomeRows, HomeRowsContext, RowMenusContext, type RowMenus } from "../shelf/row";
 import { homeOverlays } from "../overlays/overlays";
-import { HomeArea, plainHiding, shelfShown } from "./area";
+import { RewindNotice } from "../rewind/highlight";
+import { focusAbove, HomeArea, plainHiding, shelfShown } from "./area";
+import { anyOf, flag, inGame } from "./covered";
 import {
   cardEntries,
   type HomeState,
@@ -24,10 +26,11 @@ import {
 } from "./menu";
 import { cardFocus } from "./focus";
 import { type FocusTarget, focusAfterLeaving } from "./leaving";
-import { homeTracker } from "./tracker";
+import { homeTracker, returnTo } from "./tracker";
 import { CARD_ACTIONS } from "../../bindings/bindings";
 import { listenBindings } from "../../bindings/input";
 import { CardActionsContext, cardActions } from "../shelf/actions";
+import { LiftedBadge } from "../shelf/lifted-badge";
 import { type CardAction, cardButtons } from "../shelf/look";
 import type { Stored } from "../../settings/values";
 
@@ -63,6 +66,8 @@ export function mountHome(home: HomePort, screen: Screen, facade: Presentation):
   const stops: (() => void)[] = [];
   const blocks = blockKeeper(home);
   let area: HomeAreaHandle | undefined;
+  let top: HomeAreaHandle | undefined;
+  let lifted: HomeAreaHandle | undefined;
   let ended = false;
   let lists: GameLists | undefined;
   let hidingRecents = false;
@@ -102,13 +107,14 @@ export function mountHome(home: HomePort, screen: Screen, facade: Presentation):
     step: focuser.step,
   };
   const focusCard = focuser.focus;
-  // Back to the card the focus left the area from, as the client draws its Home again; with the
-  // focus inside the area at that moment, to the card that holds it.
+  const homeRoot = () => tracker.root();
+  // The lifted badge hides while anything lies over the Home.
+  const ownCover = flag();
+  const covered = anyOf([home.covered, inGame(facade.ports.environment?.device), ownCover]);
   const refocusLast = () => {
-    const view = tracker.view();
     const root = tracker.root();
     const inside = root?.contains(root.ownerDocument.activeElement) === true;
-    const last = inside ? view.lastFocus : (view.leftFrom ?? view.lastFocus);
+    const last = returnTo(tracker.view(), inside);
     if (last) focusCard(last.shelfId, last.appId);
   };
   const state: HomeState = {
@@ -197,7 +203,7 @@ export function mountHome(home: HomePort, screen: Screen, facade: Presentation):
               <CardActionsContext.Provider value={held}>
                 <HomeRowsContext.Provider value={rows}>
                   <FailWhen place="home">
-                    <HomeArea tracker={tracker} />
+                    <HomeArea tracker={tracker} notice={!home.mountTop} />
                   </FailWhen>
                 </HomeRowsContext.Provider>
               </CardActionsContext.Provider>
@@ -208,6 +214,8 @@ export function mountHome(home: HomePort, screen: Screen, facade: Presentation):
       (detail) => facade.mounts.report("home", true, detail),
     );
     area = handle;
+    mountTop();
+    mountLifted();
     let shown = false;
     const show = () => {
       if (shown || area !== handle || !facade.document.current() || library?.loaded === false)
@@ -219,7 +227,14 @@ export function mountHome(home: HomePort, screen: Screen, facade: Presentation):
         (total, r) => total + (facade.shelf(r.id).current()?.ids.length ?? 0),
         0,
       );
-      facade.measures.mounted((environment?.clock.now() ?? 0) - began, cards, rows.length);
+      const ms = (environment?.clock.now() ?? 0) - began;
+      facade.measures.mounted(ms, cards, rows.length);
+      facade.logger.debug("home: the shelves are drawn", {
+        shelves: rows.length,
+        cards,
+        ms,
+        again: mounts > 1,
+      });
     };
     stops.push(facade.document.subscribe(show));
     if (library) stops.push(library.subscribe(show));
@@ -227,9 +242,43 @@ export function mountHome(home: HomePort, screen: Screen, facade: Presentation):
     settle();
   }
 
+  // The focused card's badge over the client's focus ring, where the place has a layer above it.
+  function mountLifted() {
+    lifted = home.aboveFocus?.(
+      () => (
+        <Surface screen={screen} surface="page">
+          <LiftedBadge root={homeRoot} covered={covered} />
+        </Surface>
+      ),
+      (detail) =>
+        facade.logger.warn("home: the layer over the focus ring could not be drawn", { detail }),
+    );
+    lifted?.ready();
+  }
+
+  // The recap's card at the top of the Home, where the place has a top of its own.
+  function mountTop() {
+    top = home.mountTop?.(
+      () => (
+        <Surface screen={screen} surface="page">
+          <div data-ds-top="">
+            <RewindNotice />
+          </div>
+        </Surface>
+      ),
+      (detail) => facade.logger.warn("home: the top of the Home could not be drawn", { detail }),
+    );
+    top?.ready();
+  }
+
   function unmount() {
+    if (area) facade.logger.debug("home: the shelves left the Home");
     area?.remove();
     area = undefined;
+    top?.remove();
+    top = undefined;
+    lifted?.remove();
+    lifted = undefined;
     facade.focusedCard.set(null);
     settle();
   }
@@ -271,9 +320,11 @@ export function mountHome(home: HomePort, screen: Screen, facade: Presentation):
       focused: () => (tracker.view().holding ? tracker.view().lastFocus : undefined),
       reveal: (rowId, appId) => reveals.get(rowId)?.(appId) ?? false,
       recentsShown: () => !hidingRecents,
+      recentsFocused: () => !hidingRecents && focusAbove(tracker.root()),
     });
     overlays = made;
     made.rooted();
+    stops.push(made.covering.subscribe(() => ownCover.set(made.covering.current())));
     stops.push(() => made.stop());
   }
 
@@ -298,6 +349,10 @@ export function mountHome(home: HomePort, screen: Screen, facade: Presentation):
     blocks.release();
     area?.remove();
     area = undefined;
+    top?.remove();
+    top = undefined;
+    lifted?.remove();
+    lifted = undefined;
     facade.focusedCard.set(null);
   };
 }

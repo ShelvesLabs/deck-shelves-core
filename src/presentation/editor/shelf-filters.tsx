@@ -5,7 +5,7 @@ import { JOINED_TYPES } from "../../editor/conditions";
 import { filterTabPlan, hasConditions, type ShelfDraft } from "../../editor/shelf-draft";
 import { ConditionEditor } from "./conditions";
 import { Hint, SavedFilterBar } from "./fields";
-import { atRow, isOnlineType, type ShelfEditing } from "./shelf-source";
+import { atRow, type ShelfEditing } from "./shelf-source";
 
 type Doc = Record<string, unknown>;
 type SetTree = (tree?: Condition) => void;
@@ -53,19 +53,14 @@ export function filterSlots(e: ShelfEditing): Slot[] {
   return draft.sourceType === "filter" ? [first, ...extra] : extra;
 }
 
-function firstName(draft: ShelfDraft) {
-  if (isOnlineType(draft.sourceType)) return `source_${draft.sourceType}`;
-  return draft.sourceType === "tab" ? "source_tab" : "source_collection";
-}
-
-/** The child filters of the first source, when local or online, and of each online extra one. */
+/** The child filters of the first source, when it takes them, and of each online extra one. */
 export function childSlots(e: ShelfEditing): Slot[] {
   const { t, draft, update } = e;
   const plan = filterTabPlan(draft);
   const first: Slot = {
     key: "first",
     online: plan.firstOnline,
-    name: t(firstName(draft)),
+    name: t(`source_${draft.sourceType}`),
     tree: draft.childFilter,
     set: (tree) => update((d) => ({ ...d, childFilter: tree })),
   };

@@ -1,7 +1,7 @@
 import type { Data } from "@shelveslabs/data";
 import { describe, expect, it } from "vitest";
-import { GAMES, LAUNCHES } from "../../src/history/datasets";
-import { sampleYear } from "../../src/history/sample";
+import { GAMES, LAUNCHES, USAGE } from "../../src/history/datasets";
+import { sampleYear, sampleYearOfUses } from "../../src/history/sample";
 import { localClock } from "../../src/local-time";
 import { queryParts } from "../../src/history/reads";
 import { ACCOUNT, memoryHistory } from "./support";
@@ -66,5 +66,30 @@ describe("the invented year", () => {
     const h = await memoryHistory();
     await sampleYear()({ data: h.data, account: ACCOUNT, clock: h.clock, apps: [], shelves: [] });
     expect(await cards(h.data, "2026-01-01", "2027-01-01")).toBe(0);
+  });
+
+  it("invents a year of uses alone, naming no game, once", async () => {
+    const h = await memoryHistory();
+    const target = {
+      data: h.data,
+      account: ACCOUNT,
+      clock: h.clock,
+      apps: APPS,
+      shelves: ["couch"],
+    };
+    const uses = async () => {
+      const read = await queryParts(h.data, [USAGE], {
+        account: ACCOUNT,
+        range: { from: "2026-01-01", to: "2026-12-11" },
+        metrics: ["shelf"],
+      });
+      return read.ok ? read.value.reduce((n, r) => n + Number(r.value), 0) : -1;
+    };
+    await sampleYearOfUses()(target);
+    expect(await uses()).toBe(686);
+    expect(await cards(h.data, "2026-01-01", "2027-01-01")).toBe(0);
+    expect(await appsHeld(h.data)).toEqual([]);
+    await sampleYearOfUses()(target);
+    expect(await uses()).toBe(686);
   });
 });

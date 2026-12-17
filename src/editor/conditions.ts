@@ -488,6 +488,31 @@ export function secondsOf(raw: string): number {
   return Number.isFinite(ms) ? Math.floor(ms / 1000) : 0;
 }
 
+export const MINUTES_A_DAY = 1440;
+const DEFAULT_WINDOW = 14 * MINUTES_A_DAY;
+// The windows the friends filter offers, in minutes: from a quarter of an hour to 30 days.
+const WINDOWS = [15, 60, 360, ...[1, 3, 7, 14, 30].map((days) => days * MINUTES_A_DAY)];
+
+/** The window stored days give, in whole minutes; anything but a number reads as 14 days, as
+ *  the filter reads it. */
+export function windowMinutes(days: unknown): number {
+  if (typeof days !== "number" || !Number.isFinite(days) || days < 0) return DEFAULT_WINDOW;
+  return Math.round(days * MINUTES_A_DAY);
+}
+
+/** The windows on offer, the stored one among them so it shows and stays as it is. */
+export const windowChoices = (minutes: number): number[] =>
+  WINDOWS.includes(minutes) ? [...WINDOWS] : [...WINDOWS, minutes].sort((a, b) => a - b);
+
+/** A window in the largest unit that counts it whole. */
+export function windowUnit(minutes: number): { unit: "days" | "hours" | "minutes"; value: number } {
+  if (minutes > 0 && minutes % MINUTES_A_DAY === 0) {
+    return { unit: "days", value: minutes / MINUTES_A_DAY };
+  }
+  if (minutes > 0 && minutes % 60 === 0) return { unit: "hours", value: minutes / 60 };
+  return { unit: "minutes", value: minutes };
+}
+
 /** The data provider a plugin's field or sort comes from, by the name it registered. */
 export interface ProviderName {
   readonly id: string;

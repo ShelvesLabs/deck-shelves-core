@@ -18,6 +18,8 @@ async function home(doc: Doc, readings = {}) {
     },
   };
   const live = await liveRules(readings, { now: THURSDAY_3PM });
+  // A loaded library with no app reads as empty 10 s on, and keeps no timer after.
+  await live.env.advance(10_000);
   const turned: string[][] = [];
   const view = homeVisibility({
     document,

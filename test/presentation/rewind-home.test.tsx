@@ -4,9 +4,11 @@ import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 import type { QuickAccessPanel } from "../../src/ports";
 import type { Edition } from "../../src/rewind/edition";
-import { archived, edition } from "../support/editions";
-import { byName, drawHome, pressOn } from "../support/rows";
+import { APP_ID, archived, edition } from "../support/editions";
+import { focusAbove } from "../../src/presentation/home/area";
+import { byName, drawHome, focusProps, type HomeOptions, pressOn } from "../support/rows";
 import { settled } from "../support/settle";
+import { yearShelfType } from "../../src/rewind/shelf";
 import type { Doc } from "../../src/settings/values";
 
 type Home = Awaited<ReturnType<typeof drawHome>>;
@@ -33,9 +35,9 @@ const onHome = (fields: Doc = {}): Doc => ({
   ...fields,
 });
 
-// The 2026 edition, out on 23 December; an earlier preview of the same year.
+// The 2026 edition, out on 18 December; an earlier preview of the same year.
 const released = edition(2026, {
-  period: { from: "2026-01-01", to: "2026-12-23" },
+  period: { from: "2026-01-01", to: "2026-12-18" },
   generatedAt: Date.UTC(2026, 11, 23, 12),
 });
 const preview = edition(2026, {
@@ -43,8 +45,22 @@ const preview = edition(2026, {
   period: { from: "2026-01-01", to: "2026-12-02" },
   generatedAt: Date.UTC(2026, 11, 2, 12),
 });
+// The client's ranking of all time, which names no game of the year.
+const LIFETIME = {
+  id: "lifetime",
+  origins: ["now" as const],
+  metrics: [
+    {
+      id: "deck-shelves.now.lifetime",
+      status: "now" as const,
+      value: [{ entity: String(APP_ID), value: 900, position: 1 }],
+      covered: [],
+      provenance: "deck-shelves",
+    },
+  ],
+};
 // From the test's start, 15 October, to the release day.
-const TO_RELEASE = 69 * DAY;
+const TO_RELEASE = 64 * DAY;
 
 let open: { close(): Promise<void> }[] = [];
 afterEach(async () => {
@@ -53,7 +69,7 @@ afterEach(async () => {
 });
 
 // The Home with a Pages port and the Quick Access panel's icon drawn beside it.
-async function draw(fields: Doc = onHome()) {
+async function draw(fields: Doc = onHome(), options: HomeOptions = {}) {
   const opened: string[] = [];
   const panels: QuickAccessPanel[] = [];
   const pages = { register: () => () => {}, open: (path: string) => opened.push(path), back() {} };
@@ -64,7 +80,7 @@ async function draw(fields: Doc = onHome()) {
     },
     subscribeShown: () => () => {},
   };
-  const h = await drawHome(fields, { overlay: true, ports: { pages, quickAccess } });
+  const h = await drawHome(fields, { ...options, overlay: true, ports: { pages, quickAccess } });
   const box = document.body.appendChild(document.createElement("div"));
   const root = createRoot(box);
   await act(async () => root.render(panels[0]?.icon() as ReactNode));
@@ -112,7 +128,7 @@ async function openNav(h: Home) {
   await act(async () => pressOn(first, "BUMPER_LEFT"));
   await act(async () => pressOn(first, "BUMPER_LEFT"));
   await h.drawOverlay();
-  return Array.from(h.overlayBox.querySelectorAll<HTMLElement>(".ds-sidenav-row"));
+  return Array.from(h.overlayBox.querySelectorAll<HTMLElement>(".sh-nav-item"));
 }
 
 async function navLabels(h: Home) {
@@ -134,7 +150,15 @@ describe("the recap's card on the Home", () => {
     const area = h.container.querySelector(".deck-shelves-root");
     expect(area?.firstElementChild).toBe(card(h));
     expect(card(h)?.textContent).toContain(READY);
+    // The shelf with the recap's symbol is its only drawing, over the covers of the year's games.
+    expect(card(h)?.querySelectorAll("svg")).toHaveLength(1);
+    expect(card(h)?.querySelector("svg")?.classList.contains("ds-rewind-notice__art")).toBe(true);
+    expect(card(h)?.querySelectorAll(".ds-rewind-notice__covers > *").length).toBeGreaterThan(0);
     expect(document.activeElement?.closest(".ds-rewind-card")).toBeNull();
+    // Its buttons are one row for the controller, between the search and the first shelf.
+    const actions = card(h)?.querySelector(".ds-rewind-notice__actions");
+    expect(focusProps(actions as Element)["flow-children"]).toBe("row");
+    expect(actions?.querySelectorAll(".sh-btn")).toHaveLength(2);
     expect(mark(box)?.getAttribute("title")).toBe(READY);
     expect((await navLabels(h))[0]).toBe("Deck Shelves Rewind 2026");
 
@@ -149,12 +173,33 @@ describe("the recap's card on the Home", () => {
     expect(mark(box)).not.toBeNull();
   });
 
-  it("does not show in February or with the seasonal entry off", async () => {
+  it("lies on its plain ground when the edition names no game of its year", async () => {
+    const { h } = await draw();
+    await later(h, TO_RELEASE);
+    await hold(h, { ...released, chapters: [{ id: "year", cards: [LIFETIME] }] });
+    expect(card(h)?.textContent).toContain(READY);
+    expect(card(h)?.querySelector(".ds-rewind-notice__covers")).toBeNull();
+  });
+
+  it("draws no card, icon mark or nav row for an edition with no game", async () => {
+    const { h, box } = await draw();
+    await later(h, TO_RELEASE);
+    await hold(h, { ...released, chapters: [] });
+    expect(card(h)).toBeNull();
+    expect(mark(box)).toBeNull();
+    expect(await navLabels(h)).toEqual(["Recents", "A", "B"]);
+  });
+
+  it("does not show after 6 January or with the seasonal entry off", async () => {
     const { h, box } = await draw();
     await later(h, TO_RELEASE);
     await hold(h, released);
     expect(card(h)).not.toBeNull();
-    await later(h, 41 * DAY);
+    await later(h, 19 * DAY);
+    await h.rebuild();
+    await h.flush();
+    expect(card(h)).not.toBeNull();
+    await later(h, DAY);
     await h.rebuild();
     await h.flush();
     expect(card(h)).toBeNull();
@@ -204,5 +249,102 @@ describe("the recap's card on the Home", () => {
     expect(await playing(h)).toBe(false);
     expect(opened).toEqual([]);
     expect(card(h)).not.toBeNull();
+  });
+});
+
+describe("the recap's card on its year's shelf", () => {
+  const END = [{ text: "The end", position: 99 }];
+  const ROW = { sort: "random", limit: 1, syntheticCards: END };
+  const yearShelf = (fields: Doc = {}) =>
+    onHome({
+      shelves: [byName("a", ROW), byName("year", { ...ROW, ...yearShelfType(2026) })],
+      ...fields,
+    });
+  const ends = (h: Home, id: string) =>
+    Array.from(h.shelfOf(id).querySelectorAll<HTMLElement>("[data-ds-card]")).map((c) =>
+      c.getAttribute("data-ds-card"),
+    );
+
+  it("comes last, after the games and a decoration, and plays the recap", async () => {
+    const { h, opened } = await draw(yearShelf());
+    await later(h, TO_RELEASE);
+    await hold(h, released);
+    expect(ends(h, "year")).toEqual(["game", "decoration", "rewind"]);
+    const own = h.shelfOf("year").querySelector<HTMLElement>('[data-ds-card="rewind"]');
+    expect(own?.textContent).toBe("Rewind");
+    await h.press(own as HTMLElement, "OK");
+    expect(await playing(h)).toBe(true);
+    expect(opened).toEqual([]);
+  });
+
+  it("goes without Refresh and View more, held or not, which other shelves keep", async () => {
+    const { h } = await draw(yearShelf());
+    expect(ends(h, "year")).toEqual(["game", "decoration"]);
+    await later(h, TO_RELEASE);
+    await hold(h, released);
+    expect(ends(h, "year")).toEqual(["game", "decoration", "rewind"]);
+    expect(ends(h, "a")).toEqual(expect.arrayContaining(["refresh", "more"]));
+    expect(ends(h, "a")).not.toContain("rewind");
+  });
+
+  it("is only on a shelf of the recap's type, whatever another shelf's title or id", async () => {
+    const lookalikes = [
+      byName("rewind-2026", { ...ROW, title: "Rewind 2026" }),
+      byName("s_rewind", { ...ROW, title: "Rewind 2026", year: 2026 }),
+    ];
+    const { h } = await draw(onHome({ shelves: lookalikes }));
+    await later(h, TO_RELEASE);
+    await hold(h, released);
+    expect(card(h)).not.toBeNull();
+    for (const id of ["rewind-2026", "s_rewind"]) {
+      expect(ends(h, id)).not.toContain("rewind");
+      expect(ends(h, id)).toContain("refresh");
+    }
+  });
+
+  it("is not drawn while the archive has no edition of that year", async () => {
+    const { h } = await draw(yearShelf());
+    await hold(h, edition(2025));
+    expect(ends(h, "year")).not.toContain("rewind");
+    await hold(h, released);
+    expect(ends(h, "year")).toContain("rewind");
+  });
+
+  it("takes the place of the Home's card, the icon's mark and the nav's first row", async () => {
+    const { h, box } = await draw(yearShelf());
+    await later(h, TO_RELEASE);
+    await hold(h, released);
+    expect(card(h)).toBeNull();
+    expect(mark(box)).toBeNull();
+    expect(await navLabels(h)).toEqual(["Recents", "A", "YEAR"]);
+  });
+});
+
+describe("the recap's card drawn at the top of the Home", () => {
+  it("goes above the recents in the place's block, and leaves with the Home", async () => {
+    const { h } = await draw(onHome(), { top: true });
+    await later(h, TO_RELEASE);
+    await hold(h, released);
+    expect(h.topBox.querySelector("[data-ds-top] .ds-rewind-card")?.textContent).toContain(READY);
+    expect(card(h)).toBeNull();
+    expect(h.tops[0]?.ready).toBe(true);
+
+    await act(async () => h.start.teardown());
+    expect(h.tops[0]?.removed).toBe(true);
+  });
+
+  it("does not count the block as the recents row the focus is on", () => {
+    const list = document.body.appendChild(document.createElement("div"));
+    list.style.overflowY = "auto";
+    list.innerHTML = [
+      '<div data-ds-top=""><button id="top"></button></div>',
+      '<button id="recents"></button><div id="area"></div>',
+    ].join("");
+    const area = list.querySelector<HTMLElement>("#area") ?? undefined;
+    list.querySelector<HTMLElement>("#top")?.focus();
+    expect(focusAbove(area)).toBe(false);
+    list.querySelector<HTMLElement>("#recents")?.focus();
+    expect(focusAbove(area)).toBe(true);
+    list.remove();
   });
 });

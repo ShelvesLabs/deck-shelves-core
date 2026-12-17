@@ -1,5 +1,5 @@
 // The core's official providers, registered through the same public calls a plugin makes: the
-// `game` and `device` data providers, the built-in lists and the smart recipes.
+// `game`, `device` and `history` data providers, the built-in lists and the smart recipes.
 import type { DeckShelvesPublicAPI, ShelfResolveContext } from "@deck-shelves/api";
 import type { ItemId, Clock } from "@santojon/resolver";
 import { localNow } from "../local-time";
@@ -8,6 +8,7 @@ import { OFFICIAL_LISTS } from "../registry/official";
 import type { Gather } from "../shelves/gather";
 import { type DeviceSession, deviceProvider } from "./device";
 import { type GameSources, gameProvider } from "./game";
+import { type PlayedYears, playedProvider } from "./played";
 import { type Params, RECIPES, recipeReads } from "./recipes";
 
 export interface OfficialSources extends Omit<GameSources, "library"> {
@@ -21,6 +22,7 @@ export interface OfficialSources extends Omit<GameSources, "library"> {
   readonly online?: () => boolean;
   /** The device provider's readings beside the Environment port's. */
   readonly session?: DeviceSession;
+  readonly playedYears?: PlayedYears;
 }
 
 const RECIPE_PARAMS: Readonly<
@@ -57,6 +59,7 @@ export const clockOf = (environment: EnvironmentPort): Clock => localNow(environ
 export function registerOfficial(api: DeckShelvesPublicAPI, s: OfficialSources): void {
   api.registerDataProvider(gameProvider(s));
   api.registerDataProvider(deviceProvider(s.environment, s.session));
+  api.registerDataProvider(playedProvider(s.playedYears));
 
   for (const id of OFFICIAL_LISTS) {
     api.registerShelfSource({

@@ -1,6 +1,6 @@
 // The edition the story and the archive draw, read from the archive once per opening, and what
-// both share: the user's words, the layout of the screen, and whether pictures can be saved.
-import { type RefObject, useEffect, useLayoutEffect, useState } from "react";
+// both share: the user's words, the layout they are drawn in, and whether pictures can be saved.
+import { useEffect, useState } from "react";
 import type { Edition } from "../../rewind/edition";
 import { PREVIEW } from "../pages/page";
 import type { Presentation } from "../facade";
@@ -62,18 +62,5 @@ export function useOffered(): boolean {
   return offered;
 }
 
-// Wide on a screen at least as wide as it is tall, such as the Deck's or a desktop's.
-function screenOrientation(el: Element | null): Orientation {
-  const view = el?.ownerDocument.defaultView;
-  return view && view.innerHeight > view.innerWidth ? "vertical" : "horizontal";
-}
-
-/** The layout of the screen the element is drawn on, until the user switches it. */
-export function useOrientation(
-  root: RefObject<Element | null>,
-): [Orientation, (next: Orientation) => void] {
-  const [orientation, setOrientation] = useState<Orientation>("horizontal");
-  // Read before the first paint, so a tall screen never shows the wide layout.
-  useLayoutEffect(() => setOrientation(screenOrientation(root.current)), [root]);
-  return [orientation, setOrientation];
-}
+/** The layout an opening draws in: wide until the user switches it, which lasts until it closes. */
+export const useOrientation = () => useState<Orientation>("horizontal");

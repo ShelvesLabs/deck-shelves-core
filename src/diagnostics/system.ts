@@ -1,7 +1,7 @@
 // What the Diagnostics section reads of the system through the backend, as the section and the
 // copied text write it, and the configuration summary. The summary stays in English so a copied
 // one reads the same in every language.
-import { hideState, NATIVE_AREAS, nativeOn, switchedOn } from "../native/areas";
+import { hiddenFromPanel, NATIVE_AREAS, nativeOn, switchedOn } from "../native/areas";
 import type { BackendPort } from "../ports";
 
 type Doc = Record<string, unknown>;
@@ -26,6 +26,9 @@ export interface HardwareInfo {
   readonly cpuCores?: number;
   readonly arch?: string;
   readonly memTotalBytes?: number;
+  /** With the part the GPU holds, where the system's total leaves it out. */
+  readonly memInstalledBytes?: number;
+  readonly memGpuBytes?: number;
   readonly gpu?: string;
   readonly diskTotalBytes?: number;
   readonly diskFreeBytes?: number;
@@ -74,6 +77,8 @@ export async function readHardware(
     cpuCores: count(doc.cpuCores),
     arch: text(doc.arch),
     memTotalBytes: count(doc.memTotalBytes),
+    memInstalledBytes: count(doc.memInstalledBytes),
+    memGpuBytes: count(doc.memGpuBytes),
     gpu: text(doc.gpu),
     diskTotalBytes: count(doc.diskTotalBytes),
     diskFreeBytes: count(doc.diskFreeBytes),
@@ -99,6 +104,19 @@ export function sizeOf(bytes: number | undefined): string {
 export const cpuText = (hw: HardwareInfo) =>
   hw.cpu ? (hw.cpuCores ? `${hw.cpu} (${hw.cpuCores})` : hw.cpu) : DASH;
 
+/** The memory, split into the system's and the GPU's where the GPU holds part of it; `split`
+ *  is a text with `{{installed}}`, `{{system}}` and `{{gpu}}`. */
+export function memoryText(hw: HardwareInfo, split: string): string {
+  const { memInstalledBytes: installed, memGpuBytes: gpu } = hw;
+  if (!installed || !gpu) return sizeOf(hw.memTotalBytes);
+  const sizes: Record<string, string> = {
+    installed: sizeOf(installed),
+    system: sizeOf(installed - gpu),
+    gpu: sizeOf(gpu),
+  };
+  return split.replace(/\{\{(\w+)\}\}/g, (_, name: string) => sizes[name] ?? "");
+}
+
 export const diskText = (hw: HardwareInfo) =>
   hw.diskTotalBytes ? `${sizeOf(hw.diskTotalBytes)} (${sizeOf(hw.diskFreeBytes)} free)` : DASH;
 
@@ -117,7 +135,7 @@ export function hardwareLines(hw: HardwareInfo, labels: Readonly<Record<string, 
     `${labels.title}:`,
     `  ${labels.model}: ${hw.model ?? DASH}`,
     `  ${labels.cpu}: ${cpuText(hw)}`,
-    `  ${labels.ram}: ${sizeOf(hw.memTotalBytes)}`,
+    `  ${labels.ram}: ${memoryText(hw, labels.ramSplit ?? "")}`,
     ...(hw.gpu ? [`  ${labels.gpu}: ${hw.gpu}`] : []),
     ...(hw.diskTotalBytes ? [`  ${labels.storage}: ${diskText(hw)}`] : []),
     ...hw.externalDisks.map((d) => `  ${externalDiskText(d)}`),
@@ -184,7 +202,7 @@ function alertsLine(doc: Doc, counts: AlertCounts): string {
 function nativeLine(doc: Doc, statuses: Readonly<Record<string, string>> | undefined): string {
   const areas = NATIVE_AREAS.map(
     (area) =>
-      `${area} ${onOff(switchedOn(doc, area))}, hidden ${hideState(doc, area)}, ${statuses?.[area] ?? DASH}`,
+      `${area} ${onOff(switchedOn(doc, area))}, hidden ${onOff(hiddenFromPanel(doc, area))}, ${statuses?.[area] ?? DASH}`,
   );
   return `Native integrations: ${onOff(nativeOn(doc))} · ${areas.join(" · ")}`;
 }

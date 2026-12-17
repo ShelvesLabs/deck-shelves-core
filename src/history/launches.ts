@@ -1,14 +1,19 @@
-// The launches by source, the first launch of each game and the returns to it, and the runs
-// without a network. A launch is not a session: nothing measures how long a game ran, but a run's
-// start and stop decide whether it ran offline.
+// The launches by source, the first launch of each game and the returns to it, the years each game
+// was launched in, and the runs without a network. A launch is not a session: nothing measures how
+// long a game ran, but a run's start and stop decide whether it ran offline.
 import type { Clock, Data } from "@shelveslabs/data";
 import { type HistoryResult, localDay, queryRange } from "@shelveslabs/data/history";
 import type { AppEvent, AppEventsPort, EnvironmentPort } from "../ports";
 import type { Collector } from "./collector";
 import { DISCOVERY, LAUNCHES } from "./datasets";
 import { dayAfter, daysBefore, itemsOf } from "./reads";
+import { launchYears } from "./years";
 
 export type LaunchSource = "card" | "recents" | "search" | "surprise" | "elsewhere";
+
+const SOURCES: readonly LaunchSource[] = ["card", "recents", "search", "surprise", "elsewhere"];
+/** The launch records' metrics, one per source: every launch counts in one. */
+export const SOURCE_METRICS = SOURCES.map((source) => `source:${source}`);
 
 /** A start this soon after one of the plugin's launches is that launch. */
 export const OURS_MS = 10_000;
@@ -32,6 +37,8 @@ export interface LaunchOptions {
   readonly named: (appId: number) => void;
   /** Hears the apps that ran without a network change: read again, or one more. */
   readonly offlineChanged?: () => void;
+  /** Hears the years of the launches change: read again, or a game's first launch of a year. */
+  readonly yearsChanged?: () => void;
 }
 
 interface Run {
@@ -44,6 +51,11 @@ const DAY_MS = 86_400_000;
 
 const entities = (results: readonly HistoryResult[]) =>
   results.flatMap((r) => (r.entity ? [r.entity] : []));
+
+const earliest = (results: readonly HistoryResult[]) => {
+  const at = results.flatMap((r) => (typeof r.value === "number" ? [r.value] : []));
+  return at.length > 0 ? Math.min(...at) : undefined;
+};
 
 const byEntity = (results: readonly HistoryResult[]) =>
   new Map(
@@ -59,6 +71,7 @@ export function launchRecords(o: LaunchOptions) {
   let ours: { appId: number; at: number } | undefined;
   let searched: { appId: number; at: number } | undefined;
   const runs = new Map<number, Run>();
+  const years = launchYears(o.data, o.clock, SOURCE_METRICS);
   const today = () => localDay(o.clock, o.clock.now());
   const networkDown = () => o.device?.read().networkUp === false;
 
@@ -70,12 +83,15 @@ export function launchRecords(o: LaunchOptions) {
       queryRange(o.data, DISCOVERY, { account, range, metrics: ["first", "offline"] }),
       queryRange(o.data, LAUNCHES, { account, range, metrics: ["latest"] }),
     ]);
+    const firsts = itemsOf(found).filter((r) => r.metric === "first");
     const of = (metric: string) => entities(itemsOf(found).filter((r) => r.metric === metric));
-    seen = new Set(of("first"));
+    seen = new Set(entities(firsts));
     last = byEntity(itemsOf(latest));
     const before = offline;
     offline = new Set(of("offline").map(Number));
     if (offline.size > 0 || before.size > 0) o.offlineChanged?.();
+    await years.load(account, earliest(firsts));
+    o.yearsChanged?.();
   }
 
   // Whether the 90 days before today were collected whole.
@@ -122,6 +138,7 @@ export function launchRecords(o: LaunchOptions) {
     if (shelfId) count(`shelf:${shelfId}`);
     o.collector.record(LAUNCHES, { metric: "latest", entity, kind: "max", value: at, at });
     o.named(appId);
+    if (years.launched(appId)) o.yearsChanged?.();
     void discovered(appId, source, at);
   }
 
@@ -185,6 +202,8 @@ export function launchRecords(o: LaunchOptions) {
     },
     /** The apps of the account that ran without a network, as last read and recorded since. */
     offline: (): ReadonlySet<number> => offline,
+    /** The years a game was launched in, as last read and recorded since. */
+    years: years.of,
     /** A search hit landed on the game's card. */
     searched(appId: number) {
       searched = { appId, at: o.clock.now() };

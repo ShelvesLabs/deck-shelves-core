@@ -95,6 +95,13 @@ function movedIds(
   return moveAmongShown(ids, id, direction, shown ?? shownByFlags(doc));
 }
 
+// The Home order with `id` first: the unified list's, kept once the list is on or was ordered.
+function withFirst(doc: SettingsDocument, id: string): SettingsDocument {
+  const kept = doc.unifiedListEnabled === true || Array.isArray(doc.allShelvesOrder);
+  if (!kept) return doc;
+  return { ...doc, allShelvesOrder: [id, ...unifiedShelfIds(doc).filter((x) => x !== id)] };
+}
+
 function reorderById<T extends { id: string }>(list: readonly T[], ids: readonly string[]): T[] {
   const byId = new Map(list.map((item) => [item.id, item] as const));
   return ids.flatMap((id) => byId.get(id) ?? []);
@@ -157,6 +164,15 @@ export function shelfCommands(options: ShelfCommandsOptions) {
       return (await commit({ ...doc, shelves: rows }, { shelf: row.id, change: "added" }))
         ? row
         : undefined;
+    },
+
+    /** Adds a shelf first on the Home, in its list and in the unified order. */
+    async addFirst(shelf: Partial<Row>): Promise<Row | undefined> {
+      const doc = store.current();
+      if (!doc) return undefined;
+      const row = { ...shelf, id: shelf.id ?? newId() } as Row;
+      const next = withFirst({ ...doc, shelves: [row, ...rowsOf(doc, "shelves")] }, row.id);
+      return (await commit(next, { shelf: row.id, change: "added" })) ? row : undefined;
     },
 
     /** Adds a smart shelf first. */
@@ -276,8 +292,8 @@ export function shelfCommands(options: ShelfCommandsOptions) {
       return commit({ ...doc, smartShelves: rows }, { shelf: id, change: "order" });
     },
 
-    /** The shelves, or the smart shelves, back to their defaults as the 3.4.2 reset of that kind
-     *  wrote them, with a removed event for each shelf that goes. */
+    /** The shelves, or the smart shelves, back to their defaults, with a removed event for each
+     *  shelf that goes. */
     async reset(kind: ResetKind): Promise<boolean> {
       const doc = store.current();
       if (!doc) return false;

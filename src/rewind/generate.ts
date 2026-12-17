@@ -31,7 +31,7 @@ import {
   withArchived,
 } from "./months";
 import { personalitiesOf, RULES_V1, type RuleSet } from "./personalities";
-import { presentReadings } from "./present";
+import { NOW, presentReadings } from "./present";
 
 type Doc = Record<string, unknown>;
 
@@ -84,6 +84,30 @@ const SHELF_RANKS = new Set(
   ["shelfUses", "launchesByShelf", "shelfEdits"].map((n) => `${HISTORY_PROVIDER}.${n}`),
 );
 
+// The rankings whose entries are shelves or features, not apps.
+const NOT_APPS = new Set([...SHELF_RANKS, `${HISTORY_PROVIDER}.featureUses`]);
+// What the user plays: an app of any other kind, a tool or a soundtrack, is in no ranking.
+const PLAYED_KINDS: ReadonlySet<string> = new Set(["game", "demo", "shortcut"]);
+
+const isRanking = (value: EditionMetric["value"]) =>
+  Array.isArray(value) && value.length > 0 && "position" in (value[0] as RankEntry);
+
+const notPlayed = (library: LibraryPort): ReadonlySet<string> =>
+  new Set(
+    library
+      .apps()
+      .filter((app) => app.kind !== undefined && !PLAYED_KINDS.has(app.kind))
+      .map((app) => String(app.appId)),
+  );
+
+function playedOnly(m: EditionMetric, apps: ReadonlySet<string>): EditionMetric {
+  if (NOT_APPS.has(m.id) || !isRanking(m.value)) return m;
+  const entries = m.value as RankEntry[];
+  const kept = entries.filter((e) => !apps.has(e.entity));
+  if (kept.length === entries.length) return m;
+  return { ...m, value: kept.map((e, i) => ({ ...e, position: i + 1 })) };
+}
+
 const rankEntities = (metrics: readonly EditionMetric[]) => [
   ...new Set(
     metrics
@@ -127,17 +151,23 @@ async function coverageFor(s: Sources, r: Request): Promise<Coverage> {
 
 async function ownFigures(s: Sources, r: Request, period: DayRange): Promise<Figures> {
   const inputs = withArchived(await monthInputs(s.ask, s.zone, period), r.archived?.inputs);
-  const metrics = ownMetrics(inputs);
+  const apps = notPlayed(s.library);
+  const metrics = new Map(
+    [...ownMetrics(inputs)].map(([id, m]): [string, EditionMetric] => [id, playedOnly(m, apps)]),
+  );
   for (const m of derivedMetrics(metrics)) metrics.set(m.id, m);
   // A revision keeps the readings its edition was first made with.
-  const now = r.archived?.now ?? presentReadings(s.library, s.document());
+  const kept =
+    r.archived?.now ?? presentReadings(s.library, s.document(), spanOf(s.zone, yearOf(r)));
+  const now = kept.map((m) => playedOnly(m, apps));
   for (const m of now) metrics.set(m.id, m);
   return { inputs, metrics, now };
 }
 
 async function externalOf(s: Sources, r: Request, period: DayRange): Promise<External> {
   const read = await readExternal(s.ask, spanOf(s.zone, period), officialMetrics(s.providers()));
-  const all = keptFigures(read.metrics, r.archived?.external);
+  const apps = notPlayed(s.library);
+  const all = keptFigures(read.metrics, r.archived?.external).map((m) => playedOnly(m, apps));
   if (r.kind === "preview") return { shown: all, all, answers: read.answers };
   // A final edition shows only the providers the user allowed.
   const allowed = new Set(await s.allowed());
@@ -177,9 +207,11 @@ function chaptersFor(p: Parts, rules: RuleSet) {
   return { personalities, chapters };
 }
 
+// The games the cards show, and those played in the year, which stand in for them without any.
 function named(p: Parts, chapters: readonly Chapter[]) {
   const shown = chapters.flatMap((c) => c.cards.flatMap((card) => card.metrics));
-  const apps = rankEntities(shown.filter((m) => !SHELF_RANKS.has(m.id)));
+  const played = p.figures.now.filter((m) => m.id === NOW.played);
+  const apps = rankEntities([...shown.filter((m) => !SHELF_RANKS.has(m.id)), ...played]);
   const shelves = rankEntities(shown.filter((m) => SHELF_RANKS.has(m.id)));
   return {
     games: namesOf(apps, p.kept, p.s.library),

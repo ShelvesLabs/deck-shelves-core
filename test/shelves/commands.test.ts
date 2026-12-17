@@ -180,6 +180,27 @@ describe("shelf commands", () => {
     expect((h.doc().shelves as Doc[]).map((s) => s.id)).toEqual(["n", "a"]);
   });
 
+  it("adds a shelf first on the Home, in the unified order once it is on or was saved", async () => {
+    const split = harness({ shelves: [shelf("a")], smartShelves: [shelf("s")] });
+    expect((await split.commands.addFirst(shelf("n")))?.id).toBe("n");
+    expect((split.doc().shelves as Doc[]).map((s) => s.id)).toEqual(["n", "a"]);
+    expect(split.doc().allShelvesOrder).toBeUndefined();
+    expect(split.events).toEqual([{ shelf: "n", change: "added" }]);
+    const unified = harness({
+      unifiedListEnabled: true,
+      shelves: [shelf("a")],
+      smartShelves: [shelf("s")],
+      allShelvesOrder: ["s", "a"],
+    });
+    await unified.commands.addFirst(shelf("n"));
+    expect(unified.doc().allShelvesOrder).toEqual(["n", "s", "a"]);
+    expect(unified.saves()).toBe(1);
+    const saved = harness({ shelves: [shelf("a")], allShelvesOrder: ["a"] });
+    await saved.commands.addFirst(shelf("n"));
+    expect(saved.doc().allShelvesOrder).toEqual(["n", "a"]);
+    expect(await harness(undefined).commands.addFirst(shelf("n"))).toBeUndefined();
+  });
+
   it("adds a smart shelf first and removes it from its own list", async () => {
     const h = harness({ shelves: [shelf("a")], smartShelves: [shelf("m")] });
     const row = await h.commands.addSmart({ title: "New" });

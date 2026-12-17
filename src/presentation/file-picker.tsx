@@ -1,68 +1,33 @@
-// The core's own file picker, over the backend's folder listing; the place's picker where the
-// backend lists no folders.
-import { ShButton, ShButtonSet, ShModal, ShRow } from "@shelveslabs/ui";
+// The file picker over the backend's folder listing; the place's picker where the backend lists
+// no folders.
+import { ShModal } from "@shelveslabs/ui";
+import {
+  ShFilePicker,
+  type ShFilePickerTexts,
+  useShFolderListing,
+} from "@shelveslabs/ui/file-picker";
 import { useEffect, useState } from "react";
 import type { FilePickerPort } from "../ports";
-import type { FolderAsk, FolderEntry, Listing } from "./folders";
-import { ChevronRightIcon } from "./icons";
+import type { FolderAsk, Listing } from "./folders";
 import { type Screen, useScreen, useTexts } from "./screen";
+import type { Translate } from "./texts";
 import { toast } from "./toast";
 
 type FileOptions = NonNullable<Parameters<FilePickerPort["pickFile"]>[0]>;
 type FolderOptions = NonNullable<Parameters<FilePickerPort["pickFolder"]>[0]>;
 
-function EntryRow(p: {
-  entry: FolderEntry;
-  first: boolean;
-  open: (path: string) => void;
-  pick: (path: string) => void;
-}) {
-  const { entry } = p;
-  const { path } = entry;
-  return (
-    <ShRow
-      label={entry.name}
-      autoFocus={p.first}
-      control={entry.folder ? <ChevronRightIcon size={14} /> : undefined}
-      onActivate={() => (entry.folder ? p.open(path) : p.pick(path))}
-    />
-  );
-}
-
-function Entries(p: {
-  listing: Listing;
-  open: (path: string) => void;
-  pick: (path: string) => void;
-}) {
-  const t = useTexts();
-  const { listing } = p;
-  const parent = listing.parent;
-  return (
-    <>
-      {parent === null ? null : (
-        <ShRow
-          key={`${listing.path}:up`}
-          label={t("file_picker_up")}
-          autoFocus={listing.entries.length === 0}
-          onActivate={() => p.open(parent)}
-        />
-      )}
-      {listing.entries.map((entry, at) => (
-        <EntryRow key={entry.path} entry={entry} first={at === 0} open={p.open} pick={p.pick} />
-      ))}
-    </>
-  );
-}
-
-function Notes({ listing }: { listing: Listing }) {
-  const t = useTexts();
-  if (listing.entries.length === 0) return <div className="ds-note">{t("file_picker_empty")}</div>;
-  if (!listing.truncated) return null;
-  return (
-    <div className="ds-note">
-      {t("file_picker_truncated", { count: String(listing.entries.length) })}
-    </div>
-  );
+// The ui ships no texts of its own, so every one comes from the screens' catalog.
+function pickerTexts(t: Translate, count: number, folder: boolean): ShFilePickerTexts {
+  return {
+    places: t(folder ? "file_picker_folder_title" : "file_picker_file_title"),
+    up: t("file_picker_up"),
+    loading: t("loading"),
+    empty: t("file_picker_empty"),
+    failed: t("file_picker_unreadable"),
+    truncated: t("file_picker_truncated", { count: String(count) }),
+    choose: t("file_picker_choose_folder"),
+    cancel: t("cancel"),
+  };
 }
 
 function PickerDialog(p: {
@@ -73,47 +38,28 @@ function PickerDialog(p: {
 }) {
   const screen = useScreen();
   const t = useTexts();
-  const [listing, setListing] = useState(p.first);
   const folder = p.ask.foldersOnly === true;
-  const open = (path: string) =>
-    void screen.facade.folders.list(path, p.ask).then((next) => {
-      if (next) setListing(next);
-      else toast(screen, "error", t("file_picker_unreadable"));
-    });
-  const pick = (path: string) => {
+  const read = (path: string) => screen.facade.folders.list(path, p.ask);
+  const failed = () => toast(screen, "error", t("file_picker_unreadable"));
+  const listing = useShFolderListing(p.first.path, read, failed);
+  const finish = (path: string | undefined) => {
     p.done(path);
     p.close();
   };
-  const cancel = () => {
-    p.done(undefined);
-    p.close();
-  };
-  // The top holds the user's folders and is no folder to pick.
-  const choose = folder && listing.path ? () => pick(listing.path) : undefined;
   return (
     <ShModal
       title={t(folder ? "file_picker_folder_title" : "file_picker_file_title")}
-      description={listing.path}
       size="wide"
       onCancel={() => p.done(undefined)}
-      onConfirm={choose}
-      confirmHint={t("file_picker_choose_folder")}
       closeModal={p.close}
-      actions={
-        <ShButtonSet fill>
-          <ShButton shape="wide" onActivate={cancel}>
-            {t("cancel")}
-          </ShButton>
-          {choose ? (
-            <ShButton shape="wide" variant="primary" onActivate={choose}>
-              {t("file_picker_choose_folder")}
-            </ShButton>
-          ) : null}
-        </ShButtonSet>
-      }
     >
-      <Entries listing={listing} open={open} pick={pick} />
-      <Notes listing={listing} />
+      <ShFilePicker
+        mode={folder ? "folder" : "open"}
+        {...listing}
+        onChoose={finish}
+        onCancel={() => finish(undefined)}
+        texts={pickerTexts(t, listing.entries.length, folder)}
+      />
     </ShModal>
   );
 }

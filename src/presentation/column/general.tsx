@@ -1,5 +1,5 @@
-// The column's General tab: the panel's sections again, each row and section with the eye that
-// shows or hides it in the panel, as 3.4.2 lays them out there.
+// The column's General tab: the panel's sections again, in the panel's order so a row is found in
+// the same place in both, each row and section with the eye that shows or hides it in the panel.
 import { useContext } from "react";
 import { openOnlinePrivacy } from "../dialogs";
 import {
@@ -13,6 +13,7 @@ import {
 } from "../icons";
 import { dateTimeOf } from "../dates";
 import { useScreen } from "../screen";
+import { NativeIntegrations } from "../native/block";
 import { LevelRow } from "../panel/level";
 import { SyncHold } from "../panel/notices";
 import { Profiles } from "../panel/profiles";
@@ -26,7 +27,7 @@ import {
   usePanelView,
   usePlaceRows,
 } from "../panel/rows";
-import { Additional, syncStatus } from "../panel/sections";
+import { Additional, SearchLookRow, syncStatus } from "../panel/sections";
 import {
   DESCRIPTION_SIZES,
   groupSet,
@@ -93,6 +94,7 @@ function Navigation() {
             indent={1}
           />
           <Toggle field="contextSearchOnEnter" label={t("context_search_on_enter")} indent={1} />
+          <SearchLookRow indent={1} />
         </>
       ) : null}
       <Toggle field="sideNavEnabled" label={t("side_nav_toggle")} />
@@ -401,7 +403,7 @@ function Smart() {
   );
 }
 
-// 3.4.2 draws no switch for the description here: its rows show only once the panel turned it on.
+// The description's switch is in the panel alone; its rows here show once it is on there.
 function Decorations() {
   const { facade, t, doc, light } = usePanelView();
   if (light) return null;
@@ -591,13 +593,15 @@ function SavedFilters() {
   );
 }
 
-/** The General tab: every section, the Profiles one only while there is a shelf. */
+/** The General tab: Native integrations, then every section, the Profiles one only while there is
+ *  a shelf. */
 export function GeneralTab() {
   const { doc } = usePanelView();
   const listed = (field: string) =>
     Array.isArray(doc[field]) ? (doc[field] as unknown[]).length : 0;
   return (
     <div className="ds-general-tab">
+      <NativeIntegrations />
       <LevelRow />
       {listed("shelves") + listed("smartShelves") > 0 ? <Profiles /> : null}
       <Behavior />

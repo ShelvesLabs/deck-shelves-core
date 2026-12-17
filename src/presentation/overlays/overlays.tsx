@@ -18,6 +18,7 @@ import {
   screensaverPool,
   startAfterSeconds,
 } from "../../home/screensaver";
+import { searchLookOf } from "../../home/search";
 import { showcase } from "../../home/showcase";
 import { documentRows, firstShown, RECENTS_ROW, type NavRow } from "../../home/shelf-nav";
 import type {
@@ -32,6 +33,7 @@ import type {
 } from "../../ports";
 import type { Presentation, Reading } from "../facade";
 import { openFilterDetails } from "../filters/filter-details";
+import { flag } from "../home/covered";
 import { rewindNavLead } from "../rewind/highlight";
 import { type Screen, Surface } from "../screen";
 import { Screensaver, type ScreensaverView } from "./screensaver";
@@ -83,6 +85,8 @@ export interface AreaReach {
   reveal(rowId: string, appId: number): boolean;
   /** The client's recents row is on the Home, not hidden by the area. */
   recentsShown(): boolean;
+  /** The client's recents row holds the focus. */
+  recentsFocused(): boolean;
 }
 
 export interface HomeOverlays {
@@ -90,6 +94,8 @@ export interface HomeOverlays {
   heard(button: ShPressButton): void;
   /** The area drew its root, perhaps on another page. */
   rooted(): void;
+  /** One of the plugin's overlays is open over the Home. */
+  readonly covering: Reading<boolean>;
   stop(): void;
 }
 
@@ -131,7 +137,8 @@ export function homeOverlays(
   area: AreaReach,
 ): HomeOverlays {
   const { environment, navigation, input, library, appEvents, clientSettings } = facade.ports;
-  if (!environment) return { heard() {}, rooted() {}, stop() {} };
+  const covering = flag();
+  if (!environment) return { heard() {}, rooted() {}, covering, stop() {} };
   const { clock, timers } = environment;
   const doc = () => (facade.document.current() ?? {}) as Doc;
   const stops: (() => void)[] = [];
@@ -163,6 +170,7 @@ export function homeOverlays(
   function shut(focus?: OverlayFocus) {
     const now = open;
     open = undefined;
+    covering.set(false);
     now?.overlay.close(focus);
   }
 
@@ -180,12 +188,14 @@ export function homeOverlays(
       closed(reason) {
         if (!mine || open?.overlay !== mine) return;
         open = undefined;
+        covering.set(false);
         closedBy(kind, reason);
       },
     });
     if (!overlay) return undefined;
     mine = overlay;
     open = { kind, overlay };
+    covering.set(true);
     return overlay;
   }
 
@@ -298,6 +308,7 @@ export function homeOverlays(
       <SearchField
         first={first}
         onEnter={d.contextSearchOnEnter === true}
+        look={searchLookOf(d)}
         keyboardOn={d.contextSearchKeyboardEnabled !== false}
         keyboard={input?.keyboard}
         timers={timers}
@@ -388,11 +399,16 @@ export function homeOverlays(
     navigation?.focusApp(rowId, appId);
   }
 
+  function anchorOf(focused: Card | undefined): string | undefined {
+    if (focused) return focused.shelfId;
+    if (area.recentsFocused()) return RECENTS_ROW;
+    return shelfRows(area.root())[0]?.id ?? firstShown(doc(), shows);
+  }
+
   function openNav() {
     if (!navOn() || gameRunning() || open?.kind === "nav") return;
     const focused = area.focused();
-    const d = doc();
-    const anchor = focused?.shelfId ?? shelfRows(area.root())[0]?.id ?? firstShown(d, shows);
+    const anchor = anchorOf(focused);
     if (!anchor || !mayOpen("nav")) return;
     navigation?.closeMenus();
     const rows = navRows();
@@ -725,6 +741,7 @@ export function homeOverlays(
     rooted() {
       if (!stopped) listenOnPage();
     },
+    covering,
     stop() {
       if (stopped) return;
       stopped = true;

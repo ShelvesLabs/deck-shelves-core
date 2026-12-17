@@ -19,11 +19,14 @@ import {
   type Coverage,
   type DayRange,
   type Edition,
+  type EditionMetric,
   isEdition,
 } from "./edition";
 import { type Generated, generateEdition, type Request, type Sources } from "./generate";
 import { spanOf } from "./months";
 import type { RuleSet } from "./personalities";
+import { NOW } from "./present";
+import { yearShelf } from "./shelf";
 import { toldMarks } from "./told";
 
 type Doc = Record<string, unknown>;
@@ -142,6 +145,23 @@ const sourcesOf = ({ o }: Context): Sources => ({
   rules: o.rules,
 });
 
+const namesIn = (edition: Edition) => (m: EditionMetric) =>
+  Array.isArray(m.value) &&
+  m.value.some((e) => String((e as { entity?: unknown }).entity) in edition.games);
+
+/** Whether the edition shows a game: one its cards name, or one played in its year. A recap with
+ *  none is not offered anywhere. */
+export function namesAGame(edition: Edition): boolean {
+  const named = namesIn(edition);
+  const played = (edition.now ?? []).filter((m) => m.id === NOW.played);
+  return (
+    edition.chapters.some((c) => c.cards.some((card) => card.metrics.some(named))) ||
+    played.some(named)
+  );
+}
+
+const offered = (doc: ArchivedEdition) => namesAGame(doc.edition);
+
 async function editionsOf(c: Context): Promise<ArchivedEdition[]> {
   return (await c.o.history.archive.list()).flatMap((doc) => (isEdition(doc) ? [doc] : []));
 }
@@ -218,8 +238,14 @@ async function produce(c: Context, due: Due, again: boolean): Promise<boolean> {
   const generated = await generateEdition(sourcesOf(c), requestFor(c, due, before, again));
   if (!generated) return false;
   const ok = await c.o.history.archive.write(entryWith(generated.edition, before, again));
-  if (ok) await keepSummaries(c, generated);
-  return ok;
+  if (!ok) return false;
+  await keepSummaries(c, generated);
+  c.o.log?.info("rewind: an edition was made", {
+    year: due.year,
+    kind: generated.edition.kind,
+    again,
+  });
+  return true;
 }
 
 async function dueFor(c: Context, account: string): Promise<Due[]> {
@@ -262,22 +288,26 @@ async function joined(c: Context) {
   for (const e of before) await again(c, e.year);
 }
 
-// This year as if today were its release day, from the history now.
+// This year as if today were its release day, from the history now; none that shows no game.
 async function preview(c: Context): Promise<Edition | undefined> {
   await Promise.all([c.o.history.ready, libraryLoaded(c.o.library)]);
   const today = todayOf(c);
   const year = Number(today.slice(0, 4));
   const at = c.o.environment.clock.now();
   const request: Request = { year, kind: "preview", end: today, revision: 1, at };
-  return (await generateEdition(sourcesOf(c), request))?.edition;
+  const edition = (await generateEdition(sourcesOf(c), request))?.edition;
+  return edition && namesAGame(edition) ? edition : undefined;
 }
 
 type Marks = ReturnType<typeof toldMarks>;
 
-// The newest edition while it is unseen and its card is due and not put away.
+// The newest edition while it is unseen and its card is due and not put away; a shelf of its year
+// takes the card's place.
 async function highlighted(c: Context, away: Marks): Promise<EditionEntry | undefined> {
-  const [newest] = await editionsOf(c);
-  if (!newest || newest.seen || c.o.document()?.rewindSeasonalEntry === false) return undefined;
+  const [newest] = (await editionsOf(c)).filter(offered);
+  const doc = c.o.document();
+  if (!newest || newest.seen || doc?.rewindSeasonalEntry === false || yearShelf(doc, newest.year))
+    return undefined;
   const generated = localDay(zoneOfPlace(c.o.environment), newest.edition.generatedAt);
   if (!cardShows(todayOf(c), generated, newest.year)) return undefined;
   return (await away.has(keyOf(newest.edition))) ? undefined : entryOf(newest);
@@ -315,7 +345,8 @@ export function createRewind(o: RewindOptions) {
     /** Generates the editions due now; how many were. */
     check: () => serial(() => check(c)),
     /** The editions held, newest first. */
-    editions: async (): Promise<EditionEntry[]> => (await editionsOf(c)).map(entryOf),
+    editions: async (): Promise<EditionEntry[]> =>
+      (await editionsOf(c)).filter(offered).map(entryOf),
     /** The newest revision of a year's edition, or the first final one when asked. */
     async read(
       year: number,

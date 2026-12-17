@@ -1,6 +1,7 @@
 // The settings a screen row changes one at a time, checked against the table, with the fields a few
 // of them change along. Each change saves the whole document once; a value equal to the shown one
 // saves nothing.
+import type { Logger } from "../ports";
 import { hiddenRowKeys, LEVEL_ROW, levelRowHidden } from "./level";
 import type { SettingsDocument } from "./model";
 import { TABLE } from "./table";
@@ -49,7 +50,8 @@ function checked(field: string, value: unknown): { value: unknown } | undefined 
   return { value };
 }
 
-// The fields a change brings along, as 3.4.2's own setters do.
+// The fields a change brings along, so the document stays whole: modes that exclude each other, the
+// list a switch needs, the dismissed update a new choice forgets.
 function alongWith(doc: Doc, field: string, value: unknown): Doc | undefined {
   switch (field) {
     case "hideRecents":
@@ -90,9 +92,10 @@ const unchanged = (doc: Doc, patch: Doc) =>
 const sameList = (a: readonly unknown[], b: readonly unknown[]) =>
   a.length === b.length && a.every((item, i) => item === b[i]);
 
-export function preferences(store: PreferencesStore) {
+export function preferences(store: PreferencesStore, log?: Logger) {
   const save = (patch: Doc) => {
     const doc = store.current();
+    log?.debug("settings: changed", { fields: Object.keys(patch) });
     return doc ? store.save({ ...doc, ...patch }) : Promise.resolve(false);
   };
 

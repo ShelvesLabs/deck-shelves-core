@@ -134,6 +134,7 @@ export function nativeSections(o: NativeSectionsOptions) {
       return;
     }
     Object.assign(state, { handle, label, ended: undefined });
+    o.log?.debug("a section was added to the client's tab", { area, tab, anchor });
   }
 
   // Placed already, or failed and left out until the user asks again.
@@ -176,7 +177,7 @@ export function nativeSections(o: NativeSectionsOptions) {
 
   return {
     status,
-    /** Whether the area's mirrored rows show in the panel while its section is away. */
+    /** Whether the panel section the area stands in for shows while its section is away. */
     meanwhile: (area: NativeArea) => MEANWHILE.has(status(area)),
     /** Adds again a section that ended failed. */
     retry(area: NativeArea) {

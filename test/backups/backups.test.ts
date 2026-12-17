@@ -111,7 +111,8 @@ describe("backups", () => {
     kept.push(await b.safety("import"));
     expect(kept).toEqual([false, false, false, false]);
     expect(await b.create()).toBeUndefined();
-    expect(log.entries.map((e) => e.level)).toEqual(["warn", "warn", "warn", "error", "warn"]);
+    const told = log.entries.filter((e) => e.level !== "debug").map((e) => e.level);
+    expect(told).toEqual(["warn", "warn", "warn", "error", "warn"]);
   });
 
   it("lets a fixture build's actions go on without a snapshot", async () => {

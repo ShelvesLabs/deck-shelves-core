@@ -1,8 +1,13 @@
 // The recap's stylesheet: the cards, the story's modal and the archive. A card is a size container
 // and every length inside it is a share of it, so the same card reads the same in the story, in the
-// archive and at any screen size, wide or tall. Its colors are the theme's, tinted by its game.
+// archive and at any screen size, wide, tall or square. Its colors are the theme's, tinted by its
+// game.
 
 const P = ':where([data-sh-plugin="io.github.shelveslabs.deck-shelves"])';
+// A dialog on the client's modal stack, drawn over the whole window.
+const MODAL =
+  ':where([data-sh-plugin="io.github.shelveslabs.deck-shelves"][data-sh-surface="modal"])';
+const SQUARE = '[data-rw-orientation="square"]';
 
 export const rewindCss = `
 /* A card: the client's dark ground, lit from a corner by the tone of the game it is about (the
@@ -295,7 +300,9 @@ ${P} .ds-rewind-poster__numbers .ds-rewind-stat__label { font-size: calc(var(--u
 ${P} .ds-rewind-poster .ds-rewind-persona { grid-area: persona; align-self: end; }
 ${P} .ds-rewind-poster .ds-rewind-persona[data-rw-main] .ds-rewind-persona__name { font-size: calc(var(--u) * 6); }
 ${P} .ds-rewind-poster .ds-rewind-persona :is(.ds-rewind-persona__desc, .ds-rewind-persona__evidence) { display: none; }
-${P} .ds-rewind-poster__lists { grid-area: lists; align-self: end; display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 4); position: relative; }
+${P} .ds-rewind-poster__lists { grid-area: lists; align-self: end; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(var(--u) * 4); position: relative; }
+/* On a wide card the rankings also take the gap beside the personality, never its own column. */
+${P} [data-rw-orientation="horizontal"] .ds-rewind-poster__lists { margin-inline-start: calc(var(--u) * -6); }
 ${P} .ds-rewind-poster__list ol { display: flex; flex-direction: column; gap: calc(var(--u) * 0.6); margin-top: calc(var(--u) * 1); counter-reset: rw; }
 ${P} .ds-rewind-poster__list li { display: flex; gap: calc(var(--u) * 1.6); font-size: calc(var(--u) * 3.2); counter-increment: rw; }
 ${P} .ds-rewind-poster__list li::before { content: counter(rw); min-width: calc(var(--u) * 3); font-weight: 800; color: var(--rw-tone); }
@@ -316,13 +323,20 @@ ${P} [data-rw-orientation="vertical"] .ds-rewind-poster .ds-rewind-persona[data-
 ${P} [data-rw-orientation="vertical"] .ds-rewind-poster .ds-rewind-persona__role { font-size: calc(var(--u) * 2.8); }
 ${P} [data-rw-orientation="vertical"] .ds-rewind-poster__lists { display: none; }
 
-/* The story: a modal that draws no box of its own over the screen, its top line over the card,
- * which takes all the room a wide or a tall card can. */
+/* The story: a modal over the whole room between the client's top bar and its footer, its top
+ * line over the card, which takes all the room a wide or a tall card can. */
 ${P} .sh-modal:has(.ds-rewind-story) {
-  box-sizing: border-box; width: min(1180px, calc(100cqw - 16px)); height: calc(100cqh - 16px); max-height: none;
-  padding: 10px 16px 14px; background: rgba(10, 12, 17, 0.94); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+  box-sizing: border-box; width: 100cqw; max-width: none; height: 100cqh; max-height: none; border-radius: 0;
+  padding: 10px 16px 14px; background: rgba(10, 12, 17, 0.94); box-shadow: none;
 }
 ${P} .sh-modal-band:has(.ds-rewind-story) { padding: 0; }
+/* A modal stack draws over the whole window: there the story takes the room the plugin's own
+ * dialog layer has, between the client's top bar and its footer, and the band's own room under
+ * the top bar would only push it down. */
+${MODAL} .sh-modal-band:has(.ds-rewind-story) {
+  position: fixed; inset: var(--ds-status-bar-height, 40px) 0 var(--ds-footer-bar-height, 42px); margin: 0; container-type: size;
+  display: flex; align-items: center; justify-content: center; overflow: hidden;
+}
 ${P} .sh-modal:has(.ds-rewind-story) > .sh-modal__title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 ${P} .sh-modal:has(.ds-rewind-story) > .sh-modal__body { margin: 0; padding: 0; overflow: hidden; }
 ${P} .ds-rewind-story { display: flex; flex: 1 1 auto; min-height: 0; height: 100%; }
@@ -332,6 +346,60 @@ ${P} .ds-rewind-story .sh-slides__stage { container-type: size; }
 ${P} .ds-rewind-story .sh-slides__slide { display: grid; place-items: center; }
 ${P} .ds-rewind-story .ds-rewind-slide { width: min(100cqw, 100cqh * 16 / 9); }
 ${P} .ds-rewind-story .ds-rewind-slide[data-rw-orientation="vertical"] { width: min(100cqw, 100cqh * 9 / 16); }
+
+/* The export's preview: as tall as the picture at the dialog's width, giving up height to the
+ * dialog's controls and buttons; inside it the picture is as large as both its width and height
+ * allow. */
+${P} .ds-rewind-export__preview {
+  display: grid; place-items: center; flex: 0 1 auto; min-height: 6em;
+  aspect-ratio: var(--ds-export-ratio); container-type: size;
+}
+${P} .ds-rewind-export__preview > .sh-picture-preview {
+  width: min(100cqw, 100cqh * var(--ds-export-ratio));
+}
+
+/* The Home's card of a new edition: the shelf with the recap's symbol and the text, over the
+ * year's covers faded into the card's ground, the buttons sharing its whole width. Where the Home
+ * gives it the client's header to reach behind, its ground goes up to the screen's edge, its
+ * content rises to the header's lower edge, its foot is a little shorter and its top corners
+ * meet the edge square. */
+${P} .ds-rewind-notice {
+  --rw-ground: var(--ds-page-bg, #0e141b);
+  --rw-reach: var(--ds-home-top-reach, 0px);
+  --rw-top-corner: max(0px, var(--ds-radius-md, 6px) - var(--rw-reach));
+  position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 12px;
+  overflow: hidden; border-radius: var(--ds-radius-md, 6px);
+  padding: max(20px, calc(8px + var(--rw-reach))) 16px max(14px, calc(22px - var(--rw-reach)));
+  border-start-start-radius: var(--rw-top-corner); border-start-end-radius: var(--rw-top-corner);
+  background:
+    linear-gradient(var(--ds-surface, transparent), var(--ds-surface, transparent)),
+    var(--rw-ground);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+/* The covers lean as the poster's collage does, each lying a little over the one before. */
+${P} .ds-rewind-notice__covers {
+  position: absolute; inset: -12% -4% -12% 30%; z-index: -2; display: flex;
+  justify-content: flex-end; align-items: center; pointer-events: none; transform: rotate(-4deg);
+}
+${P} .ds-rewind-notice__covers > * {
+  height: 100%; aspect-ratio: 2 / 3; flex-shrink: 0; object-fit: cover; border-radius: 4px;
+  background: var(--ds-surface-hi, rgba(255, 255, 255, 0.08));
+  box-shadow: -6px 0 12px rgba(0, 0, 0, 0.45);
+}
+${P} .ds-rewind-notice__covers > * + * { margin-inline-start: -2.5%; }
+${P} .ds-rewind-notice::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(90deg, var(--rw-ground) 35%,
+    color-mix(in srgb, var(--rw-ground) 55%, transparent) 75%,
+    color-mix(in srgb, var(--rw-ground) 35%, transparent));
+}
+${P} .ds-rewind-notice__main { display: flex; align-items: center; gap: 16px; }
+${P} .ds-rewind-notice__art { height: 3em; width: auto; flex-shrink: 0; }
+${P} .ds-rewind-notice__text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+${P} .ds-rewind-notice__title {
+  color: var(--sh-text-strong, #fff); font-size: 1.15em; font-weight: 700;
+}
+${P} .ds-rewind-notice__about { color: var(--ds-text-dim, #b8bcbf); }
 
 /* Entrances, in the story only: bars and columns grow, the shelves and the lead figures rise. None
  * with reduced motion, the recap's or the system's. */
@@ -349,8 +417,8 @@ ${P} .ds-rewind-story .sh-slides[data-sh-motion="reduced"] .ds-rewind-slide * { 
   ${P} .ds-rewind-story .ds-rewind-slide * { animation: none !important; }
 }
 
-/* The archive: the edition's name and actions, then every card, one wide card to a row or three
- * tall ones; a card shows the focus as a ring. */
+/* The archive: the edition's name and actions, then every card, one wide card to a row, three tall
+ * ones or two square ones; a card shows the focus as a ring. */
 ${P} .ds-rewind-archive { box-sizing: border-box; padding: calc(env(safe-area-inset-top, 0px) + 56px) 24px 48px; }
 ${P} .ds-rewind-archive__head { display: flex; flex-direction: column; gap: 6px; margin-bottom: 18px; }
 ${P} .ds-rewind-archive__title { margin: 0; font-size: 26px; line-height: 1.15; font-weight: 800; color: var(--ds-text); }
@@ -360,4 +428,91 @@ ${P} .ds-rewind-archive__gallery { display: grid; grid-template-columns: minmax(
 ${P} [data-rw-orientation="vertical"] .ds-rewind-archive__gallery { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 900px; }
 ${P} .ds-rewind-archive__item { border-radius: var(--ds-radius-lg); outline: none; }
 ${P} .ds-rewind-archive__item:is(.sh-focus, .gpfocus, :focus-visible) { box-shadow: 0 0 0 3px var(--ds-accent); }
+
+/* The square layout: a card as high as a tall one and nearly twice as wide. It stacks a card's
+ * parts as the tall one does, and lays some of them side by side again. */
+${P} .ds-rewind-slide${SQUARE} { --u: 0.9cqw; aspect-ratio: 1; }
+${P} ${SQUARE} .ds-rewind-backdrop::after {
+  background: linear-gradient(0deg, var(--rw-ground) 0%, color-mix(in srgb, var(--rw-ground) 90%, transparent) 45%, color-mix(in srgb, var(--rw-ground) 55%, transparent));
+}
+${P} ${SQUARE} .ds-rewind-backdrop[data-rw-full]::after {
+  background: linear-gradient(0deg, var(--rw-ground) 12%, color-mix(in srgb, var(--rw-ground) 86%, transparent) 50%, color-mix(in srgb, var(--rw-ground) 20%, transparent));
+}
+${P} ${SQUARE} :is(.ds-rewind-opener, .ds-rewind-dna) { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); align-items: safe end; }
+${P} ${SQUARE} :is(.ds-rewind-opener, .ds-rewind-dna) > .ds-rewind-shelves { order: 0; align-self: start; }
+${P} ${SQUARE} .ds-rewind-opener:not([data-rw-art]) { grid-template-rows: minmax(0, 1fr) auto; }
+${P} ${SQUARE} .ds-rewind-opener .ds-rewind-shelves { align-items: center; }
+${P} ${SQUARE} .ds-rewind-opener .ds-rewind-shelves__shelf { width: calc(var(--u) * 60); }
+${P} ${SQUARE} .ds-rewind-dna .ds-rewind-shelves { flex-direction: row; justify-content: center; }
+${P} ${SQUARE} .ds-rewind-dna .ds-rewind-shelves__shelf { flex: 0 0 calc(50% - var(--u) * 1.5); }
+${P} ${SQUARE} .ds-rewind-opener__emblem { order: 0; width: calc(var(--u) * 30); height: calc(var(--u) * 30); max-height: 100%; align-self: center; }
+${P} ${SQUARE} .ds-rewind-opener__title { font-size: calc(var(--u) * 7.4); }
+${P} ${SQUARE} .ds-rewind-opener .ds-rewind-stat[data-rw-lead] .ds-rewind-stat__value { font-size: calc(var(--u) * 9); }
+${P} ${SQUARE} .ds-rewind-opener__figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: calc(var(--u) * 2) calc(var(--u) * 3); }
+${P} ${SQUARE} .ds-rewind-opener .ds-rewind-stat__label { max-width: none; }
+${P} ${SQUARE} .ds-rewind-opener .ds-rewind-stat[data-rw-lead] .ds-rewind-stat__label { font-size: calc(var(--u) * 3.6); }
+${P} ${SQUARE} .ds-rewind-figs { grid-auto-flow: row; grid-auto-rows: auto; align-content: start; }
+${P} ${SQUARE} .ds-rewind-figs[data-rw-lists="0"] { align-content: safe end; gap: calc(var(--u) * 5); }
+${P} ${SQUARE} .ds-rewind-figs[data-rw-lists="0"] .ds-rewind-stat[data-rw-lead] .ds-rewind-stat__value { font-size: calc(var(--u) * 14); }
+${P} ${SQUARE} .ds-rewind-figs__numbers { justify-content: flex-start; }
+${P} ${SQUARE} .ds-rewind-part { flex-direction: row; align-items: center; gap: calc(var(--u) * 5); }
+${P} ${SQUARE} .ds-rewind-part__squares { grid-template-columns: repeat(10, calc(var(--u) * 2.8)); gap: calc(var(--u) * 0.7); }
+${P} ${SQUARE} .ds-rewind-rank { grid-template-rows: none; grid-auto-flow: row; grid-auto-rows: minmax(0, 1fr); }
+${P} ${SQUARE} .ds-rewind-rank .ds-rewind-art { width: calc(var(--u) * 13); }
+${P} ${SQUARE} .ds-rewind-rank__place { font-size: calc(var(--u) * 4.6); min-width: calc(var(--u) * 4); }
+${P} ${SQUARE} .ds-rewind-rank__name { font-size: calc(var(--u) * 3.4); -webkit-line-clamp: 1; }
+${P} ${SQUARE} .ds-rewind-rank__value { font-size: calc(var(--u) * 3.2); }
+${P} ${SQUARE} .ds-rewind-rank:is([data-rw-lines="1"], [data-rw-lines="2"], [data-rw-lines="3"]) { height: auto; grid-auto-rows: calc(var(--u) * 11); }
+${P} ${SQUARE} .ds-rewind-columns { gap: calc(var(--u) * 0.6); }
+${P} ${SQUARE} :is(.ds-rewind-columns__value, .ds-rewind-columns__label) { font-size: calc(var(--u) * 2.4); }
+/* A ring is larger beside its legend, and two lists stand side by side under the numbers. */
+${P} ${SQUARE} .ds-rewind-ring { flex: none; flex-direction: row; align-items: center; gap: calc(var(--u) * 4); }
+${P} ${SQUARE} .ds-rewind-ring__chart { width: calc(var(--u) * 30); height: calc(var(--u) * 30); }
+${P} ${SQUARE} .ds-rewind-ring__legend { grid-template-columns: minmax(0, 1fr); gap: calc(var(--u) * 1); }
+${P} ${SQUARE} .ds-rewind-ring__item { gap: calc(var(--u) * 1.2); padding: calc(var(--u) * 0.8) calc(var(--u) * 1.6); }
+${P} ${SQUARE} .ds-rewind-ring__value { font-size: calc(var(--u) * 4); }
+${P} ${SQUARE} .ds-rewind-ring__name { font-size: calc(var(--u) * 2.8); }
+${P} ${SQUARE} .ds-rewind-figs[data-rw-lists="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: max-content; gap: calc(var(--u) * 2.4) calc(var(--u) * 5); }
+${P} ${SQUARE} .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-figs__numbers { grid-column: 1 / -1; }
+${P} ${SQUARE} .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-ring { flex: none; flex-direction: row; align-items: center; gap: calc(var(--u) * 4); }
+${P} ${SQUARE} .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-ring__chart { width: calc(var(--u) * 16); height: calc(var(--u) * 16); }
+${P} ${SQUARE} .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-ring__legend { grid-template-columns: minmax(0, 1fr); gap: calc(var(--u) * 1); }
+${P} ${SQUARE} .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-ring__item { padding: calc(var(--u) * 0.6) calc(var(--u) * 1.4); }
+${P} ${SQUARE} .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-ring__value { font-size: calc(var(--u) * 3.4); }
+${P} ${SQUARE} .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-ring__name { font-size: calc(var(--u) * 2.6); }
+${P} ${SQUARE} .ds-rewind-figs:not([data-rw-lists="0"]) .ds-rewind-stat[data-rw-lead] .ds-rewind-stat__value { font-size: calc(var(--u) * 13); }
+${P} ${SQUARE} .ds-rewind-figs[data-rw-lists="2"] .ds-rewind-stat[data-rw-lead] .ds-rewind-stat__value { font-size: calc(var(--u) * 10); }
+/* The library's tiles three to a row, ranked tiles two, or three for five or six. */
+${P} ${SQUARE} .ds-rewind-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(var(--u) * 1.4); }
+${P} ${SQUARE} .ds-rewind-tiles[data-rw-ranked] { flex: 0 1 auto; max-height: none; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: auto; gap: calc(var(--u) * 2); }
+${P} ${SQUARE} .ds-rewind-tiles:is([data-rw-ranked="5"], [data-rw-ranked="6"]) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+${P} ${SQUARE} .ds-rewind-tiles[data-rw-ranked="1"] { grid-template-columns: minmax(0, 1fr); }
+${P} ${SQUARE} .ds-rewind-tiles__tile { padding: calc(var(--u) * 1.4) calc(var(--u) * 2); }
+${P} ${SQUARE} .ds-rewind-tiles[data-rw-ranked] .ds-rewind-tiles__tile { padding: calc(var(--u) * 2) calc(var(--u) * 3); }
+${P} ${SQUARE} .ds-rewind-tiles__value { font-size: calc(var(--u) * 4.6); }
+${P} ${SQUARE} .ds-rewind-tiles[data-rw-ranked] .ds-rewind-tiles__value { font-size: calc(var(--u) * 8); }
+${P} ${SQUARE} .ds-rewind-tiles__name { font-size: calc(var(--u) * 2.6); }
+${P} ${SQUARE} .ds-rewind-tiles[data-rw-ranked] .ds-rewind-tiles__name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+/* The most launched game's art beside its place and name, its figures under both. */
+${P} ${SQUARE} .ds-rewind-top { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-auto-rows: max-content; align-content: safe end; align-items: end; gap: calc(var(--u) * 2) calc(var(--u) * 4); }
+${P} ${SQUARE} .ds-rewind-top__text { display: contents; }
+${P} ${SQUARE} .ds-rewind-top > .ds-rewind-art { grid-row: 1 / 3; align-self: end; width: calc(var(--u) * 22); }
+${P} ${SQUARE} .ds-rewind-top__place { align-self: end; min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
+${P} ${SQUARE} .ds-rewind-top__name { grid-column: 2; align-self: start; font-size: calc(var(--u) * 7.4); }
+${P} ${SQUARE} :is(.ds-rewind-top__figures, .ds-rewind-share) { grid-column: 1 / -1; }
+${P} ${SQUARE} .ds-rewind-top .ds-rewind-stat[data-rw-lead] .ds-rewind-stat__value { font-size: calc(var(--u) * 10); }
+${P} ${SQUARE} .ds-rewind-persona[data-rw-main] .ds-rewind-persona__name { font-size: calc(var(--u) * 6.6); }
+/* The summary: the collage across the top, and the first lines of the rankings close it. */
+${P} ${SQUARE} .ds-rewind-poster {
+  grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto auto minmax(0, 1fr);
+  grid-template-areas: "collage" "title" "period" "numbers" "persona" "lists"; gap: calc(var(--u) * 2.2);
+}
+${P} ${SQUARE} .ds-rewind-poster__title { font-size: calc(var(--u) * 6); }
+${P} ${SQUARE} .ds-rewind-poster__collage { grid-template-columns: repeat(3, calc(var(--u) * 14)); justify-content: center; gap: calc(var(--u) * 3); transform: none; padding-bottom: calc(var(--u) * 3); }
+${P} ${SQUARE} .ds-rewind-poster__collage .ds-rewind-art:nth-child(3n + 2) { transform: translateY(calc(var(--u) * 3)); }
+${P} ${SQUARE} .ds-rewind-poster__numbers .ds-rewind-stat__value { font-size: calc(var(--u) * 6); }
+${P} ${SQUARE} .ds-rewind-poster .ds-rewind-persona[data-rw-main] .ds-rewind-persona__name { font-size: calc(var(--u) * 5); }
+${P} ${SQUARE} .ds-rewind-poster__lists { grid-template-columns: repeat(2, minmax(0, 1fr)); align-self: start; }
+${P} .ds-rewind-story .ds-rewind-slide${SQUARE} { width: min(100cqw, 100cqh); }
+${P} ${SQUARE} .ds-rewind-archive__gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 `;

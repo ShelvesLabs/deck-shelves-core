@@ -5,56 +5,100 @@
 import type { FriendsActivity, LibraryApp, LibraryList, LibraryPort } from "./ports";
 
 export { withSampleAlerts } from "./alerts/sample";
-export { type HistorySample, type SampleTarget, sampleYear } from "./history/sample";
+export {
+  type HistorySample,
+  type SampleTarget,
+  sampleYear,
+  sampleYearOfUses,
+} from "./history/sample";
 
 const NONE: readonly never[] = [];
 
 /** An app of the reference world, with the fields the fixture gives it. */
 export interface WorldApp {
+  /** The app's id. */
   appId: number;
+  /** The app's name. */
   name: string;
+  /** `game`, `shortcut` and the other kinds a library lists. */
   kind?: string;
+  /** `ready`, `not-installed` or `update-queued`; a shortcut has none. */
   status?: string;
+  /** The name to sort by. */
   sortAs?: string;
+  /** Installed here. */
   installed?: boolean;
+  /** Installed on another device of the account. */
   installedRemote?: boolean;
+  /** In the favorites. */
   favorite?: boolean;
+  /** Hidden from the library. */
   hidden?: boolean;
+  /** An update waits. */
   updatePending?: boolean;
+  /** Cloud saves are on. */
   cloudAvailable?: boolean;
+  /** Can run on the device's platform. */
   availableOnPlatform?: boolean;
+  /** The Steam Deck verdict. */
   deckCompatibility?: string;
+  /** The SteamOS verdict. */
   steamosCompatibility?: string;
+  /** The Steam Machine verdict. */
   machineCompatibility?: string;
+  /** The Steam Frame verdict. */
   frameCompatibility?: string;
+  /** The controller support level. */
   controllerSupport?: string;
   /** `internal`, `sd` for the device's card, `external` or `network`. */
   libraryCategory?: string;
+  /** The library folder it is installed in. */
   libraryId?: string;
+  /** Time played, in minutes. */
   playtimeMinutes?: number;
+  /** Time played in the last two weeks, in minutes. */
   playtimeTwoWeeksMinutes?: number;
+  /** When it was last played, as an ISO date. */
   lastPlayed?: string;
+  /** When it was bought, as an ISO date. */
   purchasedAt?: string;
+  /** Its last recorded activity, as an ISO date. */
   recentActivityAt?: string;
+  /** When it entered the library, as an ISO date. */
   addedAt?: string;
+  /** When it was released, as an ISO date. */
   releaseDate?: string;
+  /** Space it takes on disk, in bytes. */
   sizeOnDiskBytes?: number;
+  /** The Metacritic score. */
   metacritic?: number;
+  /** The share of positive reviews. */
   reviewPercent?: number;
+  /** The developer's name. */
   developer?: string;
+  /** The publisher's name. */
   publisher?: string;
 }
 
 /** The world of `inputs/library.json`. */
 export interface World {
+  /** Every app of the world. */
   apps: WorldApp[];
+  /** The collections, each with its app ids. */
   collections: (LibraryList & { appIds: number[] })[];
+  /** The library tabs, each with its app ids. */
   tabs: (LibraryList & { appIds: number[] })[];
+  /** What friends play: the apps now, by app id, and the apps played lately. */
   friends: { playingNow: Record<string, number>; playedRecently: number[] };
+  /** The launcher tags of shortcuts, by app id. */
   shortcutTags: Record<string, string[]>;
+  /** The ids of the streamed shortcuts. */
   streamed: number[];
+  /** The store tag ids of each app, by app id. */
   storeTags: Record<string, number[]>;
+  /** The client's name of each store tag, by id. */
   storeTagNames: Record<string, string>;
+  /** The ids the external sources list, by source. */
   external: { sources: Record<string, number[]> };
 }
 
@@ -64,6 +108,7 @@ interface PriceEntry {
 
 /** The device's stored records and globals of `inputs/device-records.json`, by key. */
 export interface DeviceRecords {
+  /** The stored records, by key. */
   storage: {
     "ds-pinned-games-v1"?: number[];
     "ds-history-v1"?: number[];
@@ -72,16 +117,25 @@ export interface DeviceRecords {
     "ds-price-cache-v1"?: Record<string, PriceEntry>;
     [key: string]: unknown;
   };
+  /** The globals the earlier line kept on the page. */
   globals: { __ds_session_queue?: number[] };
 }
 
 /** A Library port over plain records, with calls that load and change it. */
 export interface FakeLibrary extends LibraryPort {
+  /** Marks the library loaded and tells the listeners. */
   load(): void;
+  /** Tells the listeners the named apps changed, or all of them without ids. */
   change(apps?: number[]): void;
+  /** Swaps in a new list of apps and tells the listeners. */
   replace(apps: LibraryApp[]): void;
 }
 
+/**
+ * A Library port over `apps`, with `collections`, `tabs` and `friends` in `more`; `loaded` says
+ * whether it starts loaded. Its members `load`, `change` and `replace` move the data and tell the
+ * listeners.
+ */
 export function fakeLibrary(
   apps: LibraryApp[],
   more: { collections?: LibraryList[]; tabs?: LibraryList[]; friends?: FriendsActivity } = {},

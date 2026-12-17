@@ -6,11 +6,17 @@ export type PanelNotice = "error" | "warning" | "update";
 
 /** What the last update check found. */
 export interface UpdateCheck {
+  /** A newer version exists. */
   readonly hasUpdate: boolean;
+  /** The version running. */
   readonly currentVersion: string;
+  /** The newest version found, or null when none was. */
   readonly latestVersion: string | null;
+  /** The newest version's release page, or null when there is none. */
   readonly releaseUrl: string | null;
+  /** When the check ran, in milliseconds since the epoch. */
   readonly checkedAt: number;
+  /** Other fields the check keeps, which the core passes through. */
   readonly [field: string]: unknown;
 }
 

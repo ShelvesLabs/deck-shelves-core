@@ -88,7 +88,9 @@ export function backups(options: BackupsOptions) {
     read: (answer: Answer) => T,
   ): Promise<T> {
     try {
-      return read((await call(method, args, ms)) as Answer);
+      const answer = (await call(method, args, ms)) as Answer;
+      log?.debug(`backups: ${method} answered`);
+      return read(answer);
     } catch (error) {
       log?.error(`backups: ${method} failed`, { error: String(error) });
       return fallback;

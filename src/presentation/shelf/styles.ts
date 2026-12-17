@@ -2,6 +2,9 @@
 // come in as variables on each row; a theme that sets the same --ds-* names keeps winning. A font is
 // set by its parts: a shorthand holding a variable is dropped whole when the variable falls back to a
 // keyword such as inherit.
+/** The room the rows keep at both sides of the Home, kept too by what lines up with them. */
+export const ROW_INSET = "2.8vw";
+
 export const shelfCss = `
 .deck-shelves-root { background: transparent; }
 
@@ -20,7 +23,7 @@ export const shelfCss = `
   align-items: center;
   gap: 8px;
   margin-bottom: 8px;
-  padding: 0 2.8vw;
+  padding: 0 ${ROW_INSET};
   color: var(--ds-native-heading-color, var(--sh-text));
   font-size: 22px;
   font-weight: 700;
@@ -45,12 +48,16 @@ button.ds-shelf-title {
   gap: var(--ds-card-gap, 12px);
   overflow-x: auto;
   overflow-y: visible;
-  padding: 16px 0 var(--ds-label-room, 60px) 2.8vw;
+  padding: 16px 0 var(--ds-label-room, 60px) ${ROW_INSET};
   scrollbar-width: none;
+  /* A card in the client's own look comes forward when focused; this depth makes it grow as the
+   * client's rows do, in place, the row setting where it looks from. */
+  perspective: 300px;
+  perspective-origin: var(--ds-depth-x, 50%) 50%;
 }
 .ds-row-scroll::-webkit-scrollbar { display: none; }
 .ds-row-scroll--placeholder { overflow: hidden; padding-bottom: 24px; }
-.ds-row-end { min-width: 2.8vw; min-height: 1px; flex-shrink: 0; pointer-events: none; }
+.ds-row-end { min-width: ${ROW_INSET}; min-height: 1px; flex-shrink: 0; pointer-events: none; }
 
 .ds-card,
 .ds-card-slot,
@@ -75,7 +82,7 @@ button.ds-shelf-title {
   background: var(--ds-card-bg, rgba(50, 50, 55, 0.55));
   scroll-margin-top: 90px;
   scroll-margin-bottom: 52px;
-  scroll-margin-inline-end: 2.8vw;
+  scroll-margin-inline-end: ${ROW_INSET};
   transition:
     filter 0.4s cubic-bezier(0, 0.73, 0.48, 1),
     box-shadow 0.4s cubic-bezier(0, 0.73, 0.48, 1),
@@ -128,6 +135,7 @@ button.ds-shelf-title {
   transition: opacity 0.15s ease;
 }
 .ds-card-img[data-ds-loaded="true"] { opacity: 1; }
+.ds-card-img--next { position: absolute; inset: 0; }
 .ds-card--featured .ds-card-img { object-position: center top; }
 .ds-card-shimmer {
   position: absolute;
@@ -155,13 +163,14 @@ button.ds-shelf-title {
 }
 .ds-card--featured .ds-card-text { font-size: 20px; }
 
+/* Above the card's art and marks. */
 .ds-new-badge-band {
   position: absolute;
   top: -2px;
   left: 0;
   right: 0;
   height: 24px;
-  z-index: 21;
+  z-index: 1000;
   display: flex;
   justify-content: center;
   align-items: flex-start;
@@ -187,18 +196,25 @@ button.ds-shelf-title {
 .ds-new-badge--split > .ds-new-badge__price { background: rgba(0, 0, 0, 0.3); }
 .ds-badge-when-focused { display: none; }
 .ds-card:focus .ds-badge-when-focused,
-.ds-card.sh-focus .ds-badge-when-focused { display: block; }
+.ds-card.sh-focus .ds-badge-when-focused,
+.ds-badge-lifted .ds-badge-when-focused { display: block; }
 .ds-card:focus .ds-badge-when-focused ~ .ds-badge-when-resting,
-.ds-card.sh-focus .ds-badge-when-focused ~ .ds-badge-when-resting { display: none; }
+.ds-card.sh-focus .ds-badge-when-focused ~ .ds-badge-when-resting,
+.ds-badge-lifted .ds-badge-when-focused ~ .ds-badge-when-resting { display: none; }
+/* Where the Home has a layer over the focus ring, the focused card's badge is drawn there. */
+.ds-card[data-ds-badge-lifted="true"] > .ds-new-badge-band { visibility: hidden; }
+.ds-badge-layer { position: absolute; inset: 0; pointer-events: none; }
+.ds-badge-lifted { position: absolute; height: 24px; }
+.ds-badge-lifted > .ds-new-badge-band { top: 0; }
 .ds-editor-preview .ds-new-badge.ds-new-badge--split { white-space: nowrap; }
 .ds-editor-preview .ds-new-badge--split > span { padding: 1px 3px; }
 
 .ds-compat {
   position: absolute;
-  right: 4px;
-  bottom: 4px;
+  right: calc(4px * var(--ds-card-scale, 1));
+  bottom: calc(4px * var(--ds-card-scale, 1));
   z-index: 3;
-  display: flex;
+  display: var(--ds-compat-display, flex);
   align-items: center;
   width: 40px;
   height: 20px;
@@ -207,23 +223,38 @@ button.ds-shelf-title {
   background: rgba(0, 0, 0, 0.7);
   pointer-events: none;
   opacity: 0;
-  transition: opacity 0.15s ease;
+  transform: scale(var(--ds-card-scale, 1));
+  transform-origin: 100% 100%;
 }
 .ds-card:focus .ds-compat,
 .ds-card.sh-focus .ds-compat,
-.ds-card:hover .ds-compat { opacity: 1; }
+.ds-card:hover .ds-compat {
+  opacity: var(--ds-compat-opacity, 1);
+  transition: opacity 0.6s cubic-bezier(0, 0.73, 0.48, 1);
+}
 .ds-compat svg { flex-shrink: 0; width: 20px; height: 20px; }
-.ds-compat-device { display: inline-flex; color: rgba(255, 255, 255, 0.84); }
+.ds-compat-device {
+  display: inline-flex;
+  color: var(--ds-compat-device, rgb(220, 222, 223));
+  opacity: 0.84;
+}
+.ds-compat.ds-compat--client {
+  width: auto;
+  height: auto;
+  padding: 0;
+  background: none;
+  color: var(--ds-compat-device, rgb(220, 222, 223));
+}
 .ds-compat-verdict { display: inline-flex; }
-.ds-compat-verified .ds-compat-verdict { color: var(--sh-ok); }
-.ds-compat-playable .ds-compat-verdict { color: var(--sh-warning); }
-.ds-compat-unsupported .ds-compat-verdict { color: var(--sh-text); }
+.ds-compat-verified .ds-compat-verdict { color: var(--ds-compat-verified, rgb(89, 191, 64)); }
+.ds-compat-playable .ds-compat-verdict { color: var(--ds-compat-playable, rgb(255, 200, 44)); }
+.ds-compat-unsupported .ds-compat-verdict { color: var(--ds-compat-unsupported, rgb(220, 222, 223)); }
 .ds-compat--controller {
   width: 24px;
   justify-content: center;
   border-radius: 10px;
-  background: var(--sh-page-bg, rgb(14, 20, 27));
-  color: rgba(255, 255, 255, 0.84);
+  background: var(--ds-compat-bg, rgb(14, 20, 27));
+  color: var(--ds-compat-device, rgba(255, 255, 255, 0.84));
 }
 
 .ds-friend-avatars {
@@ -369,7 +400,8 @@ button.ds-shelf-title {
   background: linear-gradient(313deg, rgba(51, 51, 51, 0.667), rgba(85, 85, 85, 0.667));
 }
 .ds-more-card-text { font-size: 16px; font-weight: 400; line-height: 1.35; text-align: center; white-space: pre-line; }
-.ds-refresh-icon { display: inline-flex; }
+.ds-refresh-icon,
+.ds-end-card-icon { display: inline-flex; }
 .ds-refresh-spinning { animation: ds-refresh-spin 0.7s cubic-bezier(0.4, 0.05, 0.4, 1); }
 @keyframes ds-refresh-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 .ds-decoration-art { background: transparent; filter: none; box-shadow: none; }

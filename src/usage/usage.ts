@@ -1,7 +1,7 @@
 // What the plugin counts of its own use, per local day: the shelves games are launched from, the
 // kinds of card launched and the features used. The history keeps them, on the device.
 import { daysBefore, localClock, localDay } from "../local-time";
-import type { EnvironmentPort } from "../ports";
+import type { EnvironmentPort, Logger } from "../ports";
 
 export const USAGE_KEY = "usage-v1";
 const KEEP_DAYS = 120;
@@ -132,6 +132,7 @@ export interface UsageSource {
 export interface UsageOptions {
   readonly source?: UsageSource;
   readonly environment: Pick<EnvironmentPort, "clock" | "timers">;
+  readonly log?: Logger;
 }
 
 export function usageCounts(options: UsageOptions) {
@@ -176,6 +177,7 @@ export function usageCounts(options: UsageOptions) {
     loaded,
     /** A game launched from a card; the shelf counts at most once a minute. */
     cardLaunched(kind: string, shelfId?: string) {
+      options.log?.debug("usage: a game launched from a card", { kind, shelf: shelfId });
       count("cardLaunches", kind);
       if (!shelfId) return;
       const at = now();
@@ -183,7 +185,10 @@ export function usageCounts(options: UsageOptions) {
       lastShelfUse.set(shelfId, at);
       count("shelfViews", shelfId);
     },
-    featureUsed: (id: string) => count("featureUse", id),
+    featureUsed(id: string) {
+      options.log?.debug("usage: a feature was used", { feature: id });
+      count("featureUse", id);
+    },
     record: () => record,
     summary: (since?: string) => summarize(record, since),
     daily: (days: number) => dailyTotals(record, today(), days),

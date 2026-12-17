@@ -112,11 +112,19 @@ export function firstSource(draft: ShelfDraft): Doc {
     case "tab":
       return withTree({ type: "tab", tab: draft.tab }, "childFilter", childFilter);
     case "external":
-      return { type: "external", sourceId: draft.externalSourceId };
+      return withTree(
+        { type: "external", sourceId: draft.externalSourceId },
+        "childFilter",
+        childFilter,
+      );
     case "builtin":
-      return { type: "builtin", sourceId: draft.builtinSourceId };
+      return withTree(
+        { type: "builtin", sourceId: draft.builtinSourceId },
+        "childFilter",
+        childFilter,
+      );
     case "smart":
-      return { type: "smart", mode: draft.smartMode };
+      return withTree({ type: "smart", mode: draft.smartMode }, "childFilter", childFilter);
     case "wishlist":
     case "store":
       return onlineSource(draft.sourceType, draft, childFilter);

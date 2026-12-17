@@ -1,10 +1,12 @@
 // The pieces every section of the panel is made of: what the panel knows of the document, a
 // section that remembers whether it was open, and the rows bound to one preference each.
 import {
+  createShSectionMemory,
   ShCircleButton,
-  ShCollapsible,
   ShDropdownRow,
   type ShChoiceOption,
+  ShKeptSection,
+  type ShSectionMemory,
   ShSliderRow,
   ShToggleRow,
 } from "@shelveslabs/ui";
@@ -14,8 +16,7 @@ import type { ColumnControl } from "../column/column";
 import type { Presentation } from "../facade";
 import { Target, useOpenedBySeek } from "../search-field";
 import { EyeIcon, EyeOffIcon } from "../icons";
-import { useMeanwhile } from "../native/kept";
-import { useReading, useScreen, useTexts } from "../screen";
+import { useKeptOpen, useReading, useScreen, useTexts } from "../screen";
 import type { Translate } from "../texts";
 import { isRowTarget, rowTarget, sectionTarget } from "./targets";
 
@@ -33,6 +34,7 @@ const PARENTS: Readonly<Record<string, string>> = {
   onlineHideOwnedNonSteamCloud: "onlineHideOwnedNonSteam",
   smartShelvesAtBottom: "smartShelvesEnabled",
   smartSurpriseMe: "smartShelvesEnabled",
+  nativeHideQuickSettings: "nativeAreaQuickSettings",
 };
 
 export function hiddenWithParents(key: string, hidden: readonly string[]): boolean {
@@ -41,14 +43,12 @@ export function hiddenWithParents(key: string, hidden: readonly string[]): boole
   return parent ? hiddenWithParents(parent, hidden) : false;
 }
 
-// A row the client's tab mirrors shows in the panel while that tab's section is away.
-const hiddenInPanel = (key: string, hidden: readonly string[], meanwhile: ReadonlySet<string>) =>
-  !meanwhile.has(key) && hiddenWithParents(key, hidden);
-
 /** How an edition's rows join the panel or the column: `row` leaves a row out of the panel while
  *  the user hid it, and gives it its eye in the column. */
 export interface PlaceRows {
+  /** Whether the rows are in the sidecar column rather than the panel. */
   readonly column: boolean;
+  /** Wraps an edition's row so the panel's hidden rows leave it out. */
   row(key: string, node: ReactNode): ReactNode;
   /** Asks one question the way the screen's own dialogs do; the answer closes it. */
   confirm(question: PlaceQuestion): () => void;
@@ -57,18 +57,27 @@ export interface PlaceRows {
 /** A question an edition's row asks: plain texts, so an edition needs none of the UI library's
  *  types. */
 export interface PlaceQuestion {
+  /** The question's heading. */
   readonly title: string;
+  /** More words under the heading. */
   readonly description?: string;
+  /** The label of the button that confirms. */
   readonly confirmLabel: string;
+  /** The label of the button that cancels. */
   readonly cancelLabel?: string;
+  /** A hint shown with the confirming button. */
   readonly confirmHint?: string;
+  /** Runs when the user confirms. */
   readonly onConfirm: () => void;
 }
 
 /** A shelf editor's draft, field by field, for an edition's rows in it. */
 export interface DraftFields {
+  /** Whether the draft is a smart shelf. */
   readonly smart: boolean;
+  /** A field of the draft. */
   get(field: string): unknown;
+  /** Changes a field of the draft. */
   set(field: string, value: unknown): void;
 }
 
@@ -111,21 +120,16 @@ export interface PanelPlaces {
   readonly tourText?: (facade: Presentation, step: string) => ReactNode;
 }
 
-/** The sections' open state, kept by id across the panel's openings. */
-export interface KeptSections {
-  open(id: string): boolean | undefined;
-  keep(id: string, open: boolean): void;
-}
-
 export interface PanelState {
-  readonly sections: KeptSections;
+  /** The sections' open state, kept by id across the panel's openings. */
+  readonly sections: ShSectionMemory;
   readonly places: PanelPlaces;
   /** The column beside the panel, when the place lets a row open it. */
   readonly column?: ColumnControl;
 }
 
 export const PanelContext = createContext<PanelState>({
-  sections: { open: () => undefined, keep: () => {} },
+  sections: createShSectionMemory(),
   places: {},
 });
 
@@ -162,7 +166,6 @@ export function usePanelDocument(column = false): PanelView | undefined {
     current: () => facade.mounts.failure("home"),
     subscribe: facade.mounts.subscribe,
   });
-  const meanwhile = useMeanwhile(facade);
   if (!doc) return undefined;
   const hidden = hiddenRowKeys(Array.isArray(doc.qamHiddenToggles) ? doc.qamHiddenToggles : []);
   return {
@@ -173,9 +176,7 @@ export function usePanelDocument(column = false): PanelView | undefined {
     light: doc.lightModeEnabled === true,
     advanced: doc.advancedModeEnabled === true,
     column,
-    isHidden: column
-      ? (key) => hidden.includes(key)
-      : (key) => hiddenInPanel(key, hidden, meanwhile.keys),
+    isHidden: column ? (key) => hidden.includes(key) : (key) => hiddenWithParents(key, hidden),
     set: (field, value) => void facade.preferences.set(field, value),
   };
 }
@@ -238,22 +239,6 @@ export function usePlaceRows(): PlaceRows {
   };
 }
 
-const sectionHidden = (doc: Doc, id: string) =>
-  Array.isArray(doc.qamHiddenSections) && (doc.qamHiddenSections as string[]).includes(id);
-
-/** A hidden section the panel draws while the client's tab lacks its section: only the rows that
- *  tab mirrors. */
-function SectionRows({ id, children }: { id: string; children: ReactNode }) {
-  const view = useContext(ViewContext);
-  const meanwhile = useMeanwhile(useScreen().facade);
-  if (!view || view.column || !sectionHidden(view.doc, id)) return children;
-  return (
-    <ViewProvider value={{ ...view, isHidden: (key) => !meanwhile.keys.has(key) }}>
-      {children}
-    </ViewProvider>
-  );
-}
-
 export function Section(p: {
   id: string;
   icon: ReactNode;
@@ -264,25 +249,24 @@ export function Section(p: {
 }) {
   const { sections } = useContext(PanelContext);
   const column = useContext(ViewContext)?.column === true;
-  const [open, setOpen] = useState(() => sections.open(p.id) ?? p.initialOpen ?? p.count > 0);
-  const toggle = (next: boolean) => {
-    setOpen(next);
-    sections.keep(p.id, next);
-  };
-  useOpenedBySeek(sectionTarget(p.id), open, () => toggle(true));
+  // Until the user chooses, the section opens as its count was when it was first drawn.
+  const [byDefault] = useState(() => p.initialOpen ?? p.count > 0);
+  const open = useKeptOpen(sections, p.id, byDefault);
+  useOpenedBySeek(sectionTarget(p.id), open, () => sections.keep(p.id, true));
   return (
     <Target id={sectionTarget(p.id)}>
-      <ShCollapsible
+      <ShKeptSection
+        id={p.id}
+        memory={sections}
+        defaultOpen={byDefault}
         icon={p.icon}
         title={p.title}
         count={p.count > 0 ? p.count : undefined}
         countOnlyClosed
         after={column ? <SectionEye id={p.id} /> : undefined}
-        open={open}
-        onToggle={toggle}
       >
-        <SectionRows id={p.id}>{p.children}</SectionRows>
-      </ShCollapsible>
+        {p.children}
+      </ShKeptSection>
     </Target>
   );
 }

@@ -145,6 +145,12 @@ export interface HomeOptions {
   readonly noDraw?: boolean;
   /** A Home port that opens the overlay. */
   readonly overlay?: boolean;
+  /** A Home port with a top of the Home above the recents row. */
+  readonly top?: boolean;
+  /** A Home port with a layer over the client's focus ring. */
+  readonly aboveFocus?: boolean;
+  /** A Home port that tells when something of the client's lies over the Home. */
+  readonly covered?: boolean;
   /** The apps the client's recents row shows. */
   readonly recentsRow?: number[];
   /** The client's recent games and the user's screenshots, through the library. */
@@ -183,6 +189,66 @@ export interface OpenedOverlay extends HomeOverlayOptions {
   closedWith?: OverlayFocus | null;
 }
 
+interface Placed {
+  content: () => unknown;
+  ready: boolean;
+  removed: boolean;
+  failed: (d: string) => void;
+}
+
+// A Home port's top of the Home, when the test asks for one, keeping what the plugin puts there.
+const topOfHome = (on: boolean | undefined, tops: Placed[]) =>
+  on
+    ? {
+        mountTop: (content: () => unknown, failed: (detail: string) => void) =>
+          placed(tops, content, failed),
+      }
+    : {};
+
+// A Home port's layer over the focus ring, when the test asks for one.
+const layerOverRing = (on: boolean | undefined, layers: Placed[]) =>
+  on
+    ? {
+        aboveFocus: (content: () => unknown, failed: (detail: string) => void) =>
+          placed(layers, content, failed),
+      }
+    : {};
+
+// What a Home port says of the client covering the Home, which the test sets.
+function clientCover() {
+  let on = false;
+  const heard = new Set<() => void>();
+  return {
+    reading: {
+      current: () => on,
+      subscribe(listener: () => void) {
+        heard.add(listener);
+        return () => heard.delete(listener);
+      },
+    },
+    set(next: boolean) {
+      on = next;
+      for (const listener of [...heard]) listener();
+    },
+  };
+}
+
+const coverOver = (on: boolean | undefined, cover: ReturnType<typeof clientCover>) =>
+  on ? { covered: cover.reading } : {};
+
+function placed(tops: Placed[], content: () => unknown, failed: (detail: string) => void) {
+  const one = { content, ready: false, removed: false, failed };
+  tops.push(one);
+  return {
+    ready: () => {
+      one.ready = true;
+    },
+    remove: () => {
+      one.removed = true;
+    },
+  };
+}
+
 export async function drawHome(fields: Doc, options: HomeOptions = {}) {
   const k = kit();
   const written: Doc[] = [];
@@ -214,12 +280,10 @@ export async function drawHome(fields: Doc, options: HomeOptions = {}) {
       return kind ? { kind, run: () => calls.push(`${kind} ${appId}`) } : undefined;
     },
   });
-  let areas: {
-    content: () => unknown;
-    ready: boolean;
-    removed: boolean;
-    failed: (d: string) => void;
-  }[] = [];
+  let areas: Placed[] = [];
+  const tops: Placed[] = [];
+  const layers: Placed[] = [];
+  const cover = clientCover();
   let appearance = options.appearance;
   const appearanceHeard = new Set<() => void>();
   const blocks: string[] = [];
@@ -252,6 +316,9 @@ export async function drawHome(fields: Doc, options: HomeOptions = {}) {
         }
       : {}),
     ...(options.recentsRow ? { recentsRow: () => options.recentsRow ?? [] } : {}),
+    ...topOfHome(options.top, tops),
+    ...layerOverRing(options.aboveFocus, layers),
+    ...coverOver(options.covered, cover),
     hideNative(block: string) {
       hidden.add(block);
       blocks.push(`hide ${block}`);
@@ -375,8 +442,11 @@ export async function drawHome(fields: Doc, options: HomeOptions = {}) {
   });
   if (start.features) await settled(k.env, start.features.started, 1_000);
 
+  // The top of the Home comes before the area in the page, as the recents row between them does.
+  const topBox = document.body.appendChild(document.createElement("div"));
   const container = document.body.appendChild(document.createElement("div"));
   const root = createRoot(container);
+  const topRoot = createRoot(topBox);
   const flush = async (rounds = 4) => {
     for (let i = 0; i < rounds; i++)
       await act(async () => {
@@ -385,11 +455,17 @@ export async function drawHome(fields: Doc, options: HomeOptions = {}) {
   };
   const overlayBox = document.body.appendChild(document.createElement("div"));
   const overlayRoot = createRoot(overlayBox);
+  const layerBox = document.body.appendChild(document.createElement("div"));
+  const layerRoot = createRoot(layerBox);
   const area = options.noDraw ? undefined : areas[0];
   if (area)
     await act(async () => {
       root.render(area.content() as React.ReactNode);
     });
+  await act(async () => {
+    topRoot.render((tops[0]?.content() as React.ReactNode) ?? null);
+    layerRoot.render((layers[0]?.content() as React.ReactNode) ?? null);
+  });
   await flush();
   written.length = 0;
   const shelfOf = (id: string) => {
@@ -409,6 +485,14 @@ export async function drawHome(fields: Doc, options: HomeOptions = {}) {
     start,
     bindings,
     container,
+    topBox,
+    tops,
+    layerBox,
+    layers,
+    /** Something of the client's comes over the Home, or leaves it. */
+    async setCovered(next: boolean) {
+      await act(async () => cover.set(next));
+    },
     areas: () => areas,
     calls,
     written,
@@ -493,9 +577,13 @@ export async function drawHome(fields: Doc, options: HomeOptions = {}) {
       await act(async () => {
         overlayRoot.unmount();
         root.unmount();
+        topRoot.unmount();
+        layerRoot.unmount();
       });
       overlayBox.remove();
+      layerBox.remove();
       container.remove();
+      topBox.remove();
       await start.teardown();
     },
   };

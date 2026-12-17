@@ -158,6 +158,14 @@ export function createSettingsStore(options: SettingsStoreOptions): SettingsStor
     return kind ? { settings: doc, snapshot: kind, origin } : { settings: doc, origin };
   }
 
+  function logSave(ok: boolean, kind: string | undefined) {
+    if (!ok) return log?.warn("settings: the save did not go through");
+    log?.debug("settings: saved", { snapshot: kind });
+  }
+
+  const logRead = (doc: SettingsDocument) =>
+    log?.debug("settings: read", { shelves: Array.isArray(doc.shelves) ? doc.shelves.length : 0 });
+
   async function send(doc: SettingsDocument): Promise<boolean> {
     const kind = snapshot;
     const ok = await within(backend.call("set_settings", argsOf(doc, kind)), SAVE_MS).then(
@@ -166,6 +174,7 @@ export function createSettingsStore(options: SettingsStoreOptions): SettingsStor
     );
     if (ok && snapshot === kind) snapshot = undefined;
     if (!stopped) void storage?.write(LAST_SAVE_KEY, ok);
+    logSave(ok, kind);
     return ok;
   }
 
@@ -215,6 +224,7 @@ export function createSettingsStore(options: SettingsStoreOptions): SettingsStor
     early = undefined;
     const next = parse(answer);
     show(pending ? layOver(next, pending.fields) : next);
+    logRead(next);
     markRead();
     if (pending && shown) settleWith(pending.settle, write(shown));
   }

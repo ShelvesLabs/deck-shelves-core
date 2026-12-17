@@ -198,8 +198,15 @@ export function historyCollector(o: CollectorOptions): Collector {
     queue = [];
     days = new Map();
     changes = [];
+    const started = o.clock.now();
     await writeEach(origin, parts, taken);
-    if (parts.length + taken.length > 0) o.written?.();
+    if (parts.length + taken.length === 0) return;
+    o.log?.debug("history: records written", {
+      records: parts.reduce((sum, part) => sum + part.items.length, 0),
+      changes: taken.length,
+      ms: o.clock.now() - started,
+    });
+    o.written?.();
   }
 
   async function writeEach(origin: Origin, parts: readonly Part[], taken: readonly Deferred[]) {

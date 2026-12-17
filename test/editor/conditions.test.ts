@@ -21,6 +21,9 @@ import {
   shownValue,
   splitList,
   TYPE_TEXTS,
+  windowMinutes,
+  windowChoices,
+  windowUnit,
   withBounds,
   withInner,
   withType,
@@ -351,6 +354,35 @@ describe("a closed row's value", () => {
   });
 });
 
+describe("the friends filter's window", () => {
+  it("reads stored days as minutes, anything but a number as 14 days", () => {
+    expect(windowMinutes(0.25)).toBe(360);
+    expect(windowMinutes(9)).toBe(12_960);
+    expect(windowMinutes(0)).toBe(0);
+    expect([undefined, "9", -1, Number.NaN].map(windowMinutes)).toEqual(Array(4).fill(20_160));
+  });
+
+  it("offers a quarter of an hour to 30 days, with a stored window among them", () => {
+    expect(windowChoices(20_160)).toEqual([15, 60, 360, 1440, 4320, 10_080, 20_160, 43_200]);
+    expect(windowChoices(12_960)).toEqual([
+      15, 60, 360, 1440, 4320, 10_080, 12_960, 20_160, 43_200,
+    ]);
+  });
+
+  it("shows a window in the largest unit that counts it whole", () => {
+    expect([15, 60, 360, 1440, 12_960, 2160, 432, 0].map(windowUnit)).toEqual([
+      { unit: "minutes", value: 15 },
+      { unit: "hours", value: 1 },
+      { unit: "hours", value: 6 },
+      { unit: "days", value: 1 },
+      { unit: "days", value: 9 },
+      { unit: "hours", value: 36 },
+      { unit: "minutes", value: 432 },
+      { unit: "minutes", value: 0 },
+    ]);
+  });
+});
+
 describe("a plugin's field condition", () => {
   const field = (type: string, more: Partial<ConditionField> = {}): ConditionField => ({
     id: `acme.${type}`,
@@ -436,6 +468,14 @@ describe("the plugins' types and fields", () => {
       },
     ],
   };
+
+  it("offers the core's own fields beside the official types, with no provider, before the plugins'", () => {
+    const [first] = choices.conditionFields();
+    expect(first).toEqual({ id: "history.playedYears", name: "Played years", type: "set" });
+    const year = { field: "history.playedYears", operator: "hasAnyOf", value: ["2026"] };
+    expect(fieldComplete(year, first)).toBe(true);
+    expect(choices.rowFindings(year)).toEqual([]);
+  });
 
   it("offers a plugin's filter types by id, its game fields for filters and for sorts", () => {
     const { choices } = registrations([{ kind: "dataProvider", d: provider }]);

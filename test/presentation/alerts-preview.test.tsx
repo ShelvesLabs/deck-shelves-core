@@ -2,7 +2,7 @@
 // The developer's preview of the alerts: every state over sample alerts, the bell, the dialog and
 // the sample toasts, with nothing saved; and the places a development build draws to fail.
 import { describe, expect, it } from "vitest";
-import english from "../../texts/en-US.json";
+import english from "../../i18n/en-US.json";
 import type { Doc } from "../../src/settings/values";
 import { BASE, drawPanel } from "../support/screens";
 

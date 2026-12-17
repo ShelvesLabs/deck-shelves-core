@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import english from "../../texts/en-US.json";
-import portuguese from "../../texts/pt-BR.json";
+import english from "../../i18n/en-US.json";
+import portuguese from "../../i18n/pt-BR.json";
 import { inSeason } from "../../src/rewind/calendar";
 import { PICTURE_FORMATS, pictureName } from "../../src/rewind/pictures";
 import { initialsOf } from "../../src/presentation/rewind/art";
@@ -26,6 +26,7 @@ import {
   type Slide,
   slidesOf,
   topOf,
+  yearGames,
 } from "../../src/presentation/rewind/views";
 import { translator } from "../../src/presentation/texts";
 import { APP_ID, edition } from "../support/editions";
@@ -65,6 +66,31 @@ function longRanking() {
       ),
     })),
   };
+}
+
+// The sample edition with the all-time ranking in its year chapter, led by a game of no launch.
+function withLifetime() {
+  const base = edition(2026);
+  const lifetime = {
+    id: "lifetime",
+    origins: ["now"],
+    metrics: [
+      {
+        id: "deck-shelves.now.lifetime",
+        status: "now",
+        value: [{ entity: "888", value: 9000, position: 1 }],
+        covered: [],
+        provenance: "deck-shelves",
+      },
+    ],
+  };
+  return {
+    ...base,
+    chapters: base.chapters.map((c) =>
+      c.id === "year" ? { ...c, cards: [lifetime, ...c.cards] } : c,
+    ),
+    games: { ...base.games, "888": { name: "Old Favorite", steam: true } },
+  } as ReturnType<typeof edition>;
 }
 
 describe("the recap's words", () => {
@@ -220,6 +246,18 @@ describe("the recap's words", () => {
     expect(backdropOf({ kind: "top", chapter: "year", card: cardOf("launches") })).toBe("full");
   });
 
+  it("keeps the all-time ranking out of the year's games, its chapter's art and the poster", () => {
+    const w = words("en-US", withLifetime());
+    const names = (games: readonly { name: string }[]) => games.map((g) => g.name);
+    expect(names(yearGames(w))).toEqual(["Alpha Quest", "My Emulator"]);
+    expect(names(chapterGames(w, "year"))).not.toContain("Old Favorite");
+    expect(names(posterGames(w, []))).not.toContain("Old Favorite");
+    const card = w.edition.chapters.find((c) => c.id === "year")?.cards[0];
+    expect(cardFigures(w, card as never)[0]).toMatchObject({
+      label: "Most played games of all time",
+    });
+  });
+
   it("puts the most launched games on the poster, or the year's without launches", () => {
     const w = words("en-US", longRanking());
     const names = (figures: ReturnType<typeof summaryFigures>) =>
@@ -285,7 +323,7 @@ describe("the recap's words", () => {
     );
     expect(pictureName(2026, 'a/b: "c"')).toBe("Deck Shelves Rewind 2026 - a-b- -c-.png");
     expect(initialsOf("alpha quest deluxe")).toBe("AQ");
-    expect(["2026-12-23", "2027-01-31", "2027-02-01", "2026-12-22"].map(inSeason)).toEqual([
+    expect(["2026-12-18", "2027-01-06", "2027-01-07", "2026-12-17"].map(inSeason)).toEqual([
       true,
       true,
       false,

@@ -1,7 +1,7 @@
 // The official fields the shelves on show read, told to the place each time that set changes: the
 // game fields to the Library, so it loads what costs a client call per app or per friend only
 // while a shelf reads it; the device fields, with those the judged rules read, to the device
-// readings, so the place measures what costs a probe only while something reads it.
+// readings, so the place measures what costs a device reading only while something reads it.
 import type { Schema } from "@santojon/resolver";
 import type { EnvironmentPort, LibraryPort } from "../ports";
 import { recipeDeviceReads, recipeReads } from "../providers/recipes";

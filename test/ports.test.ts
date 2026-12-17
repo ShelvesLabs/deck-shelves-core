@@ -90,8 +90,8 @@ function screenPorts() {
 }
 
 describe("the port set", () => {
-  it("declares the 25 ports, Lifecycle and Environment required", () => {
-    expect(Object.keys(PORTS)).toHaveLength(25);
+  it("declares the 26 ports, Lifecycle and Environment required", () => {
+    expect(Object.keys(PORTS)).toHaveLength(26);
     const required = Object.entries(PORTS)
       .filter(([, rule]) => "required" in rule)
       .map(([name]) => name);
@@ -318,7 +318,11 @@ describe("the port kit", () => {
         { statedVersion: PORTS_VERSION },
       );
     const good = await run({
-      friends: () => ({ playingNow: { "7": 2 }, playedRecently: [7] }),
+      friends: () => ({
+        playingNow: { "7": 2 },
+        playedRecently: [7],
+        lastPlayed: { "7": 1_790_000_000_000 },
+      }),
       friendsIn: () => [{ avatar: "a" }, {}],
       quickAction: () => ({ kind: "install", run: () => ran++ }),
       descriptions: async () => ({ short: "A game." }),
@@ -351,6 +355,12 @@ describe("the port kit", () => {
       "library descriptions are texts",
       "library takes the fields in use",
     ]);
+    const times = (lastPlayed: object) =>
+      run({ friends: () => ({ playingNow: {}, playedRecently: [], lastPlayed }) });
+    for (const lastPlayed of [{ "7": 0 }, { "7": Number.NaN }, { seven: 1 }, [1]]) {
+      const failed = (await times(lastPlayed)).filter((r) => !r.ok).map((r) => r.check);
+      expect(failed).toEqual(["library friends count by app"]);
+    }
     const noRun = await run({ quickAction: () => ({ kind: "play" }) });
     expect(noRun.filter((r) => !r.ok).map((r) => r.check)).toEqual([
       "library quick action has a kind and a run",

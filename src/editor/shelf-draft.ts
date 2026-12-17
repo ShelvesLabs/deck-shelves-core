@@ -198,15 +198,11 @@ export function shelfDraft(shelf: Doc, ctx: DraftContext): ShelfDraft {
   const { condition, ...filterRest } = filter;
   // Built-in lists and recipes have an order of their own, which a new pick keeps.
   const ownOrder = source.type === "builtin" || source.type === "smart";
-  const childFilter =
-    source.type === "collection" ||
-    source.type === "tab" ||
-    source.type === "wishlist" ||
-    source.type === "store"
-      ? tree(source.childFilter)
-      : composite
-        ? tree(first.childFilter)
-        : undefined;
+  const childFilter = takesChildFilter(source.type)
+    ? tree(source.childFilter)
+    : composite
+      ? tree(first.childFilter)
+      : undefined;
   const primaryOrder =
     composite && (first.sort !== undefined || first.sortReverse !== undefined || first.limit)
       ? {
@@ -546,13 +542,28 @@ export interface FilterTabPlan {
 
 const isOnlineType = (type: unknown) => type === "wishlist" || type === "store";
 
+// Every source takes a child filter, whatever gives its games: a collection, a tab, a built-in
+// list, a plugin's source, a recipe and the online ones. A filter source is a condition already.
+const CHILD_FILTERED: ReadonlySet<unknown> = new Set([
+  "collection",
+  "tab",
+  "builtin",
+  "external",
+  "smart",
+  "wishlist",
+  "store",
+]);
+
+/** Whether a source of this type takes a child filter of its own. */
+export const takesChildFilter = (type: unknown) => CHILD_FILTERED.has(type);
+
 export const onlineRows = (draft: ShelfDraft): number[] =>
   draft.additionalSources.flatMap((s, i) => (isOnlineType(s?.type) ? [i] : []));
 
 /** Where the child filters and the filter on the joined result go. */
 export function filterTabPlan(draft: ShelfDraft): FilterTabPlan {
   const firstOnline = isOnlineType(draft.sourceType);
-  const firstLocal = draft.sourceType === "collection" || draft.sourceType === "tab";
+  const firstLocal = takesChildFilter(draft.sourceType) && !firstOnline;
   const rows = onlineRows(draft);
   const several = draft.additionalSources.length > 0;
   const allowOnline = firstOnline || (several && rows.length > 0);

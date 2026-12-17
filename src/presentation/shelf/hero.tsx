@@ -3,7 +3,8 @@
 // the hidden of two art places and crossfades in once it has loaded.
 import { cx } from "@shelveslabs/ui";
 import { type CSSProperties, type RefObject, useEffect, useMemo, useRef, useState } from "react";
-import type { LibraryApp, LibraryPort } from "../../ports";
+import type { AppArt, LibraryApp } from "../../ports";
+import type { ArtBook } from "../../shelves/art";
 import { useShortDescription } from "../description";
 import { useReading, useScreen } from "../screen";
 import type { RowLook } from "./look";
@@ -12,7 +13,6 @@ type Doc = Record<string, unknown>;
 type Position = "left" | "center" | "right";
 
 const LATER_CHANGE_MS = 30;
-const ASK_AGAIN_MS = 500;
 const LOGO_HEIGHT = 130;
 const LABEL_ROOM = 50;
 const FIRST_BAND = 128;
@@ -145,18 +145,18 @@ interface Shown {
 // The art of one choice, over two art places: the hidden one loads, then takes the front.
 function useArt(
   target: { key: string; appId?: number; decoration?: string } | undefined,
-  library: LibraryPort | undefined,
-  now: () => number,
+  book: ArtBook | undefined,
 ) {
   const [list, setList] = useState<Shown>();
   const [front, setFront] = useState<{ at: 0 | 1; src?: string }>({ at: 0 });
   const [loading, setLoading] = useState<{ src: string; tried: number }>();
   const [gone, setGone] = useState(false);
-  const asked = useRef(Number.NEGATIVE_INFINITY);
   const goneNow = useRef(false);
   const token = useRef(0);
   const shownOnce = useRef(false);
 
+  // An image already shown for this choice stays.
+  const showing = () => shownOnce.current && !goneNow.current;
   const begin = (next: Shown) => {
     token.current++;
     setList(next);
@@ -172,35 +172,31 @@ function useArt(
       begin({ key: target.key, addresses: [target.decoration] });
       return;
     }
-    if (target.appId === undefined || !library?.art) return;
+    if (target.appId === undefined) return;
     let live = true;
     const appId = target.appId;
+    let last: Promise<AppArt> | undefined;
+    // The book drops an app's answer only when the Library tells a change for it.
     const ask = () => {
-      asked.current = now();
-      void library.art?.(appId).then(
-        (art) => {
-          if (!live) return;
-          // An image already shown for this choice stays.
-          if (shownOnce.current && !goneNow.current) return;
-          begin({ key: target.key, appId, addresses: art.hero });
-        },
-        () => {},
-      );
+      const made = book?.ask(appId);
+      if (!made || made === last) return;
+      last = made;
+      void made.then((art) => {
+        if (live && !showing())
+          begin({ key: target.key, appId, addresses: heroChain(book, art, appId) });
+      });
     };
     ask();
-    const stop = library.subscribe((change) => {
-      if (change.apps && !change.apps.includes(appId)) return;
-      if (now() - asked.current < ASK_AGAIN_MS) return;
-      ask();
-    });
+    const stop = book?.subscribe(ask);
     return () => {
       live = false;
-      stop();
+      stop?.();
     };
-  }, [target?.key, target?.appId, target?.decoration, library]);
+  }, [target?.key, target?.appId, target?.decoration, book]);
 
   const loaded = (src: string, ok: boolean, mark: number) => {
     if (mark !== token.current || loading?.src !== src) return;
+    tell(book, list?.appId, src, ok);
     if (ok) {
       shownOnce.current = true;
       setFront((f) => ({ at: f.at === 0 ? 1 : 0, src }));
@@ -221,9 +217,19 @@ function useArt(
   return { front, loading, gone, loaded, token: token.current };
 }
 
+const heroChain = (book: ArtBook | undefined, art: AppArt, appId: number) =>
+  book?.untried(art.hero, appId, "hero") ?? [];
+
+// What became of an address of the app's art, for the book's memories.
+function tell(book: ArtBook | undefined, appId: number | undefined, src: string, ok: boolean) {
+  if (!book || appId === undefined) return;
+  if (ok) book.loaded(appId, "hero", src);
+  else book.missed(src);
+}
+
 function useLogo(
   appId: number | undefined,
-  library: LibraryPort | undefined,
+  book: ArtBook | undefined,
   wanted: boolean,
   again: number,
 ) {
@@ -232,30 +238,61 @@ function useLogo(
   useEffect(() => {
     setTried(0);
     setAddresses([]);
-    if (!wanted || appId === undefined || !library?.art) return;
+    if (!wanted || appId === undefined || !book) return;
     let live = true;
-    void library.art(appId).then(
-      (art) => live && setAddresses(art.logo),
-      () => {},
-    );
+    void book
+      .ask(appId)
+      ?.then((art) => live && setAddresses(book.untried(art.logo, appId, "logo")));
     return () => {
       live = false;
     };
-  }, [appId, library, wanted, again]);
-  return { src: addresses[tried], failed: () => setTried((n) => n + 1) };
+  }, [appId, book, wanted, again]);
+  const src = addresses[tried];
+  return {
+    src,
+    shown: () => {
+      if (src && appId !== undefined) book?.loaded(appId, "logo", src);
+    },
+    failed: () => {
+      if (src) book?.missed(src);
+      setTried((n) => n + 1);
+    },
+  };
+}
+
+// Where to draw an address: the device's copy when in memory, else the address until the copy is
+// read, so the swap shows the copy.
+function useDrawn(address: string, book: ArtBook): string {
+  const [drawn, setDrawn] = useState(() => book.drawn(address));
+  useEffect(() => {
+    let live = true;
+    void book.ready(address).then((ready) => live && setDrawn(ready));
+    return () => {
+      live = false;
+    };
+  }, [address, book]);
+  return drawn;
 }
 
 // One of the two art places: they crossfade, and the image inside shows on its own once loaded.
 function ArtPlace({
-  src,
+  address,
+  book,
   front,
   loaded,
 }: {
-  src: string;
+  address: string;
+  book: ArtBook;
   front: boolean;
   loaded: (ok: boolean) => void;
 }) {
+  const src = useDrawn(address, book);
   const [shown, setShown] = useState(false);
+  const landed = (img: HTMLImageElement) => {
+    const ok = img.naturalWidth > 0 && img.naturalHeight > 0;
+    if (ok) setShown(true);
+    if (!front) loaded(ok);
+  };
   return (
     <div className={cx("ds-hero-art", front && "ds-hero-art--front")}>
       <img
@@ -265,12 +302,11 @@ function ArtPlace({
         src={src}
         alt=""
         decoding="async"
-        onLoad={(e) => {
-          const img = e.currentTarget;
-          const ok = img.naturalWidth > 0 && img.naturalHeight > 0;
-          if (ok) setShown(true);
-          if (!front) loaded(ok);
+        // An image the browser already holds is complete before its load event would come.
+        ref={(img) => {
+          if (img?.complete && img.naturalWidth > 0) landed(img);
         }}
+        onLoad={(e) => landed(e.currentTarget)}
         onError={() => {
           if (!front) loaded(false);
         }}
@@ -297,7 +333,7 @@ const rise = (h: HeroLook, place: HeroPlace) =>
 
 export function Hero(p: HeroProps) {
   const { facade } = useScreen();
-  const { library, environment } = facade.ports;
+  const { environment } = facade.ports;
   const device = environment?.device;
   const running = useReading({
     current: () => device?.read().gameRunning === true,
@@ -338,10 +374,9 @@ export function Hero(p: HeroProps) {
     return () => stop?.();
   }, [wanted, target?.key, environment]);
 
-  const now = () => environment?.clock.now() ?? 0;
-  const art = useArt(p.hero.art ? target : undefined, library, now);
+  const art = useArt(p.hero.art ? target : undefined, facade.art);
   const logoApp = lastGame.current?.appId;
-  const logo = useLogo(logoApp, library, p.hero.logo, rebuilt);
+  const logo = useLogo(logoApp, facade.art, p.hero.logo, rebuilt);
   const description = useShortDescription(
     p.hero.descriptionInColumn ? logoApp : undefined,
     facade.describe,
@@ -408,7 +443,8 @@ export function Hero(p: HeroProps) {
             return (
               <ArtPlace
                 key={`${at}:${src}`}
-                src={src}
+                address={src}
+                book={facade.art}
                 front={isFront}
                 loaded={(ok) => art.loaded(src, ok, mark)}
               />
@@ -441,7 +477,15 @@ export function Hero(p: HeroProps) {
         >
           {p.hero.logo ? (
             <div className="ds-hero-logo" data-ds-part="hero-logo" style={{ height: logoHeight }}>
-              {logo.src ? <img key={logo.src} src={logo.src} alt="" onError={logo.failed} /> : null}
+              {logo.src ? (
+                <img
+                  key={logo.src}
+                  src={facade.art.drawn(logo.src)}
+                  alt=""
+                  onLoad={logo.shown}
+                  onError={logo.failed}
+                />
+              ) : null}
             </div>
           ) : null}
           {p.hero.descriptionInColumn && description ? (

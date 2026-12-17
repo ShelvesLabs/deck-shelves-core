@@ -214,12 +214,46 @@ function tell(sub: Subscription, all: readonly CellChange[]) {
   if (mine.length) sub.listener(mine);
 }
 
+const expired = (stored: Stored, at: number) =>
+  stored.expires !== undefined && stored.expires <= at;
+// The cache cannot answer a cell that is stale, past its age or failed.
+const outdated = (stored: Stored, at: number) =>
+  stored.stale || stored.state === "error" || expired(stored, at);
+const unanswered = (stored: Stored | undefined, at: number) =>
+  !stored || (stored.value === undefined && outdated(stored, at));
+const asked = (state: ProviderState, key: string) => state.inFlight.some((c) => c.keys.has(key));
+
+function readKnown(stored: Stored, at: number): CellRead {
+  const value = stored.value as FieldValue;
+  const fresh = !stored.stale && !expired(stored, at);
+  return fresh
+    ? { state: "known", value, expires: stored.expires }
+    : { state: "stale", value, expires: stored.expires };
+}
+
+function readStored(stored: Stored, at: number): CellRead {
+  if (stored.state === "known") return readKnown(stored, at);
+  if (stored.state === "error" && stored.value !== undefined)
+    return { state: "stale", value: stored.value };
+  return { state: stored.state };
+}
+
+function readsKey(reader: Reader, key: string) {
+  const [, , entity = "", field = ""] = key.split("\u0000");
+  return reads(reader, field, entity);
+}
+
+function asksFor(call: Call, reader: Reader, cache: ReadonlyMap<string, Stored>, at: number) {
+  for (const key of call.keys)
+    if (unanswered(cache.get(key), at) && readsKey(reader, key)) return true;
+  return false;
+}
+
 // A cell can go when no call in flight carries it and no reader reads it.
 function unread(readers: readonly Reader[], flying: readonly ReadonlySet<string>[]) {
   return (key: string) => {
     if (flying.some((keys) => keys.has(key))) return false;
-    const [, , entity = "", field = ""] = key.split("\u0000");
-    return !readers.some((reader) => reads(reader, field, entity));
+    return !readers.some((reader) => readsKey(reader, key));
   };
 }
 
@@ -320,39 +354,69 @@ export function createBroker(options: BrokerOptions): Broker {
     for (const key of oldest(cache, over, free)) cache.delete(key);
   }
 
+  // A call asking again a cell the cache answers leaves it as it was until its answer.
+  function loading(state: ProviderState, provider: string, key: string) {
+    const stored = cache.get(key);
+    return held.has(provider) || !stored || (unanswered(stored, now()) && asked(state, key));
+  }
+
   function read(field: CatalogField, entity: string): CellRead {
     const state = providers.get(field.provider);
     if (!state) return { state: "absent" };
-    if (held.has(field.provider)) return { state: "loading" };
     const key = cellKey(field, entity);
-    const stored = cache.get(key);
-    const asking = state.inFlight.some((c) => c.keys.has(key));
-    if (!stored || (asking && stored.value === undefined)) return { state: "loading" };
+    if (loading(state, field.provider, key)) return { state: "loading" };
+    const stored = cache.get(key) as Stored;
     cache.delete(key);
     cache.set(key, stored);
-    const expired = stored.expires !== undefined && stored.expires <= now();
-    if (stored.state === "known") {
-      const fresh = !stored.stale && !expired;
-      return fresh
-        ? { state: "known", value: stored.value as FieldValue, expires: stored.expires }
-        : { state: "stale", value: stored.value as FieldValue, expires: stored.expires };
-    }
-    if (stored.state === "error" && stored.value !== undefined)
-      return { state: "stale", value: stored.value };
-    return { state: stored.state };
+    return readStored(stored, now());
   }
 
   // A cell the cache cannot answer: never asked, stale, past its age or failed.
   function needs(field: CatalogField, entity: string): boolean {
     const stored = cache.get(cellKey(field, entity));
-    if (!stored) return true;
-    if (stored.stale || stored.state === "error") return true;
-    return stored.expires !== undefined && stored.expires <= now();
+    return !stored || outdated(stored, now());
   }
 
   function settled(w: Waiting): boolean {
     for (const call of w.calls) if (call.consumers.has(w)) return false;
     return true;
+  }
+
+  function finish(
+    state: ProviderState,
+    call: Call,
+    how: {
+      asked: CatalogField[];
+      entities: string[];
+      envelope?: DataEnvelope;
+      failure?: FailureKind;
+    },
+  ) {
+    if (how.envelope) answer(state, call, how.asked, how.entities, how.envelope);
+    else if (how.failure) failure(state, how.asked, how.entities, how.failure);
+    release(call);
+    notify();
+    trim();
+  }
+
+  // A cell still loading in a consumer's snapshot holds the consumer until the call asking it
+  // ends, even when the consumer's own calls ended first.
+  function release(call: Call) {
+    const left = [...call.consumers];
+    call.consumers.clear();
+    for (const w of left.filter((w) => settled(w) && !joinAsking(w))) w.settle();
+  }
+
+  function joinAsking(w: Waiting): boolean {
+    const at = now();
+    const calls = [...providers.values()]
+      .flatMap((state) => state.inFlight)
+      .filter((call) => asksFor(call, w.reader, cache, at));
+    for (const call of calls) {
+      call.consumers.add(w);
+      w.calls.add(call);
+    }
+    return calls.length > 0;
   }
 
   function flush() {
@@ -460,14 +524,7 @@ export function createBroker(options: BrokerOptions): Broker {
       stopTimer();
       state.inFlight = state.inFlight.filter((c) => c !== call);
       state.queued.shift()?.();
-      if (outcome?.envelope) answer(state, call, asked, entities, outcome.envelope);
-      else if (outcome?.failure) failure(state, asked, entities, outcome.failure);
-      for (const w of [...call.consumers]) {
-        call.consumers.delete(w);
-        if (settled(w)) w.settle();
-      }
-      notify();
-      trim();
+      finish(state, call, { asked, entities, ...outcome });
     };
     const late = () => {
       state.stats.discarded += 1;
@@ -558,9 +615,13 @@ export function createBroker(options: BrokerOptions): Broker {
     for (const field of asked) for (const entity of entities) failCell(field, entity);
   }
 
+  // A held provider's fields read loading even where the query names no entity yet.
+  const heldIn = (query: CellQuery) =>
+    query.fields.some((id) => held.has(fields.get(id)?.provider ?? ""));
+
   function snapshotOf(query: CellQuery, partial: boolean): BrokerSnapshot {
     const cells = new Map<string, Map<string, CellRead>>();
-    let loading = false;
+    let loading = heldIn(query);
     const seen = new Set<string>();
     for (const fieldId of new Set(query.fields)) {
       const field = fields.get(fieldId);

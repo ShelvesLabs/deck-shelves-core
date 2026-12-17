@@ -271,10 +271,18 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const countsById = (value: unknown) =>
   isRecord(value) && Object.values(value).every((n) => typeof n === "number");
 
+const isTime = (value: unknown) => typeof value === "number" && Number.isFinite(value) && value > 0;
+const timesById = (value: unknown) =>
+  value === undefined ||
+  (isRecord(value) &&
+    Object.keys(value).every((id) => isId(Number(id))) &&
+    Object.values(value).every(isTime));
+
 function friendsShaped(library: LibraryPort): Outcome {
   const friends: unknown = library.friends?.();
   if (!isRecord(friends)) return "not a record";
   if (!countsById(friends.playingNow)) return "playing now is not counts by app id";
+  if (!timesById(friends.lastPlayed)) return "last played is not times by app id";
   return appIds(friends.playedRecently) === true || "played recently is not a list of ids";
 }
 
@@ -583,6 +591,18 @@ const CHECKS: readonly Check[] = [
   (ports) => when(ports.environment?.clock && ports.environment, "environment clock", clockReads),
 ];
 
+/**
+ * Runs the checks of the ports an edition filled, each only when its port is bound, and gives one
+ * result per check. The edition's tests call it over their bindings.
+ *
+ * @example
+ * ```ts
+ * import { kitPassed, PORTS_VERSION, runPortKit } from "@deck-shelves/core/integrations";
+ *
+ * const results = await runPortKit(bindings, { statedVersion: PORTS_VERSION });
+ * if (!kitPassed(results)) throw new Error("a port breaks its contract");
+ * ```
+ */
 export async function runPortKit(
   bindings: PortBindings,
   options: KitOptions,

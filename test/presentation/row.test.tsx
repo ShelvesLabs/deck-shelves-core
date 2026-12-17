@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import english from "../../texts/en-US.json";
+import english from "../../i18n/en-US.json";
 import { presentation } from "../../src/presentation/facade";
 import { screenOf, Surface } from "../../src/presentation/screen";
 import { ShelfRow } from "../../src/presentation/shelf/row";
@@ -184,6 +184,36 @@ describe("the row", () => {
     expect(scroller.scrollLeft).toBe(Math.round(1100 - (600 - 134) / 2));
   });
 
+  it("moves the row with the focus at once, the ring landing where the card stays", async () => {
+    const h = await draw(home(byName("a")));
+    const scroller = h.shelfOf("a").querySelector(".ds-row-scroll") as HTMLElement;
+    const card = h.card("a", 108);
+    Object.defineProperties(scroller, {
+      clientWidth: { value: 600 },
+      scrollWidth: { value: 3000 },
+    });
+    Object.defineProperties(card, { offsetLeft: { value: 1100 }, offsetWidth: { value: 134 } });
+    const asked: ScrollToOptions[] = [];
+    scroller.scrollTo = ((options: ScrollToOptions) =>
+      asked.push(options)) as typeof Element.prototype.scrollTo;
+    await act(async () => card.dispatchEvent(new FocusEvent("focusin", { bubbles: true })));
+    expect(asked).toEqual([{ left: Math.round(1100 - (600 - 134) / 2), behavior: "instant" }]);
+  });
+
+  it("grows the first card in place, its depth seen from the card's own middle", async () => {
+    const h = await draw(home(byName("a")));
+    const scroller = h.shelfOf("a").querySelector(".ds-row-scroll") as HTMLElement;
+    const card = h.card("a", 101);
+    Object.defineProperties(scroller, {
+      clientWidth: { value: 600 },
+      scrollWidth: { value: 3000 },
+    });
+    Object.defineProperties(card, { offsetLeft: { value: 24 }, offsetWidth: { value: 134 } });
+    await act(async () => card.dispatchEvent(new FocusEvent("focusin", { bubbles: true })));
+    expect(scroller.scrollLeft).toBe(0);
+    expect(scroller.style.getPropertyValue("--ds-depth-x")).toBe("91px");
+  });
+
   it("mounts only the card window and keeps the others as slots of their width", async () => {
     const h = await draw(home(byName("a", { limit: 50 })), { apps: games(50) });
     expect(h.cards("a")).toHaveLength(16);
@@ -219,11 +249,13 @@ describe("the row", () => {
     const h = await draw({ ...home(byName("a")), globalMatchNativeSize: true }, { appearance });
     const style = h.shelfOf("a").getAttribute("style") ?? "";
     expect(style).toContain("--ds-card-w: 150px");
+    expect(style).toContain("--ds-card-scale: 1.119");
     expect(style).toContain("--ds-card-radius: 6px");
     expect(h.shelfOf("a").classList.contains("native-row")).toBe(true);
     expect(h.cards("a")[0]?.classList.contains("native-card")).toBe(true);
     const plain = await draw(home(byName("a")), { appearance });
     expect(plain.shelfOf("a").getAttribute("style")).toContain("--ds-card-w: 134px");
+    expect(plain.shelfOf("a").getAttribute("style")).toContain("--ds-card-scale: 1;");
     const none = await draw(home(byName("a")));
     expect(none.shelfOf("a").getAttribute("style")).not.toContain("--ds-card-radius");
     expect(none.cards("a")[0]?.className).toBe("sh-focusable ds-card");
@@ -276,6 +308,19 @@ describe("the badges' letters", () => {
   });
 });
 
+describe("the row's motion", () => {
+  const row = () => /\.ds-row-scroll \{([^}]*)\}/.exec(shelfCss)?.[1] ?? "";
+
+  it("moves without a slide of its own, so the focus never gets ahead of it", () => {
+    expect(row()).not.toContain("scroll-behavior");
+  });
+
+  it("gives its cards the depth that makes a card brought forward grow", () => {
+    expect(row()).toContain("perspective: 300px;");
+    expect(row()).toContain("perspective-origin: var(--ds-depth-x, 50%) 50%;");
+  });
+});
+
 describe("the row still loading", () => {
   it("gives its grey cards the measures and the corner of the row's cards", async () => {
     const appearance = { measures: { width: 150, height: 225, gap: 14 }, radius: "6px" };
@@ -298,7 +343,38 @@ describe("the row still loading", () => {
     await act(async () => root.unmount());
     box.remove();
   });
+
+  it("draws its grey cards for a result still loading with no cards, then the cards", async () => {
+    const h = await draw(home(byName("a")));
+    const facade = presentation(h.start, h.bindings);
+    if (!facade) throw new Error("no facade");
+    const screen = screenOf(facade, liveTexts(undefined), h.bindings.ui.components);
+    const result = await settled(h.env, facade.preview(byName("b", { limit: 4 })));
+    const box = document.body.appendChild(document.createElement("div"));
+    const root = createRoot(box);
+    const row = (shown: typeof result) => (
+      <Surface screen={screen} surface="modal">
+        <ShelfRow shelf={byName("b", { limit: 4 })} smart={false} result={shown} />
+      </Surface>
+    );
+    await act(async () => root.render(row({ ...result, state: "loading", ids: [] })));
+    expect(box.querySelector(".ds-shelf--placeholder")).not.toBeNull();
+    expect(box.querySelectorAll(".ds-card[data-appid]")).toHaveLength(0);
+    await act(async () => root.render(row(result)));
+    await h.flush();
+    expect(box.querySelector(".ds-shelf--placeholder")).toBeNull();
+    expect(box.querySelectorAll(".ds-card[data-appid]")).toHaveLength(4);
+    await act(async () => root.unmount());
+    box.remove();
+  });
 });
+
+// jsdom decodes no image: a load gets a width, as a real image has.
+async function load(img: HTMLImageElement | null | undefined) {
+  if (!img) return;
+  Object.defineProperty(img, "naturalWidth", { value: 300, configurable: true });
+  await act(async () => img.dispatchEvent(new Event("load")));
+}
 
 describe("the game card", () => {
   it("shows the status line, the new badge, the rating and the friends as 3.4.2 does", async () => {
@@ -309,7 +385,7 @@ describe("the game card", () => {
           { playtimeMinutes: 210, deckCompatibility: "verified" },
           { installed: false, deckCompatibility: "playable" },
           { updatePending: true, deckCompatibility: "unsupported" },
-          { added: NOW - 2 * DAY },
+          { added: NOW - 2 * DAY, deckCompatibility: "unknown" },
           { kind: "shortcut", deckCompatibility: "verified" },
           { machineCompatibility: "playable", deckCompatibility: "verified" },
         ][i] ?? {},
@@ -337,10 +413,11 @@ describe("the game card", () => {
     expect(h.card("a", 104).textContent).toContain(t("badge_new"));
     expect(h.card("a", 101).textContent).not.toContain(t("badge_new"));
     const compat = (id: number) => h.card("a", id).querySelector(".ds-compat")?.className;
-    expect([compat(101), compat(102), compat(103), compat(105), compat(106)]).toEqual([
+    expect([101, 102, 103, 104, 105, 106].map(compat)).toEqual([
       "ds-compat ds-compat-verified",
       "ds-compat ds-compat-playable",
       "ds-compat ds-compat-unsupported",
+      undefined,
       undefined,
       "ds-compat ds-compat-verified",
     ]);
@@ -360,6 +437,47 @@ describe("the game card", () => {
     expect(desktop.card("a", 101).querySelector(".ds-compat")?.className).toBe(
       "ds-compat ds-compat--controller",
     );
+    // Each verdict is a filled disc in its colour, which a theme can change.
+    const sign = (id: number) => h.card("a", id).querySelector(".ds-compat-verdict path");
+    for (const id of [101, 102, 103]) expect(sign(id)?.getAttribute("fill-rule")).toBe("evenodd");
+    expect(new Set([101, 102, 103].map((id) => sign(id)?.getAttribute("d"))).size).toBe(3);
+    expect(shelfCss).toContain("color: var(--ds-compat-verified, rgb(89, 191, 64))");
+    expect(shelfCss).toContain("color: var(--ds-compat-playable, rgb(255, 200, 44))");
+    expect(shelfCss).toContain("color: var(--ds-compat-unsupported, rgb(220, 222, 223))");
+  });
+
+  it("draws the client's own compatibility mark when the edition gives it, and its own once that throws", async () => {
+    const ratings = ["verified", "playable", "unsupported"];
+    const apps = games(3, (i) => ({ deckCompatibility: ratings[i] }));
+    const everyGame = {
+      type: "filter",
+      filter: { condition: { filter: "hidden", options: { mode: "exclude" } } },
+    };
+    const shelf = home(byName("a", { source: everyGame }));
+    const ClientMark = (props: { category: number; className: string }) => (
+      <div className={`pill ${props.className}`} data-category={props.category} />
+    );
+    const h = await draw(shelf, { apps, appearance: { compatibilityMark: ClientMark } });
+    const mark = (id: number) => h.card("a", id).querySelector(".ds-compat");
+    expect(mark(101)?.className).toBe("ds-compat ds-compat--client ds-compat-verified");
+    expect(mark(101)?.querySelector("svg")).toBeNull();
+    const categories = [101, 102, 103].map((id) =>
+      mark(id)?.querySelector(".pill.ds-compat-client")?.getAttribute("data-category"),
+    );
+    expect(categories).toEqual(["3", "2", "1"]);
+
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const Broken = () => {
+      throw new Error("the client's mark");
+    };
+    const own = await draw(shelf, { apps, appearance: { compatibilityMark: Broken } });
+    const drawn = own.card("a", 102).querySelector(".ds-compat");
+    expect(drawn?.className).toBe("ds-compat ds-compat-playable");
+    expect(drawn?.querySelectorAll("svg")).toHaveLength(2);
+    // Either mark sits as the client's own row draws it: scaled with the card, fading in on focus.
+    expect(shelfCss).toContain("transform: scale(var(--ds-card-scale, 1));");
+    expect(shelfCss).toContain("transition: opacity 0.6s cubic-bezier(0, 0.73, 0.48, 1);");
+    expect(shelfCss).toContain("color: var(--ds-compat-device, rgb(220, 222, 223));");
   });
 
   it("features a quarter of the games of a random shelf with random highlights, at the native size too", async () => {
@@ -399,7 +517,7 @@ describe("the game card", () => {
     expect(h.card("a", 101).classList.contains("ds-card--featured")).toBe(true);
   });
 
-  it("asks a mounted card's art again at each library change, and starts over only on new addresses", async () => {
+  it("asks a mounted card's art again at each library change, and keeps it shown until a new address loads", async () => {
     let revision = 1;
     let asked = 0;
     const h = await draw(home(byName("a")), {
@@ -409,9 +527,10 @@ describe("the game card", () => {
         return { portrait, header: [], hero: [], logo: [], icon: [] };
       },
     });
-    const img = () => h.card("a", 101).querySelector("img");
+    const imgs = () => Array.from(h.card("a", 101).querySelectorAll("img"));
+    const img = () => imgs()[0];
     expect(img()?.getAttribute("src")).toBe("art:101/portrait?1");
-    await act(async () => img()?.dispatchEvent(new Event("load")));
+    await load(img());
     const before = asked;
     await act(async () => h.library.change([]));
     await h.flush();
@@ -420,8 +539,44 @@ describe("the game card", () => {
     revision = 2;
     await act(async () => h.library.change([]));
     await h.flush();
-    expect(img()?.getAttribute("src")).toBe("art:101/portrait?2");
-    expect(img()?.getAttribute("data-ds-loaded")).toBeNull();
+    expect(imgs().map((i) => [i.getAttribute("src"), i.getAttribute("data-ds-loaded")])).toEqual([
+      ["art:101/portrait?1", "true"],
+      ["art:101/portrait?2", null],
+    ]);
+    expect(h.card("a", 101).querySelector(".ds-card-shimmer")).toBeNull();
+    await load(imgs()[1]);
+    expect(imgs().map((i) => i.getAttribute("src"))).toEqual(["art:101/portrait?2"]);
+    expect(img()?.getAttribute("data-ds-loaded")).toBe("true");
+  });
+
+  it("takes an empty answer as a failed address and moves on", async () => {
+    const h = await draw(home(byName("a")));
+    const img = () => h.card("a", 102).querySelector("img");
+    await act(async () => img()?.dispatchEvent(new Event("load")));
+    expect(img()?.getAttribute("src")).toBe("art:102/hero");
+  });
+
+  it("tries an address that did not load only once, across the library's changes", async () => {
+    const tried: string[] = [];
+    const h = await draw(home(byName("a")), {
+      art: async (appId) => ({
+        portrait: [`own:${appId}`, `art:${appId}`],
+        header: [],
+        hero: [],
+        logo: [],
+        icon: [],
+      }),
+    });
+    const img = () => h.card("a", 101).querySelector("img");
+    tried.push(img()?.getAttribute("src") ?? "");
+    await act(async () => img()?.dispatchEvent(new Event("error")));
+    tried.push(img()?.getAttribute("src") ?? "");
+    await load(img());
+    await act(async () => h.library.change([]));
+    await h.flush();
+    tried.push(img()?.getAttribute("src") ?? "");
+    expect(tried).toEqual(["own:101", "art:101", "art:101"]);
+    expect(img()?.getAttribute("data-ds-loaded")).toBe("true");
   });
 
   it("opens the game once, its menu, hides, toggles the highlight and runs the quick action", async () => {

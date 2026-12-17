@@ -9,6 +9,10 @@ import {
   type ShPressButton,
 } from "@shelveslabs/ui";
 import {
+  type SyntheticEvent,
+  Component,
+  type ComponentType,
+  createElement,
   type ReactNode,
   useCallback,
   useContext,
@@ -29,18 +33,16 @@ import type {
 } from "../../ports";
 import {
   AddIcon,
-  BanIcon,
   CheckIcon,
   DownloadIcon,
   GamepadIcon,
-  InfoCircleIcon,
   KeyboardIcon,
   PlayIcon,
   RefreshIcon,
   RestoreIcon,
   XIcon,
 } from "../icons";
-import type { ArtBook } from "../../shelves/art";
+import type { ArtBook, ArtKind } from "../../shelves/art";
 import type { UsageCounts } from "../../usage/usage";
 import { useShortDescription } from "../description";
 import { useImage } from "../screen";
@@ -58,6 +60,8 @@ export interface CardRow {
   readonly shelfId: string;
   readonly look: RowLook;
   readonly classes?: CardClasses;
+  /** The client's own compatibility mark, when the edition gives it. */
+  readonly clientMark?: unknown;
   readonly buttons: Partial<Record<CardAction, ShPressButton>>;
   readonly preview: boolean;
   /** The Refresh card answers A; in the preview only when the editor draws the draft again. */
@@ -157,28 +161,130 @@ function useArt(art: ArtBook | undefined, appId: number) {
   return useSyncExternalStore(subscribe, read, read);
 }
 
-const chainOf = (art: AppArt, featured: boolean) => [
-  ...new Set(featured ? [...art.header, ...art.hero] : [...art.portrait, ...art.hero]),
-];
+const kindOf = (featured: boolean): ArtKind => (featured ? "header" : "portrait");
+
+const chainOf = (book: ArtBook, art: AppArt, appId: number, featured: boolean) =>
+  book.untried(
+    [...new Set(featured ? [...art.header, ...art.hero] : [...art.portrait, ...art.hero])],
+    appId,
+    kindOf(featured),
+  );
 
 // The chain the card has stays while the addresses are the same, so the art does not blink.
 const keptChain = (was: readonly string[] | undefined, next: readonly string[]) =>
   was && was.join("\n") === next.join("\n") ? was : next;
 
-/** The addresses to try for the card's art, `undefined` while they are asked for. */
+/** The addresses to try for the card's art, `undefined` while they are asked for; an app whose
+ *  art was answered before starts from that answer, at the address that last loaded. */
 export function useArtChain(art: ArtBook | undefined, appId: number, featured: boolean) {
-  const [chain, setChain] = useState<readonly string[] | undefined>();
+  const [chain, setChain] = useState<readonly string[] | undefined>(() => {
+    const known = art?.known(appId);
+    return art && known ? chainOf(art, known, appId, featured) : undefined;
+  });
   const asked = useArt(art, appId);
   useEffect(() => {
     let live = true;
-    if (!asked) setChain([]);
+    if (!asked || !art) setChain([]);
     else
-      void asked.then((art) => live && setChain((was) => keptChain(was, chainOf(art, featured))));
+      void asked.then(
+        (found) => live && setChain((was) => keptChain(was, chainOf(art, found, appId, featured))),
+      );
     return () => {
       live = false;
     };
-  }, [asked, featured]);
+  }, [art, asked, appId, featured]);
   return chain;
+}
+
+// An empty answer is no art. An image the browser already holds is complete before its load
+// event would come.
+const hasArt = (img: HTMLImageElement) => img.naturalWidth > 0;
+const loadedAlready = (img: HTMLImageElement | null) => img?.complete === true && hasArt(img);
+
+/** The card's art as it is tried: the address now, the one shown, and whether every one failed
+ *  with none shown. The image shown stays on screen until the next one loads, so a new chain, as
+ *  after a new revision, does not take the card back to its placeholder. */
+export function useArtTries(art: ArtBook | undefined, appId: number, featured: boolean) {
+  const chain = useArtChain(art, appId, featured);
+  const [tried, setTried] = useState(0);
+  const [shown, setShown] = useState<string>();
+  useEffect(() => setTried(0), [chain]);
+  const src = chain?.[tried];
+  const ranOut = chain !== undefined && tried >= chain.length;
+  useEffect(() => {
+    if (ranOut && chain.length > 0) art?.ranOut(appId);
+  }, [ranOut, chain, art, appId]);
+  const show = (address: string) => {
+    setShown(address);
+    art?.loaded(appId, kindOf(featured), address);
+  };
+  const miss = () => {
+    if (src) art?.missed(src);
+    setTried((n) => n + 1);
+  };
+  const shownNow = () => {
+    if (src) show(src);
+  };
+  return {
+    src,
+    shown,
+    drawn: (address: string) => art?.drawn(address) ?? address,
+    failed: ranOut && shown === undefined,
+    loaded: shown !== undefined && shown === src,
+    ref: (img: HTMLImageElement | null) => (loadedAlready(img) ? shownNow() : undefined),
+    onLoad: (e: SyntheticEvent<HTMLImageElement>) =>
+      hasArt(e.currentTarget) ? shownNow() : miss(),
+    onError: miss,
+  };
+}
+
+export type ArtTries = ReturnType<typeof useArtTries>;
+
+interface CardImageProps {
+  tries: ArtTries;
+  alt: string;
+  featured: boolean;
+  className?: string;
+}
+
+function NextImage(p: CardImageProps & { over: boolean }) {
+  const { tries } = p;
+  if (!tries.src) return null;
+  return (
+    <img
+      key={tries.src}
+      ref={tries.ref}
+      className={cx("ds-card-img", p.over && "ds-card-img--next", p.className)}
+      src={tries.drawn(tries.src)}
+      alt={p.alt}
+      decoding="async"
+      loading={p.featured ? "eager" : "lazy"}
+      data-ds-loaded={tries.loaded ? "true" : undefined}
+      onLoad={tries.onLoad}
+      onError={tries.onError}
+    />
+  );
+}
+
+/** The card's image: the one shown, and the next one over it until it loads. */
+export function CardImage(p: CardImageProps) {
+  const { tries } = p;
+  const behind = tries.shown !== tries.src ? tries.shown : undefined;
+  return (
+    <>
+      {behind ? (
+        <img
+          key={behind}
+          className={cx("ds-card-img", p.className)}
+          src={tries.drawn(behind)}
+          alt=""
+          decoding="async"
+          data-ds-loaded="true"
+        />
+      ) : null}
+      <NextImage {...p} over={behind !== undefined} />
+    </>
+  );
 }
 
 function useDescription(row: CardRow, appId: number): string | undefined {
@@ -207,33 +313,103 @@ function HandheldMark() {
   );
 }
 
-const VERDICTS: Record<string, { readonly tone: string; readonly icon: ReactNode }> = {
-  verified: { tone: "verified", icon: <CheckIcon size={16} color="currentColor" /> },
-  playable: { tone: "playable", icon: <InfoCircleIcon size={16} /> },
-  unsupported: { tone: "unsupported", icon: <BanIcon size={16} /> },
-};
+// A verdict is a disc in its colour with the sign cut out of it, or a struck ring.
+const DISC = "M10 1a9 9 0 1 0 0 18a9 9 0 1 0 0-18Z";
+const RING = `${DISC}M10 3a7 7 0 1 0 0 14a7 7 0 1 0 0-14Z`;
+const SIGNS = new Map([
+  ["verified", `${DISC}M5.3 10.4l1.6-1.6 1.9 1.9 4.4-4.4 1.6 1.6-6 6Z`],
+  ["playable", `${DISC}M10 4.6a1.4 1.4 0 1 0 0 2.8a1.4 1.4 0 1 0 0-2.8ZM8.8 8.6h2.4v6.4H8.8Z`],
+  ["unsupported", `${RING}M5.83 4.41l9.76 9.76-1.42 1.42-9.76-9.76Z`],
+]);
+// The client's number for each verdict.
+const CATEGORIES = new Map([
+  ["unsupported", 1],
+  ["playable", 2],
+  ["verified", 3],
+]);
 
-function CompatMark({ app, row }: { app: LibraryApp; row: CardRow }) {
-  const { look } = row;
-  if (look.hideCompatIcons || (look.hideNonSteamBadge && app.kind === "shortcut")) return null;
-  if (row.system !== undefined && row.system !== "steamos") {
-    const full = app.controllerSupport === "partial" || app.controllerSupport === "full";
-    return (
-      <div className="ds-compat ds-compat--controller" data-ds-part="compat">
-        {full ? <GamepadIcon size={18} /> : <KeyboardIcon size={18} />}
-      </div>
-    );
-  }
-  const verdict = VERDICTS[ratingHere(app, row.family) ?? ""];
-  if (!verdict) return null;
+function VerdictMark({ sign }: { sign: string }) {
   return (
-    <div className={`ds-compat ds-compat-${verdict.tone}`} data-ds-part="compat">
+    <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+      <path d={sign} fill="currentColor" fillRule="evenodd" />
+    </svg>
+  );
+}
+
+function OwnCompatMark({ rating, sign }: { rating: string; sign: string }) {
+  return (
+    <div className={`ds-compat ds-compat-${rating}`} data-ds-part="compat">
       <span className="ds-compat-device">
         <HandheldMark />
       </span>
-      <span className="ds-compat-verdict">{verdict.icon}</span>
+      <span className="ds-compat-verdict">
+        <VerdictMark sign={sign} />
+      </span>
     </div>
   );
+}
+
+// A client's mark that threw is not drawn again; the plugin's own takes its place.
+const refused = new WeakSet<object>();
+
+const usableMark = (
+  mark: unknown,
+): mark is ComponentType<{ category: number; className: string }> =>
+  typeof mark === "function" && !refused.has(mark);
+
+class ClientMarkBoundary extends Component<
+  { mark: object; fallback: ReactNode; children?: ReactNode },
+  { failed: boolean }
+> {
+  override state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  override componentDidCatch() {
+    refused.add(this.props.mark);
+  }
+  override render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
+
+// The mark shows unless the look hides it, for every card or for the shortcuts'.
+const showsMark = (app: LibraryApp, look: RowLook) =>
+  !look.hideCompatIcons && !(look.hideNonSteamBadge && app.kind === "shortcut");
+
+// Off the client's own system the mark tells the game's controller support.
+const onDesktop = (row: CardRow) => row.system !== undefined && row.system !== "steamos";
+
+function ControllerMark({ app }: { app: LibraryApp }) {
+  const full = app.controllerSupport === "partial" || app.controllerSupport === "full";
+  return (
+    <div className="ds-compat ds-compat--controller" data-ds-part="compat">
+      {full ? <GamepadIcon size={18} /> : <KeyboardIcon size={18} />}
+    </div>
+  );
+}
+
+function VerdictPill({ rating, sign, mark }: { rating: string; sign: string; mark: unknown }) {
+  const own = <OwnCompatMark rating={rating} sign={sign} />;
+  if (!usableMark(mark)) return own;
+  return (
+    <ClientMarkBoundary mark={mark} fallback={own}>
+      <div className={`ds-compat ds-compat--client ds-compat-${rating}`} data-ds-part="compat">
+        {createElement(mark, {
+          category: CATEGORIES.get(rating) ?? 0,
+          className: "ds-compat-client",
+        })}
+      </div>
+    </ClientMarkBoundary>
+  );
+}
+
+function CompatMark({ app, row }: { app: LibraryApp; row: CardRow }) {
+  if (!showsMark(app, row.look)) return null;
+  if (onDesktop(row)) return <ControllerMark app={app} />;
+  const rating = ratingHere(app, row.family) ?? "";
+  const sign = SIGNS.get(rating);
+  return sign ? <VerdictPill rating={rating} sign={sign} mark={row.clientMark} /> : null;
 }
 
 // A library game's card marks an installed game, and a card without art.
@@ -373,18 +549,12 @@ export function GameCard({
 }: GameCardProps) {
   const { look, t, library, buttons, preview } = row;
   const appId = app.appId;
-  const chain = useArtChain(row.art, appId, featured);
+  const tries = useArtTries(row.art, appId, featured);
   const art = useArt(row.art, appId);
-  const [tried, setTried] = useState(0);
-  const [loaded, setLoaded] = useState(false);
   const [iconTried, setIconTried] = useState(0);
   const [icons, setIcons] = useState<readonly string[]>([]);
   const description = useDescription(row, appId);
   const lastPress = useRef(0);
-  useEffect(() => {
-    setTried(0);
-    setLoaded(false);
-  }, [chain]);
   useEffect(() => {
     if (!look.enableIcon) return setIcons([]);
     let live = true;
@@ -465,8 +635,7 @@ export function GameCard({
     return true;
   };
 
-  const failed = chain !== undefined && tried >= chain.length;
-  const src = chain?.[tried];
+  const { failed, shown } = tries;
   const text = !look.hideGameNames ? app.name : undefined;
   const showStatus = !look.hideStatusLine;
   const logoOwnsDescription = look.enableLogo && look.descriptionBelowLogo;
@@ -510,20 +679,17 @@ export function GameCard({
             <span className="ds-card-text" data-ds-part="card-text">
               {app.name}
             </span>
-          ) : src ? (
-            <img
-              key={src}
-              className={cx("ds-card-img", row.classes?.image)}
-              src={src}
+          ) : (
+            <CardImage
+              tries={tries}
               alt={app.name}
-              decoding="async"
-              loading={featured ? "eager" : "lazy"}
-              data-ds-loaded={loaded ? "true" : undefined}
-              onLoad={() => setLoaded(true)}
-              onError={() => setTried((n) => n + 1)}
+              featured={featured}
+              className={row.classes?.image}
             />
+          )}
+          {!failed && shown === undefined ? (
+            <div className="ds-card-shimmer" aria-hidden="true" />
           ) : null}
-          {!failed && !loaded ? <div className="ds-card-shimmer" aria-hidden="true" /> : null}
           <CompatMark app={app} row={row} />
         </div>
         <Avatars avatars={friends.flatMap((f) => (f.avatar ? [f.avatar] : []))} />
@@ -568,14 +734,15 @@ export function CardSlot({ featured }: { featured: boolean }) {
   );
 }
 
-function EndCard({
+/** A card after a row's games, drawn the same for each kind: its art holds an icon and a line. */
+export function EndCard({
   kind,
   label,
   onActivate,
   row,
   children,
 }: {
-  kind: "refresh" | "more";
+  kind: "refresh" | "more" | "rewind";
   label: string;
   onActivate?: () => void;
   row: CardRow;

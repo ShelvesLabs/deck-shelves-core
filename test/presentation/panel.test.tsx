@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
-import english from "../../texts/en-US.json";
+import english from "../../i18n/en-US.json";
 import { sharedCoexistence } from "../../src/coexistence/shared";
 import { SCREEN_CSS } from "../../src/presentation/screen";
 import { LANGUAGES } from "../../src/presentation/texts";
@@ -14,7 +14,7 @@ import type { Doc } from "../../src/settings/values";
 
 const catalogOf = (language: string): Record<string, string> =>
   JSON.parse(
-    readFileSync(join(import.meta.dirname, "..", "..", "texts", `${language}.json`), "utf8"),
+    readFileSync(join(import.meta.dirname, "..", "..", "i18n", `${language}.json`), "utf8"),
   );
 
 const t = (key: string) => (english as Record<string, string>)[key] ?? key;
@@ -159,6 +159,7 @@ describe("the panel", () => {
     const p = await drawPanel(
       {
         ...BASE,
+        advancedModeEnabled: true,
         savedFilters: [{ id: "f", name: "Kept", group: {} }],
         savedSmartFilters: [{ id: "s", name: "Smart kept", mode: "quick_play" }],
       },
@@ -194,6 +195,32 @@ describe("the panel", () => {
       from = at + part.length;
     }
     await p.close();
+  });
+
+  it("leaves out by the interface level what that level does not draw", async () => {
+    const titles = (doc: Doc) =>
+      drawPanel({ ...BASE, savedFilters: [{ id: "f", name: "Kept", group: {} }], ...doc });
+    const always = ["profile_section_title", "section_behavior", "shelves_section"];
+    const normal = [
+      "section_additional_features",
+      "section_navigation",
+      "section_online",
+      "section_visual_global",
+      "saved_filters_section",
+    ];
+    const drawn = (p: Awaited<ReturnType<typeof drawPanel>>) => (key: string) =>
+      p.text().includes(t(key));
+    const light = await titles({ lightModeEnabled: true });
+    expect(always.every(drawn(light))).toBe(true);
+    expect([...normal, "section_experimental"].some(drawn(light))).toBe(false);
+    await light.close();
+    const middle = await titles({});
+    expect([...always, ...normal].every(drawn(middle))).toBe(true);
+    expect(drawn(middle)("section_experimental")).toBe(false);
+    await middle.close();
+    const advanced = await titles({ advancedModeEnabled: true });
+    expect([...always, ...normal, "section_experimental"].every(drawn(advanced))).toBe(true);
+    await advanced.close();
   });
 
   it("saves the field of each row, once, with the value pressed", async () => {
@@ -616,6 +643,19 @@ describe("the panel's lists and dialogs", () => {
     await p.close();
   });
 
+  it("offers the search's look under the search, the client's own first", async () => {
+    const p = await drawPanel({ ...BASE, contextSearchEnabled: true });
+    await p.openAll();
+    const choice = Array.from(
+      p.container.querySelectorAll<HTMLElement>('[aria-haspopup="listbox"]'),
+    ).find((row) => row.textContent?.startsWith(t("context_search_look"))) as HTMLElement;
+    expect(choice.textContent).toContain(t("context_search_look_native"));
+    await p.click(choice);
+    await p.click(p.button(t("context_search_look_clean")));
+    expect(p.saved().contextSearchLook).toBe("clean");
+    await p.close();
+  });
+
   it("renames a saved filter only to a new name", async () => {
     const p = await drawPanel({ ...BASE, savedFilters: [{ id: "f", name: "Kept", group: {} }] });
     await p.openAll();
@@ -661,5 +701,28 @@ describe("the panel's lists and dialogs", () => {
     expect((p.saved().profiles as Doc[]).map((x: Doc) => x.name)).toEqual(["Travel", "Home"]);
     expect(p.toasts.at(-1)?.body).toBe(t("toast_profile_created"));
     await p.close();
+  });
+});
+
+describe("the detailed log", () => {
+  const debugOf = async (verbose: boolean) => {
+    const p = await drawPanel({ ...BASE, verboseLoggingEnabled: verbose });
+    await p.env.advance(30_000);
+    const lines = p.log.entries.filter((e) => e.level === "debug").map((e) => e.message);
+    const book = p
+      .screen()
+      .facade.log.current()
+      .filter((e) => e.level === "debug");
+    await p.close();
+    return { lines, book: book.length };
+  };
+
+  it("writes the flow's lines only while it is on, in the book and on to the edition", async () => {
+    const on = await debugOf(true);
+    expect(on.lines).toEqual(
+      expect.arrayContaining(["settings: read", "history: records written"]),
+    );
+    expect(on.book).toBe(on.lines.length);
+    expect(await debugOf(false)).toEqual({ lines: [], book: 0 });
   });
 });

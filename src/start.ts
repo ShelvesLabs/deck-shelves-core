@@ -4,6 +4,7 @@
 // earlier line's records, the account, the game lists, the sync, the domain over them, the rules,
 // the profiles and their triggers. The teardown stops them in the reverse order. With other copies
 // of the plugin running, each effect waits until this copy holds it.
+import type { ArtStore } from "@shelveslabs/data/art";
 import { type Activation, type ActivationOptions, activate } from "./activation";
 import { type Accounts, accounts } from "./accounts/accounts";
 import { type Alerts, createAlerts } from "./alerts/alerts";
@@ -109,6 +110,7 @@ import { type SeenSuggestions, seenSuggestions } from "./usage/seen";
 import { type UsageCounts, usageCounts } from "./usage/usage";
 import { type Version, versionOf } from "./version";
 
+/** How this activation of the plugin began. */
 export interface LifecyclePort {
   /** New for every activation. */
   readonly activationId: string;
@@ -118,32 +120,63 @@ export interface LifecyclePort {
   readonly newSession?: boolean;
 }
 
+/**
+ * The ports an edition fills for its place. Every port is optional; the core leaves out what
+ * depends on one that is missing.
+ */
 export interface CoreBindings extends PortBindings {
+  /** How this activation began. */
   readonly lifecycle?: LifecyclePort;
+  /** The place's name, clock, timers and device readings; without it nothing starts. */
   readonly environment?: EnvironmentPort;
+  /** The user's library; without it nothing starts. */
   readonly library?: LibraryPort;
+  /** The plugin's private storage. */
   readonly storage?: StoragePort;
+  /** The signed-in account. */
   readonly account?: AccountPort;
+  /** App and device lifecycle events. */
   readonly appEvents?: AppEventsPort;
+  /** The call into the Python backend; the user's state needs it. */
   readonly backend?: BackendPort;
+  /** Storage that follows the user across devices, for the cloud sync. */
   readonly roamingStorage?: RoamingStoragePort;
+  /** The earlier line's records, read for the import. */
   readonly earlierRecords?: EarlierRecordsPort;
+  /** What the screens draw with. */
   readonly ui?: UiPort;
+  /** The plugin's panel in the Quick Access menu. */
   readonly quickAccess?: QuickAccessPort;
+  /** Sections inside the client's own tabs. */
   readonly tabSections?: TabSectionsPort;
+  /** Toasts and the log. */
   readonly notifications?: NotificationsPort;
+  /** Full pages under the plugin's path. */
   readonly pages?: PagesPort;
+  /** The place's own pages for the plugin. */
   readonly hostPage?: HostPagePort;
+  /** The client's idle timeouts and screensaver. */
   readonly clientSettings?: ClientSettingsPort;
+  /** The column beside the Quick Access menu. */
   readonly sidecar?: SidecarPort;
+  /** The place's file and folder dialog. */
   readonly filePicker?: FilePickerPort;
+  /** Controller and keyboard input. */
   readonly input?: InputPort;
+  /** The client's Home. */
   readonly home?: HomePort;
+  /** The place's app menu. */
   readonly appMenu?: AppMenuPort;
+  /** Focus moves on the Home. */
   readonly navigation?: NavigationPort;
+  /** The client's recents row. */
   readonly recents?: RecentsPort;
+  /** Requests to the hosts in `NETWORK_HOSTS`. */
   readonly network?: NetworkPort;
+  /** How running copies of the plugin find each other. */
   readonly coexistence?: CoexistencePort;
+  /** The store's art kept on the device, so a card draws it at once after a start. */
+  readonly images?: ArtStore;
 }
 
 export interface CoreDiagnostics {
@@ -261,18 +294,27 @@ export interface CoreFeatures {
   readonly earlier: EarlierSettings;
 }
 
+/**
+ * What `startCore` gives back: the version, the activation and the user's state, the diagnostics,
+ * and `teardown`.
+ */
 export interface CoreStart {
   /** The version the screens, the public API and the files show: the one the start was given,
    *  until the edition refines it. */
   readonly version: Version;
+  /** The activation, once the place gave an environment and a lifecycle. */
   readonly activation?: Activation;
   /** The user's state, when the edition gave a backend. */
   readonly features?: CoreFeatures;
   /** Which effects this copy holds while other copies run, for the edition's own tab. */
   readonly copies: CopiesRead;
+  /** The ports version, the ports left out, the registrations and the copies' states, now. */
   diagnostics(): CoreDiagnostics;
   /** The last entries the core logged. */
   readonly log: LogBook;
+  /** Writes into the book and on to the edition's logger, as the core does. */
+  readonly logger: Logger;
+  /** The core's own timings and counts, for the diagnostics. */
   readonly measures: Measures;
   /** Stops everything this activation started; a second call does nothing. */
   teardown(): Promise<void>;
@@ -363,6 +405,16 @@ interface Parts {
 
 /** How long after the Home's first draw the recap's editions due are generated. */
 const REWIND_DELAY_MS = 5_000;
+const KEPT_ART_DELAY_MS = 5_000;
+const KEPT_ART_HELD = 64;
+
+// The newest kept art comes into memory a while after the Home's first draw, then the old goes.
+function holdKeptArt(environment: EnvironmentPort, images: ArtStore | undefined): () => void {
+  if (!images) return () => {};
+  return environment.timers.set(KEPT_ART_DELAY_MS, () => {
+    void images.warm(KEPT_ART_HELD).then(() => images.expire());
+  });
+}
 
 /** The account by its key, never by the port's id; none while it is read. */
 const byKey = (people: Accounts): AccountPort => ({
@@ -400,6 +452,20 @@ const heldOf = (copies: CopiesRead, effect: Effect) => ({
   current: () => copies.holds(effect),
   subscribe: copies.subscribe,
 });
+
+/** Storage held in memory only, empty at the start and gone with the session. */
+function sessionStore(): StoragePort {
+  const entries = new Map<string, unknown>();
+  return {
+    read: async (key) => structuredClone(entries.get(key)),
+    write: async (key, value) => {
+      entries.set(key, structuredClone(value));
+    },
+    remove: async (key) => {
+      entries.delete(key);
+    },
+  };
+}
 
 // The user's state over one store, with the domain's activation over the same document.
 function compose({ bindings, options, backend, copies, version }: Parts) {
@@ -468,6 +534,7 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
   const listChanges = listeners<readonly string[]>();
   const refreshed = listeners<string>();
   const ranOffline = listeners<void>();
+  const playedIn = listeners<void>();
   const online = createOnline({
     network: bindings.network,
     storage: userStorage,
@@ -483,6 +550,7 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
     online: () => onlineOn(document.current() as OnlineSwitches),
     environment,
     library,
+    images: bindings.images,
     account: byKey(people),
     providerAccount: providerAccounts(people, environment),
     appEvents,
@@ -508,6 +576,10 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
       has: (appId) => history?.offline.has(appId) === true,
       subscribe: (listener) => ranOffline.add(listener),
     },
+    playedYears: {
+      of: (appId) => history?.playedYears.of(appId),
+      subscribe: (listener) => playedIn.add(listener),
+    },
   });
 
   const restorePoint = restorePointQuestion();
@@ -532,6 +604,7 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
     readJson: saved.readJson,
     now: () => environment.clock.now(),
     version: version.current,
+    log: options.log,
   });
   const sync = cloudSync({
     roaming: bindings.roamingStorage,
@@ -552,6 +625,7 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
     files: { write: saved.writeJson, read: saved.readJson },
     copyWord: options.copyWord,
     notify: (notice) => notices.tell({ area: "profiles", notice }),
+    log: options.log,
   });
   const rules = activation.rules;
   const triggers = profileTriggers({
@@ -563,7 +637,10 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
     },
     environment,
     storage,
-    notify: (notice) => notices.tell({ area: "triggers", notice }),
+    notify: (notice) => {
+      options.log?.info("profiles: a trigger switched the profile", { kind: notice.kind });
+      notices.tell({ area: "triggers", notice });
+    },
     fixtureBuild,
     fixtureTag: FIXTURE_TAG,
   });
@@ -596,6 +673,7 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
     storage: userStorage,
     newSession: bindings.lifecycle?.newSession,
     placeAsks: bindings.lifecycle?.safeMode === true,
+    log: options.log,
   });
   const notice = panelNoticeOf({
     state: () => ({
@@ -625,7 +703,8 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
   function startAlerts() {
     return createAlerts({
       document: { current: () => store.current(), subscribe: (l) => store.subscribe(() => l()) },
-      storage: userStorage,
+      // A fixture build's alerts keep records of their own, for the session only.
+      storage: fixtureBuild ? sessionStore() : storage,
       account: { current: () => people.currentKey(), subscribe: (l) => people.subscribeRounds(l) },
       safeMode: { current: () => boot.safeMode(), subscribe: (l) => boot.subscribe(l) },
       held: heldOf(copies, "alerts"),
@@ -701,6 +780,7 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
   })();
   history = startHistory();
   stops.push(history.offline.subscribe(() => ranOffline.tell()));
+  stops.push(history.playedYears.subscribe(() => playedIn.tell()));
   const rewind = createRewind({
     history,
     periods: activation.broker.periods,
@@ -725,7 +805,7 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
     () => rewindTimer?.(),
     () => rewind.stop(),
   );
-  const usage = usageCounts({ source: history.usage, environment });
+  const usage = usageCounts({ source: history.usage, environment, log: options.log });
   stops.push(() => usage.stop());
   stops.push(
     activation.search.subscribe((landing) => {
@@ -773,6 +853,7 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
       },
       refreshes: (listener) => refreshed.add(listener),
       fieldsInUse: activation.fieldsInUse,
+      log: options.log,
     });
     row = made;
     const unheard = made.subscribe(() => rowHeard.tell());
@@ -885,7 +966,7 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
     restorePoint,
     files,
     home,
-    preferences: preferences(store),
+    preferences: preferences(store, options.log),
     savedFilters: savedFilters(store, environment.random),
     alerts,
     alertCommands: alertCommands(store, environment.random),
@@ -906,6 +987,7 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
         if (!drawn) {
           drawn = true;
           rewindSoon();
+          stops.push(holdKeptArt(environment, bindings.images));
         }
       },
     },
@@ -962,6 +1044,7 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
     for (const stop of stops.splice(0).reverse()) stop();
     home.teardown();
     await activation.teardown();
+    bindings.images?.end();
     store.stop();
   }
 
@@ -989,6 +1072,21 @@ const NOTHING_STARTED: CopiesRead = {
 
 const copiesRead = (copies: CopiesRead) => ({ self: copies.self(), others: copies.others() });
 
+/**
+ * Starts the core over the ports an edition filled. A port left out turns off what needs it;
+ * `unavailable` and the diagnostics list them. Without an environment or a lifecycle nothing
+ * starts, and the result only logs.
+ *
+ * @example
+ * ```ts
+ * import { startCore } from "@deck-shelves/core/integrations";
+ * import { screens } from "@deck-shelves/core/presentation";
+ *
+ * const start = startCore(bindings, { host: window, edition: "My edition", screens: screens() });
+ * // on unload
+ * await start.teardown();
+ * ```
+ */
 export function startCore(bindings: CoreBindings, options: StartOptions): CoreStart {
   const missing = unavailable(bindings);
   const { lifecycle, environment, library, backend } = bindings;
@@ -996,10 +1094,12 @@ export function startCore(bindings: CoreBindings, options: StartOptions): CoreSt
   const now = () => environment?.clock.now() ?? 0;
   const book = logBook({ now });
   const measured = measures(now);
+  const logger = book.logger(options.log);
   if (!lifecycle || !environment) {
     return {
       version,
       log: book,
+      logger,
       measures: measured,
       copies: NOTHING_STARTED,
       diagnostics: () => ({
@@ -1012,7 +1112,7 @@ export function startCore(bindings: CoreBindings, options: StartOptions): CoreSt
     };
   }
   const began = now();
-  const logged: StartOptions = { ...options, log: book.logger(options.log) };
+  const logged: StartOptions = { ...options, log: logger };
   // Before any effect starts, so the copy knows which ones it holds.
   const copies = copiesOf({
     port: bindings.coexistence,
@@ -1062,6 +1162,7 @@ export function startCore(bindings: CoreBindings, options: StartOptions): CoreSt
     features,
     copies,
     log: book,
+    logger,
     measures: measured,
     diagnostics: () => ({
       portsVersion: PORTS_VERSION,

@@ -18,6 +18,7 @@ import {
 import type { CardAppearance, EnvironmentPort, LibraryApp, LibraryPort } from "../../ports";
 import { type CardWindow, cardWindow, sameWindow } from "../../shelves/card-window";
 import { searchable } from "../../home/search";
+import { shelfYear } from "../../rewind/shelf";
 import { isOnlineSource } from "../../settings/sources";
 import { useReading, useScreen, useTexts } from "../screen";
 import {
@@ -30,8 +31,17 @@ import {
   type SelectionMark,
   statusText,
 } from "./cards";
-import { Hero, type HeroItem, type HeroPlace, heroLook, heroShows, rowRoom } from "./hero";
 import {
+  Hero,
+  type HeroItem,
+  type HeroLook,
+  type HeroPlace,
+  heroLook,
+  heroShows,
+  rowRoom,
+} from "./hero";
+import {
+  CARD_WIDTH,
   cardButtons,
   highlighted,
   highlightPatch,
@@ -44,8 +54,10 @@ import {
   showsMore,
   showsRefresh,
 } from "./look";
+import { useCentering } from "./centering";
 import { collapsedRows } from "./collapsed";
 import { observeNear } from "./near";
+import { RewindShelfCard, useRewindYear } from "./rewind-card";
 import { hookOn } from "./theme-hooks";
 import { badgeModes } from "./badge";
 import { OutsideCard } from "./outside-card";
@@ -175,9 +187,35 @@ function cardVars(measures: Measures, appearance: CardAppearance | undefined) {
     "--ds-feat-w": `${measures.featuredWidth}px`,
     "--ds-feat-art-h": `${Math.min(measures.featuredArtHeight, measures.height)}px`,
     "--ds-card-gap": `${measures.gap}px`,
+    // The client draws its cards at its own width and scales the whole row to the one measured.
+    "--ds-card-scale": String(Math.round((measures.width / CARD_WIDTH) * 1000) / 1000),
     ...(appearance?.radius ? { "--ds-card-radius": appearance.radius } : {}),
   };
 }
+
+// A result still loading with nothing to show draws as no result yet, never as an empty row.
+const drawnResult = (result: Result | undefined, count: number) =>
+  result?.state === "loading" && count === 0 ? undefined : result;
+
+// A row on the Home with its cards drawn comes to the middle when the focus comes into it.
+const centers = (onHome: boolean, near: boolean, cards: number) => onHome && near && cards > 0;
+
+// The row's moves, the focused card to the middle and a card brought back, are there at once, so
+// the focus ring lands where the card stays and never gets ahead of the row.
+function jumpTo(el: HTMLElement, left: number) {
+  if (typeof el.scrollTo === "function") el.scrollTo({ left, behavior: "instant" });
+  else el.scrollLeft = left;
+}
+
+// The row's depth looks from the focused card's middle, so a card at either end grows in place
+// instead of toward the screen's edge.
+function lookAt(el: HTMLElement, card: HTMLElement) {
+  const middle = card.offsetLeft - el.scrollLeft + card.offsetWidth / 2;
+  el.style.setProperty("--ds-depth-x", `${Math.round(middle)}px`);
+}
+
+// Under plain hiding the first row stays at the top, unless it fills the page.
+const pinnedTop = (place: HeroPlace, hero: HeroLook) => place === "first" && !hero.fullPage;
 
 /** Grey cards in the row's place, under its title. */
 function Placeholder({
@@ -224,6 +262,7 @@ type Item =
   | { readonly kind: "outside"; readonly key: string; readonly appId: number }
   | { readonly kind: "refresh"; readonly key: string }
   | { readonly kind: "more"; readonly key: string }
+  | { readonly kind: "rewind"; readonly key: string; readonly year: number }
   | {
       readonly kind: "decoration";
       readonly key: string;
@@ -275,6 +314,15 @@ function moreAction(shelf: Doc, preview: boolean, library: LibraryPort | undefin
   return () => library?.openSource?.(shelf.source, String(shelf.title ?? ""));
 }
 
+// Refresh and View more; the recap's shelf of a year, a fixed list, has neither.
+function endCards(shelf: Doc, doc: Doc, total: number | undefined, id: string): Item[] {
+  if (shelfYear(shelf) !== undefined) return [];
+  const ends: Item[] = [];
+  if (showsRefresh(shelf, doc)) ends.push({ kind: "refresh", key: `${id}__refresh` });
+  if (showsMore(shelf, doc, total)) ends.push({ kind: "more", key: `${id}__more` });
+  return ends;
+}
+
 function itemsOf(
   shelf: Doc,
   doc: Doc,
@@ -291,9 +339,7 @@ function itemsOf(
     if (games.length === limit) break;
   }
   if (games.length === 0) return games;
-  const items = [...games];
-  if (showsRefresh(shelf, doc)) items.push({ kind: "refresh", key: `${id}__refresh` });
-  if (showsMore(shelf, doc, result.total)) items.push({ kind: "more", key: `${id}__more` });
+  const items = [...games, ...endCards(shelf, doc, result.total, id)];
   const decorations = Array.isArray(shelf.syntheticCards) ? (shelf.syntheticCards as Doc[]) : [];
   const placed = decorations
     .map((card, index) => ({ card, index }))
@@ -309,6 +355,12 @@ function itemsOf(
   }
   return items;
 }
+
+// The recap's card closes the row, after its decorations; a row with no game has none.
+const withRewind = (items: Item[], id: string, year: number | undefined): Item[] =>
+  year === undefined || items.length === 0
+    ? items
+    : [...items, { kind: "rewind", key: `${id}__rewind`, year }];
 
 const moreLabel = (shelf: Doc) => {
   const type = (shelf.source as Doc | undefined)?.type;
@@ -394,9 +446,10 @@ export function ShelfRow({
   const scroller = useRef<HTMLDivElement>(null);
   const outer = useRef<HTMLDivElement>(null);
 
+  const rewindYear = useRewindYear(shelf);
   const items = useMemo(
-    () => (result ? itemsOf(shelf, doc, result, apps, limit) : []),
-    [shelf, doc, result, apps, limit],
+    () => withRewind(result ? itemsOf(shelf, doc, result, apps, limit) : [], id, rewindYear),
+    [shelf, doc, result, apps, limit, id, rewindYear],
   );
   useOutsideGames(facade, items);
   const stepRows = homeOnly(homeRows, preview);
@@ -463,7 +516,7 @@ export function ShelfRow({
       const el = scroller.current;
       const width = el?.clientWidth || 1280;
       const left = Math.max(0, at * (measures.width + measures.gap) - (width - measures.width) / 2);
-      if (el) el.scrollLeft = left;
+      if (el) jumpTo(el, left);
       const next = windowAt(left, width);
       shownRef.current = next;
       setShown(next);
@@ -501,11 +554,19 @@ export function ShelfRow({
     const height = outer.current?.offsetHeight ?? 0;
     if (height > 0) heights.set(id, Math.round(height));
   });
+  const hero = heroLook(shelf, doc, look, place === "first");
+  useCentering(
+    outer,
+    centers(onHome, near, items.length),
+    pinnedTop(place, hero),
+    environment?.timers,
+  );
 
   if (!smart && (shelf.enabled === false || shelf.hidden === true)) return null;
   const hideTitle = look.hideShelfTitle;
   const vars = cardVars(measures, appearance);
-  if (!result)
+  const answer = drawnResult(result, items.length);
+  if (!answer)
     return (
       <Placeholder shelf={shelf} count={Math.min(limit, 8)} hideTitle={hideTitle} vars={vars} />
     );
@@ -524,7 +585,7 @@ export function ShelfRow({
       );
     const source = (shelf.source ?? {}) as Doc;
     const sourceId = String(source.sourceId ?? "");
-    const unknown = source.type === "external" && result.absent.includes(`source ${sourceId}`);
+    const unknown = source.type === "external" && answer.absent.includes(`source ${sourceId}`);
     if (!sourceId || !unknown) return null;
     return (
       <div className="ds-shelf-unavailable">
@@ -553,6 +614,7 @@ export function ShelfRow({
     shelfId: id,
     look,
     classes: appearance?.classes,
+    clientMark: appearance?.compatibilityMark,
     buttons: cardButtons(doc),
     preview,
     refreshable: !preview || !!onRefresh,
@@ -651,6 +713,8 @@ export function ShelfRow({
             onOpen={moreAction(shelf, preview, library)}
           />
         );
+      case "rewind":
+        return <RewindShelfCard key={item.key} row={row} year={item.year} />;
       case "decoration":
         return (
           <DecorationCard
@@ -673,7 +737,7 @@ export function ShelfRow({
     }
   };
 
-  // The focused card goes to the middle of the row; the place scrolls the page to the row.
+  // The focused card goes to the middle of the row, and the row to the middle of the Home.
   const center = (e: FocusEvent) => {
     const el = scroller.current;
     const target = (e.target as HTMLElement).closest?.(".ds-card") as HTMLElement | null;
@@ -684,10 +748,10 @@ export function ShelfRow({
     if (key !== undefined) setFocusedItem(key);
     const left = target.offsetLeft - (el.clientWidth - target.offsetWidth) / 2;
     const max = Math.max(0, el.scrollWidth - el.clientWidth);
-    el.scrollLeft = Math.round(Math.max(0, Math.min(max, left)));
+    jumpTo(el, Math.round(Math.max(0, Math.min(max, left))));
+    lookAt(el, target);
   };
 
-  const hero = heroLook(shelf, doc, look, place === "first");
   const showsHero = !preview && heroShows(hero);
   const room = showsHero ? rowRoom(hero, place === "first") : { top: 0, bottom: 0 };
   const heroItems: HeroItem[] = items.map((item) =>

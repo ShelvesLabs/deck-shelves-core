@@ -43,11 +43,7 @@ export function backendVersion(root) {
 /** What is wrong with the tarball `files` lists, given what `npm pack` would put in it. */
 export function packProblems(root, files) {
   const inside = new Set(files);
-  const wanted = [
-    ...sources(root, BACKEND),
-    ...sources(root, "texts"),
-    ...sources(root, REFERENCE),
-  ];
+  const wanted = [...sources(root, BACKEND), ...sources(root, "i18n"), ...sources(root, REFERENCE)];
   const { version } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
   const stated = backendVersion(root);
   return [

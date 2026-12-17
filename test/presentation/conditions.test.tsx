@@ -3,7 +3,7 @@
 // against the states of the 3.4.2 condition editor.
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import english from "../../texts/en-US.json";
+import english from "../../i18n/en-US.json";
 import { FILTER_TYPES, TYPE_TEXTS } from "../../src/editor/conditions";
 import type { LibraryApp } from "../../src/ports";
 import { fakeLibrary } from "../support/library";
@@ -291,6 +291,36 @@ describe("the condition editor", () => {
       filter: "purchaseDate",
       options: { op: "after", ts: Date.parse("2024-03-05") / 1000 },
     });
+    await p.close();
+  });
+
+  it("offers the friends' window below a day, keeping a stored number of days", async () => {
+    const p = await withFilters({
+      match: "all",
+      conditions: [
+        { filter: "friendsPlayedRecently", options: { days: 9 } },
+        { filter: "friendsPlayedRecently", options: { days: 0.25 } },
+      ],
+    });
+    const window = async (at: number) => {
+      await p.click(p.headers()[at] as HTMLElement);
+      return p.boxOf(p.headers()[at] as HTMLElement).querySelector<HTMLElement>("[role='slider']");
+    };
+    const left = async (slider: HTMLElement) => {
+      await act(async () => {
+        slider.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+      });
+    };
+    const nine = (await window(0)) as HTMLElement;
+    expect(nine.getAttribute("aria-valuetext")).toBe("9 d");
+    const quarter = (await window(1)) as HTMLElement;
+    expect(quarter.getAttribute("aria-valuetext")).toBe("6 h");
+    await left(quarter);
+    expect(quarter.getAttribute("aria-valuetext")).toBe("1 h");
+    await left(quarter);
+    expect(quarter.getAttribute("aria-valuetext")).toBe("15 min");
+    const saved = await p.save();
+    expect(saved.conditions.map((c) => c.options)).toEqual([{ days: 9 }, { days: 15 / 1440 }]);
     await p.close();
   });
 
@@ -636,6 +666,9 @@ describe("plugins' conditions", () => {
       "Short games",
     ].sort(new Intl.Collator("en-US").compare);
     expect(names.slice(-plugin.length)).toEqual(plugin);
+    expect(names.indexOf(t("integration_history.playedYears"))).toBeLessThan(
+      names.length - plugin.length,
+    );
     expect(names).toContain(t("filter_type_installed"));
     expect(names.indexOf(t("filter_type_installed"))).toBeLessThan(names.length - plugin.length);
     await p.close();

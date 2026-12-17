@@ -119,11 +119,12 @@ describe("the hero on the Home", () => {
     await act(async () => broken?.dispatchEvent(new Event("error")));
     expect(heroOf(failing, "b")?.dataset.dsHeroShown).toBeUndefined();
     expect(heroOf(failing, "b")?.querySelector("img")).toBeNull();
-    // The library tells the game changed: its art is asked again and tried from the first.
+    // The library tells the game changed with the same address: the one that failed is not tried
+    // again.
     await act(async () => failing.env.advance(600));
     await act(async () => failing.library.change([101]));
     await failing.flush();
-    expect(heroOf(failing, "b")?.querySelector("img")?.getAttribute("src")).toBe("art:101/hero");
+    expect(heroOf(failing, "b")?.querySelector("img")).toBeNull();
   });
 
   it("shows each image on its own over 0.06 s once it loads, inside its art place's crossfade", async () => {

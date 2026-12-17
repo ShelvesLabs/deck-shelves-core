@@ -1,21 +1,22 @@
 // The Profiles tab: the list with the Default first and each profile's actions, saving the current
 // settings as a profile, the profiles' file, and the active profile.
 import {
+  ShActionGroup,
   ShButton,
   ShButtonSet,
-  ShFocusable,
   ShItemCard,
   ShSection,
   ShTag,
   ShTextField,
   ShToggleRow,
 } from "@shelveslabs/ui";
-import { type ReactNode, useId, useState } from "react";
+import { useId, useState } from "react";
 import { FACTORY_PROFILE_ID, FACTORY_PROFILE_NAME } from "../../profiles/profiles";
 import type { Profile } from "../../settings/model";
 import { confirmAction } from "../dialogs";
 import { FALLBACK_FOLDER } from "../files";
 import { joinPath } from "../folders";
+import { iconAction } from "../icon-action";
 import { openTriggerDialog } from "../editor/rules";
 import {
   CheckIcon,
@@ -59,61 +60,15 @@ function askApply(screen: Screen, t: Translate, profile: Profile) {
   });
 }
 
-function Square(p: { label: string; icon: ReactNode; on?: boolean; onActivate: () => void }) {
-  return (
-    <ShButton
-      shape="square"
-      ariaLabel={p.label}
-      variant={p.on ? "primary" : undefined}
-      icon={p.icon}
-      onActivate={p.onActivate}
-    />
-  );
+interface CardProps {
+  profile: Profile;
+  active: boolean;
+  triggersOn: boolean;
 }
 
-function ProfileCard(p: { profile: Profile; active: boolean; triggersOn: boolean }) {
-  const screen = useScreen();
-  const t = useTexts();
-  const id = useId();
-  const { profile } = p;
+// A saved profile's own actions; the Default one has only Apply and its trigger.
+function savedActions(screen: Screen, t: Translate, profile: Profile, rename: () => void) {
   const { profiles } = screen.facade;
-  const factory = profile.id === FACTORY_PROFILE_ID;
-  const [renaming, setRenaming] = useState<string>();
-  if (renaming !== undefined) {
-    const done = () => {
-      const next = renaming.trim();
-      setRenaming(undefined);
-      if (next) void profiles.rename(profile.id, next);
-    };
-    return (
-      <ShItemCard
-        title={
-          <ShTextField
-            inline
-            id={id}
-            label={t("settings_profiles_rename")}
-            value={renaming}
-            onChange={setRenaming}
-            onSubmit={done}
-          />
-        }
-        actions={
-          <ShFocusable className="ds-row-buttons" flow="horizontal">
-            <Square
-              label={t("settings_profiles_save_action")}
-              icon={<CheckIcon size={14} />}
-              onActivate={done}
-            />
-            <Square
-              label={t("settings_profiles_cancel")}
-              icon={<XIcon size={14} />}
-              onActivate={() => setRenaming(undefined)}
-            />
-          </ShFocusable>
-        }
-      />
-    );
-  }
   const exportOne = () =>
     void defaultFolder(screen).then((folder) =>
       profiles.exportTo(profileFile(folder, profile.name), profile.id),
@@ -126,74 +81,114 @@ function ProfileCard(p: { profile: Profile; active: boolean; triggersOn: boolean
       cancelText: t("settings_profiles_cancel"),
       onConfirm: () => void profiles.remove(profile.id),
     });
+  const linked = profile.linkShelves === true;
+  return [
+    iconAction(
+      "link",
+      <StackIcon size={14} />,
+      t(linked ? "profile_unlink_shelves_action" : "profile_link_shelves_action"),
+      () => void profiles.setLinkShelves(profile.id, !linked),
+      { highlight: linked },
+    ),
+    iconAction(
+      "update",
+      <SaveIcon size={14} />,
+      t("settings_profiles_update"),
+      () => void profiles.update(profile.id),
+    ),
+    iconAction(
+      "duplicate",
+      <CopyIcon size={14} />,
+      t("settings_profiles_duplicate"),
+      () => void profiles.duplicate(profile.id),
+    ),
+    iconAction("rename", <PencilIcon size={14} />, t("settings_profiles_rename"), rename),
+    iconAction("export", <UploadIcon size={14} />, t("settings_profiles_export"), exportOne),
+    iconAction("delete", <TrashIcon size={14} />, t("settings_profiles_delete"), remove),
+  ];
+}
+
+function cardActions(screen: Screen, t: Translate, p: CardProps, rename: () => void) {
+  const { profile } = p;
+  const trigger = iconAction(
+    "trigger",
+    <TargetIcon size={14} />,
+    t("settings_profiles_set_trigger"),
+    () => openTriggerDialog(screen, profile.id, profile.trigger),
+    { highlight: !!profile.trigger },
+  );
+  return [
+    iconAction("apply", <PlayIcon size={14} />, t("settings_profiles_apply"), () =>
+      askApply(screen, t, profile),
+    ),
+    ...(p.triggersOn ? [trigger] : []),
+    ...(profile.id === FACTORY_PROFILE_ID ? [] : savedActions(screen, t, profile, rename)),
+  ];
+}
+
+function RenamingCard(p: { profile: Profile; done(): void }) {
+  const { profiles } = useScreen().facade;
+  const t = useTexts();
+  const id = useId();
+  const [name, setName] = useState(p.profile.name);
+  const save = () => {
+    const next = name.trim();
+    p.done();
+    if (next) void profiles.rename(p.profile.id, next);
+  };
+  return (
+    <ShItemCard
+      title={
+        <ShTextField
+          inline
+          id={id}
+          label={t("settings_profiles_rename")}
+          value={name}
+          onChange={setName}
+          onSubmit={save}
+        />
+      }
+      actions={
+        <ShActionGroup
+          compact
+          actions={[
+            iconAction("save", <CheckIcon size={14} />, t("settings_profiles_save_action"), save),
+            iconAction("cancel", <XIcon size={14} />, t("settings_profiles_cancel"), p.done),
+          ]}
+        />
+      }
+    />
+  );
+}
+
+function ProfileTags(p: CardProps) {
+  const t = useTexts();
+  return (
+    <>
+      {p.active ? <ShTag tone="info" label={t("settings_profiles_active")} /> : null}
+      {p.profile.linkShelves ? <ShTag label={t("profile_includes_shelves")} /> : null}
+    </>
+  );
+}
+
+function ProfileCard(p: CardProps) {
+  const screen = useScreen();
+  const t = useTexts();
+  const { profile } = p;
+  const factory = profile.id === FACTORY_PROFILE_ID;
+  const [renaming, setRenaming] = useState(false);
+  if (renaming) return <RenamingCard profile={profile} done={() => setRenaming(false)} />;
   return (
     <ShItemCard
       selected={p.active}
       title={factory ? t("profile_factory_name") : profile.name}
-      tag={
-        <>
-          {p.active ? <ShTag tone="info" label={t("settings_profiles_active")} /> : null}
-          {profile.linkShelves ? <ShTag label={t("profile_includes_shelves")} /> : null}
-        </>
-      }
+      tag={<ProfileTags {...p} />}
       subtitle={profile.createdAt ? profile.createdAt.slice(0, 10) : undefined}
       actions={
-        <ShFocusable className="ds-row-buttons" flow="horizontal">
-          <Square
-            label={t("settings_profiles_apply")}
-            icon={<PlayIcon size={14} />}
-            onActivate={() => askApply(screen, t, profile)}
-          />
-          {p.triggersOn ? (
-            <Square
-              label={t("settings_profiles_set_trigger")}
-              icon={<TargetIcon size={14} />}
-              on={!!profile.trigger}
-              onActivate={() => openTriggerDialog(screen, profile.id, profile.trigger)}
-            />
-          ) : null}
-          {factory ? (
-            <ShTag label={t("settings_profiles_factory_badge")} />
-          ) : (
-            <>
-              <Square
-                label={t(
-                  profile.linkShelves
-                    ? "profile_unlink_shelves_action"
-                    : "profile_link_shelves_action",
-                )}
-                icon={<StackIcon size={14} />}
-                on={profile.linkShelves === true}
-                onActivate={() => void profiles.setLinkShelves(profile.id, !profile.linkShelves)}
-              />
-              <Square
-                label={t("settings_profiles_update")}
-                icon={<SaveIcon size={14} />}
-                onActivate={() => void profiles.update(profile.id)}
-              />
-              <Square
-                label={t("settings_profiles_duplicate")}
-                icon={<CopyIcon size={14} />}
-                onActivate={() => void profiles.duplicate(profile.id)}
-              />
-              <Square
-                label={t("settings_profiles_rename")}
-                icon={<PencilIcon size={14} />}
-                onActivate={() => setRenaming(profile.name)}
-              />
-              <Square
-                label={t("settings_profiles_export")}
-                icon={<UploadIcon size={14} />}
-                onActivate={exportOne}
-              />
-              <Square
-                label={t("settings_profiles_delete")}
-                icon={<TrashIcon size={14} />}
-                onActivate={remove}
-              />
-            </>
-          )}
-        </ShFocusable>
+        <>
+          <ShActionGroup compact actions={cardActions(screen, t, p, () => setRenaming(true))} />
+          {factory ? <ShTag label={t("settings_profiles_factory_badge")} /> : null}
+        </>
       }
     />
   );

@@ -42,17 +42,21 @@ export function cutText(discount: number, language: string): string {
   }
 }
 
+// The store writes a price of nothing as a word in its own language, so that one is ours.
+const priceOf = (game: Discounted, t: Translate) =>
+  game.formatted && game.discount >= 100 ? t("badge_free") : game.formatted;
+
 function Pill(p: { mode: BadgeMode; game: Discounted; t: Translate; language: string }) {
   const { mode, game } = p;
   const percent = p.t("badge_discount", { count: game.discount });
-  if (!game.formatted || mode === "percent")
+  const text = priceOf(game, p.t);
+  if (!text || mode === "percent")
     return <div className="ds-new-badge ds-discount-badge">{percent}</div>;
-  if (mode === "price")
-    return <div className="ds-new-badge ds-discount-badge">{game.formatted}</div>;
+  if (mode === "price") return <div className="ds-new-badge ds-discount-badge">{text}</div>;
   const cut = <span key="cut">{cutText(game.discount, p.language)}</span>;
   const price = (
     <span key="price" className="ds-new-badge__price">
-      {game.formatted}
+      {text}
     </span>
   );
   return (

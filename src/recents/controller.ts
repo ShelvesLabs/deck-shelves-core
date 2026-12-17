@@ -7,6 +7,7 @@ import type {
   AppEventsPort,
   EnvironmentPort,
   LibraryPort,
+  Logger,
   RecentsContent,
   RecentsPort,
   RecentsStatus,
@@ -48,6 +49,7 @@ export interface RecentsOptions {
   readonly refreshes?: (listener: (shelfId: string) => void) => () => void;
   /** Hears what the shelf the row shows reads, as a shelf on show. */
   readonly fieldsInUse?: Pick<FieldsInUse, "show" | "hide">;
+  readonly log?: Logger;
 }
 
 export interface Recents {
@@ -298,6 +300,7 @@ export function recentsController(o: RecentsOptions): Recents {
     if (status.kind === "applied") {
       if (applied) return;
       applied = true;
+      o.log?.debug("recents: the row shows the shelf");
       tell();
     } else if (status.kind === "failed") {
       endRow();
@@ -338,9 +341,11 @@ export function recentsController(o: RecentsOptions): Recents {
     if (typeof answer !== "function") {
       if (answer === "taken") taken = true;
       else unavailable = true;
+      o.log?.info("recents: the row was not given", { answer: String(answer) });
       tell();
       return;
     }
+    o.log?.debug("recents: the row is given");
     endProvision = answer;
     applied = false;
     resolve();
@@ -348,6 +353,7 @@ export function recentsController(o: RecentsOptions): Recents {
 
   function endRow() {
     const end = endProvision;
+    if (end) o.log?.debug("recents: the row is given back");
     o.fieldsInUse?.hide(ON_SHOW);
     endProvision = undefined;
     applied = false;

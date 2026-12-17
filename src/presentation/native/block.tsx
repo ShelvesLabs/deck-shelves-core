@@ -6,9 +6,8 @@ import {
   acceptedPatch,
   areaPatch,
   areasOn,
-  type HideState,
+  hiddenFromPanel,
   hiddenPatch,
-  hideState,
   NATIVE_AREAS,
   type NativeArea,
   nativeOn,
@@ -17,19 +16,23 @@ import {
 } from "../../native/areas";
 import type { NativeStatus } from "../../native/sections";
 import { PuzzleIcon } from "../icons";
-import { Section, usePanelView } from "../panel/rows";
+import { Section, Toggle, useEye, usePanelView } from "../panel/rows";
 import { type Screen, useScreen, useTexts } from "../screen";
-import type { Translate } from "../texts";
 import { nativeOf, useNativeStatuses } from "./kept";
 
 const AREA_LABELS: Readonly<Record<NativeArea, string>> = {
   "quick-settings": "native_area_quick_settings",
-  notifications: "native_area_notifications",
 };
+
+// The keys the column hides each area's rows by.
+const AREA_KEYS: Readonly<Record<NativeArea, { row: string; hide: string }>> = {
+  "quick-settings": { row: "nativeAreaQuickSettings", hide: "nativeHideQuickSettings" },
+};
+
+const NATIVE_SECTION = "nativeIntegrations";
 
 const CONSENT_ITEMS: Readonly<Record<NativeArea, string>> = {
   "quick-settings": "native_consent_area_quick_settings",
-  notifications: "native_consent_area_notifications",
 };
 
 const STATUS_TEXTS: Partial<Record<NativeStatus, string>> = {
@@ -100,21 +103,21 @@ function turnOn(screen: Screen, area?: NativeArea) {
   void facade.preferences.setFields(patch);
 }
 
-function hideNote(t: Translate, state: HideState, meanwhile: boolean): string | undefined {
-  if (meanwhile) return t("native_hide_shown_meanwhile");
-  return state === "partial" ? t("native_hide_partial") : undefined;
-}
-
 function HideRow({ area }: { area: NativeArea }) {
-  const { facade, doc, t } = usePanelView();
-  const state = hideState(doc, area);
+  const view = usePanelView();
+  const { facade, doc, t } = view;
+  const key = AREA_KEYS[area].hide;
+  const eye = useEye(key);
+  if (!view.column && view.isHidden(key)) return null;
   const hide = (on: boolean) =>
     void facade.preferences.setFields(on ? hiddenPatch(doc, area) : shownPatch(doc, area));
+  const meanwhile = nativeOf(facade)?.meanwhile(area) === true;
   return (
     <ShToggleRow
       label={t("native_hide_from_panel")}
-      description={hideNote(t, state, nativeOf(facade)?.meanwhile(area) === true)}
-      checked={state === "on"}
+      description={meanwhile ? t("native_hide_shown_meanwhile") : undefined}
+      checked={hiddenFromPanel(doc, area)}
+      after={eye}
       onChange={hide}
     />
   );
@@ -122,8 +125,11 @@ function HideRow({ area }: { area: NativeArea }) {
 
 function AreaRow({ area }: { area: NativeArea }) {
   const screen = useScreen();
-  const { facade, doc, t } = usePanelView();
+  const view = usePanelView();
+  const { facade, doc, t } = view;
   useNativeStatuses(facade);
+  const eye = useEye(AREA_KEYS[area].row);
+  if (!view.column && view.isHidden(AREA_KEYS[area].row)) return null;
   const sections = nativeOf(facade);
   const status = sections?.status(area) ?? "off";
   const text = STATUS_TEXTS[status];
@@ -135,6 +141,7 @@ function AreaRow({ area }: { area: NativeArea }) {
         label={t(AREA_LABELS[area])}
         description={text ? t(text) : undefined}
         checked={areasOn(doc).includes(area)}
+        after={eye}
         onChange={turn}
       >
         <HideRow area={area} />
@@ -145,6 +152,27 @@ function AreaRow({ area }: { area: NativeArea }) {
         </ShButtonSet>
       ) : null}
     </>
+  );
+}
+
+// The panel leaves the section out while the user hid it; the column always draws it, with its eye.
+function AreasSection() {
+  const { doc, t, column } = usePanelView();
+  const hidden =
+    Array.isArray(doc.qamHiddenSections) && doc.qamHiddenSections.includes(NATIVE_SECTION);
+  if (hidden && !column) return null;
+  return (
+    <Section
+      id={NATIVE_SECTION}
+      icon={<PuzzleIcon />}
+      title={t("native_integrations_manage")}
+      count={areasOn(doc).length}
+      initialOpen={false}
+    >
+      {NATIVE_AREAS.map((area) => (
+        <AreaRow key={area} area={area} />
+      ))}
+    </Section>
   );
 }
 
@@ -159,25 +187,13 @@ export function NativeIntegrations() {
     next ? turnOn(screen) : void facade.preferences.set("nativeIntegrationsEnabled", false);
   return (
     <>
-      <ShToggleRow
+      <Toggle
+        field="nativeIntegrationsEnabled"
         label={t("native_integrations_enabled")}
-        description={t("native_integrations_desc")}
         checked={on}
         onChange={turn}
       />
-      {on ? (
-        <Section
-          id="nativeIntegrations"
-          icon={<PuzzleIcon />}
-          title={t("native_integrations_manage")}
-          count={areasOn(doc).length}
-          initialOpen={false}
-        >
-          {NATIVE_AREAS.map((area) => (
-            <AreaRow key={area} area={area} />
-          ))}
-        </Section>
-      ) : null}
+      {on ? <AreasSection /> : null}
     </>
   );
 }

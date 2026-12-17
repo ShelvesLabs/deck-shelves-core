@@ -114,13 +114,15 @@ export function copiesOf(o: CopiesOptions): Copies {
 
   function act() {
     stopWaiting();
+    if (!acting) o.log?.info("copies: this copy acts");
     publish({ ...own, acts: true, state: "active", since: environment.clock.now() });
   }
 
   function standBy(reason: StandByReason) {
     if (reason !== "teardown-pending") stopWaiting();
-    if (me.state !== "standing-by" || me.reason !== reason)
-      publish({ ...own, acts: false, state: "standing-by", reason });
+    if (me.state === "standing-by" && me.reason === reason) return;
+    o.log?.info("copies: this copy stands by", { reason });
+    publish({ ...own, acts: false, state: "standing-by", reason });
   }
 
   function unconfirmed() {

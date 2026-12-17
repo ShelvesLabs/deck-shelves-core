@@ -2,8 +2,9 @@
 import { act } from "react";
 import React from "react";
 import { describe, expect, it } from "vitest";
-import english from "../../texts/en-US.json";
+import english from "../../i18n/en-US.json";
 import { BASE, drawPanel } from "../support/screens";
+import { fakeTabSections } from "../support/tab-sections";
 import type { Doc } from "../../src/settings/values";
 
 const t = (key: string) => (english as Record<string, string>)[key] ?? key;
@@ -20,6 +21,43 @@ async function openSections(root: HTMLElement, click: (e: HTMLElement) => Promis
     await click(header);
 }
 
+// Everything that draws more rows: every native area on and accepted, and every switch with rows
+// under it.
+const EVERYTHING_ON = {
+  nativeIntegrationsEnabled: true,
+  nativeIntegrationsConsented: ["quick-settings"],
+  nativeIntegrationAreas: ["quick-settings"],
+  advancedModeEnabled: true,
+  smartShelvesEnabled: true,
+  hideRecents: true,
+  onlineFeaturesEnabled: true,
+  onlinePrivacyAccepted: true,
+  onlineHideOwnedGames: true,
+  onlineHideOwnedNonSteam: true,
+  globalEnableDescription: true,
+  globalEnableLogo: true,
+};
+
+const NATIVE_ROWS = [
+  "native_integrations_enabled",
+  "native_area_quick_settings",
+  "native_hide_from_panel",
+];
+
+const EYE = ".sh-circle-btn[aria-pressed]";
+const SECTION_EYE = `> .sh-collapsible__header .sh-collapsible__after ${EYE}`;
+const rowLabel = (row: Element) =>
+  row.querySelector(".sh-row__label")?.textContent ?? row.className;
+// A row's own eye, or the one of the rows hidden with it.
+const eyed = (row: Element) =>
+  row.querySelector(`:scope > .sh-row__after ${EYE}`) !== null ||
+  row.closest(".ds-hide-row")?.querySelector(`:scope > ${EYE}`) != null;
+
+async function openAllSections(root: HTMLElement, click: (e: HTMLElement) => Promise<void>) {
+  while (root.querySelector('.sh-collapsible__main[aria-expanded="false"]'))
+    await openSections(root, click);
+}
+
 describe("the column beside the panel", () => {
   it("puts one tab and opens and closes it from the panel's row", async () => {
     const p = await drawPanel(BASE, { sidecar: true });
@@ -34,6 +72,80 @@ describe("the column beside the panel", () => {
     expect(p.columnCalls).toEqual(["open general", "close"]);
     await p.close();
     expect(p.columnCalls.at(-1)).toBe("removed");
+  });
+
+  it("draws Native integrations after its row, and first in the column with its eyes", async () => {
+    const tabs = fakeTabSections();
+    const on = { ...BASE, nativeIntegrationsEnabled: true, nativeIntegrationsConsented: [] };
+    const p = await drawPanel(on, { sidecar: true, ports: { tabSections: tabs.port } });
+    const order = labels(p.container);
+    const column = order.indexOf(t("qam_sidecar_toggle"));
+    expect(order.indexOf(t("native_integrations_enabled"))).toBe(column + 1);
+    await p.drawColumn();
+    const inColumn = labels(p.column);
+    expect(inColumn[0]).toBe(t("native_integrations_enabled"));
+    const manage = Array.from(p.column.querySelectorAll<HTMLElement>(".sh-collapsible")).find((c) =>
+      c.textContent?.includes(t("native_integrations_manage")),
+    );
+    expect(manage?.querySelector(".sh-collapsible__after .sh-circle-btn")).not.toBeNull();
+    await p.click(manage?.querySelector(".sh-collapsible__main") as HTMLElement);
+    expect(labels(p.column)).toContain(t("native_area_quick_settings"));
+    await p.close();
+  });
+
+  it("gives every row and every section of the General tab its eye", async () => {
+    const tabs = fakeTabSections();
+    const doc = {
+      ...BASE,
+      ...EVERYTHING_ON,
+      shelves: [{ id: "a", title: "A", enabled: true, source: { type: "tab", tab: "all" } }],
+    };
+    const p = await drawPanel(doc, { sidecar: true, ports: { tabSections: tabs.port } });
+    await p.drawColumn();
+    await openAllSections(p.column, p.click);
+    const tab = p.column.querySelector(".ds-general-tab") as HTMLElement;
+    const rows = Array.from(tab.querySelectorAll<HTMLElement>(".sh-row"));
+    const sections = Array.from(tab.querySelectorAll<HTMLElement>(".sh-collapsible"));
+    expect(labels(tab)).toEqual(expect.arrayContaining(NATIVE_ROWS.map(t)));
+    expect(rows.filter((row) => !eyed(row)).map((row) => rowLabel(row))).toEqual([]);
+    expect(sections.length).toBeGreaterThanOrEqual(11);
+    const blind = sections.filter((s) => !s.querySelector(`:scope ${SECTION_EYE}`));
+    expect(blind.map((s) => s.querySelector(".sh-collapsible__title")?.textContent)).toEqual([]);
+    await p.close();
+  });
+
+  it("leaves Native integrations' hidden rows and section out of the panel", async () => {
+    const tabs = fakeTabSections();
+    const doc = {
+      ...BASE,
+      ...EVERYTHING_ON,
+      qamHiddenToggles: ["nativeHideQuickSettings"],
+    };
+    const p = await drawPanel(doc, { ports: { tabSections: tabs.port } });
+    await p.openAll();
+    const shown = labels(p.container);
+    expect(shown).toContain(t("native_area_quick_settings"));
+    expect(shown).not.toContain(t("native_hide_from_panel"));
+    await p.close();
+    const area = await drawPanel(
+      { ...doc, qamHiddenToggles: ["nativeAreaQuickSettings"] },
+      { ports: { tabSections: tabs.port } },
+    );
+    await area.openAll();
+    for (const key of ["native_area_quick_settings", "native_hide_from_panel"])
+      expect(labels(area.container)).not.toContain(t(key));
+    await area.close();
+    const hidden = await drawPanel(
+      {
+        ...doc,
+        qamHiddenToggles: ["nativeIntegrationsEnabled"],
+        qamHiddenSections: ["nativeIntegrations"],
+      },
+      { ports: { tabSections: tabs.port } },
+    );
+    expect(labels(hidden.container)).not.toContain(t("native_integrations_enabled"));
+    expect(headers(hidden.container)).not.toContain(t("native_integrations_manage"));
+    await hidden.close();
   });
 
   it("closes before a shelf row's menu opens as the client's, and stays for the library's own", async () => {
@@ -205,15 +317,18 @@ describe("the column beside the panel", () => {
   });
 
   it("draws the edition's place in both, with its eye in the column", async () => {
-    const p = await drawPanel(BASE, {
-      sidecar: true,
-      screens: {
-        places: {
-          experimental: (_facade, rows) =>
-            rows.row("ownQamTabEnabled", <div className="own-row">own tab</div>),
+    const p = await drawPanel(
+      { ...BASE, advancedModeEnabled: true },
+      {
+        sidecar: true,
+        screens: {
+          places: {
+            experimental: (_facade, rows) =>
+              rows.row("ownQamTabEnabled", <div className="own-row">own tab</div>),
+          },
         },
       },
-    });
+    );
     await p.openAll();
     expect(p.container.querySelector(".own-row")).not.toBeNull();
     await p.drawColumn();

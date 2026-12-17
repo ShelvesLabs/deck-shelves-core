@@ -1,6 +1,6 @@
 // The activation's sections in the client's tabs, for the panel and the diagnostics to read.
 import { useMemo } from "react";
-import { AREA_PLACES, NATIVE_AREAS, type NativeArea, sectionOf } from "../../native/areas";
+import { AREA_PLACES, NATIVE_AREAS, type NativeArea } from "../../native/areas";
 import type { NativeSections, NativeStatus } from "../../native/sections";
 import type { Presentation, Reading } from "../facade";
 import { useReading } from "../screen-context";
@@ -55,20 +55,13 @@ export function nativeReading(facade: Presentation): Reading<string> {
   };
 }
 
-export interface Meanwhile {
-  readonly keys: ReadonlySet<string>;
-  readonly sections: ReadonlySet<string>;
-}
+const NOTHING: ReadonlySet<string> = new Set();
 
-const NOTHING: Meanwhile = { keys: new Set(), sections: new Set() };
-
-/** The hide keys and section ids the panel draws while their area's section is away. */
-export function shownMeanwhile(facade: Presentation): Meanwhile {
+/** The panel sections drawn whole while hidden, as their area's section is away. */
+export function shownMeanwhile(facade: Presentation): ReadonlySet<string> {
   const sections = nativeOf(facade);
   const areas = sections ? NATIVE_AREAS.filter((area) => sections.meanwhile(area)) : [];
-  if (areas.length === 0) return NOTHING;
-  const keys = areas.flatMap((area) => AREA_PLACES[area].mirrored);
-  return { keys: new Set(keys), sections: new Set(keys.map((key) => sectionOf(key) ?? "")) };
+  return areas.length === 0 ? NOTHING : new Set(areas.map((area) => AREA_PLACES[area].section));
 }
 
 /** The statuses, drawn again whenever one changes. */
@@ -77,7 +70,7 @@ export function useNativeStatuses(facade: Presentation): string {
   return useReading(reading);
 }
 
-export function useMeanwhile(facade: Presentation): Meanwhile {
+export function useMeanwhile(facade: Presentation): ReadonlySet<string> {
   useNativeStatuses(facade);
   return shownMeanwhile(facade);
 }

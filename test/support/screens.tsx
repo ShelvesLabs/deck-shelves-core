@@ -239,6 +239,7 @@ export async function drawPanel(fields: Doc = BASE, options: PanelOptions = {}) 
     host: fakeHost(),
     pluginVersion: "3.5.0",
     screens: screens(options.screens),
+    log,
   });
   if (!options.noDocument && start.features) await settled(k.env, start.features.started, 1_000);
 

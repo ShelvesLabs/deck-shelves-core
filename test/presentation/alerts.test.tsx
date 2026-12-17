@@ -3,7 +3,7 @@
 // delete questions and the toast's wording, over the kit's fakes.
 import { act } from "react";
 import { describe, expect, it } from "vitest";
-import english from "../../texts/en-US.json";
+import english from "../../i18n/en-US.json";
 import { historyLine, toastBody } from "../../src/presentation/alerts/words";
 import { alertTargets } from "../../src/presentation/pages/targets";
 import type { Doc } from "../../src/settings/values";

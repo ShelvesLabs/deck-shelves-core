@@ -1,5 +1,6 @@
 // What the history reads of the library: each game's playtime as the client totals it, the
-// library's counts once a day when one changed, and the name of each game a record names.
+// library's counts once a day when one changed, and the name of each game a record names. Nothing
+// is observed until what the account holds is read: before that, every game would look new.
 import type { Clock, Data } from "@shelveslabs/data";
 import { localDay, queryRange } from "@shelveslabs/data/history";
 import type { LibraryApp, LibraryPort } from "../ports";
@@ -13,7 +14,7 @@ import {
   PLAYTIME_FIRST,
   PLAYTIME_LATER,
 } from "./datasets";
-import { dayAfter, firstDay, itemsOf, numbersOf, queryParts } from "./reads";
+import { dayAfter, itemsOf, numbersOf, queryParts } from "./reads";
 
 const SINCE = "2000-01-01";
 const COMPAT = ["verified", "playable", "unsupported"] as const;
@@ -46,6 +47,27 @@ export function libraryCounts(apps: readonly LibraryApp[]): Record<Count, number
   return out;
 }
 
+/** The first day the playtime holds: null when it holds none, undefined when a list failed. */
+async function playtimeFrom(data: Data, account: string) {
+  const lists = await Promise.all(PLAYTIME.map((part) => data.listDocuments(part, { account })));
+  if (!lists.every((list) => list.ok)) return undefined;
+  const [first] = lists.flatMap(itemsOf).sort();
+  return first ? `${first}-01-01`.slice(0, 10) : null;
+}
+
+/** The stored playtimes up to the day `to`; undefined when a read failed. */
+async function storedPlaytimes(data: Data, account: string, to: string) {
+  const from = await playtimeFrom(data, account);
+  if (from === null) return new Map<string, number>();
+  if (from === undefined) return undefined;
+  const read = await queryParts(data, PLAYTIME, {
+    account,
+    range: { from, to },
+    metrics: ["playtime"],
+  });
+  return read.ok ? numbersOf(read.value) : undefined;
+}
+
 export interface LibraryOptions {
   readonly data: Data;
   readonly collector: Collector;
@@ -58,29 +80,25 @@ export function libraryRecords(o: LibraryOptions) {
   let playtimes = new Map<string, number>();
   let counts = new Map<string, number>();
   let daily: string | undefined;
+  // Whether the maps above hold what the settled account has stored.
+  let loaded = false;
   let naming = false;
   const named = new Set<number>();
   const today = () => localDay(o.clock, o.clock.now());
 
-  async function loadPlaytimes(account: string) {
-    const from = await firstDay(o.data, PLAYTIME, account);
-    if (!from) return new Map<string, number>();
-    const range = { from, to: dayAfter(today()) };
-    return numbersOf(
-      itemsOf(await queryParts(o.data, PLAYTIME, { account, range, metrics: ["playtime"] })),
-    );
-  }
-
   async function load() {
+    loaded = false;
     const account = o.collector.account();
     if (!account) return;
     const range = { from: SINCE, to: dayAfter(today()) };
     const [time, library] = await Promise.all([
-      loadPlaytimes(account),
+      storedPlaytimes(o.data, account, dayAfter(today())),
       queryRange(o.data, LIBRARY, { account, range, metrics: [...LIBRARY_COUNTS] }),
     ]);
+    if (!time || !library.ok) return;
     playtimes = time;
-    counts = numbersOf(itemsOf(library));
+    counts = numbersOf(library.value);
+    loaded = true;
   }
 
   function observePlaytime() {
@@ -114,26 +132,38 @@ export function libraryRecords(o: LibraryOptions) {
     }
   }
 
-  // Each named game the library still has, refreshed once a day; the others stay as they were.
+  // Each named game the library still has and the document has not refreshed today.
+  function dueApps(stored: Games | undefined, day: string): LibraryApp[] {
+    const apps = stored?.apps ?? {};
+    const ids = new Set([...Object.keys(apps).map(Number), ...named]);
+    return o.library.apps().filter((app) => ids.has(app.appId) && apps[app.appId]?.day !== day);
+  }
+
+  // The due games refreshed; the others stay as they were.
   function refreshed(stored: Games | undefined, day: string): Games {
     const apps = { ...stored?.apps };
-    const ids = new Set([...Object.keys(apps).map(Number), ...named]);
-    const due = (app: LibraryApp) => ids.has(app.appId) && apps[app.appId]?.day !== day;
-    for (const app of o.library.apps().filter(due))
+    for (const app of dueApps(stored, day))
       apps[app.appId] = { name: app.name, steam: app.kind !== "shortcut", day };
     return { apps };
   }
 
-  // One change waits at a time; it reads the library when it runs.
+  async function writeNames(account: string) {
+    const day = today();
+    const held = await o.data.readDocument(GAMES, { account });
+    if (held.ok && dueApps(held.value?.value, day).length === 0) return true;
+    const saved = await o.data.transaction((t) =>
+      t.update(GAMES, (current) => refreshed(current, day), { account }),
+    );
+    return saved.ok;
+  }
+
+  // Asks for one change at a time; the change reads the library itself and writes only when a
+  // game is due.
   function keepNames() {
     if (naming) return;
-    naming = o.collector.defer(async (account) => {
+    naming = o.collector.defer((account) => {
       naming = false;
-      const day = today();
-      const saved = await o.data.transaction((t) =>
-        t.update(GAMES, (current) => refreshed(current, day), { account }),
-      );
-      return saved.ok;
+      return writeNames(account);
     });
   }
 
@@ -151,13 +181,13 @@ export function libraryRecords(o: LibraryOptions) {
     },
     /** A library read: the first of a local day observes everything. */
     read() {
-      if (!o.library.loaded || daily === today()) return;
+      if (!o.library.loaded || !loaded || daily === today()) return;
       daily = today();
       dayStarted();
     },
     /** An app stopped: its total may have grown. */
     stopped() {
-      if (o.library.loaded) observePlaytime();
+      if (o.library.loaded && loaded) observePlaytime();
     },
     named: name,
   };

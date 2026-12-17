@@ -1,6 +1,13 @@
 // What an edition hands the start: the screens of one activation, registered through the ports it
 // filled, and removed before the features stop.
-import { ShMarkedIcon, ShProvider, type HostUiPort, type ShIconMark } from "@shelveslabs/ui";
+import {
+  createShSectionMemory,
+  ShMarkedIcon,
+  ShProvider,
+  type HostUiPort,
+  type ShIconMark,
+  type ShSectionMemory,
+} from "@shelveslabs/ui";
 import { keepsDefaultButton } from "../bindings/bindings";
 import { listenBindings } from "../bindings/input";
 import { whileHeld } from "../coexistence/copies";
@@ -15,7 +22,7 @@ import { askSharedText } from "./sharing/import-shared";
 import { Column, type ColumnControl, columnControl, GENERAL_TAB } from "./column/column";
 import { TAB_ICON_MARKUP, TabIcon } from "./icons";
 import { Panel, TitleRow } from "./panel/panel";
-import { type KeptSections, PanelContext, type PanelPlaces, type PanelState } from "./panel/rows";
+import { PanelContext, type PanelPlaces, type PanelState } from "./panel/rows";
 import {
   FailWhen,
   PLUGIN_ID,
@@ -35,6 +42,10 @@ import { toastNewEditions } from "./rewind/entries";
 import { followHighlight, rewindMark, useHighlight } from "./rewind/highlight";
 import { type CatalogLoader, liveTexts, type Translate } from "./texts";
 
+/**
+ * What an edition adds to the screens: its own rows, its pages and links, and how its catalogs
+ * load.
+ */
 export interface ScreensOptions extends Omit<ScreenEdition, "pages"> {
   /** The edition's own rows in the panel's named places. */
   readonly places?: PanelPlaces;
@@ -42,23 +53,11 @@ export interface ScreensOptions extends Omit<ScreenEdition, "pages"> {
   readonly catalogs?: CatalogLoader;
 }
 
-function keptSections(storage: StoragePort | undefined): KeptSections {
-  let kept: Record<string, boolean> = {};
-  void storage?.read(SECTIONS_KEY).then(
-    (value) => {
-      if (value && typeof value === "object")
-        kept = { ...(value as Record<string, boolean>), ...kept };
-    },
-    () => {},
+const keptSections = (storage: StoragePort | undefined): ShSectionMemory =>
+  createShSectionMemory(
+    storage && { get: (key) => storage.read(key), set: (key, value) => storage.write(key, value) },
+    { key: SECTIONS_KEY },
   );
-  return {
-    open: (id) => kept[id],
-    keep(id, open) {
-      kept = { ...kept, [id]: open };
-      void storage?.write(SECTIONS_KEY, kept).catch(() => {});
-    },
-  };
-}
 
 /** The panel's notice as the icon's mark, worded by the notice's own title. */
 export function markOf(facade: Presentation, t: Translate): PanelMark | undefined {
@@ -146,6 +145,18 @@ function columnBindings(screen: Screen, column: ColumnControl, bindings: CoreBin
   };
 }
 
+/**
+ * The screens as the start's `screens` option takes them: the Home's area, the panel, the pages and
+ * the toasts, drawn over the edition's ports. It draws nothing without the UI port; the function it
+ * returns tears the screens down.
+ *
+ * @example
+ * ```ts
+ * import { screens } from "@deck-shelves/core/presentation";
+ *
+ * const options = { screens: screens({ catalogs: (language) => loadCatalog(language) }) };
+ * ```
+ */
 export function screens(options: ScreensOptions = {}): Screens {
   return (start, bindings) => {
     const facade = presentation(start, bindings);

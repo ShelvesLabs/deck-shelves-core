@@ -1,9 +1,9 @@
-// The archive of an edition: every card of the recap at once, wide or tall, to look through at
-// leisure, with the edition's own actions on top. A card plays the story from itself and saves
+// The archive of an edition: every card of the recap at once, wide, tall or square, to look through
+// at leisure, with the edition's own actions on top. A card plays the story from itself and saves
 // itself as a picture; the edition is read from the archive once per opening.
 import type { AccountScope } from "@deck-shelves/api";
 import { ShButton, ShFocusable } from "@shelveslabs/ui";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { ToastKind } from "../../ports";
 import { confirmAction } from "../dialogs";
 import { type Screen, useScreen, useTexts } from "../screen";
@@ -116,7 +116,7 @@ function useSave(p: ItemProps, scope: AccountScope) {
   const t = useTexts();
   if (!p.offered) return {};
   const asked = { w: p.w, slide: p.slide, scope, orientation: p.orientation };
-  return { onOptions: () => openExport(screen, asked), optionsLabel: t("rewind_export") };
+  return { onOptions: () => openExport(screen, asked), optionsLabel: t("save") };
 }
 
 // X switches a provider's card between the account and the device, when it answers both.
@@ -157,11 +157,10 @@ function Archive(p: Shown) {
   const t = useTexts();
   const w = useWording(p.held.edition);
   const offered = useOffered();
-  const root = useRef<HTMLDivElement>(null);
-  const [orientation, setOrientation] = useOrientation(root);
+  const [orientation, setOrientation] = useOrientation();
   const partial = partialText(w);
   return (
-    <div ref={root} className="ds-rewind-archive" data-rw-orientation={orientation}>
+    <div className="ds-rewind-archive" data-rw-orientation={orientation}>
       <header className="ds-rewind-archive__head">
         <h1 className="ds-rewind-archive__title">
           {t("rewind_title", { year: p.held.edition.year })}

@@ -1,6 +1,8 @@
-// The plugin's panel in the Quick Access menu, in 3.4.2's order, and its title row.
+// The plugin's panel in the Quick Access menu, in the order the column's General tab repeats, and
+// its title row.
 import { ShButton, ShFocusable, ShNavRow } from "@shelveslabs/ui";
 import { useContext, useEffect, useState } from "react";
+import { levelDraws } from "../../settings/level";
 import { isVisibleShelf } from "../../settings/preferences";
 import { GearIcon, WandIcon } from "../icons";
 import { NativeIntegrations } from "../native/block";
@@ -64,7 +66,7 @@ function ColumnRow() {
   if (!column) return null;
   return (
     <ShNavRow
-      className="ds-column-row"
+      className="ds-short-row"
       icon={<GearIcon size={16} />}
       label={t("qam_sidecar_toggle")}
       okLabel={t("qam_sidecar_toggle")}
@@ -73,10 +75,14 @@ function ColumnRow() {
   );
 }
 
-const sectionHidden = (doc: Doc, id: string, meanwhile: ReadonlySet<string>) =>
+const hiddenByUser = (doc: Doc, id: string, meanwhile: ReadonlySet<string>) =>
   !meanwhile.has(id) &&
   Array.isArray(doc.qamHiddenSections) &&
   (doc.qamHiddenSections as string[]).includes(id);
+
+// Left out by the user's eye in the column, or by the interface level.
+const sectionHidden = (doc: Doc, id: string, meanwhile: ReadonlySet<string>) =>
+  hiddenByUser(doc, id, meanwhile) || !levelDraws(doc, id);
 
 export function Panel() {
   const { facade } = useScreen();
@@ -93,12 +99,16 @@ export function Panel() {
   });
   const version = useReading(facade.version);
   const meanwhile = useMeanwhile(facade);
+  useEffect(() => {
+    facade.logger.debug("panel: shown");
+    return () => facade.logger.debug("panel: left");
+  }, [facade]);
   if (!view || !doc) return <div className="ds-loading">{t("loading")}</div>;
   const failure = facade.mounts.failure("home");
   const on = doc.enabled === true;
   const shelves = Array.isArray(doc.shelves) ? doc.shelves : [];
   const smartShelves = Array.isArray(doc.smartShelves) ? doc.smartShelves : [];
-  const hidden = (id: string) => sectionHidden(doc, id, meanwhile.sections);
+  const hidden = (id: string) => sectionHidden(doc, id, meanwhile);
   return (
     <ViewProvider value={view}>
       <SeekContext.Provider value={seek}>
@@ -112,18 +122,18 @@ export function Panel() {
           checked={on && failure === undefined}
           disabled={failure !== undefined}
         />
-        <NativeIntegrations />
         <ColumnRow />
-        <LevelRow />
-        <RewindPanelRow />
         {failure !== undefined ? <MountFailureNotice error={failure} /> : null}
         <SafeModeNotice />
+        <NativeIntegrations />
+        <LevelRow />
+        <RewindPanelRow />
         {!hidden("profiles") && shelves.length + smartShelves.length > 0 ? <Profiles /> : null}
         {hidden("behavior") ? null : (
           <Behavior recentsBlocked={recentsBlocked} replaceFailed={replaceError !== undefined} />
         )}
         {hidden("additional") ? null : <Additional />}
-        {view.light || hidden("navigation") ? null : <Navigation />}
+        {hidden("navigation") ? null : <Navigation />}
         {hidden("online") ? null : <Online />}
         {hidden("experimental") ? null : <Experimental />}
         {replaceError !== undefined ? <RecentsFailureNotice error={replaceError} /> : null}

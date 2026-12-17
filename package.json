@@ -48,17 +48,19 @@
       }
     },
     "./reference/fixtures/*": "./test/fixtures/reference/*",
-    "./texts/*": "./texts/*",
+    "./i18n/*": "./i18n/*",
     "./package.json": "./package.json"
   },
   "files": [
     "dist",
-    "texts",
+    "i18n",
     "test/fixtures/reference",
     "backend/deck_shelves_backend",
     "!**/__pycache__",
     "!**/*.pyc",
     "README.md",
+    "CHANGELOG.md",
+    "PROVENANCE.md",
     "LICENSE",
     "THIRD_PARTY_NOTICES"
   ],
@@ -73,7 +75,7 @@
     "test:coverage": "vitest run --coverage",
     "test:backend": "node scripts/test-backend.mjs",
     "format": "biome check --write",
-    "check": "biome check && tsc --noEmit && node scripts/check-client-globals.mjs src && node scripts/check-places.mjs src texts backend/deck_shelves_backend && vitest run --coverage && node scripts/test-backend.mjs",
+    "check": "biome check && tsc --noEmit && node scripts/check-client-globals.mjs src && node scripts/check-places.mjs src i18n backend/deck_shelves_backend && vitest run --coverage && node scripts/test-backend.mjs",
     "check:pack": "publint && attw --pack . --profile node16 && node scripts/check-pack.mjs",
     "version": "node scripts/backend-version.mjs"
   },
@@ -93,7 +95,7 @@
   },
   "homepage": "https://github.com/shelveslabs/deck-shelves-core#readme",
   "dependencies": {
-    "@open-gaming-tools/game-criteria": "0.1.0",
+    "@open-gaming-tools/game-criteria": "link:../game-criteria",
     "@santojon/resolver": "0.2.0",
     "@shelveslabs/data": "link:../data"
   },

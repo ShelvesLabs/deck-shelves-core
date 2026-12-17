@@ -1,5 +1,6 @@
 // One activation of the core's domain: the public registry, the data broker, the official
 // providers registered through the public calls, the shelf resolver and the runtime global.
+import type { ArtStore } from "@shelveslabs/data/art";
 import { type Broker, createBroker } from "./broker/broker";
 import { dataProviderReason } from "./broker/catalog";
 import type { GameLists } from "./game-lists/lists";
@@ -62,12 +63,21 @@ export const CONTRACT_VERSION = contractVersionOf(__CONTRACT_PACKAGE_VERSION__);
 export interface ActivationOptions
   extends Pick<
     OfficialSources,
-    "lists" | "tags" | "prices" | "friendsAllowed" | "ratingHere" | "online" | "playedOffline"
+    | "lists"
+    | "tags"
+    | "prices"
+    | "friendsAllowed"
+    | "ratingHere"
+    | "online"
+    | "playedOffline"
+    | "playedYears"
   > {
   /** The global object the runtime installs its global on. */
   readonly host: Host;
   readonly environment: EnvironmentPort;
   readonly library: LibraryPort;
+  /** The store's art kept on the device. */
+  readonly images?: ArtStore;
   /** The account the shelves, their kept answers and the broker follow, by its key. */
   readonly account?: AccountPort;
   /** What a data provider is told of the account: a value derived for it. */
@@ -111,12 +121,20 @@ export interface ActivationOptions
   readonly log?: Logger;
 }
 
+/**
+ * One activation of the domain over the ports: the registry, the shelves and the runtime, with what
+ * the editions and screens read from them.
+ */
 export interface Activation {
+  /** The registrations: official recipes and providers, and the plugins'. */
   readonly registry: Registry;
+  /** The reads of the game data the shelves resolve over. */
   readonly broker: Broker;
+  /** Resolves a shelf into its apps. */
   readonly shelves: ShelfResolver;
   /** One broker snapshot of the apps asked, as the shelves read them. */
   readonly gather: Gather;
+  /** Shelves resolved while someone listens, with their changes. */
   readonly live: LiveShelves;
   /** The shelves stopped so they could not hold the client. */
   readonly stopped: StoppedShelves;
@@ -124,6 +142,7 @@ export interface Activation {
   readonly fieldsInUse: FieldsInUse;
   /** The visibility and trigger rules over the device's readings. */
   readonly rules: Visibility;
+  /** The public API's runtime: the registrations of plugins and the global. */
   readonly runtime: Runtime;
   /** The smart recipes' kept answers. */
   readonly answers: RecipeAnswers;
@@ -133,6 +152,7 @@ export interface Activation {
   readonly search: ShelfSearch;
   /** The saved filters as the Home's search finds them. */
   readonly filterSearch: FilterSearch;
+  /** What this copy shares with the other copies of the plugin. */
   readonly sharing: Sharing;
   /** The card of the Home's area that holds the focus, which the area tells. */
   readonly focusedCard: FocusedCard;
@@ -145,6 +165,7 @@ export interface Activation {
     current(): Partial<DeviceReadings>;
     set(readings: Partial<DeviceReadings>): void;
   };
+  /** Stops everything the activation started; a second call does nothing. */
   teardown(): Promise<void>;
 }
 
@@ -175,13 +196,40 @@ const fixedDocument = (doc: SettingsDocument): DocumentSource => ({
   subscribe: () => () => {},
 });
 
-// The library's cells wait for its first listing, so a library still loading never reads empty.
-function holdGamesUntilListed(library: LibraryPort, broker: Broker) {
-  if (library.loaded) return undefined;
+// A library that says it is loaded can still be listing its apps; one that lists none this long
+// after has none.
+const EMPTY_LIBRARY_MS = 10_000;
+
+interface Listing {
+  readonly timers: EnvironmentPort["timers"];
+  /** Told once the games are let go, so the shelves that resolved meanwhile resolve again. */
+  readonly released: () => void;
+  readonly log?: Logger;
+}
+
+// The library's cells read loading until it lists an app, so one still loading never reads empty.
+function holdGamesUntilListed(library: LibraryPort, broker: Broker, listing: Listing) {
+  const listed = () => library.loaded && library.apps().length > 0;
+  if (listed()) return undefined;
   broker.hold("game");
-  return library.subscribe(() => {
-    if (library.loaded) broker.release("game");
-  });
+  let empty: (() => void) | undefined;
+  const release = () => {
+    stop();
+    empty?.();
+    broker.release("game");
+    listing.log?.debug("library: the shelves read its games", { apps: library.apps().length });
+    listing.released();
+  };
+  const heard = () => {
+    if (listed()) release();
+    else if (library.loaded) empty ??= listing.timers.set(EMPTY_LIBRARY_MS, release);
+  };
+  const stop = library.subscribe(heard);
+  heard();
+  return () => {
+    stop();
+    empty?.();
+  };
 }
 
 const customTagsChange = (broker: Broker) => (lists: readonly string[]) => {
@@ -206,6 +254,20 @@ function heardBy() {
   };
 }
 
+/**
+ * One activation of the domain over the library, the environment and the optional sources. Most
+ * editions go through `startCore`, which adds the user's state; this is for one that needs only the
+ * shelves and the public API.
+ *
+ * @example
+ * ```ts
+ * import { activate } from "@deck-shelves/core/integrations";
+ *
+ * const activation = activate({ host: window, environment, library });
+ * // on unload
+ * await activation.teardown();
+ * ```
+ */
 export function activate(options: ActivationOptions): Activation {
   const o = withGameLists(options);
   const registry = createRegistry({ dataProvider: dataProviderReason });
@@ -215,8 +277,13 @@ export function activate(options: ActivationOptions): Activation {
     account: o.account,
     providerAccount: o.providerAccount,
   });
+  const released = heardBy();
   const stops = [
-    holdGamesUntilListed(o.library, broker),
+    holdGamesUntilListed(o.library, broker, {
+      timers: o.environment.timers,
+      released: released.tell,
+      log: o.log,
+    }),
     o.listChanges?.(customTagsChange(broker)),
     o.appEvents?.subscribe(suspendWith(broker)),
   ].filter((stop) => stop !== undefined);
@@ -271,9 +338,11 @@ export function activate(options: ActivationOptions): Activation {
     answers,
     fieldsInUse: inUse,
     stopped,
+    released: released.add,
+    log: o.log,
   });
   const focused = focusedCard();
-  const art = artBook(o.library);
+  const art = artBook(o.library, { log: o.log, device: o.environment.device, images: o.images });
   const texts = pluginTexts();
   const journal = journalOf(o.journal);
   const judged = heardBy();
@@ -338,6 +407,7 @@ export function activate(options: ActivationOptions): Activation {
     journal,
     held: o.publicApi,
     changed: judged.tell,
+    log: o.log,
   });
   let ended: Promise<void> | undefined;
   return {

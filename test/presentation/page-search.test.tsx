@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { describe, expect, it } from "vitest";
-import english from "../../texts/en-US.json";
+import english from "../../i18n/en-US.json";
 import { settingsTargets } from "../../src/presentation/pages/targets";
 import { themeCss } from "../../src/presentation/theme";
 import { focusProps } from "../support/rows";
