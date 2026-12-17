@@ -39,7 +39,7 @@ export function startConsumerA(window: Window): ConsumerA {
   const integration: DeckShelvesIntegration = {
     name: "reference-a",
     version: "2.0.0",
-    apiRange: ">=5.0.0 <6.0.0",
+    apiRange: ">=5.0.0-0 <6.0.0",
     onMount(api) {
       seen.api = api;
       api.registerShelfSource({ id: "refa.picks", displayName: "Picks", resolve: () => [3, 1] });

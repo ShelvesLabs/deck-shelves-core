@@ -288,7 +288,7 @@ describe("the Integrations tab", () => {
     );
     p.start.activation?.runtime.global.register({
       name: "acme",
-      apiRange: ">=5.0.0 <6.0.0",
+      apiRange: ">=5.0.0-0 <6.0.0",
       onMount(api) {
         api.registerTranslations("PT-br", { "integration_acme.picks": "Escolhas da Acme" });
         api.registerTranslations("pt-BR", { "integration_acme.picks": "Outro nome" });
@@ -890,7 +890,7 @@ describe("a plugin's import previewed", () => {
     let ran = 0;
     p.start.activation?.runtime.global.register({
       name: "acme",
-      apiRange: ">=5.0.0 <6.0.0",
+      apiRange: ">=5.0.0-0 <6.0.0",
       onMount(api) {
         api.registerImportType({ id: "acme.tabs", displayName: "Acme tabs", importer });
         api.registerImportHandler({
@@ -966,7 +966,7 @@ describe("a plugin's import previewed", () => {
     const p = await settingsPage(SHELVES);
     p.start.activation?.runtime.global.register({
       name: "acme",
-      apiRange: ">=5.0.0 <6.0.0",
+      apiRange: ">=5.0.0-0 <6.0.0",
       onMount(api) {
         api.registerTranslations("en-US", { "integration_acme.tabs": "Tabs from Acme" });
         api.registerImportHandler({

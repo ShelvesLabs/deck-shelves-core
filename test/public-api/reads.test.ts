@@ -9,7 +9,7 @@ import { fakeLibrary } from "../support/library";
 
 type Doc = Record<string, unknown>;
 
-const RANGE = ">=5.0.0 <6.0.0";
+const RANGE = ">=5.0.0-0 <6.0.0";
 
 const settle = () => new Promise((done) => setTimeout(done, 0));
 

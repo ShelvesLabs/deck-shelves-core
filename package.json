@@ -95,9 +95,9 @@
   },
   "homepage": "https://github.com/ShelvesLabs/deck-shelves-core#readme",
   "dependencies": {
-    "@open-gaming-tools/game-criteria": "link:../game-criteria",
+    "@open-gaming-tools/game-criteria": "0.2.0",
     "@santojon/resolver": "0.2.0",
-    "@shelveslabs/data": "link:../data"
+    "@shelveslabs/data": "^0.1.0"
   },
   "peerDependencies": {
     "@deck-shelves/api": "*",
