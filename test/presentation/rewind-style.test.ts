@@ -36,9 +36,12 @@ describe("the recap's slides stylesheet", () => {
 describe("the Home's card of a new edition", () => {
   const card = () => rulesOf(rewindCss).find((r) => r.startsWith(`${PLUGIN} .ds-rewind-notice {`));
 
-  it("starts its content under the header it reaches behind, with nothing to reach by default", () => {
+  it("raises its content to the header it reaches behind, with nothing to reach by default", () => {
     expect(card()).toContain("--rw-reach: var(--ds-home-top-reach, 0px);");
-    expect(card()).toContain("padding: calc(20px + var(--rw-reach)) 16px 22px;");
+    expect(card()).toContain(
+      "padding: max(20px, calc(8px + var(--rw-reach))) 16px " +
+        "max(14px, calc(22px - var(--rw-reach)));",
+    );
   });
 
   it("squares its top corners by the height it reaches up", () => {

@@ -361,13 +361,15 @@ ${P} .ds-rewind-export__preview > .sh-picture-preview {
 /* The Home's card of a new edition: the shelf with the recap's symbol and the text, over the
  * year's covers faded into the card's ground, the buttons sharing its whole width. Where the Home
  * gives it the client's header to reach behind, its ground goes up to the screen's edge, its
- * content starts under the header and its top corners meet the edge square. */
+ * content rises to the header's lower edge, its foot is a little shorter and its top corners
+ * meet the edge square. */
 ${P} .ds-rewind-notice {
   --rw-ground: var(--ds-page-bg, #0e141b);
   --rw-reach: var(--ds-home-top-reach, 0px);
   --rw-top-corner: max(0px, var(--ds-radius-md, 6px) - var(--rw-reach));
   position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 12px;
-  overflow: hidden; padding: calc(20px + var(--rw-reach)) 16px 22px; border-radius: var(--ds-radius-md, 6px);
+  overflow: hidden; border-radius: var(--ds-radius-md, 6px);
+  padding: max(20px, calc(8px + var(--rw-reach))) 16px max(14px, calc(22px - var(--rw-reach)));
   border-start-start-radius: var(--rw-top-corner); border-start-end-radius: var(--rw-top-corner);
   background:
     linear-gradient(var(--ds-surface, transparent), var(--ds-surface, transparent)),
