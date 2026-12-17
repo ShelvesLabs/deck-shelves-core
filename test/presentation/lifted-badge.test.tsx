@@ -17,8 +17,8 @@ const apps = games(2, (i) => (i === 0 ? { added: NOW - 2 * DAY } : {}));
 const home: Doc = { enabled: true, shelves: [byName("a")] };
 
 let open: Home[] = [];
-async function draw(options: Parameters<typeof drawHome>[1] = {}) {
-  const h = await drawHome(home, { apps, ...options });
+async function draw(options: Parameters<typeof drawHome>[1] = {}, fields: Doc = {}) {
+  const h = await drawHome({ ...home, ...fields }, { apps, ...options });
   open.push(h);
   return h;
 }
@@ -93,5 +93,55 @@ describe("the badge over the focus ring", () => {
     expect(h.layers).toHaveLength(0);
     expect(card.hasAttribute("data-ds-badge-lifted")).toBe(false);
     expect(card.querySelector(".ds-new-badge")?.textContent).toBe(t("badge_new"));
+  });
+});
+
+describe("the lifted badge kept to the card's own", () => {
+  it("follows the card's badge as it changes, and goes with it", async () => {
+    const h = await draw({ aboveFocus: true });
+    const card = h.card("a", 101);
+    await focus(card);
+    await act(async () => {
+      const own = card.querySelector(".ds-new-badge");
+      if (own) own.textContent = "Sale";
+    });
+    expect(lifted(h)?.textContent).toBe("Sale");
+    await act(async () => card.querySelector(".ds-new-badge-band")?.remove());
+    expect(lifted(h)).toBeNull();
+    expect(card.hasAttribute("data-ds-badge-lifted")).toBe(false);
+  });
+});
+
+describe("the lifted badge under a cover", () => {
+  it("hides while something of the client's lies over the Home, and comes back after", async () => {
+    const h = await draw({ aboveFocus: true, covered: true });
+    const card = h.card("a", 101);
+    await focus(card);
+    await h.setCovered(true);
+    expect(lifted(h)).toBeNull();
+    expect(card.hasAttribute("data-ds-badge-lifted")).toBe(false);
+    await h.setCovered(false);
+    expect(lifted(h)?.textContent).toBe(t("badge_new"));
+  });
+
+  it("hides while a game is in play", async () => {
+    const h = await draw({ aboveFocus: true });
+    await focus(h.card("a", 101));
+    await h.setReadings({ gameRunning: true });
+    expect(lifted(h)).toBeNull();
+    await h.setReadings({ gameRunning: false });
+    expect(lifted(h)).not.toBeNull();
+  });
+
+  it("hides while one of the plugin's overlays is open", async () => {
+    const h = await draw({ aboveFocus: true, overlay: true }, { sideNavEnabled: true });
+    const card = h.card("a", 101);
+    await focus(card);
+    await h.press(card, "BUMPER_LEFT");
+    await h.press(card, "BUMPER_LEFT");
+    expect(h.overlays).toHaveLength(1);
+    expect(lifted(h)).toBeNull();
+    await h.closeOverlay("back");
+    expect(lifted(h)).not.toBeNull();
   });
 });

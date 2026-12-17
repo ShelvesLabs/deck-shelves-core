@@ -948,6 +948,12 @@ export interface HomePort {
    *  and taking no input, for as long as the Home is on screen; none where the place has no such
    *  layer. `failed` hears that the place could not draw it. */
   aboveFocus?(content: () => unknown, failed: (detail: string) => void): HomeAreaHandle | undefined;
+  /** Something of the client's lies over the Home now, as a menu, a dialog or a side menu, and its
+   *  changes. */
+  readonly covered?: {
+    current(): boolean;
+    subscribe(listener: () => void): () => void;
+  };
   /** Hides one of the client's blocks while the area is on the Home; the answer shows it again. */
   hideNative?(block: HomeBlock): () => void;
   /** Hears the client build its Home again, as when it comes back to it. */

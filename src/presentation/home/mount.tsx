@@ -15,6 +15,7 @@ import { type HomeRows, HomeRowsContext, RowMenusContext, type RowMenus } from "
 import { homeOverlays } from "../overlays/overlays";
 import { RewindNotice } from "../rewind/highlight";
 import { focusAbove, HomeArea, plainHiding, shelfShown } from "./area";
+import { anyOf, flag, inGame } from "./covered";
 import {
   cardEntries,
   type HomeState,
@@ -107,6 +108,9 @@ export function mountHome(home: HomePort, screen: Screen, facade: Presentation):
   };
   const focusCard = focuser.focus;
   const homeRoot = () => tracker.root();
+  // The lifted badge hides while anything lies over the Home.
+  const ownCover = flag();
+  const covered = anyOf([home.covered, inGame(facade.ports.environment?.device), ownCover]);
   const refocusLast = () => {
     const root = tracker.root();
     const inside = root?.contains(root.ownerDocument.activeElement) === true;
@@ -243,7 +247,7 @@ export function mountHome(home: HomePort, screen: Screen, facade: Presentation):
     lifted = home.aboveFocus?.(
       () => (
         <Surface screen={screen} surface="page">
-          <LiftedBadge root={homeRoot} />
+          <LiftedBadge root={homeRoot} covered={covered} />
         </Surface>
       ),
       (detail) =>
@@ -320,6 +324,7 @@ export function mountHome(home: HomePort, screen: Screen, facade: Presentation):
     });
     overlays = made;
     made.rooted();
+    stops.push(made.covering.subscribe(() => ownCover.set(made.covering.current())));
     stops.push(() => made.stop());
   }
 

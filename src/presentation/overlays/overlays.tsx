@@ -33,6 +33,7 @@ import type {
 } from "../../ports";
 import type { Presentation, Reading } from "../facade";
 import { openFilterDetails } from "../filters/filter-details";
+import { flag } from "../home/covered";
 import { rewindNavLead } from "../rewind/highlight";
 import { type Screen, Surface } from "../screen";
 import { Screensaver, type ScreensaverView } from "./screensaver";
@@ -93,6 +94,8 @@ export interface HomeOverlays {
   heard(button: ShPressButton): void;
   /** The area drew its root, perhaps on another page. */
   rooted(): void;
+  /** One of the plugin's overlays is open over the Home. */
+  readonly covering: Reading<boolean>;
   stop(): void;
 }
 
@@ -134,7 +137,8 @@ export function homeOverlays(
   area: AreaReach,
 ): HomeOverlays {
   const { environment, navigation, input, library, appEvents, clientSettings } = facade.ports;
-  if (!environment) return { heard() {}, rooted() {}, stop() {} };
+  const covering = flag();
+  if (!environment) return { heard() {}, rooted() {}, covering, stop() {} };
   const { clock, timers } = environment;
   const doc = () => (facade.document.current() ?? {}) as Doc;
   const stops: (() => void)[] = [];
@@ -166,6 +170,7 @@ export function homeOverlays(
   function shut(focus?: OverlayFocus) {
     const now = open;
     open = undefined;
+    covering.set(false);
     now?.overlay.close(focus);
   }
 
@@ -183,12 +188,14 @@ export function homeOverlays(
       closed(reason) {
         if (!mine || open?.overlay !== mine) return;
         open = undefined;
+        covering.set(false);
         closedBy(kind, reason);
       },
     });
     if (!overlay) return undefined;
     mine = overlay;
     open = { kind, overlay };
+    covering.set(true);
     return overlay;
   }
 
@@ -734,6 +741,7 @@ export function homeOverlays(
     rooted() {
       if (!stopped) listenOnPage();
     },
+    covering,
     stop() {
       if (stopped) return;
       stopped = true;

@@ -1,6 +1,7 @@
 // The focused card's badge drawn again in the layer the Home gives over the client's focus ring,
 // which the card's own badge lies under.
 import { useEffect, useRef } from "react";
+import type { Reading } from "../facade";
 
 // The badge sits this far above the card's top edge, over the ring around it.
 const ABOVE = 8;
@@ -35,13 +36,22 @@ function place(layer: HTMLElement, badge: HTMLElement, card: HTMLElement) {
   badge.style.width = `${at.width}px`;
 }
 
+// What changes the focused card's badge: a discount coming in, the new badge going.
+const CHANGES: MutationObserverInit = { childList: true, subtree: true, characterData: true };
+
 /** Draws, in `layer`, the badge of the card of the Home's root that has the focus, where the card
- *  is on screen, and hides the card's own while it does; the answer stops it. */
-export function liftBadges(layer: HTMLElement, root: () => HTMLElement | undefined): () => void {
+ *  is on screen and nothing lies over the Home, and hides the card's own while it does; the answer
+ *  stops it. */
+export function liftBadges(
+  layer: HTMLElement,
+  root: () => HTMLElement | undefined,
+  covered?: Reading<boolean>,
+): () => void {
   const page = layer.ownerDocument;
   const view = page.defaultView;
   const badge = page.createElement("div");
   badge.className = "ds-badge-lifted";
+  let focused: HTMLElement | undefined;
   let card: HTMLElement | undefined;
   const follow = () => {
     if (card) place(layer, badge, card);
@@ -68,31 +78,51 @@ export function liftBadges(layer: HTMLElement, root: () => HTMLElement | undefin
     layer.append(badge);
     follow();
   };
+  // Drawn again from the card's own badge each time it, the focus or the cover changes.
+  const sync = () => {
+    drop();
+    if (focused && covered?.current() !== true) lift(focused);
+  };
+  const changes = view ? new view.MutationObserver(sync) : undefined;
+  const focus = (next: HTMLElement | undefined) => {
+    if (next === focused) return;
+    changes?.disconnect();
+    focused = next;
+    if (next) changes?.observe(next, CHANGES);
+    sync();
+  };
   const into = (e: Event) => {
     const next = cardOf(e.target);
-    if (next === card) return;
-    drop();
-    if (next && root()?.contains(next)) lift(next);
+    focus(next && root()?.contains(next) ? next : undefined);
   };
   const out = (e: Event) => {
-    if (!cardOf((e as FocusEvent).relatedTarget)) drop();
+    if (!cardOf((e as FocusEvent).relatedTarget)) focus(undefined);
   };
 
   page.addEventListener("focusin", into);
   page.addEventListener("focusout", out);
+  const unhear = covered?.subscribe(sync);
   return () => {
     page.removeEventListener("focusin", into);
     page.removeEventListener("focusout", out);
+    unhear?.();
+    changes?.disconnect();
     drop();
   };
 }
 
 /** The layer's content: a box over the whole layer where the focused card's badge goes. */
-export function LiftedBadge({ root }: { root: () => HTMLElement | undefined }) {
+export function LiftedBadge({
+  root,
+  covered,
+}: {
+  root: () => HTMLElement | undefined;
+  covered?: Reading<boolean>;
+}) {
   const layer = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = layer.current;
-    return el ? liftBadges(el, root) : undefined;
-  }, [root]);
+    return el ? liftBadges(el, root, covered) : undefined;
+  }, [root, covered]);
   return <div ref={layer} className="ds-badge-layer" aria-hidden="true" />;
 }
