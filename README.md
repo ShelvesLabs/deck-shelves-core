@@ -12,8 +12,9 @@ MIT license still lets anyone read, change and reuse the code.
 It holds the settings document and its store, the user's state (accounts, profiles and their
 triggers, snapshots, sync, the game lists), the shelves over `@santojon/resolver` with the game
 fields, filter types and sort keys of `@open-gaming-tools/game-criteria`, the visibility rules and
-the Home's order, the screens, the runtime of the public API, and the panel's notice. It is tested
-against reference data of the 3.x line in `test/fixtures/reference`.
+the Home's order, alerts, Rewind, history, search and sharing, the screens, the runtime of the
+public API, and the panel's notice. It is tested against reference data of the 3.x line in
+`test/fixtures/reference`.
 
 | Entry | What an edition takes from it |
 | --- | --- |
@@ -25,8 +26,8 @@ against reference data of the 3.x line in `test/fixtures/reference`.
 
 ## Install
 
-Releases come out on the `next` tag until the first stable one. The API and the UI library are
-peers, and they come from `next` too:
+Releases come out on the `next` tag. The API and the UI library are peers, and they come from
+`next` too:
 
 ```sh
 pnpm add @deck-shelves/core@next @deck-shelves/api@next @shelveslabs/ui@next
@@ -35,9 +36,6 @@ pnpm add @deck-shelves/core@next @deck-shelves/api@next @shelveslabs/ui@next
 React 18 or newer is a peer as well; an edition uses the one its place gives it.
 
 ## Build
-
-`@deck-shelves/api` and `@shelveslabs/ui` are built from their repositories. Build them first,
-then:
 
 ```sh
 pnpm install
