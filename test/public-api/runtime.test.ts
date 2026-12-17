@@ -7,7 +7,7 @@ import { fakeHost } from "../support/host";
 import { fakeLibrary } from "../support/library";
 
 const QUEUE = Symbol.for("deck-shelves/pending");
-const RANGE = ">=5.0.0 <6.0.0";
+const RANGE = ">=5.0.0-0 <6.0.0";
 
 function start(host = fakeHost(), env = manualEnvironment(), contractVersion = "5.0.0") {
   const journal = { records: [], next: 1 };

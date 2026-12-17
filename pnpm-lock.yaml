@@ -176,14 +176,14 @@ importers:
   .:
     dependencies:
       '@open-gaming-tools/game-criteria':
-        specifier: link:../game-criteria
-        version: link:../game-criteria
+        specifier: 0.2.0
+        version: 0.2.0(@santojon/resolver@0.2.0)
       '@santojon/resolver':
         specifier: 0.2.0
         version: 0.2.0
       '@shelveslabs/data':
-        specifier: link:../data
-        version: link:../data
+        specifier: ^0.1.0
+        version: 0.1.0
     devDependencies:
       '@arethetypeswrong/cli':
         specifier: ^0.18.5
@@ -382,6 +382,11 @@ packages:
     peerDependencies:
       '@emnapi/core': ^1.7.1 || 2.0.0-beta.2
       '@emnapi/runtime': ^1.7.1 || 2.0.0-beta.2
+
+  '@open-gaming-tools/game-criteria@0.2.0':
+    resolution: {integrity: sha512-6c8xc8rFh3m5fmjFiKtgZNaI3EagR/PuFw2kpsIw9jFjy5l8xI+QJtnse89CIwXVA81u7BCvAaPVJ+6OxQ6sVw==}
+    peerDependencies:
+      '@santojon/resolver': ^0.2.0
 
   '@oxc-project/types@0.156.0':
     resolution: {integrity: sha512-1Duyg48TdJNdyhEB8Xn1L36bT9Pv6GUtlKjHxOys8xkaF/rQq3XJE+bAurSK/AgIz5mGFsb77cn9Pb20+WCScw==}
@@ -603,6 +608,10 @@ packages:
 
   '@santojon/resolver@0.2.0':
     resolution: {integrity: sha512-+x+B7chU2AVAS8FLH4gHT48Y19hMcY4YY8KErqXL4CUMv8f8953cKrhHcljRBmDuA3Y7q8ITZhi4ftS5dCP/Xw==}
+
+  '@shelveslabs/data@0.1.0':
+    resolution: {integrity: sha512-Dl4KhztjUkFB0evIbFxkjr0UcALLzW5jnp5yHLIwSUf2rdziA2zR7v2XXQpvJhSxly0DTDJMRVoGdxD0XACRPA==}
+    engines: {node: '>=26'}
 
   '@sindresorhus/is@4.6.0':
     resolution: {integrity: sha512-t09vSN3MdfsyCHoFcTRCH/iUtG7OJ0CsjzB8cjAmKc/va/kIgeDI/TxsigdncE/4be734m0cvIYwNaV4i2XqAw==}
@@ -1653,6 +1662,10 @@ snapshots:
       '@tybys/wasm-util': 0.10.4
     optional: true
 
+  '@open-gaming-tools/game-criteria@0.2.0(@santojon/resolver@0.2.0)':
+    dependencies:
+      '@santojon/resolver': 0.2.0
+
   '@oxc-project/types@0.156.0': {}
 
   '@oxc-project/types@0.158.0': {}
@@ -1772,6 +1785,8 @@ snapshots:
   '@rolldown/pluginutils@1.1.1': {}
 
   '@santojon/resolver@0.2.0': {}
+
+  '@shelveslabs/data@0.1.0': {}
 
   '@sindresorhus/is@4.6.0': {}
 
