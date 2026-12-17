@@ -278,6 +278,13 @@ describe("the badges' letters", () => {
   });
 });
 
+describe("the row's motion", () => {
+  it("slides along to the focused card", () => {
+    const row = /\.ds-row-scroll \{([^}]*)\}/.exec(shelfCss)?.[1] ?? "";
+    expect(row).toContain("scroll-behavior: smooth;");
+  });
+});
+
 describe("the row still loading", () => {
   it("gives its grey cards the measures and the corner of the row's cards", async () => {
     const appearance = { measures: { width: 150, height: 225, gap: 14 }, radius: "6px" };

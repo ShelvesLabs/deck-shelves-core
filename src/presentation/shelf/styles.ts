@@ -50,6 +50,7 @@ button.ds-shelf-title {
   overflow-y: visible;
   padding: 16px 0 var(--ds-label-room, 60px) ${ROW_INSET};
   scrollbar-width: none;
+  scroll-behavior: smooth;
 }
 .ds-row-scroll::-webkit-scrollbar { display: none; }
 .ds-row-scroll--placeholder { overflow: hidden; padding-bottom: 24px; }

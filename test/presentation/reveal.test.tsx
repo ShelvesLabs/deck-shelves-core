@@ -85,6 +85,16 @@ describe("a focus request on a card", () => {
     expect(h.calls).toContain(`focus a ${FAR}`);
   });
 
+  it("brings the card back at once, without the row's slide", async () => {
+    const h = await draw(forty());
+    await scrollTo(h, FAR);
+    const asked: ScrollToOptions[] = [];
+    scroller(h).scrollTo = ((options: ScrollToOptions) =>
+      asked.push(options)) as typeof Element.prototype.scrollTo;
+    await h.press(h.card("a", FAR), "OPTIONS");
+    expect(asked).toEqual([{ left: 39 * 146 - (1280 - 134) / 2, behavior: "instant" }]);
+  });
+
   it("draws the card again after an entry of its menu runs", async () => {
     let given: ((context: AppMenuContext) => readonly AppMenuEntry[]) | undefined;
     const appMenu = {

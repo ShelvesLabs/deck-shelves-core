@@ -199,6 +199,13 @@ const drawnResult = (result: Result | undefined, count: number) =>
 
 // A row on the Home with its cards drawn comes to the middle when the focus comes into it.
 const centers = (onHome: boolean, near: boolean, cards: number) => onHome && near && cards > 0;
+
+// The row slides along with the focus; a card brought back on its own is there at once.
+function jumpTo(el: HTMLElement, left: number) {
+  if (typeof el.scrollTo === "function") el.scrollTo({ left, behavior: "instant" });
+  else el.scrollLeft = left;
+}
+
 // Under plain hiding the first row stays at the top, unless it fills the page.
 const pinnedTop = (place: HeroPlace, hero: HeroLook) => place === "first" && !hero.fullPage;
 
@@ -501,7 +508,7 @@ export function ShelfRow({
       const el = scroller.current;
       const width = el?.clientWidth || 1280;
       const left = Math.max(0, at * (measures.width + measures.gap) - (width - measures.width) / 2);
-      if (el) el.scrollLeft = left;
+      if (el) jumpTo(el, left);
       const next = windowAt(left, width);
       shownRef.current = next;
       setShown(next);
