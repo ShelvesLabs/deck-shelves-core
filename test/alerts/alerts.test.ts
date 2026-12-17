@@ -20,7 +20,7 @@ const draft = (more: Partial<AlertDraft> = {}): AlertDraft => ({
 });
 
 // A shelf on a collection whose games the test moves.
-async function withAlert(more: Partial<AlertDraft> = {}) {
+async function withAlert(more: Partial<AlertDraft> = {}, fixtureBuild = false) {
   const k = kit();
   const lists = [{ id: "c1", name: "Weekend", appIds: [10, 30] }];
   const library = fakeLibrary(k.bindings.library.apps().slice(), { collections: lists });
@@ -32,7 +32,7 @@ async function withAlert(more: Partial<AlertDraft> = {}) {
     source: { type: "collection", collectionId: "c1" },
   };
   k.written.push({ ...FILE, shelves: [weekend] });
-  const start = startCore(k.bindings, { host: fakeHost() });
+  const start = startCore(k.bindings, { host: fakeHost(), fixtureBuild });
   const features = start.features;
   if (!features) throw new Error("no features");
   await settled(k.env, features.started, 1_000);
@@ -57,6 +57,14 @@ async function withAlert(more: Partial<AlertDraft> = {}) {
 }
 
 describe("alerts while the plugin runs", () => {
+  it("work in a fixture build on records of their own, the user's left untouched", async () => {
+    const s = await withAlert({}, true);
+    expect(s.features.alerts.stopped()).toBeUndefined();
+    await s.env.advance(2 * MINUTE);
+    expect(s.state()).toMatchObject({ kind: "checked" });
+    expect(s.bindings.storage.calls.filter((c) => c.endsWith(RECORDS_KEY))).toEqual([]);
+  });
+
   it("start from the set after two minutes, then tell a game that enters", async () => {
     const s = await withAlert();
     expect(s.state()).toEqual({ kind: "waiting" });

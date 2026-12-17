@@ -453,6 +453,20 @@ const heldOf = (copies: CopiesRead, effect: Effect) => ({
   subscribe: copies.subscribe,
 });
 
+/** Storage held in memory only, empty at the start and gone with the session. */
+function sessionStore(): StoragePort {
+  const entries = new Map<string, unknown>();
+  return {
+    read: async (key) => structuredClone(entries.get(key)),
+    write: async (key, value) => {
+      entries.set(key, structuredClone(value));
+    },
+    remove: async (key) => {
+      entries.delete(key);
+    },
+  };
+}
+
 // The user's state over one store, with the domain's activation over the same document.
 function compose({ bindings, options, backend, copies, version }: Parts) {
   const { environment, library, storage, account, appEvents } = bindings;
@@ -689,7 +703,8 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
   function startAlerts() {
     return createAlerts({
       document: { current: () => store.current(), subscribe: (l) => store.subscribe(() => l()) },
-      storage: userStorage,
+      // A fixture build's alerts keep records of their own, for the session only.
+      storage: fixtureBuild ? sessionStore() : storage,
       account: { current: () => people.currentKey(), subscribe: (l) => people.subscribeRounds(l) },
       safeMode: { current: () => boot.safeMode(), subscribe: (l) => boot.subscribe(l) },
       held: heldOf(copies, "alerts"),
