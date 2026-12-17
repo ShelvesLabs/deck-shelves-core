@@ -184,6 +184,22 @@ describe("the row", () => {
     expect(scroller.scrollLeft).toBe(Math.round(1100 - (600 - 134) / 2));
   });
 
+  it("moves the row with the focus at once, the ring landing where the card stays", async () => {
+    const h = await draw(home(byName("a")));
+    const scroller = h.shelfOf("a").querySelector(".ds-row-scroll") as HTMLElement;
+    const card = h.card("a", 108);
+    Object.defineProperties(scroller, {
+      clientWidth: { value: 600 },
+      scrollWidth: { value: 3000 },
+    });
+    Object.defineProperties(card, { offsetLeft: { value: 1100 }, offsetWidth: { value: 134 } });
+    const asked: ScrollToOptions[] = [];
+    scroller.scrollTo = ((options: ScrollToOptions) =>
+      asked.push(options)) as typeof Element.prototype.scrollTo;
+    await act(async () => card.dispatchEvent(new FocusEvent("focusin", { bubbles: true })));
+    expect(asked).toEqual([{ left: Math.round(1100 - (600 - 134) / 2), behavior: "instant" }]);
+  });
+
   it("mounts only the card window and keeps the others as slots of their width", async () => {
     const h = await draw(home(byName("a", { limit: 50 })), { apps: games(50) });
     expect(h.cards("a")).toHaveLength(16);
@@ -279,9 +295,14 @@ describe("the badges' letters", () => {
 });
 
 describe("the row's motion", () => {
-  it("slides along to the focused card", () => {
-    const row = /\.ds-row-scroll \{([^}]*)\}/.exec(shelfCss)?.[1] ?? "";
-    expect(row).toContain("scroll-behavior: smooth;");
+  const row = () => /\.ds-row-scroll \{([^}]*)\}/.exec(shelfCss)?.[1] ?? "";
+
+  it("moves without a slide of its own, so the focus never gets ahead of it", () => {
+    expect(row()).not.toContain("scroll-behavior");
+  });
+
+  it("gives its cards the depth that makes a card brought forward grow", () => {
+    expect(row()).toContain("perspective: 300px;");
   });
 });
 

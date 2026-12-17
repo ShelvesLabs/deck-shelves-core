@@ -200,7 +200,8 @@ const drawnResult = (result: Result | undefined, count: number) =>
 // A row on the Home with its cards drawn comes to the middle when the focus comes into it.
 const centers = (onHome: boolean, near: boolean, cards: number) => onHome && near && cards > 0;
 
-// The row slides along with the focus; a card brought back on its own is there at once.
+// The row's moves, the focused card to the middle and a card brought back, are there at once, so
+// the focus ring lands where the card stays and never gets ahead of the row.
 function jumpTo(el: HTMLElement, left: number) {
   if (typeof el.scrollTo === "function") el.scrollTo({ left, behavior: "instant" });
   else el.scrollLeft = left;
@@ -740,7 +741,7 @@ export function ShelfRow({
     if (key !== undefined) setFocusedItem(key);
     const left = target.offsetLeft - (el.clientWidth - target.offsetWidth) / 2;
     const max = Math.max(0, el.scrollWidth - el.clientWidth);
-    el.scrollLeft = Math.round(Math.max(0, Math.min(max, left)));
+    jumpTo(el, Math.round(Math.max(0, Math.min(max, left))));
   };
 
   const showsHero = !preview && heroShows(hero);

@@ -110,6 +110,19 @@ describe("the lifted badge kept to the card's own", () => {
     expect(lifted(h)).toBeNull();
     expect(card.hasAttribute("data-ds-badge-lifted")).toBe(false);
   });
+
+  it("keeps its drawing while the rest of the card changes", async () => {
+    const h = await draw({ aboveFocus: true });
+    const card = h.card("a", 101);
+    await focus(card);
+    const drawn = lifted(h)?.firstElementChild;
+    await act(async () => {
+      card.querySelector(".ds-card-frame")?.append(card.ownerDocument.createElement("span"));
+      const name = card.querySelector(".ds-card-label-text");
+      if (name) name.textContent = "Another name";
+    });
+    expect(lifted(h)?.firstElementChild).toBe(drawn);
+  });
 });
 
 describe("the lifted badge under a cover", () => {

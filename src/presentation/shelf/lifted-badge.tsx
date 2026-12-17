@@ -19,6 +19,10 @@ const LIFTED = "data-ds-badge-lifted";
 
 const cardOf = (target: EventTarget | null): HTMLElement | null =>
   (target as Element | null)?.closest?.<HTMLElement>(".ds-card") ?? null;
+const bandOf = (card: HTMLElement) => card.querySelector(":scope > .ds-new-badge-band");
+// The card's badge as it shows: its text, or none.
+const shownIn = (card: HTMLElement | undefined) =>
+  card ? (bandOf(card)?.textContent ?? null) : null;
 
 function carryLook(badge: HTMLElement, card: HTMLElement) {
   const style = card.ownerDocument.defaultView?.getComputedStyle(card);
@@ -36,7 +40,7 @@ function place(layer: HTMLElement, badge: HTMLElement, card: HTMLElement) {
   badge.style.width = `${at.width}px`;
 }
 
-// What changes the focused card's badge: a discount coming in, the new badge going.
+// Where the focused card's badge changes: a discount coming in, the new badge going.
 const CHANGES: MutationObserverInit = { childList: true, subtree: true, characterData: true };
 
 /** Draws, in `layer`, the badge of the card of the Home's root that has the focus, where the card
@@ -53,6 +57,7 @@ export function liftBadges(
   badge.className = "ds-badge-lifted";
   let focused: HTMLElement | undefined;
   let card: HTMLElement | undefined;
+  let seen: string | null = null;
   const follow = () => {
     if (card) place(layer, badge, card);
   };
@@ -66,7 +71,7 @@ export function liftBadges(
     view?.removeEventListener("resize", follow);
   };
   const lift = (next: HTMLElement) => {
-    const band = next.querySelector(":scope > .ds-new-badge-band");
+    const band = bandOf(next);
     if (!band) return;
     card = next;
     badge.replaceChildren(band.cloneNode(true));
@@ -80,10 +85,16 @@ export function liftBadges(
   };
   // Drawn again from the card's own badge each time it, the focus or the cover changes.
   const sync = () => {
+    seen = shownIn(focused);
     drop();
     if (focused && covered?.current() !== true) lift(focused);
   };
-  const changes = view ? new view.MutationObserver(sync) : undefined;
+  // The rest of the card changes too, as its art and label load; only the badge's own text or
+  // presence draws it again.
+  const changed = () => {
+    if (shownIn(focused) !== seen) sync();
+  };
+  const changes = view ? new view.MutationObserver(changed) : undefined;
   const focus = (next: HTMLElement | undefined) => {
     if (next === focused) return;
     changes?.disconnect();

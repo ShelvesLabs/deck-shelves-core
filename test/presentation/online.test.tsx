@@ -4,7 +4,10 @@
 import { act } from "react";
 import { describe, expect, it } from "vitest";
 import { presentation } from "../../src/presentation/facade";
-import { badgeModes, cutText } from "../../src/presentation/shelf/badge";
+import { renderToStaticMarkup } from "react-dom/server";
+import portuguese from "../../i18n/pt-BR.json";
+import { badgeModes, cutText, DiscountBadge } from "../../src/presentation/shelf/badge";
+import { translator } from "../../src/presentation/texts";
 import type { Doc } from "../../src/settings/values";
 import { byName, drawHome, games } from "../support/rows";
 import { fakeStore, SEARCHES } from "../support/store";
@@ -161,5 +164,21 @@ describe("the badge's modes", () => {
       ),
     ).toEqual({ normal: "both", focused: "percent" });
     expect(badgeModes({ discountBadgeFocusMode: "nonsense" }, {}).focused).toBe("percent");
+  });
+
+  it("writes a game free on sale in the user's language, never in the store's", () => {
+    const t = translator("pt-BR", portuguese);
+    const drawn = (mode: "price" | "both", formatted: string, discount = 100) =>
+      renderToStaticMarkup(
+        <DiscountBadge
+          game={{ discount, formatted }}
+          modes={{ normal: mode, focused: mode }}
+          t={t}
+          language="pt-BR"
+        />,
+      );
+    expect(drawn("price", "Free")).toContain(">Grátis<");
+    expect(drawn("both", "Free")).not.toContain("Free");
+    expect(drawn("price", "R$ 15,00", 50)).toContain(">R$ 15,00<");
   });
 });
