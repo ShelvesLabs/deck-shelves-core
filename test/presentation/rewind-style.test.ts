@@ -33,6 +33,23 @@ describe("the recap's slides stylesheet", () => {
   });
 });
 
+describe("the Home's card of a new edition", () => {
+  const card = () => rulesOf(rewindCss).find((r) => r.startsWith(`${PLUGIN} .ds-rewind-notice {`));
+
+  it("starts its content under the header it reaches behind, with nothing to reach by default", () => {
+    expect(card()).toContain("--rw-reach: var(--ds-home-top-reach, 0px);");
+    expect(card()).toContain("padding: calc(20px + var(--rw-reach)) 16px 22px;");
+  });
+
+  it("squares its top corners by the height it reaches up", () => {
+    expect(card()).toContain(
+      "--rw-top-corner: max(0px, var(--ds-radius-md, 6px) - var(--rw-reach));",
+    );
+    expect(card()).toContain("border-start-start-radius: var(--rw-top-corner);");
+    expect(card()).toContain("border-start-end-radius: var(--rw-top-corner);");
+  });
+});
+
 describe("the story's dialog", () => {
   it("takes the whole room between the client's top bar and its footer, with no corner", () => {
     const modal = rulesOf(rewindCss).find((r) => r.includes(".sh-modal:has(.ds-rewind-story) {"));
