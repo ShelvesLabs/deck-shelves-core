@@ -51,8 +51,9 @@ button.ds-shelf-title {
   padding: 16px 0 var(--ds-label-room, 60px) ${ROW_INSET};
   scrollbar-width: none;
   /* A card in the client's own look comes forward when focused; this depth makes it grow as the
-   * client's rows do. */
+   * client's rows do, in place, the row setting where it looks from. */
   perspective: 300px;
+  perspective-origin: var(--ds-depth-x, 50%) 50%;
 }
 .ds-row-scroll::-webkit-scrollbar { display: none; }
 .ds-row-scroll--placeholder { overflow: hidden; padding-bottom: 24px; }

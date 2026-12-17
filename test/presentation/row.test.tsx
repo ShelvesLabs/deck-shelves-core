@@ -200,6 +200,20 @@ describe("the row", () => {
     expect(asked).toEqual([{ left: Math.round(1100 - (600 - 134) / 2), behavior: "instant" }]);
   });
 
+  it("grows the first card in place, its depth seen from the card's own middle", async () => {
+    const h = await draw(home(byName("a")));
+    const scroller = h.shelfOf("a").querySelector(".ds-row-scroll") as HTMLElement;
+    const card = h.card("a", 101);
+    Object.defineProperties(scroller, {
+      clientWidth: { value: 600 },
+      scrollWidth: { value: 3000 },
+    });
+    Object.defineProperties(card, { offsetLeft: { value: 24 }, offsetWidth: { value: 134 } });
+    await act(async () => card.dispatchEvent(new FocusEvent("focusin", { bubbles: true })));
+    expect(scroller.scrollLeft).toBe(0);
+    expect(scroller.style.getPropertyValue("--ds-depth-x")).toBe("91px");
+  });
+
   it("mounts only the card window and keeps the others as slots of their width", async () => {
     const h = await draw(home(byName("a", { limit: 50 })), { apps: games(50) });
     expect(h.cards("a")).toHaveLength(16);
@@ -303,6 +317,7 @@ describe("the row's motion", () => {
 
   it("gives its cards the depth that makes a card brought forward grow", () => {
     expect(row()).toContain("perspective: 300px;");
+    expect(row()).toContain("perspective-origin: var(--ds-depth-x, 50%) 50%;");
   });
 });
 
