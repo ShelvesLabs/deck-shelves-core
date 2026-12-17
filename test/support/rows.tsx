@@ -147,6 +147,8 @@ export interface HomeOptions {
   readonly overlay?: boolean;
   /** A Home port with a top of the Home above the recents row. */
   readonly top?: boolean;
+  /** A Home port with a layer over the client's focus ring. */
+  readonly aboveFocus?: boolean;
   /** The apps the client's recents row shows. */
   readonly recentsRow?: number[];
   /** The client's recent games and the user's screenshots, through the library. */
@@ -201,6 +203,15 @@ const topOfHome = (on: boolean | undefined, tops: Placed[]) =>
       }
     : {};
 
+// A Home port's layer over the focus ring, when the test asks for one.
+const layerOverRing = (on: boolean | undefined, layers: Placed[]) =>
+  on
+    ? {
+        aboveFocus: (content: () => unknown, failed: (detail: string) => void) =>
+          placed(layers, content, failed),
+      }
+    : {};
+
 function placed(tops: Placed[], content: () => unknown, failed: (detail: string) => void) {
   const one = { content, ready: false, removed: false, failed };
   tops.push(one);
@@ -247,6 +258,7 @@ export async function drawHome(fields: Doc, options: HomeOptions = {}) {
   });
   let areas: Placed[] = [];
   const tops: Placed[] = [];
+  const layers: Placed[] = [];
   let appearance = options.appearance;
   const appearanceHeard = new Set<() => void>();
   const blocks: string[] = [];
@@ -280,6 +292,7 @@ export async function drawHome(fields: Doc, options: HomeOptions = {}) {
       : {}),
     ...(options.recentsRow ? { recentsRow: () => options.recentsRow ?? [] } : {}),
     ...topOfHome(options.top, tops),
+    ...layerOverRing(options.aboveFocus, layers),
     hideNative(block: string) {
       hidden.add(block);
       blocks.push(`hide ${block}`);
@@ -416,6 +429,8 @@ export async function drawHome(fields: Doc, options: HomeOptions = {}) {
   };
   const overlayBox = document.body.appendChild(document.createElement("div"));
   const overlayRoot = createRoot(overlayBox);
+  const layerBox = document.body.appendChild(document.createElement("div"));
+  const layerRoot = createRoot(layerBox);
   const area = options.noDraw ? undefined : areas[0];
   if (area)
     await act(async () => {
@@ -423,6 +438,7 @@ export async function drawHome(fields: Doc, options: HomeOptions = {}) {
     });
   await act(async () => {
     topRoot.render((tops[0]?.content() as React.ReactNode) ?? null);
+    layerRoot.render((layers[0]?.content() as React.ReactNode) ?? null);
   });
   await flush();
   written.length = 0;
@@ -445,6 +461,8 @@ export async function drawHome(fields: Doc, options: HomeOptions = {}) {
     container,
     topBox,
     tops,
+    layerBox,
+    layers,
     areas: () => areas,
     calls,
     written,
@@ -530,8 +548,10 @@ export async function drawHome(fields: Doc, options: HomeOptions = {}) {
         overlayRoot.unmount();
         root.unmount();
         topRoot.unmount();
+        layerRoot.unmount();
       });
       overlayBox.remove();
+      layerBox.remove();
       container.remove();
       topBox.remove();
       await start.teardown();

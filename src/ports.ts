@@ -944,6 +944,10 @@ export interface HomePort {
    *  and its focus stops on the D-pad's way from the Home's top to the rows; `failed` hears that
    *  the place could not draw it. */
   mountTop?(content: () => unknown, failed: (detail: string) => void): HomeAreaHandle;
+  /** Puts a layer of the plugin's over the client's focus ring, over the whole page the Home is on
+   *  and taking no input, for as long as the Home is on screen; none where the place has no such
+   *  layer. `failed` hears that the place could not draw it. */
+  aboveFocus?(content: () => unknown, failed: (detail: string) => void): HomeAreaHandle | undefined;
   /** Hides one of the client's blocks while the area is on the Home; the answer shows it again. */
   hideNative?(block: HomeBlock): () => void;
   /** Hears the client build its Home again, as when it comes back to it. */

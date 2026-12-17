@@ -1,0 +1,97 @@
+// @vitest-environment jsdom
+// The focused card's badge drawn in the Home's layer over the client's focus ring.
+import { act } from "react";
+import { afterEach, describe, expect, it } from "vitest";
+import english from "../../i18n/en-US.json";
+import type { Doc } from "../../src/settings/values";
+import { shelfCss } from "../../src/presentation/shelf/styles";
+import { byName, drawHome, games } from "../support/rows";
+
+type Home = Awaited<ReturnType<typeof drawHome>>;
+
+const t = (key: string) => (english as Record<string, string>)[key] ?? key;
+const DAY = 86_400_000;
+const NOW = Date.parse("2026-10-15T15:00:00Z");
+// The first game is new, the second is not.
+const apps = games(2, (i) => (i === 0 ? { added: NOW - 2 * DAY } : {}));
+const home: Doc = { enabled: true, shelves: [byName("a")] };
+
+let open: Home[] = [];
+async function draw(options: Parameters<typeof drawHome>[1] = {}) {
+  const h = await drawHome(home, { apps, ...options });
+  open.push(h);
+  return h;
+}
+afterEach(async () => {
+  for (const h of open) await h.close();
+  open = [];
+});
+
+const focus = (card: HTMLElement) =>
+  act(async () => {
+    card.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+  });
+const leave = (card: HTMLElement, to: Element | null) =>
+  act(async () => {
+    card.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: to }));
+  });
+const lifted = (h: Home) => h.layerBox.querySelector<HTMLElement>(".ds-badge-lifted");
+const box = (left: number, top: number, width: number) => () =>
+  ({ left, top, width, height: 0, right: left + width, bottom: top, x: left, y: top }) as DOMRect;
+
+describe("the badge over the focus ring", () => {
+  it("draws the focused card's badge in the layer and hides the card's own", async () => {
+    const h = await draw({ aboveFocus: true });
+    expect(h.layers[0]?.ready).toBe(true);
+    const card = h.card("a", 101);
+    await focus(card);
+    expect(lifted(h)?.querySelector(".ds-new-badge")?.textContent).toBe(t("badge_new"));
+    expect(card.getAttribute("data-ds-badge-lifted")).toBe("true");
+  });
+
+  it("sits 8 pixels above the card's top, as wide as the card, and follows a scroll", async () => {
+    const h = await draw({ aboveFocus: true });
+    const card = h.card("a", 101);
+    const layer = h.layerBox.querySelector<HTMLElement>(".ds-badge-layer");
+    if (!layer) throw new Error("no layer");
+    layer.getBoundingClientRect = box(10, 20, 1280);
+    card.getBoundingClientRect = box(110, 220, 134);
+    await focus(card);
+    const at = () => [lifted(h)?.style.left, lifted(h)?.style.top, lifted(h)?.style.width];
+    expect(at()).toEqual(["100px", "192px", "134px"]);
+    card.getBoundingClientRect = box(60, 220, 134);
+    await act(async () => {
+      card.parentElement?.dispatchEvent(new Event("scroll"));
+    });
+    expect(at()).toEqual(["50px", "192px", "134px"]);
+  });
+
+  it("leaves with the focus, and draws nothing for a card without a badge", async () => {
+    const h = await draw({ aboveFocus: true });
+    const [first, second] = [h.card("a", 101), h.card("a", 102)];
+    await focus(first);
+    await leave(first, second);
+    await focus(second);
+    expect(lifted(h)).toBeNull();
+    expect(first.hasAttribute("data-ds-badge-lifted")).toBe(false);
+    await focus(first);
+    await leave(first, null);
+    expect(lifted(h)).toBeNull();
+  });
+
+  it("hides the card's own badge and shows the focused card's mode in the layer", () => {
+    expect(shelfCss).toContain(
+      '.ds-card[data-ds-badge-lifted="true"] > .ds-new-badge-band { visibility: hidden; }',
+    );
+    expect(shelfCss).toContain(".ds-badge-lifted .ds-badge-when-focused { display: block; }");
+  });
+
+  it("keeps the badge in the card where the Home has no layer over the ring", async () => {
+    const h = await draw();
+    const card = h.card("a", 101);
+    await focus(card);
+    expect(h.layers).toHaveLength(0);
+    expect(card.hasAttribute("data-ds-badge-lifted")).toBe(false);
+    expect(card.querySelector(".ds-new-badge")?.textContent).toBe(t("badge_new"));
+  });
+});

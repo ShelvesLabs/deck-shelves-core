@@ -29,6 +29,7 @@ import { homeTracker, returnTo } from "./tracker";
 import { CARD_ACTIONS } from "../../bindings/bindings";
 import { listenBindings } from "../../bindings/input";
 import { CardActionsContext, cardActions } from "../shelf/actions";
+import { LiftedBadge } from "../shelf/lifted-badge";
 import { type CardAction, cardButtons } from "../shelf/look";
 import type { Stored } from "../../settings/values";
 
@@ -65,6 +66,7 @@ export function mountHome(home: HomePort, screen: Screen, facade: Presentation):
   const blocks = blockKeeper(home);
   let area: HomeAreaHandle | undefined;
   let top: HomeAreaHandle | undefined;
+  let lifted: HomeAreaHandle | undefined;
   let ended = false;
   let lists: GameLists | undefined;
   let hidingRecents = false;
@@ -104,6 +106,7 @@ export function mountHome(home: HomePort, screen: Screen, facade: Presentation):
     step: focuser.step,
   };
   const focusCard = focuser.focus;
+  const homeRoot = () => tracker.root();
   const refocusLast = () => {
     const root = tracker.root();
     const inside = root?.contains(root.ownerDocument.activeElement) === true;
@@ -208,6 +211,7 @@ export function mountHome(home: HomePort, screen: Screen, facade: Presentation):
     );
     area = handle;
     mountTop();
+    mountLifted();
     let shown = false;
     const show = () => {
       if (shown || area !== handle || !facade.document.current() || library?.loaded === false)
@@ -234,6 +238,20 @@ export function mountHome(home: HomePort, screen: Screen, facade: Presentation):
     settle();
   }
 
+  // The focused card's badge over the client's focus ring, where the place has a layer above it.
+  function mountLifted() {
+    lifted = home.aboveFocus?.(
+      () => (
+        <Surface screen={screen} surface="page">
+          <LiftedBadge root={homeRoot} />
+        </Surface>
+      ),
+      (detail) =>
+        facade.logger.warn("home: the layer over the focus ring could not be drawn", { detail }),
+    );
+    lifted?.ready();
+  }
+
   // The recap's card at the top of the Home, where the place has a top of its own.
   function mountTop() {
     top = home.mountTop?.(
@@ -255,6 +273,8 @@ export function mountHome(home: HomePort, screen: Screen, facade: Presentation):
     area = undefined;
     top?.remove();
     top = undefined;
+    lifted?.remove();
+    lifted = undefined;
     facade.focusedCard.set(null);
     settle();
   }
@@ -326,6 +346,8 @@ export function mountHome(home: HomePort, screen: Screen, facade: Presentation):
     area = undefined;
     top?.remove();
     top = undefined;
+    lifted?.remove();
+    lifted = undefined;
     facade.focusedCard.set(null);
   };
 }

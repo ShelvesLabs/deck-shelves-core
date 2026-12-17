@@ -160,7 +160,7 @@ button.ds-shelf-title {
 }
 .ds-card--featured .ds-card-text { font-size: 20px; }
 
-/* Over the client's focus ring, which it draws on the focused card itself. */
+/* Above the card's art and marks. */
 .ds-new-badge-band {
   position: absolute;
   top: -2px;
@@ -193,9 +193,16 @@ button.ds-shelf-title {
 .ds-new-badge--split > .ds-new-badge__price { background: rgba(0, 0, 0, 0.3); }
 .ds-badge-when-focused { display: none; }
 .ds-card:focus .ds-badge-when-focused,
-.ds-card.sh-focus .ds-badge-when-focused { display: block; }
+.ds-card.sh-focus .ds-badge-when-focused,
+.ds-badge-lifted .ds-badge-when-focused { display: block; }
 .ds-card:focus .ds-badge-when-focused ~ .ds-badge-when-resting,
-.ds-card.sh-focus .ds-badge-when-focused ~ .ds-badge-when-resting { display: none; }
+.ds-card.sh-focus .ds-badge-when-focused ~ .ds-badge-when-resting,
+.ds-badge-lifted .ds-badge-when-focused ~ .ds-badge-when-resting { display: none; }
+/* Where the Home has a layer over the focus ring, the focused card's badge is drawn there. */
+.ds-card[data-ds-badge-lifted="true"] > .ds-new-badge-band { visibility: hidden; }
+.ds-badge-layer { position: absolute; inset: 0; pointer-events: none; }
+.ds-badge-lifted { position: absolute; height: 24px; }
+.ds-badge-lifted > .ds-new-badge-band { top: 0; }
 .ds-editor-preview .ds-new-badge.ds-new-badge--split { white-space: nowrap; }
 .ds-editor-preview .ds-new-badge--split > span { padding: 1px 3px; }
 
