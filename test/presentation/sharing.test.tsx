@@ -174,6 +174,8 @@ describe("Import shared", () => {
     await p.type(`Deck Shelves: Couch +1\n${await code()}`);
     await p.click(p.button(t("share_read"), p.dialog()));
     await until(p, shows(t("share_import_title")));
+    // The sections come after the title, a little later on a slow machine.
+    await until(p, () => p.dialog().textContent?.includes(t("saved_filters_section")) ?? false);
     const preview = p.dialog().textContent ?? "";
     expect(preview).toContain(t("share_import_title"));
     expect(preview.indexOf(t("shelves_section"))).toBeLessThan(
