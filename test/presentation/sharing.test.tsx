@@ -86,6 +86,10 @@ async function until(p: { settle: () => Promise<void> }, done: () => boolean) {
 }
 
 const shows = (text: string) => () => document.body.textContent?.includes(text) ?? false;
+// The last dialog's text, read without failing while one dialog gives way to the next.
+const inDialog = (text: string) => () =>
+  Array.from(document.querySelectorAll(".ds-dialog-layer")).at(-1)?.textContent?.includes(text) ??
+  false;
 
 describe("the Share dialog", () => {
   it("opens from a shelf's menu on that shelf, with what stays out, and Cancel writes nothing", async () => {
@@ -173,9 +177,8 @@ describe("Import shared", () => {
     expect(p.dialog().textContent).toContain(t("share_error_not_share"));
     await p.type(`Deck Shelves: Couch +1\n${await code()}`);
     await p.click(p.button(t("share_read"), p.dialog()));
-    await until(p, shows(t("share_import_title")));
-    // The sections come after the title, a little later on a slow machine.
-    await until(p, () => p.dialog().textContent?.includes(t("saved_filters_section")) ?? false);
+    // The preview is done when its dialog lists the last section.
+    await until(p, inDialog(t("saved_filters_section")));
     const preview = p.dialog().textContent ?? "";
     expect(preview).toContain(t("share_import_title"));
     expect(preview.indexOf(t("shelves_section"))).toBeLessThan(

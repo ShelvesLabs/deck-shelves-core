@@ -17,3 +17,4 @@
 - A rewind shelf, compatibility marks, native notices and art memory
 - Name the repository as github does
 - Use the published data and game-criteria packages
+- Show a label for plugin filters and sorts

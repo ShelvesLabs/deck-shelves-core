@@ -76,11 +76,17 @@ export function startConsumerA(window: Window): ConsumerA {
         aliases: [
           {
             filterType: "refa.longGames",
+            displayName: "Long games",
             condition: {
               field: "refalen.hours",
               operator: "greaterThanOrEqual",
               value: { option: "hours" },
             },
+          },
+          {
+            sortKey: "refa.longestFirst",
+            displayName: "Longest first",
+            parts: [{ field: "refalen.hours", descending: true, unknownAs: 0 }],
           },
         ],
         async resolve(query) {

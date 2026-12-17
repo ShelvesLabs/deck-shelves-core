@@ -100,8 +100,8 @@
     "@shelveslabs/data": "^0.1.0"
   },
   "peerDependencies": {
-    "@deck-shelves/api": "*",
-    "@shelveslabs/ui": "*",
+    "@deck-shelves/api": ">=5.0.0 <6.0.0",
+    "@shelveslabs/ui": ">=1.0.0-0 <2.0.0",
     "react": ">=18"
   },
   "devDependencies": {

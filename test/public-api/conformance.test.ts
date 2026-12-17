@@ -2,6 +2,8 @@
 // alone, and an integration of the earlier shape, run against the core.
 import { afterEach, describe, expect, it } from "vitest";
 import { type ActivationOptions, activate } from "../../src/activation";
+import { editorChoices } from "../../src/editor/choices";
+import { pluginSortOptions } from "../../src/presentation/editor/fields";
 import type { LibraryApp } from "../../src/ports";
 import { parseSettings, type SettingsDocument } from "../../src/settings/model";
 import type { Stored } from "../../src/settings/values";
@@ -141,6 +143,24 @@ describe("reference consumer A, on the global", () => {
     expect(a.heard).toEqual(["ready", "teardown", "ready"]);
     expect(nonOfficial(core)).toContain("refa.picks");
     expect((await resolve("s-long")).ids).toEqual([2, 3]);
+    await core.teardown();
+  });
+});
+
+describe("an alias's label", () => {
+  it("shows the plugin's filter type and sort key by their labels in the editor", async () => {
+    const host = fakeHost();
+    const w = world(host);
+    startConsumerA(host);
+    const core = w.open();
+    await w.env.advance(0);
+    const choices = editorChoices(core.registry);
+    expect(choices.pluginFilters()).toEqual([
+      { id: "refa.longGames", label: { name: "Long games" } },
+      { id: "refa.coopOnly", label: { name: "refa.coopOnly" } },
+    ]);
+    const sorts = pluginSortOptions((key) => key, choices.pluginSorts(), "en-US");
+    expect(sorts).toContainEqual({ id: "refa.longestFirst", label: "Longest first" });
     await core.teardown();
   });
 });

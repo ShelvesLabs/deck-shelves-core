@@ -479,7 +479,10 @@ describe("the plugins' types and fields", () => {
 
   it("offers a plugin's filter types by id, its game fields for filters and for sorts", () => {
     const { choices } = registrations([{ kind: "dataProvider", d: provider }]);
-    expect(choices.pluginFilters()).toEqual(["acme.short", "acme.joined"]);
+    expect(choices.pluginFilters()).toEqual([
+      { id: "acme.short", label: { name: "acme.short" } },
+      { id: "acme.joined", label: { name: "acme.joined" } },
+    ]);
     const acme = { id: "acme", name: "Acme" };
     expect(choices.conditionFields()).toEqual([
       { id: "acme.score", name: "Score", provider: acme, type: "number" },

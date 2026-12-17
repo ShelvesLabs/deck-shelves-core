@@ -276,12 +276,15 @@ function fieldName(editing: Editing, id: string): string {
   return editing.fields.get(id)?.name ?? editing.t("filter_type_unavailable", { type: id });
 }
 
-/** An official type by its text, a plugin's by the text it gave for its id, else by the id. */
+/** An official type by its text, a plugin's by the text it gave for its id, else by its alias's
+ *  name or the id. */
 function filterTypeName(editing: Editing, id: string): string {
   const { t } = editing;
   if (id !== "group" && !editing.knows(id)) return t("filter_type_unavailable", { type: id });
   const text = TYPE_TEXTS[id];
-  return text ? t(text) : nameOf(t, { name: id }, id);
+  if (text) return t(text);
+  const plugin = editing.pluginFilters.find((c) => c.id === id);
+  return nameOf(t, plugin?.label ?? { name: id }, id);
 }
 
 /** A closed row's title: the name, negated or not, and the value of the text and list types. */
@@ -328,7 +331,7 @@ const fieldChoice = (field: ConditionField): TypeChoice => ({
 
 /** The plugins' filter types and fields, named by the plugin. */
 function pluginChoices(editing: Editing): TypeChoice[] {
-  const types = editing.pluginFilters.map((id) => ({
+  const types = editing.pluginFilters.map(({ id }) => ({
     key: `type:${id}`,
     name: typeName(editing, conditionOf(id)),
     online: false,
