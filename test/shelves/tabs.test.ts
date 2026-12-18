@@ -58,7 +58,14 @@ describe("a tab named by a collection", () => {
 });
 
 const OWN: LibraryApp[] = [
-  { appId: 1, name: "Alpine", kind: "game", installed: true, displayStatus: 11 },
+  {
+    appId: 1,
+    name: "Alpine",
+    kind: "game",
+    installed: true,
+    displayStatus: 11,
+    deckCompatibility: "verified",
+  },
   { appId: 2, name: "Basalt", kind: "game", installed: false, installedElsewhere: true },
   { appId: 3, name: "Cedar", kind: "game", installed: true, displayStatus: 27 },
   { appId: 4, name: "Delta", kind: "shortcut", installed: true },
@@ -77,10 +84,23 @@ const OWN: LibraryApp[] = [
     name: "Oxbow",
     kind: "shortcut",
     machineCompatibility: "verified",
+    deckCompatibility: "verified",
     storeCategoryIds: ["28"],
   },
-  { appId: 16, name: "Pumice", kind: "demo", steamosCompatibility: "playable" },
-  { appId: 17, name: "Quarry", kind: "tool", frameCompatibility: "verified" },
+  {
+    appId: 16,
+    name: "Pumice",
+    kind: "demo",
+    steamosCompatibility: "playable",
+    deckCompatibility: "playable",
+  },
+  {
+    appId: 17,
+    name: "Quarry",
+    kind: "tool",
+    frameCompatibility: "verified",
+    deckCompatibility: "verified",
+  },
   { appId: 18, name: "Rill", kind: "beta", installed: true, storeCategoryIds: ["57"] },
   { appId: 19, name: "Sorrel", kind: "shortcut", installed: false, installedElsewhere: true },
 ];
@@ -89,13 +109,19 @@ describe("the client's own tabs the place does not list", () => {
   it("keep games, demos and betas installed on any computer the account can play", async () => {
     const { core, ids } = start(OWN);
     expect(await ids("ready_to_play")).toEqual([1, 2, 18]);
-    expect(await ids("installed")).toEqual([1, 3]);
+    await core.teardown();
+  });
+
+  it("keep the games, demos and betas installed here", async () => {
+    const { core, ids } = start(OWN);
+    expect(await ids("installed")).toEqual([1, 3, 18]);
     await core.teardown();
   });
 
   it("keep soundtracks, and the rated games, demos and shortcuts of devices", async () => {
     const { core, ids } = start(OWN);
     expect(await ids("soundtracks")).toEqual([6]);
+    expect(await ids("great_on_deck")).toEqual([1, 15]);
     expect(await ids("great_on_machine")).toEqual([7, 15]);
     expect(await ids("great_on_frame")).toEqual([9]);
     expect(await ids("steamos_compatible")).toEqual([10, 16]);

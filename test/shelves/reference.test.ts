@@ -60,8 +60,13 @@ interface SortCase {
 
 const CLOCK = Date.parse("2026-10-15T15:00:00Z");
 
+// The client's installed tabs, which in 3.5 also hold the installed demos and betas.
+const INSTALLED_TABS = ["tab-installed", "tab-path", "tab-sorted"];
+
 // Where 3.5 orders or picks otherwise than the release; each case's own result is proven below.
 const CORRECTED = [
+  ...INSTALLED_TABS,
+  "tab-great_on_deck",
   "filter-empty",
   "filter-group",
   "filter-own-sort-manual-shelf",
@@ -267,6 +272,41 @@ describe("the 3.4.2 reference through the core", () => {
     const most = await ids({ ...tab, limit: 1000, reverse: false });
     expect([least.includes(3100000001), least.includes(3100000002)]).toEqual([false, true]);
     expect([most.includes(3100000001), most.includes(3100000002)]).toEqual([true, false]);
+    await core.teardown();
+  });
+
+  it("adds the installed demos and betas to the release's installed tabs", async () => {
+    const cases = fixture<{ cases: SourceCase[] }>("inputs/sources.json").cases;
+    const results = fixture<SourceResult[]>("results/sources.json");
+    const added = library()
+      .apps.filter((a) => a.installed && (a.kind === "demo" || a.kind === "beta"))
+      .map((a) => a.appId);
+    const { env, core } = start();
+    for (const id of INSTALLED_TABS) {
+      const c = cases.find((x) => x.id === id) as SourceCase;
+      const release = results.find((r) => r.id === id)?.ids ?? [];
+      const ours = (await settled(env, core.shelves.resolveShelf(shelfOf(c)))).ids;
+      expect(
+        ours.filter((app) => !added.includes(app)),
+        id,
+      ).toEqual(release);
+      expect([...ours].sort(byId), id).toEqual([...release, ...added].sort(byId));
+    }
+    await core.teardown();
+  });
+
+  it("gives Great on Deck the verified games, demos, betas and shortcuts by name", async () => {
+    const c = fixture<{ cases: SourceCase[] }>("inputs/sources.json").cases.find(
+      (x) => x.id === "tab-great_on_deck",
+    ) as SourceCase;
+    const rated = new Set(["game", "demo", "beta", "shortcut"]);
+    const verified = library()
+      .apps.filter((a) => a.deckCompatibility === "verified" && rated.has(a.kind ?? "game"))
+      .filter((a) => !a.hidden)
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((a) => a.appId);
+    const { env, core } = start();
+    expect((await settled(env, core.shelves.resolveShelf(shelfOf(c)))).ids).toEqual(verified);
     await core.teardown();
   });
 

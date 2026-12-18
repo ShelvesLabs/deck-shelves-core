@@ -14,10 +14,6 @@ const kindIn = (kinds: readonly string[]): Condition => ({
 
 const all = (...conditions: Condition[]): Condition => ({ match: "all", conditions });
 
-const STEAM_GAME = all(field("game.nonSteam", "equals", false), kindIn(["game"]));
-
-const steamGames = (condition: Condition): Condition => all(condition, STEAM_GAME);
-
 // The client counts demos and betas as games, and its device and controller tabs also hold the
 // shortcuts it rated.
 const CLIENT_GAMES = ["game", "demo", "beta"];
@@ -31,6 +27,8 @@ const rated = (rating: string, level: string) => ratedKinds(field(rating, "isAny
 // The client's tabs for a kind of controller hold the games with one of its store categories.
 const withCategories = (ids: readonly string[]) =>
   ratedKinds({ ...field("game.storeCategoryIds", "hasAnyOf", ids), ifUnknown: false });
+
+const INSTALLED = clientGames(field("game.installed", "equals", true));
 
 // Installed here or on another of the account's computers, unless the account cannot play it now.
 const READY_TO_PLAY = clientGames(
@@ -60,8 +58,8 @@ const CLIENT_TABS: Readonly<Record<string, Condition | null>> = {
   nonsteam: field("game.nonSteam", "equals", true),
   epic: field("game.nonSteam", "equals", true),
   gog: field("game.nonSteam", "equals", true),
-  installed: steamGames(field("game.installed", "equals", true)),
-  great_on_deck: steamGames(field("game.installed", "equals", true)),
+  installed: INSTALLED,
+  great_on_deck: rated("game.deckCompatibility", "verified"),
   ready_to_play: READY_TO_PLAY,
   soundtracks: field("game.kind", "isAnyOf", ["soundtrack"]),
   great_on_machine: rated("game.machineCompatibility", "verified"),
