@@ -3,7 +3,15 @@ import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { LibraryApp } from "../../src/ports";
 import { documentRows, firstShown } from "../../src/home/shelf-nav";
-import { byName, drawHome, focusProps, games, type OpenedOverlay, pressOn } from "../support/rows";
+import {
+  byName,
+  CODES,
+  drawHome,
+  focusProps,
+  games,
+  type OpenedOverlay,
+  pressOn,
+} from "../support/rows";
 import type { Doc } from "../../src/settings/values";
 
 type Home = Awaited<ReturnType<typeof drawHome>>;
@@ -500,6 +508,19 @@ describe("the shelf nav", () => {
     await act(async () => pressOn(rowNamed(h, "Recents"), "OK"));
     expect(h.overlays.at(-1)?.closedWith).toEqual({ recents: true });
     expect(h.nav).toContain("recents");
+  });
+  it("moves to the row A is pressed on at once", async () => {
+    const h = await draw(onHome());
+    await pressBoth(h, focusCard(h, "b", 103), "BUMPER_LEFT", "BUMPER_LEFT");
+    await h.drawOverlay();
+    const row = rowNamed(h, "C");
+    row.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    const event = { detail: { button: CODES.OK }, preventDefault() {}, stopPropagation() {} };
+    await act(async () => focusProps(row).onButtonDown?.(event));
+    expect(h.overlays[0]?.closedWith).toEqual({ row: "c", appId: 104 });
+    expect(h.calls).toContain("focus c 104");
+    await later(h, 3_000);
+    expect(h.overlays).toHaveLength(1);
   });
 });
 
