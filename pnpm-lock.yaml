@@ -176,8 +176,8 @@ importers:
   .:
     dependencies:
       '@open-gaming-tools/game-criteria':
-        specifier: 0.2.0
-        version: 0.2.0(@santojon/resolver@0.2.0)
+        specifier: 0.3.0
+        version: 0.3.0(@santojon/resolver@0.2.0)
       '@santojon/resolver':
         specifier: 0.2.0
         version: 0.2.0
@@ -195,8 +195,8 @@ importers:
         specifier: link:../deck-shelves-api
         version: link:../deck-shelves-api
       '@shelveslabs/ui':
-        specifier: link:../ui
-        version: link:../ui
+        specifier: 1.0.0-beta.2
+        version: 1.0.0-beta.2(react@19.3.1)
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6
@@ -383,8 +383,8 @@ packages:
       '@emnapi/core': ^1.7.1 || 2.0.0-beta.2
       '@emnapi/runtime': ^1.7.1 || 2.0.0-beta.2
 
-  '@open-gaming-tools/game-criteria@0.2.0':
-    resolution: {integrity: sha512-6c8xc8rFh3m5fmjFiKtgZNaI3EagR/PuFw2kpsIw9jFjy5l8xI+QJtnse89CIwXVA81u7BCvAaPVJ+6OxQ6sVw==}
+  '@open-gaming-tools/game-criteria@0.3.0':
+    resolution: {integrity: sha512-RpXlME0TYD769npHb/qoS8Tgld7WpYiNkyFSZitkSF8dFOGvJGwnPuW7GH3WR5JI3MwGqUGvEqG9UaGiVNkzFA==}
     peerDependencies:
       '@santojon/resolver': ^0.2.0
 
@@ -612,6 +612,15 @@ packages:
   '@shelveslabs/data@0.1.0':
     resolution: {integrity: sha512-Dl4KhztjUkFB0evIbFxkjr0UcALLzW5jnp5yHLIwSUf2rdziA2zR7v2XXQpvJhSxly0DTDJMRVoGdxD0XACRPA==}
     engines: {node: '>=26'}
+
+  '@shelveslabs/ui@1.0.0-beta.2':
+    resolution: {integrity: sha512-67ObR2y4/OzLOEeuezpk3ZKg8JH8ku7IPvUM6vtEruti22b/1RcamO4yDD5iGU2N368K+pMLsSLWjfPNVCN+EA==}
+    engines: {node: '>=26'}
+    peerDependencies:
+      react: '>=18'
+    peerDependenciesMeta:
+      react:
+        optional: true
 
   '@sindresorhus/is@4.6.0':
     resolution: {integrity: sha512-t09vSN3MdfsyCHoFcTRCH/iUtG7OJ0CsjzB8cjAmKc/va/kIgeDI/TxsigdncE/4be734m0cvIYwNaV4i2XqAw==}
@@ -1662,7 +1671,7 @@ snapshots:
       '@tybys/wasm-util': 0.10.4
     optional: true
 
-  '@open-gaming-tools/game-criteria@0.2.0(@santojon/resolver@0.2.0)':
+  '@open-gaming-tools/game-criteria@0.3.0(@santojon/resolver@0.2.0)':
     dependencies:
       '@santojon/resolver': 0.2.0
 
@@ -1787,6 +1796,10 @@ snapshots:
   '@santojon/resolver@0.2.0': {}
 
   '@shelveslabs/data@0.1.0': {}
+
+  '@shelveslabs/ui@1.0.0-beta.2(react@19.3.1)':
+    optionalDependencies:
+      react: 19.3.1
 
   '@sindresorhus/is@4.6.0': {}
 
