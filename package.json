@@ -1,6 +1,6 @@
 {
   "name": "@deck-shelves/core",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "The implementation the official Deck Shelves editions share: everything apart from where the plugin runs, the ports each edition fills and the Python backend.",
   "type": "module",
   "main": "./dist/index.cjs",
