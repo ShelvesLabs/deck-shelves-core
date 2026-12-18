@@ -65,11 +65,13 @@ export function SparkleIcon({ size = 14, style }: IconProps) {
   );
 }
 
+// The rewind arrows over a shelf, as the Rewind's own mark.
 export function RewindIcon({ size = 14, style }: IconProps) {
   return (
     <svg {...baseProps(size, style)} aria-hidden="true">
-      <polygon points="11 19 2 12 11 5 11 19" />
-      <polygon points="22 19 13 12 22 5 22 19" />
+      <polygon points="11 16 2 9 11 2 11 16" />
+      <polygon points="22 16 13 9 22 2 22 16" />
+      <line x1="2" y1="21" x2="22" y2="21" />
     </svg>
   );
 }

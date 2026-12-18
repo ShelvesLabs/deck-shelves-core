@@ -292,7 +292,7 @@ describe("a toast", () => {
     };
     toast(screen, "rewind", "Ready");
     const rewind = await drawn();
-    expect(rewind).toContain('points="11 19 2 12 11 5 11 19"');
+    expect(rewind).toContain('points="11 16 2 9 11 2 11 16"');
     toast(screen, "info", "Plain");
     expect(await drawn()).not.toBe(rewind);
     await p.close();

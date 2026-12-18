@@ -220,7 +220,7 @@ describe("the recap's entries", () => {
     const told = p.toasts.filter((x) => x.body === t("rewind_ready_toast", { year: 2026 }));
     expect(told).toHaveLength(1);
     expect(told[0]?.kind).toBe("rewind");
-    expect(drawn(told[0]?.icon).querySelector("polygon")).not.toBeNull();
+    expect(drawn(told[0]?.icon).querySelectorAll("polygon, line")).toHaveLength(3);
     expect(drawn(told[0]?.picture).querySelector("svg.ds-rewind-notice__art")).not.toBeNull();
     await settled(p.env, rewind.regenerate(2026), 1_000);
     await p.flush();

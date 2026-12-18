@@ -66,8 +66,12 @@ describe("what a shelf's snapshot gathers", () => {
 
   it("holds what the resolver adds for the client's tabs and the online sources", () => {
     const { core } = start(appsOf(3));
-    const tab = gathered(core, { id: "t", source: { type: "tab", tab: "favorites" } });
-    expect(tab).toEqual(expect.arrayContaining(["game.favorite", "game.kind"]));
+    const tab = (id: string) => gathered(core, { id: "t", source: { type: "tab", tab: id } });
+    expect(tab("favorites")).toContain("game.favorite");
+    expect(tab("favorites")).not.toContain("game.statusGroups");
+    expect(tab("ready_to_play")).toEqual(
+      expect.arrayContaining(["game.installedElsewhere", "game.statusGroups", "game.kind"]),
+    );
     const wishlist = gathered(core, {
       id: "w",
       source: { type: "composite", sources: [{ type: "wishlist" }] },

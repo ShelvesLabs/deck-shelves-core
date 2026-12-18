@@ -1,4 +1,4 @@
-// The library's tabs as the editor offers them: the client's five first, each as the place lists it
+// The library's tabs as the editor offers them: the client's own first, each as the place lists it
 // when it does, then the place's others; the client's own named by text key in any language, and
 // the collections tab left out.
 
@@ -92,6 +92,24 @@ const NATIVE_NAMES: Readonly<Record<string, ReadonlySet<string>>> = {
     "steam_oe",
     "feisteam",
   ]),
+  ready_to_play: new Set(["readytoplay", "ready_to_play", "prontos_para_jogar"]),
+  soundtracks: new Set(["soundtracks", "trilhas_sonoras"]),
+  great_on_machine: new Set(["greatonmachine", "great_on_machine", "otimos_na_steam_machine"]),
+  great_on_frame: new Set(["greatonframe", "great_on_frame", "otimos_no_frame"]),
+  steamos_compatible: new Set([
+    "steamoscompatible",
+    "steamos_compatible",
+    "compativeis_com_o_steamos",
+  ]),
+  controller_friendly: new Set([
+    "xbox",
+    "xbox_controller",
+    "controller_friendly",
+    "controle_de_xbox",
+    "compativeis_com_controle",
+  ]),
+  dualshock: new Set(["ps4", "dualshock_controller", "controle_dualshock"]),
+  dualsense: new Set(["ps5", "dualsense_controller", "controle_dualsense"]),
 };
 
 const NATIVE_TEXT: Readonly<Record<string, string>> = {
@@ -100,6 +118,14 @@ const NATIVE_TEXT: Readonly<Record<string, string>> = {
   installed: "tab_installed",
   hidden: "tab_hidden",
   nonsteam: "tab_nonsteam",
+  ready_to_play: "tab_ready_to_play",
+  soundtracks: "tab_soundtracks",
+  great_on_machine: "tab_great_on_machine",
+  great_on_frame: "tab_great_on_frame",
+  steamos_compatible: "tab_steamos_compatible",
+  controller_friendly: "tab_controller_friendly",
+  dualshock: "tab_dualshock",
+  dualsense: "tab_dualsense",
 };
 
 /** The text key of one of the client's own tabs, by its id or its name in any language. */
@@ -142,16 +168,24 @@ export const isUnsupportedTab = (tab: { readonly id: string; readonly name: stri
 
 type Tab = { readonly id: string; readonly name: string };
 
-/** The client's five tabs, as offered when the place lists none of them. */
+/** The client's own tabs, as offered when the place lists none of them. */
 export const DEFAULT_TABS: readonly Tab[] = [
   { id: "all", name: "All Games" },
   { id: "favorites", name: "Favorites" },
   { id: "installed", name: "Installed" },
   { id: "hidden", name: "Hidden" },
   { id: "nonsteam", name: "Non-Steam" },
+  { id: "ready_to_play", name: "Ready to Play" },
+  { id: "soundtracks", name: "Soundtracks" },
+  { id: "great_on_machine", name: "Great on Steam Machine" },
+  { id: "great_on_frame", name: "Great on Steam Frame" },
+  { id: "steamos_compatible", name: "SteamOS Compatible" },
+  { id: "controller_friendly", name: "Controller Friendly" },
+  { id: "dualshock", name: "DualShock Controller" },
+  { id: "dualsense", name: "DualSense Controller" },
 ];
 
-/** The client's five, each as the place lists it when it does, then the other tabs it lists. */
+/** The client's own, each as the place lists it when it does, then the other tabs it lists. */
 export function offeredTabs<T extends Tab>(listed: readonly T[]): (T | Tab)[] {
   const natives = DEFAULT_TABS.map(
     (own) => listed.find((tab) => nativeTabText(tab) === nativeTabText(own)) ?? own,
