@@ -95,7 +95,7 @@
   },
   "homepage": "https://github.com/ShelvesLabs/deck-shelves-core#readme",
   "dependencies": {
-    "@open-gaming-tools/game-criteria": "0.2.0",
+    "@open-gaming-tools/game-criteria": "0.3.0",
     "@santojon/resolver": "0.2.0",
     "@shelveslabs/data": "^0.1.0"
   },
@@ -108,7 +108,7 @@
     "@arethetypeswrong/cli": "^0.18.5",
     "@biomejs/biome": "~2.6.7",
     "@deck-shelves/api": "link:../deck-shelves-api",
-    "@shelveslabs/ui": "link:../ui",
+    "@shelveslabs/ui": "1.0.0-beta.2",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",

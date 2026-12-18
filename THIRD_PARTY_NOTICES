@@ -32,7 +32,7 @@ differs from the Feather one.
   ChevronLeftIcon   chevron-left   none
   StackIcon         menu           none
   RefreshIcon       refresh-cw     none
-  RewindIcon        rewind         none
+  RewindIcon        rewind         the arrows 3 up, a line under them
   DocsIcon          book           the same outline, traced from another corner
   GearIcon          settings       each tooth's arcs joined into one
   EyeOffIcon        eye-off        radii adjusted

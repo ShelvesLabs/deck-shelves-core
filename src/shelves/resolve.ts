@@ -43,6 +43,7 @@ import { schemaOf } from "./schema";
 import type { AnswerKey, RecipeAnswers } from "./answers";
 import { type DrawAsk, holdOf, keptOrder, type RandomDraws } from "./draws";
 import { passEmptyGroups } from "./empty-groups";
+import { clientTab, tabKey } from "./library-tabs";
 import { type Prepared, prepared } from "./prepared";
 import { SOURCE_FAMILIES } from "./source-rules";
 import type { Gather } from "./gather";
@@ -182,8 +183,6 @@ const sortOf = (keys: unknown, reverse: unknown): Sort | undefined =>
 const keysOf = (sort: Sort | undefined): string[] =>
   sort ? (Array.isArray(sort.keys) ? [...sort.keys] : [sort.keys as string]) : [];
 const finite = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
-const field = (id: string, operator: string, value?: unknown): Condition =>
-  value === undefined ? { field: id, operator } : { field: id, operator, value };
 
 /**
  * The sorts a stored shelf asks the Engine for: the shelf is manual when its sort or a filter's own
@@ -214,42 +213,15 @@ export function randomAlone(sort: Sort | undefined, source: Stored): boolean {
   return keysOf(own ?? sort).join() === "random";
 }
 
-// The client's own tabs, as conditions on the official fields.
-const STEAM_GAME: Condition = {
-  match: "all",
-  conditions: [
-    field("game.nonSteam", "equals", false),
-    {
-      match: "any",
-      conditions: [field("game.kind", "isAnyOf", ["game"]), field("game.kind", "isUnknown")],
-    },
-  ],
-};
-const BUILT_IN_TABS: Readonly<Record<string, Condition | null>> = {
-  all: null,
-  all_games: null,
-  allgames: null,
-  favorites: field("game.favorite", "equals", true),
-  hidden: field("game.hidden", "equals", true),
-  nonsteam: field("game.nonSteam", "equals", true),
-  epic: field("game.nonSteam", "equals", true),
-  gog: field("game.nonSteam", "equals", true),
-  installed: { match: "all", conditions: [field("game.installed", "equals", true), STEAM_GAME] },
-  great_on_deck: {
-    match: "all",
-    conditions: [field("game.installed", "equals", true), STEAM_GAME],
-  },
+// What the resolver adds to a stored source of each kind: a client's own tab reads its rule, and
+// an online source tells the games outside the library apart.
+const ADDED_READS: Readonly<Record<string, (stored: Stored) => readonly string[]>> = {
+  tab: (stored) => [...fieldsIn(clientTab(String(stored.tab ?? "")), new Set<string>())],
+  wishlist: () => [IN_LIBRARY],
+  store: () => [IN_LIBRARY],
 };
 
-// What the resolver adds to a stored source of each kind: the client's own tabs read their rules,
-// and an online source tells the games outside the library apart.
-const ADDED_READS: Readonly<Record<string, readonly string[]>> = {
-  tab: [...fieldsIn(Object.values(BUILT_IN_TABS), new Set<string>())],
-  wishlist: [IN_LIBRARY],
-  store: [IN_LIBRARY],
-};
-
-const addedBy = (stored: Stored) => ADDED_READS[String(stored.type)] ?? [];
+const addedBy = (stored: Stored) => ADDED_READS[String(stored.type)]?.(stored) ?? [];
 
 function addedReads(stored: Stored | undefined, out: Set<string>, depth = 0): void {
   if (!stored || depth > MAX_COMPOSITE_DEPTH) return;
@@ -268,12 +240,6 @@ export function gatheredFields(
   addedReads(stored, out);
   return out;
 }
-
-const slug = (tab: string) =>
-  (tab.startsWith("/") ? (tab.split("/").pop() ?? tab) : tab)
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "_")
-    .replace(/^_+|_+$/g, "");
 
 // A collection by its id, or by that id URL-decoded.
 function collectionOf(library: LibraryPort, raw: string): LibraryList | undefined {
@@ -676,15 +642,15 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
   // A tab the place does not list: one of the client's own, else a collection named by the tab or
   // its last path segment, as the earlier line listed collections among the tabs.
   function unlistedTab(tab: string, snapshot: Snapshot, definitions: Definitions) {
-    const key = slug(tab);
     const byName = (apps: readonly ItemId[]) => {
       const clock = clockOf(environment);
       return sortIds(apps, NAME_SORT, { snapshot, definitions, seed: 0, viewId: "", clock });
     };
-    if (key in BUILT_IN_TABS) {
-      const condition = BUILT_IN_TABS[key] ?? undefined;
+    const rule = clientTab(tab);
+    if (rule !== undefined) {
+      const condition = rule ?? undefined;
       const passed = passing(condition, snapshot.items, snapshot, clockOf(environment));
-      return { items: byName(passed), keepsHidden: key === "hidden" };
+      return { items: byName(passed), keepsHidden: tabKey(tab) === "hidden" };
     }
     const found = collectionOf(library, tab) ?? collectionOf(library, lastSegment(tab));
     const held = new Set(found?.appIds ?? []);
