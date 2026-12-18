@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0 - 2026-12-18
+
+- Pick a shelf nav row on a press of a
+- Add the client's own library tabs as sources
+
 ## 0.1.0 - 2026-12-17
 
 - Add the screens, the data broker and the api runtime
