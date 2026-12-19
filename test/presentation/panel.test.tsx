@@ -115,11 +115,19 @@ const withScreensaver = {
   clientSettings: { readIdle: async () => ({}), writeIdle: async () => {} },
 };
 
-// The interface level's row, a choice that opens a list.
-const levelRow = (p: Awaited<ReturnType<typeof drawPanel>>) =>
-  Array.from(p.container.querySelectorAll<HTMLElement>('[aria-haspopup="listbox"]')).find((row) =>
-    row.textContent?.startsWith(t("interface_level")),
+type Drawn = Awaited<ReturnType<typeof drawPanel>>;
+
+// The interface level's choice of three, under its row's label.
+const levelChoice = (p: Drawn) =>
+  p.container.querySelector<HTMLElement>(
+    `[role="radiogroup"][aria-label="${t("interface_level")}"]`,
   ) as HTMLElement;
+
+// The level the choice shows as chosen.
+const chosenLevel = (p: Drawn) =>
+  levelChoice(p).querySelector('[role="radio"][aria-checked="true"]')?.textContent;
+
+const pickLevel = (p: Drawn, name: string) => p.click(p.button(t(name), levelChoice(p)));
 
 describe("the panel", () => {
   it("registers once with its title, icon, title row and body, and goes at the teardown", async () => {
@@ -277,24 +285,36 @@ describe("the panel", () => {
     await q.close();
   });
 
+  it("draws the interface level as a choice of three under its label, with no list to open", async () => {
+    const p = await drawPanel(BASE);
+    await p.openAll();
+    const choice = levelChoice(p);
+    const row = choice.closest(".sh-row") as HTMLElement;
+    expect(row.querySelector(".sh-row__label")?.textContent).toBe(t("interface_level"));
+    expect(row.getAttribute("data-sh-below")).toBe("true");
+    expect(row.querySelector('[aria-haspopup="listbox"]')).toBeNull();
+    expect(Array.from(choice.querySelectorAll('[role="radio"]'), (o) => o.textContent)).toEqual(
+      ["light", "normal", "advanced"].map((level) => t(`interface_level_${level}`)),
+    );
+    await p.close();
+  });
+
   it("saves the interface level in the two mode fields, one of them on at most", async () => {
     const p = await drawPanel(BASE);
     await p.openAll();
-    const level = () => levelRow(p);
-    expect(level().textContent).toContain(t("interface_level_normal"));
+    expect(chosenLevel(p)).toBe(t("interface_level_normal"));
     const picks: [string, boolean, boolean][] = [
       ["interface_level_light", true, false],
       ["interface_level_advanced", false, true],
       ["interface_level_normal", false, false],
     ];
     for (const [name, light, advanced] of picks) {
-      await p.click(level());
-      await p.click(p.button(t(name)));
+      await pickLevel(p, name);
       expect([p.saved().lightModeEnabled, p.saved().advancedModeEnabled]).toEqual([
         light,
         advanced,
       ]);
-      expect(level().textContent).toContain(t(name));
+      expect(chosenLevel(p)).toBe(t(name));
     }
     expect(p.text()).not.toContain(t("confirm_continue"));
     await p.close();
@@ -303,10 +323,9 @@ describe("the panel", () => {
   it("reads a file with both modes on as Advanced, and a pick writes one of them back", async () => {
     const p = await drawPanel({ ...BASE, lightModeEnabled: true, advancedModeEnabled: true });
     await p.openAll();
-    expect(levelRow(p).textContent).toContain(t("interface_level_advanced"));
+    expect(chosenLevel(p)).toBe(t("interface_level_advanced"));
     expect(p.written).toHaveLength(0);
-    await p.click(levelRow(p));
-    await p.click(p.button(t("interface_level_light")));
+    await pickLevel(p, "interface_level_light");
     expect([p.saved().lightModeEnabled, p.saved().advancedModeEnabled]).toEqual([true, false]);
     await p.close();
   });
@@ -324,8 +343,7 @@ describe("the panel", () => {
       const p = await drawPanel({ ...BASE, ...fields });
       expect(tagOf(p)).toBe(t(name));
       await p.openAll();
-      await p.click(levelRow(p));
-      await p.click(p.button(t("interface_level_normal")));
+      await pickLevel(p, "interface_level_normal");
       expect(tagOf(p)).toBeUndefined();
       await p.close();
     }
