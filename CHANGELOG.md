@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1 - 2026-12-19
+
+- Choose the interface level among three in its row
+
 ## 0.2.0 - 2026-12-18
 
 - Pick a shelf nav row on a press of a
