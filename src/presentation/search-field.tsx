@@ -51,11 +51,18 @@ export const SeekContext = createContext<Seek | undefined>(undefined);
 
 const STOP = ".sh-focusable, [tabindex]";
 
-// A row's own stop is inside its mark; a list entry's label sits inside its stop.
+// A row's own stop is inside its mark; a list entry's label sits inside its stop. When that stop
+// opens a choice of a few options, the chosen one takes the focus.
 type Ui = ReturnType<typeof useSh>["ui"];
 
+function chosenIn(stop: HTMLElement | null | undefined): HTMLElement | null | undefined {
+  if (stop?.getAttribute("role") !== "radio") return stop;
+  const group = stop.closest('[role="radiogroup"]');
+  return group?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]') ?? stop;
+}
+
 function focusStop(ui: Ui, mark: HTMLElement | null | undefined) {
-  const stop = mark?.querySelector<HTMLElement>(STOP) ?? mark?.closest<HTMLElement>(STOP);
+  const stop = chosenIn(mark?.querySelector<HTMLElement>(STOP) ?? mark?.closest<HTMLElement>(STOP));
   stop?.scrollIntoView?.({ block: "nearest" });
   focusElement(ui, stop);
 }

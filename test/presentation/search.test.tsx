@@ -190,12 +190,14 @@ describe("the panel's search", () => {
     await p.close();
   });
 
-  it("finds the level's row by the old modes' names", async () => {
+  it("finds the level's row by the old modes' names, and lands on the chosen level", async () => {
     const p = await drawPanel(BASE);
     await search(p, "light mode");
     expect(labelsOf(p)[0]).toBe(t("interface_level"));
     await p.click(results(p)[0] as HTMLElement);
     expect(focusedTarget()).toBe("row:interfaceLevel");
+    expect(document.activeElement?.getAttribute("aria-checked")).toBe("true");
+    expect(document.activeElement?.textContent).toBe(t("interface_level_normal"));
     expect(p.written).toHaveLength(0);
     await p.close();
   });

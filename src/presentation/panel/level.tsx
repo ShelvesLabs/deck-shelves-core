@@ -1,6 +1,6 @@
 // The interface level in the panel: its row, its tag beside the plugin's name, and the search hit
 // that switches to the level a target needs.
-import { type ShChoiceOption, ShDropdownRow, ShTag } from "@shelveslabs/ui";
+import { ShRow, ShSegmented, type ShSegmentedOption, ShTag } from "@shelveslabs/ui";
 import { type RefObject, useLayoutEffect, useRef, useState } from "react";
 import type { Hit } from "../../search/search";
 import { type InterfaceLevel, LEVEL_ROW, LEVELS, levelFields, levelOf } from "../../settings/level";
@@ -17,23 +17,29 @@ const shortName = (t: Translate, level: InterfaceLevel) => t(`interface_level_${
 const switchLevel = (facade: Presentation, level: InterfaceLevel) =>
   facade.preferences.setFields(levelFields(level));
 
+// All three levels stay in view, so switching needs no list to open.
 export function LevelRow() {
   const { facade, t, doc, column, isHidden } = usePanelView();
   const eye = useEye(LEVEL_ROW);
   if (!column && isHidden(LEVEL_ROW)) return null;
-  const options: ShChoiceOption<InterfaceLevel>[] = LEVELS.map((level) => ({
+  const options: ShSegmentedOption<InterfaceLevel>[] = LEVELS.map((level) => ({
     value: level,
     label: levelName(t, level),
   }));
   return (
     <Target id={rowTarget(LEVEL_ROW)}>
-      <ShDropdownRow<InterfaceLevel>
+      <ShRow
         label={t("interface_level")}
-        menuTitle={t("interface_level")}
-        options={options}
-        value={levelOf(doc)}
+        controlBelow
+        control={
+          <ShSegmented<InterfaceLevel>
+            ariaLabel={t("interface_level")}
+            options={options}
+            value={levelOf(doc)}
+            onChange={(level) => void switchLevel(facade, level)}
+          />
+        }
         after={eye}
-        onChange={(level) => void switchLevel(facade, level)}
       />
     </Target>
   );
