@@ -274,7 +274,11 @@ export function ProfilesTab() {
         initialOpen
       >
         <div className="ds-page-hint">{t("settings_profiles_list_desc")}</div>
-        <PrefToggle field="profileTriggersEnabled" label={t("settings_profile_triggers_label")} />
+        <PrefToggle
+          field="profileTriggersEnabled"
+          label={t("settings_profile_triggers_label")}
+          own
+        />
         {[factory, ...saved].map((profile) => (
           <ProfileCard
             key={profile.id}

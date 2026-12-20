@@ -195,8 +195,8 @@ importers:
         specifier: link:../deck-shelves-api
         version: link:../deck-shelves-api
       '@shelveslabs/ui':
-        specifier: 1.0.0-beta.2
-        version: 1.0.0-beta.2(react@19.3.1)
+        specifier: 1.0.0-beta.3
+        version: 1.0.0-beta.3(react@19.3.1)
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6
@@ -613,8 +613,8 @@ packages:
     resolution: {integrity: sha512-Dl4KhztjUkFB0evIbFxkjr0UcALLzW5jnp5yHLIwSUf2rdziA2zR7v2XXQpvJhSxly0DTDJMRVoGdxD0XACRPA==}
     engines: {node: '>=26'}
 
-  '@shelveslabs/ui@1.0.0-beta.2':
-    resolution: {integrity: sha512-67ObR2y4/OzLOEeuezpk3ZKg8JH8ku7IPvUM6vtEruti22b/1RcamO4yDD5iGU2N368K+pMLsSLWjfPNVCN+EA==}
+  '@shelveslabs/ui@1.0.0-beta.3':
+    resolution: {integrity: sha512-ODpMJP2BPkBnB6TMN0Qz0696ddMTXGs3sAFjnPxKwmXjmksPFL3rEy9HcuKy9tG2YIIxyG/k4rxiJFimz95AVg==}
     engines: {node: '>=26'}
     peerDependencies:
       react: '>=18'
@@ -1797,7 +1797,7 @@ snapshots:
 
   '@shelveslabs/data@0.1.0': {}
 
-  '@shelveslabs/ui@1.0.0-beta.2(react@19.3.1)':
+  '@shelveslabs/ui@1.0.0-beta.3(react@19.3.1)':
     optionalDependencies:
       react: 19.3.1
 

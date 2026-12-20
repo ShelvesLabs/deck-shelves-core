@@ -299,6 +299,8 @@ interface ToggleProps {
   /** Disabled while the Home failed to mount. */
   failedOff?: boolean;
   indent?: number;
+  /** The library's own row even where the client lends its switch. */
+  own?: boolean;
   onChange?: (value: boolean) => void;
 }
 
@@ -309,6 +311,7 @@ function ToggleRow({ p, eye }: { p: ToggleProps; eye: ReactNode }) {
   const view = usePanelView();
   return (
     <ShToggleRow
+      own={p.own}
       label={p.label}
       checked={p.checked ?? view.doc[p.field] === true}
       disabled={p.disabled || failedOffNow(p, view)}

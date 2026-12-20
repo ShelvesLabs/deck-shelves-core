@@ -25,7 +25,7 @@ function heldName(t: Translate, triggersOn: boolean, held: () => string | undefi
 const activeName = (value: unknown) => (typeof value === "string" ? value : undefined);
 
 // The active profile and the triggers' switch, then a short row that opens the settings on
-// Profiles.
+// Profiles. The switch is the library's own row here, as in the panel and on the page.
 function QuickSettings({ held }: { held: () => string | undefined }) {
   const screen = useScreen();
   const t = useTexts();
@@ -37,6 +37,7 @@ function QuickSettings({ held }: { held: () => string | undefined }) {
     <>
       <ProfileChoice profiles={doc.profiles ?? []} active={activeName(doc.activeProfileName)} />
       <ShToggleRow
+        own
         label={t("settings_profile_triggers_label")}
         checked={triggersOn}
         onChange={(on) => void screen.facade.preferences.set("profileTriggersEnabled", on)}
