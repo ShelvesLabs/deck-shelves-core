@@ -515,27 +515,28 @@ describe("the recap's story", () => {
     await p.close();
   });
 
-  it("switches the layout by L2 as by R2, wide to tall to square and to wide again, on the card shown", async () => {
+  it("turns the layout to the next by R2 and to the one before by L2, wrapping", async () => {
     const p = await withEditions(BASE, { focus: true });
     await play(p);
     const layout = () => story()?.getAttribute("data-rw-orientation");
     const footer = () => focusProps(story() as HTMLElement).actionDescriptionMap as Doc;
-    expect(footer()[CODES.TRIGGER_LEFT]).toBe(t("rewind_switch"));
-    expect(footer()[CODES.TRIGGER_RIGHT]).toBe(t("rewind_switch"));
+    expect(footer()[CODES.TRIGGER_LEFT]).toBe(t("rewind_switch_back"));
+    expect(footer()[CODES.TRIGGER_RIGHT]).toBe(t("rewind_switch_next"));
     await press(p, "DIR_RIGHT");
     const seen: (string | null | undefined)[] = [];
     for (const button of [
-      "TRIGGER_LEFT",
+      "TRIGGER_RIGHT",
+      "TRIGGER_RIGHT",
       "TRIGGER_RIGHT",
       "TRIGGER_LEFT",
-      "TRIGGER_RIGHT",
+      "TRIGGER_LEFT",
     ] as const) {
       await press(p, button, story());
       seen.push(layout());
     }
-    expect(seen).toEqual(["vertical", "square", "horizontal", "vertical"]);
+    expect(seen).toEqual(["vertical", "square", "horizontal", "square", "vertical"]);
     expect(position()).toBe("2 of 11");
-    expect(footer()[CODES.TRIGGER_LEFT]).toBe(t("rewind_switch"));
+    expect(footer()[CODES.TRIGGER_LEFT]).toBe(t("rewind_switch_back"));
     await p.close();
   });
 
@@ -556,8 +557,8 @@ describe("the recap's story", () => {
     const p = await withEditions(BASE, { focus: true });
     await play(p);
     expect(story()?.getAttribute("data-rw-orientation")).toBe("horizontal");
-    await press(p, "TRIGGER_LEFT", story());
-    await press(p, "TRIGGER_LEFT", story());
+    await press(p, "TRIGGER_RIGHT", story());
+    await press(p, "TRIGGER_RIGHT", story());
     const drawn = new Set<string | null | undefined>();
     for (let i = 0; i < 11; i++) {
       drawn.add(story()?.querySelector(".ds-rewind-slide")?.getAttribute("data-rw-orientation"));

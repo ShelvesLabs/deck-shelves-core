@@ -44,6 +44,12 @@ export type Op =
       readonly look: Look;
       /** How much of the art shows over the ground, from 0 to 1. */
       readonly alpha?: number;
+      /** The corners' radius; none leaves them square. */
+      readonly radius?: number;
+      /** Only the top corners take the radius: the cover stands on a shelf. */
+      readonly topOnly?: boolean;
+      /** The place turned by this angle, in radians, about this point. */
+      readonly turn?: { readonly angle: number; readonly x: number; readonly y: number };
     }
   | {
       readonly kind: "arc";
@@ -151,6 +157,8 @@ interface Box {
   /** A hundredth of the picture's short side, scaled down when the slide does not fit. */
   readonly u: number;
   readonly hide: boolean;
+  /** The picture is wider than it is tall: the screen turns the summary's collage only then. */
+  readonly landscape: boolean;
 }
 
 const CHAR = 0.56;
@@ -231,7 +239,16 @@ function stat(b: Box, f: Number, y: number, lead: boolean): Placed {
   );
 }
 
-function art(b: Box, e: FigureEntry, x: number, y: number, w: number, look: Look): Op {
+// A cover's corners take the screen's radius: 1.2 units, and 0.8 on the top only on a shelf.
+function art(
+  b: Box,
+  e: FigureEntry,
+  x: number,
+  y: number,
+  w: number,
+  look: Look,
+  onShelf = false,
+): Op {
   const h = look === "tall" ? w * 1.5 : w / 2.14;
   return {
     kind: "art",
@@ -241,6 +258,8 @@ function art(b: Box, e: FigureEntry, x: number, y: number, w: number, look: Look
     h,
     title: b.hide ? "" : initialsOf(e.name),
     look,
+    radius: (onShelf ? 0.8 : 1.2) * b.u,
+    ...(onShelf && { topOnly: true }),
     ...(!b.hide && e.appId !== undefined && { appId: e.appId }),
   };
 }
@@ -495,7 +514,15 @@ function shelves(b: Box, games: readonly FigureEntry[], x: number, y: number, w:
   const row = cover * 1.5 + 4 * b.u;
   const rows = Math.ceil(games.length / SHELF);
   const covers = games.map((e, i) =>
-    art(b, e, x + (i % SHELF) * (cover + gap), y + Math.floor(i / SHELF) * row, cover, "tall"),
+    art(
+      b,
+      e,
+      x + (i % SHELF) * (cover + gap),
+      y + Math.floor(i / SHELF) * row,
+      cover,
+      "tall",
+      true,
+    ),
   );
   const planks = Array.from(
     { length: rows },
@@ -648,34 +675,39 @@ function dna(b: Box, body: Extract<PictureBody, { kind: "dna" }>, y: number): Pl
   );
 }
 
-function collage(b: Box, games: readonly FigureEntry[], y: number): Placed {
+// The wide summary's collage is laid as the screen draws it: the middle column sits lower, then
+// the whole is turned four degrees anticlockwise about the middle of the collage.
+const TURN = (-4 * Math.PI) / 180;
+const MIDDLE_DROP = 4;
+
+function collage(b: Box, games: readonly FigureEntry[], y: number, turned: boolean): Placed {
   const across = 3;
   const w = (b.w - 2 * 2 * b.u) / across;
-  const ops = games.map((e, i) =>
-    art(
-      b,
-      e,
-      b.x + (i % across) * (w + 2 * b.u),
-      y + Math.floor(i / across) * (w * 1.5 + 2 * b.u),
-      w,
-      "tall",
-    ),
-  );
-  return {
-    ops,
-    h: games.length ? Math.ceil(games.length / across) * (w * 1.5 + 2 * b.u) - 2 * b.u : 0,
-  };
+  const row = w * 1.5 + 2 * b.u;
+  const rows = Math.ceil(games.length / across);
+  const h = rows ? rows * row - 2 * b.u : 0;
+  const turn = { angle: TURN, x: b.x + b.w / 2, y: y + h / 2 };
+  const drop = (c: number) => (turned && c === 1 ? MIDDLE_DROP * b.u : 0);
+  const ops = games.map((e, i) => {
+    const [r, c] = [Math.floor(i / across), i % across];
+    const cover = art(b, e, b.x + c * (w + 2 * b.u), y + r * row + drop(c), w, "tall");
+    return turned ? { ...cover, turn } : cover;
+  });
+  return { ops, h };
 }
 
-// The summary's sides: its words and, beside them or above them, the collage of its games.
-const summarySides = (b: Box, wide: boolean) =>
-  wide
-    ? {
-        words: { ...b, w: b.w * 0.55 },
-        pictures: { ...b, x: b.x + b.w * 0.6, w: b.w * 0.4 },
-        shown: 6,
-      }
-    : { words: b, pictures: { ...b, w: b.w * 0.8, x: b.x + b.w * 0.1 }, shown: 3 };
+// The summary's sides: its words and, beside them or above them, the collage of its games. Wide,
+// the collage takes the screen's second column, the poster's two sharing the width 1.2 to 1.
+const summarySides = (b: Box, wide: boolean) => {
+  if (!wide) return { words: b, pictures: { ...b, w: b.w * 0.8, x: b.x + b.w * 0.1 }, shown: 3 };
+  const gap = 6 * b.u;
+  const first = ((b.w - gap) * 1.2) / 2.2;
+  return {
+    words: { ...b, w: b.w * 0.55 },
+    pictures: { ...b, x: b.x + first + gap, w: b.w - first - gap },
+    shown: 6,
+  };
+};
 
 function summaryWords(b: Box, body: Extract<PictureBody, { kind: "summary" }>) {
   const who = body.persona;
@@ -689,7 +721,7 @@ function summaryWords(b: Box, body: Extract<PictureBody, { kind: "summary" }>) {
 function summary(b: Box, body: Extract<PictureBody, { kind: "summary" }>, y: number): Placed {
   const wide = b.w > 120 * b.u;
   const sides = summarySides(b, wide);
-  const games = collage(sides.pictures, body.games.slice(0, sides.shown), y);
+  const games = collage(sides.pictures, body.games.slice(0, sides.shown), y, wide && b.landscape);
   const below = y + games.h + 5 * b.u;
   const rest = stack(sides.words, wide ? y : below, summaryWords(sides.words, body), 3);
   return {
@@ -747,7 +779,14 @@ export function picturePlan(content: PictureContent, format: PictureFormat): Pic
   const { width, height } = PICTURE_FORMATS[format];
   const u = Math.min(width, height) / 100;
   const margin = 7 * u;
-  const b: Box = { x: margin, y: margin, w: width - 2 * margin, u, hide: content.hideNames };
+  const b: Box = {
+    x: margin,
+    y: margin,
+    w: width - 2 * margin,
+    u,
+    hide: content.hideNames,
+    landscape: width > height,
+  };
   const foot = height - margin - 3.2 * u;
   const top = margin + 7 * u;
   const body = fitted(b, content.body, top, foot - 6 * u - top);

@@ -1,6 +1,7 @@
 // The recap as a story over the screen the user was on: one card at a time in a modal, wide, tall
-// or square, with the strip of the cards in its top line. L2 and R2 switch the layout from any
-// card, on the card shown; X on the last card makes the year's shelf, then edits it.
+// or square, with the strip of the cards in its top line. R2 turns the layout to the next and L2 to
+// the one before, from any card, on the card shown; X on the last card makes the year's shelf, then
+// edits it.
 import type { AccountScope } from "@deck-shelves/api";
 import {
   focusElement,
@@ -57,18 +58,22 @@ export function ScopeSwitch(p: { scope: AccountScope; onChange: (scope: AccountS
   );
 }
 
-const TURNS: ReadonlySet<string> = new Set(["TRIGGER_LEFT", "TRIGGER_RIGHT"]);
+const TURNS: Readonly<Record<string, 1 | -1>> = { TRIGGER_RIGHT: 1, TRIGGER_LEFT: -1 };
 
-// L2 and R2 both turn the story to the next layout; L1 is left to the slides, which go back by it.
+// R2 turns the story to the next layout and L2 to the one before, wrapping; L1 and R1 are
+// left to the slides.
 function useTurn(orientation: Orientation, setOrientation: (next: Orientation) => void) {
   const t = useTexts();
   const onPress = (press: ShPress) => {
-    if (!TURNS.has(press.button)) return false;
-    setOrientation(turnedFrom(orientation));
+    const way = TURNS[press.button];
+    if (way === undefined) return false;
+    setOrientation(turnedFrom(orientation, way));
     return true;
   };
-  const label = t("rewind_switch");
-  return { onPress, hints: { TRIGGER_LEFT: label, TRIGGER_RIGHT: label } };
+  return {
+    onPress,
+    hints: { TRIGGER_LEFT: t("rewind_switch_back"), TRIGGER_RIGHT: t("rewind_switch_next") },
+  };
 }
 
 const twoScopes = (slide: Slide) => slide.kind === "card" && scopesOf(slide.card).length > 1;

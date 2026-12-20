@@ -11,6 +11,7 @@ import { LANGUAGES } from "../../src/presentation/texts";
 import { focusProps } from "../support/rows";
 import { BASE, drawPanel } from "../support/screens";
 import type { Doc } from "../../src/settings/values";
+import { themeCss } from "../../src/presentation/theme";
 
 const catalogOf = (language: string): Record<string, string> =>
   JSON.parse(
@@ -292,11 +293,37 @@ describe("the panel", () => {
     const row = choice.closest(".sh-row") as HTMLElement;
     expect(row.querySelector(".sh-row__label")?.textContent).toBe(t("interface_level"));
     expect(row.getAttribute("data-sh-below")).toBe("true");
+    expect(row.classList.contains("ds-level-row")).toBe(true);
     expect(row.querySelector('[aria-haspopup="listbox"]')).toBeNull();
     expect(Array.from(choice.querySelectorAll('[role="radio"]'), (o) => o.textContent)).toEqual(
       ["light", "normal", "advanced"].map((level) => t(`interface_level_${level}`)),
     );
     await p.close();
+  });
+
+  it("draws the interface level's choice as a strip across the row", () => {
+    const rule = (selector: string) => {
+      const at = themeCss.indexOf(`.ds-level-row ${selector} {`);
+      return { at, body: themeCss.slice(at, themeCss.indexOf("}", at)) };
+    };
+    const track = rule(".sh-segmented");
+    expect(track.body).toContain("flex: 1 1 100%;");
+    expect(track.body).toContain("background: var(--sh-surface);");
+    expect(rule(".sh-segmented__opt").body).toContain("flex: 1 1 0;");
+    const chosen = rule('.sh-segmented__opt[aria-checked="true"]');
+    expect(chosen.body).toContain("var(--sh-look-control-bg, var(--sh-control-bg))");
+    // Focus is drawn over the chosen option, so its rule comes after.
+    expect(rule(".sh-segmented__opt:is(.sh-focus, .gpfocus, :focus-visible)").at).toBeGreaterThan(
+      chosen.at,
+    );
+  });
+
+  it("sets the interface level's eye at the end of its strip, as tall as the strip", () => {
+    const at = themeCss.indexOf(".ds-level-row .sh-row__after {");
+    const body = themeCss.slice(at, themeCss.indexOf("}", at));
+    expect(at).toBeGreaterThan(-1);
+    expect(body).toContain("align-self: flex-end;");
+    expect(body).toContain("min-height: calc(var(--sh-segment-h) + 2 * var(--ds-level-pad));");
   });
 
   it("saves the interface level in the two mode fields, one of them on at most", async () => {

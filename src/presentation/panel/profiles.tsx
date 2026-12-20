@@ -202,6 +202,7 @@ export function Profiles() {
         field="profileTriggersEnabled"
         hideKey="profileTriggers"
         label={t("settings_profile_triggers_label")}
+        own
       />
       {column || isHidden("profileTriggers") ? null : (
         <Note>{t("settings_profile_triggers_qam_hint")}</Note>

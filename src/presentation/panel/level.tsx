@@ -17,7 +17,8 @@ const shortName = (t: Translate, level: InterfaceLevel) => t(`interface_level_${
 const switchLevel = (facade: Presentation, level: InterfaceLevel) =>
   facade.preferences.setFields(levelFields(level));
 
-// All three levels stay in view, so switching needs no list to open.
+// All three levels stay in view, so switching needs no list to open. The strip spans the row under
+// its label (see `.ds-level-row` in the theme).
 export function LevelRow() {
   const { facade, t, doc, column, isHidden } = usePanelView();
   const eye = useEye(LEVEL_ROW);
@@ -29,6 +30,7 @@ export function LevelRow() {
   return (
     <Target id={rowTarget(LEVEL_ROW)}>
       <ShRow
+        className="ds-level-row"
         label={t("interface_level")}
         controlBelow
         control={

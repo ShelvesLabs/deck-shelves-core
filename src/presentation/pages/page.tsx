@@ -287,12 +287,15 @@ export function PrefToggle(p: {
   /** How an absent field reads. */
   absent?: boolean;
   disabled?: boolean;
+  /** The library's own row even where the client lends its switch. */
+  own?: boolean;
 }) {
   const { facade } = useScreen();
   const doc = useDoc() ?? {};
   const value = doc[p.field];
   const row = (
     <ShToggleRow
+      own={p.own}
       label={p.label}
       description={p.description}
       checked={value === undefined ? p.absent === true : value === true}
