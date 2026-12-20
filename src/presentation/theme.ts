@@ -317,6 +317,33 @@ ${rewindCss}
   position: absolute;
   visibility: hidden;
 }
+/* The interface level's choice of three: a strip on a track, the chosen option a selected tab,
+ * spanning the row under its label with three options of one width. Focus comes last so it wins
+ * over the chosen option. */
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-level-row .sh-segmented {
+  display: flex;
+  flex: 1 1 100%;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--sh-look-radius-md, var(--sh-radius-md));
+  background: var(--sh-surface);
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-level-row .sh-segmented__opt {
+  flex: 1 1 0;
+  padding: 0 8px;
+  border-radius: var(--sh-seg-opt-radius, calc(var(--sh-look-radius-md, var(--sh-radius-md)) - 3px));
+  background: transparent;
+  color: var(--sh-look-text, var(--sh-text));
+  font-size: var(--sh-fs-sm);
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-level-row .sh-segmented__opt[aria-checked="true"] {
+  background: var(--sh-look-control-bg, var(--sh-control-bg));
+  color: var(--sh-text-strong);
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-level-row .sh-segmented__opt:is(.sh-focus, .gpfocus, :focus-visible) {
+  background: var(--sh-ctl-focus-bg, var(--sh-focus));
+  color: var(--sh-ctl-focus-text, var(--sh-text-on-focus));
+}
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-loading {
   padding: 16px;
 }
