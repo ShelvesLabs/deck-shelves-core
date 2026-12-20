@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2 - 2026-12-20
+
+- Level choice as one strip, rewind layout turns back by L2
+
 ## 0.2.1 - 2026-12-19
 
 - Choose the interface level among three in its row
