@@ -108,10 +108,31 @@ function tile(context: Context, op: ArtOp, c: Colors) {
   context.textAlign = "start";
 }
 
+function turnAbout(context: Context, turn: NonNullable<ArtOp["turn"]>) {
+  context.translate(turn.x, turn.y);
+  context.rotate(turn.angle);
+  context.translate(-turn.x, -turn.y);
+}
+
+// All four corners take the radius, or only the top two where the cover stands on a shelf.
+function clipToRadius(context: Context, op: ArtOp, radius: number) {
+  const bottom = op.topOnly ? 0 : radius;
+  context.beginPath();
+  context.roundRect(op.x, op.y, op.w, op.h, [radius, radius, bottom, bottom]);
+  context.clip();
+}
+
+const imageOf = (op: ArtOp, pictures: Pictures) =>
+  op.appId === undefined ? undefined : pictures.get(artKey(op));
+
 function art(context: Context, op: ArtOp, c: Colors, pictures: Pictures) {
-  const image = op.appId === undefined ? undefined : pictures.get(artKey(op));
+  const image = imageOf(op, pictures);
+  context.save();
+  if (op.turn) turnAbout(context, op.turn);
+  if (op.radius) clipToRadius(context, op, op.radius);
   if (image) cover(context, image, op);
   else tile(context, op, c);
+  context.restore();
 }
 
 function scrim(context: Context, op: Extract<Op, { kind: "scrim" }>) {

@@ -403,6 +403,45 @@ describe("the recap's pictures", () => {
     expect(texts(plan)).toContain("1,500");
   });
 
+  const summaryCovers = (format: "story" | "square" | "wide") =>
+    picturePlan(pictureContent(words(), { kind: "summary" }, false), format).ops.flatMap((op) =>
+      op.kind === "art" && op.look === "tall" ? [op] : [],
+    );
+
+  it("turns the wide summary's covers four degrees about the collage's middle", () => {
+    const covers = summaryCovers("wide");
+    expect(covers.length).toBeGreaterThan(1);
+    for (const op of covers) expect(op.turn?.angle).toBeCloseTo((-4 * Math.PI) / 180);
+    expect(covers[0]?.turn?.x).toBeGreaterThan((covers[0]?.x ?? 0) + (covers[0]?.w ?? 0));
+  });
+
+  it("drops the wide summary's middle column before the turn, as on the screen", () => {
+    const [first, second] = summaryCovers("wide");
+    expect((second?.y ?? 0) - (first?.y ?? 0)).toBeGreaterThan(0);
+  });
+
+  it("leaves the tall and the square summaries' covers upright", () => {
+    for (const format of ["story", "square"] as const)
+      for (const op of summaryCovers(format)) expect(op.turn).toBeUndefined();
+  });
+
+  it("gives the covers on a shelf a radius at the top only", () => {
+    const opener = slidesOf(edition(2026))[0] as Slide;
+    const plan = picturePlan(pictureContent(words(), opener, false), "story");
+    const shelved = plan.ops.filter((op) => op.kind === "art" && op.look === "tall");
+    expect(shelved.length).toBeGreaterThan(0);
+    for (const op of shelved) expect(op).toMatchObject({ topOnly: true });
+  });
+
+  it("gives the other covers a radius at all four corners", () => {
+    const ranked = picturePlan(pictureContent(words(), launches, false), "wide").ops;
+    const thumbs = ranked.filter((op) => op.kind === "art" && op.look === "wide");
+    for (const op of [...summaryCovers("wide"), ...thumbs]) {
+      expect(op).toMatchObject({ radius: expect.any(Number) });
+      expect(op).not.toHaveProperty("topOnly");
+    }
+  });
+
   it("draws every slide of the edition inside its shape", () => {
     for (const slide of slidesOf(longRanking()))
       for (const format of ["story", "square", "wide"] as const)
