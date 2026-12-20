@@ -318,6 +318,14 @@ describe("the panel", () => {
     );
   });
 
+  it("sets the interface level's eye at the end of its strip, as tall as the strip", () => {
+    const at = themeCss.indexOf(".ds-level-row .sh-row__after {");
+    const body = themeCss.slice(at, themeCss.indexOf("}", at));
+    expect(at).toBeGreaterThan(-1);
+    expect(body).toContain("align-self: flex-end;");
+    expect(body).toContain("min-height: calc(var(--sh-segment-h) + 2 * var(--ds-level-pad));");
+  });
+
   it("saves the interface level in the two mode fields, one of them on at most", async () => {
     const p = await drawPanel(BASE);
     await p.openAll();
