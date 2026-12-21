@@ -204,8 +204,11 @@ button.ds-shelf-title {
 /* Where the Home has a layer over the focus ring, the focused card's badge is drawn there. */
 .ds-card[data-ds-badge-lifted="true"] > .ds-new-badge-band { visibility: hidden; }
 .ds-badge-layer { position: absolute; inset: 0; pointer-events: none; }
-.ds-badge-lifted { position: absolute; height: 24px; }
-.ds-badge-lifted > .ds-new-badge-band { top: 0; }
+/* The client's own badge rises toward the viewer as its card takes the focus, in the card's own
+ * perspective; the lifted one does the same from the card's place at rest. */
+.ds-badge-lifted { position: absolute; perspective: 300px; }
+.ds-badge-lifted > .ds-new-badge-band { transition: transform 0.32s cubic-bezier(0, 0.73, 0.48, 1); }
+.ds-badge-lifted[data-ds-badge-risen="true"] > .ds-new-badge-band { transform: translateZ(28px); }
 .ds-editor-preview .ds-new-badge.ds-new-badge--split { white-space: nowrap; }
 .ds-editor-preview .ds-new-badge--split > span { padding: 1px 3px; }
 

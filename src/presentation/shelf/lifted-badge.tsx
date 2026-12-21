@@ -3,8 +3,6 @@
 import { useEffect, useRef } from "react";
 import type { Reading } from "../facade";
 
-// The badge sits this far above the card's top edge, over the ring around it.
-const ABOVE = 8;
 // What the badge's look reads from the Home's root, carried to the layer outside it.
 const LOOK = [
   "--ds-new-badge-bg",
@@ -17,6 +15,7 @@ const LOOK = [
   "--sh-font",
 ];
 const LIFTED = "data-ds-badge-lifted";
+const RISEN = "data-ds-badge-risen";
 
 const cardOf = (target: EventTarget | null): HTMLElement | null =>
   (target as Element | null)?.closest?.<HTMLElement>(".ds-card") ?? null;
@@ -33,12 +32,35 @@ function carryLook(badge: HTMLElement, card: HTMLElement) {
   }
 }
 
+// The card's place without the focus transform it is taking: its layout offset in the box it is
+// placed in, less what the boxes between them have scrolled.
+function restOf(card: HTMLElement) {
+  const base = card.offsetParent;
+  const at = base?.getBoundingClientRect() ?? { left: 0, top: 0 };
+  let left = at.left + card.offsetLeft;
+  let top = at.top + card.offsetTop;
+  for (let box = card.parentElement; box && box !== base; box = box.parentElement) {
+    left -= box.scrollLeft;
+    top -= box.scrollTop;
+  }
+  return { left, top };
+}
+
+// Over the card at rest, its own size, so the badge rises from where the card's own sits.
 function place(layer: HTMLElement, badge: HTMLElement, card: HTMLElement) {
-  const at = card.getBoundingClientRect();
+  const at = restOf(card);
   const origin = layer.getBoundingClientRect();
   badge.style.left = `${at.left - origin.left}px`;
-  badge.style.top = `${at.top - origin.top - ABOVE}px`;
-  badge.style.width = `${at.width}px`;
+  badge.style.top = `${at.top - origin.top}px`;
+  badge.style.width = `${card.offsetWidth}px`;
+  badge.style.height = `${card.offsetHeight}px`;
+}
+
+// Drawn at rest first, so the rise is a transition; reading a size makes the browser take the
+// rest state before the change.
+function rise(badge: HTMLElement) {
+  void badge.offsetWidth;
+  badge.setAttribute(RISEN, "true");
 }
 
 // Where the focused card's badge changes: a discount coming in, the new badge going.
@@ -65,8 +87,8 @@ export function liftBadges(
 
   const drop = () => {
     card?.removeAttribute(LIFTED);
-    card?.removeEventListener("transitionend", follow);
     card = undefined;
+    badge.removeAttribute(RISEN);
     badge.remove();
     view?.removeEventListener("scroll", follow, { capture: true });
     view?.removeEventListener("resize", follow);
@@ -78,11 +100,11 @@ export function liftBadges(
     badge.replaceChildren(band.cloneNode(true));
     carryLook(badge, next);
     next.setAttribute(LIFTED, "true");
-    next.addEventListener("transitionend", follow);
     view?.addEventListener("scroll", follow, { capture: true, passive: true });
     view?.addEventListener("resize", follow);
     layer.append(badge);
     follow();
+    rise(badge);
   };
   // Drawn again from the card's own badge each time it, the focus or the cover changes.
   const sync = () => {
