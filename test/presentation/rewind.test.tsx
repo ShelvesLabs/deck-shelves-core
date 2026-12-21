@@ -515,13 +515,13 @@ describe("the recap's story", () => {
     await p.close();
   });
 
-  it("turns the layout to the next by R2 and to the one before by L2, wrapping", async () => {
+  it("turns the layout to the next by R2 and to the one before by L2, under one hint for both", async () => {
     const p = await withEditions(BASE, { focus: true });
     await play(p);
     const layout = () => story()?.getAttribute("data-rw-orientation");
     const footer = () => focusProps(story() as HTMLElement).actionDescriptionMap as Doc;
-    expect(footer()[CODES.TRIGGER_LEFT]).toBe(t("rewind_switch_back"));
-    expect(footer()[CODES.TRIGGER_RIGHT]).toBe(t("rewind_switch_next"));
+    expect(footer()[CODES.TRIGGER_LEFT]).toBe(t("rewind_switch"));
+    expect(footer()[CODES.TRIGGER_RIGHT]).toBe(t("rewind_switch"));
     await press(p, "DIR_RIGHT");
     const seen: (string | null | undefined)[] = [];
     for (const button of [
@@ -536,7 +536,8 @@ describe("the recap's story", () => {
     }
     expect(seen).toEqual(["vertical", "square", "horizontal", "square", "vertical"]);
     expect(position()).toBe("2 of 11");
-    expect(footer()[CODES.TRIGGER_LEFT]).toBe(t("rewind_switch_back"));
+    expect(footer()[CODES.TRIGGER_LEFT]).toBe(t("rewind_switch"));
+    expect(footer()[CODES.TRIGGER_RIGHT]).toBe(t("rewind_switch"));
     await p.close();
   });
 
