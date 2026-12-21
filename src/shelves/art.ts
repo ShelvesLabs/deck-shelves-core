@@ -1,8 +1,8 @@
 // The apps' art as the Library port gives it: asked once per app, asked again after each change the
 // port tells for that app, and the last answer kept for a read that needs it at once. The port is
 // heard from the first ask until the end. The book also keeps, for the activation, the address that
-// last loaded for each app and kind and the addresses that did not load. The store's art kept on
-// the device stands in for the store's address once it is at hand.
+// last loaded for each app and kind until a change for the app, and the addresses that did not
+// load. The store's art kept on the device stands in for the store's address once it is at hand.
 import type { ArtStore } from "@shelveslabs/data/art";
 import type { AppArt, EnvironmentPort, LibraryPort, Logger } from "../ports";
 
@@ -82,6 +82,15 @@ function networkBack(device: ArtBookOptions["device"], back: () => void): () => 
   });
 }
 
+// An image the user just set comes before the one that loaded last, which is still a candidate:
+// the named apps, or every app when none is named, start from their first address again.
+function forgetLoaded(lastLoaded: Map<string, string>, apps: readonly number[]) {
+  for (const key of [...lastLoaded.keys()]) {
+    const appId = Number(key.slice(0, key.indexOf(":")));
+    if (apps.length === 0 || apps.includes(appId)) lastLoaded.delete(key);
+  }
+}
+
 export function artBook(library: LibraryPort | undefined, options: ArtBookOptions = {}): ArtBook {
   const asked = new Map<number, Promise<AppArt>>();
   const answered = new Map<number, AppArt>();
@@ -96,9 +105,14 @@ export function artBook(library: LibraryPort | undefined, options: ArtBookOption
     if (!apps?.length) return asked.clear();
     for (const appId of apps) asked.delete(appId);
   };
+  const renewed = (apps: readonly number[] | undefined) => {
+    if (!apps) return;
+    forgetLoaded(lastLoaded, apps);
+    if (apps.length === 0) misses.forgetStore();
+  };
   const change = (apps: readonly number[] | undefined) => {
     drop(apps);
-    if (apps?.length === 0) misses.forgetStore();
+    renewed(apps);
     for (const listener of [...heard]) listener();
   };
   const follow = (port: LibraryPort) => {

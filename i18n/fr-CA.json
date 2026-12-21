@@ -1850,6 +1850,7 @@
   "search_available_in": "Disponible au niveau {{level}}",
   "search_switch_level": "Passer à {{level}}",
   "search_docs_placeholder": "Rechercher dans le guide",
+  "search_home_placeholder": "Rechercher des jeux",
   "filter_new": "Nouveau filtre",
   "filter_new_smart": "Nouveau filtre intelligent",
   "filter_edit_title": "Modifier le filtre : {{name}}",

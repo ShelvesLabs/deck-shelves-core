@@ -1850,6 +1850,7 @@
   "search_available_in": "Beschikbaar in niveau {{level}}",
   "search_switch_level": "Overschakelen naar {{level}}",
   "search_docs_placeholder": "Handleiding doorzoeken",
+  "search_home_placeholder": "Games zoeken",
   "filter_new": "Nieuw filter",
   "filter_new_smart": "Nieuw slim filter",
   "filter_edit_title": "Filter bewerken: {{name}}",

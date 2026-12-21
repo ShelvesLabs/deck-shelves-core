@@ -126,6 +126,7 @@ describe("the search", () => {
     await pressBoth(h, focusCard(h, "b", 102), "BUMPER_LEFT", "BUMPER_RIGHT");
     await h.drawOverlay();
     expect(h.overlayBox.querySelector(".sh-overlay-search")).not.toBeNull();
+    expect(h.overlayBox.querySelector("input")?.placeholder).toBe("Search games");
     expect(h.overlayBox.querySelector(".ds-search-pill")).toBeNull();
     await typeInto(h, "pony");
     await h.sendKey("Enter");

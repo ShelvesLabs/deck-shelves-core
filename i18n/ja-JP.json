@@ -1850,6 +1850,7 @@
   "search_available_in": "{{level}} レベルで利用できます",
   "search_switch_level": "{{level}} に切り替え",
   "search_docs_placeholder": "ガイドを検索",
+  "search_home_placeholder": "ゲームを検索",
   "filter_new": "新しいフィルター",
   "filter_new_smart": "新しいスマートフィルター",
   "filter_edit_title": "フィルターを編集: {{name}}",

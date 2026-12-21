@@ -1850,6 +1850,7 @@
   "search_available_in": "{{level}} düzeyinde kullanılabilir",
   "search_switch_level": "{{level}} düzeyine geç",
   "search_docs_placeholder": "Kılavuzda ara",
+  "search_home_placeholder": "Oyun ara",
   "filter_new": "Yeni filtre",
   "filter_new_smart": "Yeni akıllı filtre",
   "filter_edit_title": "Filtreyi düzenle: {{name}}",

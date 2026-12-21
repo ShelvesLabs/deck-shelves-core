@@ -127,6 +127,31 @@ describe("the hero on the Home", () => {
     expect(heroOf(failing, "b")?.querySelector("img")).toBeNull();
   });
 
+  it("loads the user's new image over the one on show once the game's art changes", async () => {
+    let own = false;
+    const art = async (appId: number) => ({
+      portrait: [],
+      header: [],
+      logo: [],
+      icon: [],
+      hero: [...(own ? [`own:${appId}/hero`] : []), `art:${appId}/hero`],
+    });
+    const h = await draw(home(byName("a", { heroEnabled: true })), { apps: games(4), art });
+    const img = heroOf(h, "a")?.querySelector<HTMLImageElement>("img") as HTMLImageElement;
+    Object.defineProperty(img, "naturalWidth", { value: 1920 });
+    Object.defineProperty(img, "naturalHeight", { value: 620 });
+    await act(async () => img.dispatchEvent(new Event("load")));
+    expect(heroOf(h, "a")?.dataset.dsHeroShown).toBe("true");
+    own = true;
+    await act(async () => h.env.advance(600));
+    await act(async () => h.library.change([101]));
+    await h.flush();
+    const srcs = [...(heroOf(h, "a")?.querySelectorAll("img") ?? [])].map((i) =>
+      i.getAttribute("src"),
+    );
+    expect(srcs).toEqual(expect.arrayContaining(["art:101/hero", "own:101/hero"]));
+  });
+
   it("shows each image on its own over 0.06 s once it loads, inside its art place's crossfade", async () => {
     const h = await draw(home(byName("a", { heroEnabled: true })), { apps: games(4) });
     const img = heroOf(h, "a")?.querySelector<HTMLImageElement>("img") as HTMLImageElement;
