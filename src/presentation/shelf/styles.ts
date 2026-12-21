@@ -50,13 +50,13 @@ button.ds-shelf-title {
   overflow-y: visible;
   padding: 16px 0 var(--ds-label-room, 60px) ${ROW_INSET};
   scrollbar-width: none;
-  /* A card in the client's own look comes forward when focused; this depth makes it grow as the
-   * client's rows do, in place, the row setting where it looks from. */
-  perspective: 300px;
-  perspective-origin: var(--ds-depth-x, 50%) 50%;
 }
 .ds-row-scroll::-webkit-scrollbar { display: none; }
 .ds-row-scroll--placeholder { overflow: hidden; padding-bottom: 24px; }
+/* A card in the client's own look comes forward when focused; each card's own box gives it the
+ * depth, seen from the card's middle, so it grows in place as the client's cards do. */
+.ds-card-box { display: flex; flex-shrink: 0; align-self: flex-start; perspective: 300px; }
+.ds-card-box:has(> .ds-card:focus, > .ds-card.sh-focus, > .ds-card:hover) { z-index: 12; }
 .ds-row-end { min-width: ${ROW_INSET}; min-height: 1px; flex-shrink: 0; pointer-events: none; }
 
 .ds-card,

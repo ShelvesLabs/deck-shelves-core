@@ -17,6 +17,7 @@ const DAY = 86_400_000;
 const NOW = Date.parse("2026-10-15T15:00:00Z");
 
 const home = (...shelves: Doc[]): Doc => ({ enabled: true, shelves });
+const boxOf = (card: HTMLElement) => card.closest(".ds-card-box") as HTMLElement;
 let open: { close(): Promise<void> }[] = [];
 async function draw(fields: Doc, options: Parameters<typeof drawHome>[1] = {}) {
   const h = await drawHome(fields, options);
@@ -72,7 +73,9 @@ describe("the row", () => {
       { apps },
     );
     const row = h.shelfOf("a").querySelector(".ds-row-scroll") as HTMLElement;
-    const kinds = [...row.children].map((c) =>
+    // Each card in its box, then the row's end.
+    const placed = [...row.children].map((box) => box.firstElementChild ?? box);
+    const kinds = placed.map((c) =>
       c.classList.contains("ds-card--decoration")
         ? `deco:${c.textContent}`
         : c.classList.contains("ds-card--end")
@@ -179,7 +182,10 @@ describe("the row", () => {
       clientWidth: { value: 600 },
       scrollWidth: { value: 3000 },
     });
-    Object.defineProperties(card, { offsetLeft: { value: 1100 }, offsetWidth: { value: 134 } });
+    Object.defineProperties(boxOf(card), {
+      offsetLeft: { value: 1100 },
+      offsetWidth: { value: 134 },
+    });
     await act(async () => card.dispatchEvent(new FocusEvent("focusin", { bubbles: true })));
     expect(scroller.scrollLeft).toBe(Math.round(1100 - (600 - 134) / 2));
   });
@@ -192,7 +198,10 @@ describe("the row", () => {
       clientWidth: { value: 600 },
       scrollWidth: { value: 3000 },
     });
-    Object.defineProperties(card, { offsetLeft: { value: 1100 }, offsetWidth: { value: 134 } });
+    Object.defineProperties(boxOf(card), {
+      offsetLeft: { value: 1100 },
+      offsetWidth: { value: 134 },
+    });
     const asked: ScrollToOptions[] = [];
     scroller.scrollTo = ((options: ScrollToOptions) =>
       asked.push(options)) as typeof Element.prototype.scrollTo;
@@ -200,18 +209,12 @@ describe("the row", () => {
     expect(asked).toEqual([{ left: Math.round(1100 - (600 - 134) / 2), behavior: "instant" }]);
   });
 
-  it("grows the first card in place, its depth seen from the card's own middle", async () => {
+  it("keeps each card in a box of its own, straight in the row", async () => {
     const h = await draw(home(byName("a")));
     const scroller = h.shelfOf("a").querySelector(".ds-row-scroll") as HTMLElement;
     const card = h.card("a", 101);
-    Object.defineProperties(scroller, {
-      clientWidth: { value: 600 },
-      scrollWidth: { value: 3000 },
-    });
-    Object.defineProperties(card, { offsetLeft: { value: 24 }, offsetWidth: { value: 134 } });
-    await act(async () => card.dispatchEvent(new FocusEvent("focusin", { bubbles: true })));
-    expect(scroller.scrollLeft).toBe(0);
-    expect(scroller.style.getPropertyValue("--ds-depth-x")).toBe("91px");
+    expect(boxOf(card).parentElement).toBe(scroller);
+    expect(boxOf(card).firstElementChild).toBe(card);
   });
 
   it("mounts only the card window and keeps the others as slots of their width", async () => {
@@ -323,9 +326,18 @@ describe("the row's motion", () => {
     expect(row()).not.toContain("scroll-behavior");
   });
 
-  it("gives its cards the depth that makes a card brought forward grow", () => {
-    expect(row()).toContain("perspective: 300px;");
-    expect(row()).toContain("perspective-origin: var(--ds-depth-x, 50%) 50%;");
+  it("leaves the depth to each card's box, so a card grows from its own middle", () => {
+    expect(row()).not.toContain("perspective");
+    expect(shelfCss).toContain(
+      ".ds-card-box { display: flex; flex-shrink: 0; align-self: flex-start; perspective: 300px; }",
+    );
+    expect(shelfCss).not.toContain("perspective-origin");
+  });
+
+  it("brings the focused card's box over its neighbours", () => {
+    expect(shelfCss).toContain(
+      ".ds-card-box:has(> .ds-card:focus, > .ds-card.sh-focus, > .ds-card:hover) { z-index: 12; }",
+    );
   });
 });
 

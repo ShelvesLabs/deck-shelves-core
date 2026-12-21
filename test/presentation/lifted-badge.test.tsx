@@ -53,7 +53,7 @@ describe("the badge over the focus ring", () => {
     const h = await draw({ aboveFocus: true });
     const card = h.card("a", 101);
     const layer = h.layerBox.querySelector<HTMLElement>(".ds-badge-layer");
-    const row = card.parentElement;
+    const row = card.closest<HTMLElement>(".ds-row-scroll");
     const base = row?.parentElement;
     if (!layer || !row || !base) throw new Error("no layer");
     layer.getBoundingClientRect = box(10, 20, 1280);

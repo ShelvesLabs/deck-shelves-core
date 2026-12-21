@@ -207,13 +207,6 @@ function jumpTo(el: HTMLElement, left: number) {
   else el.scrollLeft = left;
 }
 
-// The row's depth looks from the focused card's middle, so a card at either end grows in place
-// instead of toward the screen's edge.
-function lookAt(el: HTMLElement, card: HTMLElement) {
-  const middle = card.offsetLeft - el.scrollLeft + card.offsetWidth / 2;
-  el.style.setProperty("--ds-depth-x", `${Math.round(middle)}px`);
-}
-
 // Under plain hiding the first row stays at the top, unless it fills the page.
 const pinnedTop = (place: HeroPlace, hero: HeroLook) => place === "first" && !hero.fullPage;
 
@@ -742,14 +735,15 @@ export function ShelfRow({
     const el = scroller.current;
     const target = (e.target as HTMLElement).closest?.(".ds-card") as HTMLElement | null;
     if (!el || !target || !el.contains(target)) return;
-    // One child per item, in order: the focused one is the hero's chosen card.
+    // One box per item, in order: the focused one is the hero's chosen card, and its box is where
+    // the card sits in the row.
     const at = Array.from(el.children).findIndex((child) => child.contains(target));
     const key = items[at]?.key;
     if (key !== undefined) setFocusedItem(key);
-    const left = target.offsetLeft - (el.clientWidth - target.offsetWidth) / 2;
+    const box = el.children[at] as HTMLElement;
+    const left = box.offsetLeft - (el.clientWidth - box.offsetWidth) / 2;
     const max = Math.max(0, el.scrollWidth - el.clientWidth);
     jumpTo(el, Math.round(Math.max(0, Math.min(max, left))));
-    lookAt(el, target);
   };
 
   const showsHero = !preview && heroShows(hero);
@@ -845,7 +839,11 @@ export function ShelfRow({
           flow="horizontal"
           onFocus={center}
         >
-          {items.map(card)}
+          {items.map((item, index) => (
+            <div key={item.key} className="ds-card-box">
+              {card(item, index)}
+            </div>
+          ))}
           <div className="ds-row-end" aria-hidden="true" />
         </ShFocusable>
       ) : null}
