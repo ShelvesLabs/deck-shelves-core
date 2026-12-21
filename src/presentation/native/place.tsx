@@ -25,7 +25,8 @@ function heldName(t: Translate, triggersOn: boolean, held: () => string | undefi
 const activeName = (value: unknown) => (typeof value === "string" ? value : undefined);
 
 // The active profile and the triggers' switch, then a short row that opens the settings on
-// Profiles. The switch is the library's own row here, as in the panel and on the page.
+// Profiles. The switch is the library's own row here, as in the panel and on the page. The
+// last row keeps a small gap from whatever the client draws below the section.
 function QuickSettings({ held }: { held: () => string | undefined }) {
   const screen = useScreen();
   const t = useTexts();
@@ -44,7 +45,7 @@ function QuickSettings({ held }: { held: () => string | undefined }) {
       />
       {name ? <Note>{t("native_qs_trigger_holds", { profile: name })}</Note> : null}
       <ShNavRow
-        className="ds-short-row"
+        className="ds-short-row ds-native-end"
         icon={<PersonIcon size={16} />}
         label={t("native_qs_manage_profiles")}
         okLabel={t("native_qs_manage_profiles")}

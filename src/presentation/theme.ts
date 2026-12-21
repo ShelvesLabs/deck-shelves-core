@@ -248,6 +248,9 @@ ${rewindCss}
   --sh-row-h: 40px;
   padding-block: 6px;
 }
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-native-end {
+  margin-bottom: var(--sh-gap-xs);
+}
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-short-row .sh-row__label {
   overflow: hidden;
   font-size: 13px;

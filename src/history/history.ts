@@ -239,7 +239,7 @@ export function createHistory(o: HistoryOptions) {
       launches,
       library,
       shelves,
-      keeping: historyKeeping({ data, clock }),
+      keeping: historyKeeping({ data, clock, log: o.log }),
     };
   }
 

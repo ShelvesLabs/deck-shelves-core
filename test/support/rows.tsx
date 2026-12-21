@@ -99,6 +99,13 @@ export const hostComponents = { focus: { FocusTarget, buttonCodes: CODES } };
 /** What the place's focus target got for an element: its handlers and footer texts. */
 export const focusProps = (el: Element): Handed => handed.get(el) ?? {};
 
+/** Focus on an element: through the place's own focus when it hears it, else the DOM's. */
+export function focusOn(el: Element) {
+  const props = focusProps(el);
+  if (typeof props.onGamepadFocus === "function") props.onGamepadFocus();
+  else el.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+}
+
 /** A press of a button by name on a card, through the props the place got. */
 export function pressOn(el: Element, button: keyof typeof CODES) {
   const props = focusProps(el);

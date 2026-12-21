@@ -182,8 +182,8 @@ importers:
         specifier: 0.2.0
         version: 0.2.0
       '@shelveslabs/data':
-        specifier: ^0.1.0
-        version: 0.1.0
+        specifier: ^0.1.1
+        version: 0.1.1
     devDependencies:
       '@arethetypeswrong/cli':
         specifier: ^0.18.5
@@ -609,8 +609,8 @@ packages:
   '@santojon/resolver@0.2.0':
     resolution: {integrity: sha512-+x+B7chU2AVAS8FLH4gHT48Y19hMcY4YY8KErqXL4CUMv8f8953cKrhHcljRBmDuA3Y7q8ITZhi4ftS5dCP/Xw==}
 
-  '@shelveslabs/data@0.1.0':
-    resolution: {integrity: sha512-Dl4KhztjUkFB0evIbFxkjr0UcALLzW5jnp5yHLIwSUf2rdziA2zR7v2XXQpvJhSxly0DTDJMRVoGdxD0XACRPA==}
+  '@shelveslabs/data@0.1.1':
+    resolution: {integrity: sha512-7uR64xp9sVueX7fmnIqe6PEpTbJbQUHdQPKbk464A/y+jd0skpBiT0GXCau6btWGdP4ZzRHjkJhozzVnGhjFcg==}
     engines: {node: '>=26'}
 
   '@shelveslabs/ui@1.0.0-beta.3':
@@ -1795,7 +1795,7 @@ snapshots:
 
   '@santojon/resolver@0.2.0': {}
 
-  '@shelveslabs/data@0.1.0': {}
+  '@shelveslabs/data@0.1.1': {}
 
   '@shelveslabs/ui@1.0.0-beta.3(react@19.3.1)':
     optionalDependencies:
