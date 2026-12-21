@@ -13,7 +13,7 @@ permissions:
 jobs:
   # `check` also runs the backend's tests and the round trip with the runner's python3.
   node:
-    uses: shelveslabs/.github/.github/workflows/node-package.yml@main
+    uses: shelveslabs/.github/.github/workflows/node-package.yml@5e964941d3fe90bc17fe61e306a504f9e1972003 # v1.0.0
     with:
       node-versions: '["26"]'
       siblings: "data deck-shelves-api ui"
@@ -22,7 +22,7 @@ jobs:
       app-private-key: ${{ secrets.ORG_BOT_PRIVATE_KEY }}
 
   backend:
-    uses: shelveslabs/.github/.github/workflows/python-package.yml@main
+    uses: shelveslabs/.github/.github/workflows/python-package.yml@5e964941d3fe90bc17fe61e306a504f9e1972003 # v1.0.0
     with:
       working-directory: backend
       commands: |
@@ -43,11 +43,11 @@ jobs:
 
   # Required status check: `compliance / validate`.
   compliance:
-    uses: shelveslabs/.github/.github/workflows/compliance.yml@main
+    uses: shelveslabs/.github/.github/workflows/compliance.yml@5e964941d3fe90bc17fe61e306a504f9e1972003 # v1.0.0
 
   # The backend's development dependencies, from its uv.lock.
   compliance-backend:
-    uses: shelveslabs/.github/.github/workflows/compliance.yml@main
+    uses: shelveslabs/.github/.github/workflows/compliance.yml@5e964941d3fe90bc17fe61e306a504f9e1972003 # v1.0.0
     with:
       js-licenses: false
       working-directory: backend
