@@ -7,6 +7,7 @@ import {
   byName,
   CODES,
   drawHome,
+  focusOn,
   focusProps,
   games,
   type OpenedOverlay,
@@ -496,7 +497,7 @@ describe("the shelf nav", () => {
     const h = await draw(onHome());
     await pressBoth(h, focusCard(h, "b", 103), "BUMPER_LEFT", "BUMPER_LEFT");
     await h.drawOverlay();
-    rowNamed(h, "A").dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    focusOn(rowNamed(h, "A"));
     await later(h, 2_999);
     expect(h.overlays[0]?.open).toBe(true);
     await later(h, 1);
@@ -514,7 +515,7 @@ describe("the shelf nav", () => {
     await pressBoth(h, focusCard(h, "b", 103), "BUMPER_LEFT", "BUMPER_LEFT");
     await h.drawOverlay();
     const row = rowNamed(h, "C");
-    row.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    focusOn(row);
     const event = { detail: { button: CODES.OK }, preventDefault() {}, stopPropagation() {} };
     await act(async () => focusProps(row).onButtonDown?.(event));
     expect(h.overlays[0]?.closedWith).toEqual({ row: "c", appId: 104 });

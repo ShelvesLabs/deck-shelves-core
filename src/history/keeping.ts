@@ -3,6 +3,7 @@
 // under a cap per account.
 import type { Clock, Data, Dataset } from "@shelveslabs/data";
 import { applyRetention, localDay, removeHistory } from "@shelveslabs/data/history";
+import type { Logger } from "../ports";
 import { everyStep, idsOf } from "./reads";
 import {
   EXTERNAL,
@@ -57,9 +58,10 @@ async function foldShelves(data: Data, account: string, before: number) {
 export interface KeepingOptions {
   readonly data: Data;
   readonly clock: Clock;
+  readonly log?: Logger;
 }
 
-export function historyKeeping({ data, clock }: KeepingOptions) {
+export function historyKeeping({ data, clock, log }: KeepingOptions) {
   const retain = (account: string, dailyMonths: number) =>
     everyStep(SEGMENTED, async (dataset) => {
       const policy = { daily: dailyMonths, monthly: MONTHS_KEPT };
@@ -82,7 +84,7 @@ export function historyKeeping({ data, clock }: KeepingOptions) {
     /** In the Storage port: months past the last 60 days, then the oldest months over the cap. */
     async compact(account: string) {
       if (!(await retain(account, STORAGE_DAILY_MONTHS))) return false;
-      return trimToCap(data, account);
+      return trimToCap({ data, account, current: localDay(clock, clock.now()).slice(0, 7), log });
     },
     /** Every record of the account but the recap's archive, which goes apart. */
     async removeAll(account: string) {
@@ -132,17 +134,26 @@ export function historyKeeping({ data, clock }: KeepingOptions) {
 const replacedBy = (kept: ExternalSummary, summaries: readonly ExternalSummary[]) =>
   summaries.some((s) => s.metric === kept.metric && s.period === kept.period);
 
-// The oldest month of the account goes until its history fits.
-async function trimToCap(data: Data, account: string) {
+interface Trim {
+  readonly data: Data;
+  readonly account: string;
+  /** The current month, `YYYY-MM`. */
+  readonly current: string;
+  readonly log?: Logger | undefined;
+}
+
+// The oldest month of the account goes until its history fits; the current month always stays.
+async function trimToCap(trim: Trim) {
   for (let left = 24; left > 0; left--) {
-    const done = await trimOnce(data, account);
+    const done = await trimOnce(trim);
     if (done !== undefined) return done;
   }
   return true;
 }
 
-// True once it fits, false when a step fails, nothing while there is more to trim.
-async function trimOnce(data: Data, account: string): Promise<boolean | undefined> {
+// True once it fits or only the current month is left, false when its size cannot be read,
+// nothing while there is more to trim.
+async function trimOnce({ data, account, current, log }: Trim): Promise<boolean | undefined> {
   const measured = await data.measure();
   if (!measured.ok) return false;
   // The recap's archive is not history: it never pushes a month out.
@@ -150,12 +161,15 @@ async function trimOnce(data: Data, account: string): Promise<boolean | undefine
     .filter(([id]) => id !== REWIND.id)
     .reduce((sum, [, n]) => sum + n, 0);
   if (total <= STORAGE_CAP_BYTES) return true;
-  return (await removeOldestMonth(data, account)) ? undefined : false;
+  if (await removeOldestMonth(data, account, current)) return undefined;
+  log?.warn("history: the current month alone is over the storage cap", { bytes: total });
+  return true;
 }
 
-async function removeOldestMonth(data: Data, account: string) {
+// False when no month before the current one is left to remove.
+async function removeOldestMonth(data: Data, account: string, current: string) {
   const oldest = (await idsOf(data, SEGMENTED[0] as Dataset, account))[0];
-  if (!oldest) return false;
+  if (!oldest || oldest >= current) return false;
   const from = oldest.length === 4 ? `${oldest}-01-01` : `${oldest}-01`;
   const to = nextPeriod(oldest);
   for (const dataset of SEGMENTED)

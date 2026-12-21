@@ -97,7 +97,7 @@
   "dependencies": {
     "@open-gaming-tools/game-criteria": "0.3.0",
     "@santojon/resolver": "0.2.0",
-    "@shelveslabs/data": "^0.1.0"
+    "@shelveslabs/data": "^0.1.1"
   },
   "peerDependencies": {
     "@deck-shelves/api": ">=5.0.0 <6.0.0",

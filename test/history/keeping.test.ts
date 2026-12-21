@@ -1,6 +1,6 @@
 import type { Dataset } from "@shelveslabs/data";
-import { describe, expect, it } from "vitest";
-import { EXTERNAL, REWIND, SHELVES, USAGE } from "../../src/history/datasets";
+import { describe, expect, it, vi } from "vitest";
+import { EXTERNAL, PLAYTIME_FIRST, REWIND, SHELVES, USAGE } from "../../src/history/datasets";
 import { historyKeeping } from "../../src/history/keeping";
 import { idsOf } from "../../src/history/reads";
 import { ACCOUNT, memoryHistory, valuesOf } from "./support";
@@ -21,6 +21,14 @@ async function kept() {
 
 const ids = (h: Awaited<ReturnType<typeof kept>>, dataset: Dataset) =>
   idsOf(h.data, dataset, ACCOUNT);
+
+// A start's playtime read of every game, then the Storage port's compaction.
+async function started(h: Awaited<ReturnType<typeof kept>>, games: readonly string[]) {
+  for (const entity of games)
+    h.collector.record(PLAYTIME_FIRST, { metric: "playtime", entity, kind: "last", value: 60 });
+  await h.collector.flush();
+  return h.keeping.compact(ACCOUNT);
+}
 
 describe("the history's keeping", () => {
   it("lists the years it holds, newest first", async () => {
@@ -73,5 +81,21 @@ describe("the history's keeping", () => {
     expect(await h.keeping.compact(ACCOUNT)).toBe(true);
     expect(await valuesOf(h.data, USAGE, "feature")).toEqual({ search: 1 });
     expect(await ids(h, REWIND)).toEqual(["2024", "2025"]);
+  });
+
+  it("keeps the current month over the Storage port's cap, start after start", async () => {
+    const h = await kept();
+    const warn = vi.fn();
+    const log = { debug() {}, info() {}, warn, error() {} };
+    h.keeping = historyKeeping({ data: h.data, clock: h.clock, log });
+    const games = Array.from({ length: 4000 }, (_, n) => `game-${n}`);
+    expect(await started(h, games)).toBe(true);
+    expect(await started(h, games)).toBe(true);
+    expect(warn).toHaveBeenCalledWith("history: the current month alone is over the storage cap", {
+      bytes: expect.any(Number),
+    });
+    const month = await h.data.readDocument(PLAYTIME_FIRST, { account: ACCOUNT, id: "2026-12" });
+    expect(month.ok && month.value?.value.tombstones).toEqual([]);
+    expect(Object.keys(await valuesOf(h.data, PLAYTIME_FIRST, "playtime"))).toHaveLength(4000);
   });
 });
