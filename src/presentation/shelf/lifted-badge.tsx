@@ -11,6 +11,7 @@ const LOOK = [
   "--ds-new-badge-color",
   "--ds-new-badge-radius",
   "--ds-discount-badge-bg",
+  "--sh-new-badge-bg",
   "--sh-accent",
   "--sh-corner",
   "--sh-font",

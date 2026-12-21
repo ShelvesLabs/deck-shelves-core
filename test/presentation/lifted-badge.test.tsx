@@ -45,7 +45,7 @@ describe("the badge over the focus ring", () => {
     expect(h.layers[0]?.ready).toBe(true);
     const card = h.card("a", 101);
     await focus(card);
-    expect(lifted(h)?.querySelector(".ds-new-badge")?.textContent).toBe(t("badge_new"));
+    expect(lifted(h)?.querySelector(".sh-new-badge")?.textContent).toBe(t("badge_new"));
     expect(card.getAttribute("data-ds-badge-lifted")).toBe("true");
   });
 
@@ -92,7 +92,7 @@ describe("the badge over the focus ring", () => {
     await focus(card);
     expect(h.layers).toHaveLength(0);
     expect(card.hasAttribute("data-ds-badge-lifted")).toBe(false);
-    expect(card.querySelector(".ds-new-badge")?.textContent).toBe(t("badge_new"));
+    expect(card.querySelector(".sh-new-badge")?.textContent).toBe(t("badge_new"));
   });
 });
 
@@ -102,7 +102,7 @@ describe("the lifted badge kept to the card's own", () => {
     const card = h.card("a", 101);
     await focus(card);
     await act(async () => {
-      const own = card.querySelector(".ds-new-badge");
+      const own = card.querySelector(".sh-new-badge");
       if (own) own.textContent = "Sale";
     });
     expect(lifted(h)?.textContent).toBe("Sale");

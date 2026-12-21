@@ -179,8 +179,8 @@ button.ds-shelf-title {
 .ds-new-badge {
   padding: 2px 12px;
   border-radius: var(--ds-new-badge-radius, var(--sh-corner, 0px));
-  background: var(--ds-new-badge-bg, var(--sh-accent));
-  color: var(--ds-new-badge-color, #fff);
+  background: var(--ds-new-badge-bg, var(--sh-new-badge-bg, var(--sh-accent)));
+  color: var(--ds-new-badge-color, var(--sh-text-on-accent, #fff));
   font-family: var(--sh-font, inherit);
   font-size: 10px;
   font-weight: 700;

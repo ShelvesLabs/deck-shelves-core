@@ -292,7 +292,7 @@ describe("the badges' letters", () => {
     return rules;
   };
 
-  it("draws the new and discount badges in small bold capitals", () => {
+  it("draws the discount badges in small bold capitals", () => {
     const badge = sheet().find((rule) => rule.selectorText === ".ds-new-badge")?.style;
     expect([badge?.fontSize, badge?.fontWeight, badge?.lineHeight, badge?.padding]).toEqual([
       "10px",
@@ -301,6 +301,14 @@ describe("the badges' letters", () => {
       "2px 12px",
     ]);
     expect(badge?.fontFamily).toBe("var(--sh-font, inherit)");
+  });
+
+  it("fills the badges as the client's new badge, a theme's highlight included", () => {
+    const badge = sheet().find((rule) => rule.selectorText === ".ds-new-badge")?.style;
+    expect(badge?.background).toBe(
+      "var(--ds-new-badge-bg, var(--sh-new-badge-bg, var(--sh-accent)))",
+    );
+    expect(badge?.color).toBe("var(--ds-new-badge-color, var(--sh-text-on-accent, #fff))");
   });
 
   it("keeps a variable out of every font shorthand, where its fallback would drop the rule", () => {
@@ -421,7 +429,8 @@ describe("the game card", () => {
       undefined,
       "ds-compat ds-compat-verified",
     ]);
-    expect(h.container.querySelector(".ds-new-badge")?.textContent).toBe(t("badge_new"));
+    expect(h.container.querySelector(".sh-new-badge")?.textContent).toBe(t("badge_new"));
+    expect(h.container.querySelector(".ds-new-badge")).toBeNull();
     expect(h.container.textContent).not.toContain("% off");
     const machine = await draw(home(byName("a", { source: everyGame })), {
       apps,

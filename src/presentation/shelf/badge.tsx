@@ -1,4 +1,5 @@
 // The badge over a card's art: the discount of a game the store sells, else the new badge.
+import { ShNewBadge } from "@shelveslabs/ui/game";
 import type { Doc } from "../../settings/values";
 import type { Translate } from "../texts";
 
@@ -101,7 +102,7 @@ export function CardBadge(p: {
   if (!p.showNew) return null;
   return (
     <div className="ds-new-badge-band" aria-hidden="true">
-      <div className="ds-new-badge">{p.t("badge_new")}</div>
+      <ShNewBadge label={p.t("badge_new")} />
     </div>
   );
 }
