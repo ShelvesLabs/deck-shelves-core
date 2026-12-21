@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.3 - 2026-12-21
+
+- Keep the current month when trimming to the cap
+
 ## 0.2.2 - 2026-12-20
 
 - Level choice as one strip, rewind layout turns back by L2
