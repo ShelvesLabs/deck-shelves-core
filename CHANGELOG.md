@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.4 - 2026-12-22
+
+- Changed art without a restart and the new badge from the library
+
 ## 0.2.3 - 2026-12-21
 
 - Keep the current month when trimming to the cap
