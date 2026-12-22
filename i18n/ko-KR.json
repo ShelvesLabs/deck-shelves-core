@@ -1850,6 +1850,7 @@
   "search_available_in": "{{level}} 수준에서 사용 가능",
   "search_switch_level": "{{level}}(으)로 전환",
   "search_docs_placeholder": "가이드 검색",
+  "search_home_placeholder": "게임 검색",
   "filter_new": "새 필터",
   "filter_new_smart": "새 스마트 필터",
   "filter_edit_title": "필터 편집: {{name}}",

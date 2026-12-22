@@ -50,13 +50,13 @@ button.ds-shelf-title {
   overflow-y: visible;
   padding: 16px 0 var(--ds-label-room, 60px) ${ROW_INSET};
   scrollbar-width: none;
-  /* A card in the client's own look comes forward when focused; this depth makes it grow as the
-   * client's rows do, in place, the row setting where it looks from. */
-  perspective: 300px;
-  perspective-origin: var(--ds-depth-x, 50%) 50%;
 }
 .ds-row-scroll::-webkit-scrollbar { display: none; }
 .ds-row-scroll--placeholder { overflow: hidden; padding-bottom: 24px; }
+/* A card in the client's own look comes forward when focused; each card's own box gives it the
+ * depth, seen from the card's middle, so it grows in place as the client's cards do. */
+.ds-card-box { display: flex; flex-shrink: 0; align-self: flex-start; perspective: 300px; }
+.ds-card-box:has(> .ds-card:focus, > .ds-card.sh-focus, > .ds-card:hover) { z-index: 12; }
 .ds-row-end { min-width: ${ROW_INSET}; min-height: 1px; flex-shrink: 0; pointer-events: none; }
 
 .ds-card,
@@ -179,8 +179,8 @@ button.ds-shelf-title {
 .ds-new-badge {
   padding: 2px 12px;
   border-radius: var(--ds-new-badge-radius, var(--sh-corner, 0px));
-  background: var(--ds-new-badge-bg, var(--sh-accent));
-  color: var(--ds-new-badge-color, #fff);
+  background: var(--ds-new-badge-bg, var(--sh-new-badge-bg, var(--sh-accent)));
+  color: var(--ds-new-badge-color, var(--sh-text-on-accent, #fff));
   font-family: var(--sh-font, inherit);
   font-size: 10px;
   font-weight: 700;
@@ -204,8 +204,11 @@ button.ds-shelf-title {
 /* Where the Home has a layer over the focus ring, the focused card's badge is drawn there. */
 .ds-card[data-ds-badge-lifted="true"] > .ds-new-badge-band { visibility: hidden; }
 .ds-badge-layer { position: absolute; inset: 0; pointer-events: none; }
-.ds-badge-lifted { position: absolute; height: 24px; }
-.ds-badge-lifted > .ds-new-badge-band { top: 0; }
+/* The client's own badge rises toward the viewer as its card takes the focus, in the card's own
+ * perspective; the lifted one does the same from the card's place at rest. */
+.ds-badge-lifted { position: absolute; perspective: 300px; }
+.ds-badge-lifted > .ds-new-badge-band { transition: transform 0.32s cubic-bezier(0, 0.73, 0.48, 1); }
+.ds-badge-lifted[data-ds-badge-risen="true"] > .ds-new-badge-band { transform: translateZ(28px); }
 .ds-editor-preview .ds-new-badge.ds-new-badge--split { white-space: nowrap; }
 .ds-editor-preview .ds-new-badge--split > span { padding: 1px 3px; }
 

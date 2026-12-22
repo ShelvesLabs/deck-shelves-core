@@ -1850,6 +1850,7 @@
   "search_available_in": "在「{{level}}」層級中可用",
   "search_switch_level": "切換到「{{level}}」",
   "search_docs_placeholder": "搜尋指南",
+  "search_home_placeholder": "搜尋遊戲",
   "filter_new": "新增篩選",
   "filter_new_smart": "新增智慧篩選",
   "filter_edit_title": "編輯篩選：{{name}}",

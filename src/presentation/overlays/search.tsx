@@ -91,12 +91,16 @@ export function SearchField(p: SearchFieldProps) {
     return pending.current;
   }, [query, p.onEnter]);
 
-  const width = { "--ds-search-ch": `${Math.max(8, Math.min(40, query.length + 3))}ch` };
+  const placeholder = t("search_home_placeholder");
+  // The empty pill is as wide as its placeholder.
+  const shown = query || placeholder;
+  const width = { "--ds-search-ch": `${Math.max(8, Math.min(40, shown.length + 3))}ch` };
   return (
     <div className="ds-search-width" style={width as CSSProperties}>
       <ShOverlaySearch
         className={p.look === "clean" ? "ds-search-overlay ds-search-pill" : "ds-search-overlay"}
         label={t("context_search_toggle")}
+        placeholder={placeholder}
         value={query}
         onChange={set}
         onSearch={submit}

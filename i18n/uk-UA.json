@@ -1850,6 +1850,7 @@
   "search_available_in": "Доступно на рівні «{{level}}»",
   "search_switch_level": "Перемкнути на «{{level}}»",
   "search_docs_placeholder": "Пошук у посібнику",
+  "search_home_placeholder": "Пошук ігор",
   "filter_new": "Новий фільтр",
   "filter_new_smart": "Новий розумний фільтр",
   "filter_edit_title": "Змінити фільтр: {{name}}",
