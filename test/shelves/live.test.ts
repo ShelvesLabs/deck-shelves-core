@@ -697,3 +697,129 @@ describe("kept recipe answers", () => {
     expect(stored.at(-1)?.[2]).toEqual([5]);
   });
 });
+
+describe("a provider that tells its changes in a burst at the start", () => {
+  // A provider whose answers change with each notice, as the friends' states do while they arrive.
+  function bursting() {
+    let tell: (change: DataChange) => void = () => {};
+    let told = 0;
+    const descriptor: DataProviderDescriptor = {
+      id: "acme",
+      displayName: "Acme",
+      fields: [
+        {
+          id: "acme.playing",
+          scope: "game",
+          type: "boolean",
+          displayName: "Playing",
+          uses: ["filter"],
+          dependsOnAccount: false,
+        },
+      ],
+      async resolve(query) {
+        const cells = query.entities.map((e) => {
+          const value = (Number(e) + told) % 2 === 0;
+          return [e, { "acme.playing": { known: true as const, value } }];
+        });
+        return { cells: Object.fromEntries(cells), complete: true };
+      },
+      subscribe(onChange) {
+        tell = onChange;
+        return () => {};
+      },
+    };
+    return {
+      descriptor,
+      tell: () => {
+        told += 1;
+        tell({ fields: ["acme.playing"] });
+      },
+    };
+  }
+
+  const playing = shelf("playing", {
+    type: "filter",
+    filter: { condition: { field: "acme.playing", operator: "equals", value: true } },
+  });
+
+  async function burst(notices: number, every: number) {
+    const provider = bursting();
+    const t = start({ shelves: [playing] });
+    t.core.runtime.global.api.registerDataProvider(provider.descriptor);
+    const stop = t.show("playing");
+    await t.env.advance(10);
+    for (let n = 0; n < notices; n++) {
+      provider.tell();
+      await t.env.advance(every);
+    }
+    return { t, provider, stop };
+  }
+
+  it("resolves twice for each notice, and follows a burst of 20 in 10 s", async () => {
+    const { t } = await burst(9, 400);
+    expect(t.count("playing")).toBe(20);
+    expect(t.core.stopped.list()).toEqual([]);
+  });
+
+  it("stops the shelf at its tenth notice in 10 s and keeps its last result", async () => {
+    const { t } = await burst(10, 400);
+    expect(t.core.stopped.list()).toEqual(["playing"]);
+    expect(t.count("playing")).toBe(20);
+    expect(t.heard.playing?.at(-1)?.ids).toEqual(t.live.current("playing")?.ids);
+  });
+
+  it("comes back once the window passes, and a second stop holds until its refresh", async () => {
+    const { t, provider } = await burst(10, 400);
+    expect(t.count("playing")).toBe(20);
+    await t.env.advance(10_000);
+    expect(t.core.stopped.list()).toEqual([]);
+    const back = t.count("playing");
+    expect(back).toBeGreaterThan(20);
+    provider.tell();
+    await t.env.advance(10);
+    expect(t.count("playing")).toBe(back + 2);
+    for (let n = 0; n < 10; n++) {
+      provider.tell();
+      await t.env.advance(400);
+    }
+    await t.env.advance(60_000);
+    expect(t.core.stopped.list()).toEqual(["playing"]);
+    const held = t.count("playing");
+    provider.tell();
+    await t.env.advance(10);
+    expect(t.count("playing")).toBe(held);
+    t.live.refresh("playing");
+    await t.env.advance(10);
+    expect(t.count("playing")).toBe(held + 2);
+  });
+
+  it("drops the pending return at a refresh, so a later stop keeps its own time", async () => {
+    const { t, provider } = await burst(10, 100);
+    await t.env.advance(6_000);
+    t.live.refresh("playing");
+    await t.env.advance(10);
+    for (let n = 0; n < 10; n++) {
+      provider.tell();
+      await t.env.advance(100);
+    }
+    expect(t.core.stopped.list()).toEqual(["playing"]);
+    await t.env.advance(5_000);
+    expect(t.core.stopped.list()).toEqual(["playing"]);
+    await t.env.advance(5_000);
+    expect(t.core.stopped.list()).toEqual([]);
+  });
+
+  it("never brings back a shelf stopped for its size", async () => {
+    const { t } = await burst(10, 100);
+    t.live.refresh("playing");
+    t.library.replace(
+      Array.from({ length: 150_000 }, (_, i) => ({ appId: i + 1, name: "Birch Hollow" })),
+    );
+    await t.env.advance(10);
+    expect(t.live.current("playing")?.state).toBe("error");
+    const held = t.count("playing");
+    await t.env.advance(60_000);
+    expect(t.core.stopped.list()).toEqual(["playing"]);
+    expect(t.count("playing")).toBe(held);
+  });
+});
