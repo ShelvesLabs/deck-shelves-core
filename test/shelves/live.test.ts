@@ -312,6 +312,32 @@ describe("live shelves", () => {
     expect(t.heard.pinned?.map((r) => r.ids)).toEqual([[4], [1, 4]]);
   });
 
+  it("puts first a game just played on a shelf sorted by recency", async () => {
+    const t = start({ shelves: [shelf("recent", { type: "filter", filter: { sort: "recent" } })] });
+    t.show("recent");
+    await t.settle();
+    t.library.replace(APPS.map((a) => (a.appId === 3 ? { ...a, lastPlayed: 9_000 } : a)));
+    await t.settle();
+    expect(t.heard.recent?.map((r) => r.ids)).toEqual([
+      [2, 4, 1, 3],
+      [3, 2, 4, 1],
+    ]);
+    expect(t.count("recent")).toBe(2);
+  });
+
+  it("puts first a game played while the shelf was off screen", async () => {
+    const t = start({ shelves: [shelf("recent", { type: "filter", filter: { sort: "recent" } })] });
+    const hide = t.show("recent");
+    await t.settle();
+    expect(t.heard.recent?.at(-1)?.ids).toEqual([2, 4, 1, 3]);
+    hide();
+    t.library.replace(APPS.map((a) => (a.appId === 3 ? { ...a, lastPlayed: 9_000 } : a)));
+    await t.settle();
+    t.show("recent");
+    await t.settle();
+    expect(t.heard.recent?.at(-1)?.ids).toEqual([3, 2, 4, 1]);
+  });
+
   it("keeps only the games of a plugin's source or recipe that pass its child filter", async () => {
     const childFilter = {
       match: "all",
