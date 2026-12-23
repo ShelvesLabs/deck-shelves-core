@@ -16,7 +16,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import type { CardAppearance, EnvironmentPort, LibraryApp, LibraryPort } from "../../ports";
-import { type CardWindow, cardWindow, sameWindow } from "../../shelves/card-window";
+import { type CardWindow, cardWindow, centeredScroll, sameWindow } from "../../shelves/card-window";
 import { searchable } from "../../home/search";
 import { shelfYear } from "../../rewind/shelf";
 import { isOnlineSource, storeOf } from "../../settings/sources";
@@ -464,22 +464,29 @@ export function ShelfRow({
   );
   const anyWide = look.highlightAll || look.highlightFirst || featured.size > 0;
 
+  const slots = useMemo(
+    () => ({
+      gap: measures.gap,
+      slotWidth: measures.width + measures.gap,
+      ...(anyWide
+        ? {
+            wideSlotWidth: measures.featuredWidth + measures.gap,
+            isWide: (i: number) => wide(items[i] as Item, i),
+          }
+        : {}),
+    }),
+    [items, measures.width, measures.gap, measures.featuredWidth, anyWide, wide],
+  );
   const windowAt = useCallback(
     (scrollLeft: number, width: number): CardWindow =>
       cardWindow({
+        ...slots,
         scrollLeft,
         viewportWidth: width || 1280,
-        slotWidth: measures.width + measures.gap,
         count: items.length,
         overscan: anyWide ? 9 : 6,
-        ...(anyWide
-          ? {
-              wideSlotWidth: measures.featuredWidth + measures.gap,
-              isWide: (i: number) => wide(items[i] as Item, i),
-            }
-          : {}),
       }),
-    [items, measures.width, measures.gap, measures.featuredWidth, anyWide, wide],
+    [slots, items.length, anyWide],
   );
   const [shown, setShown] = useState<CardWindow>(() => windowAt(0, 0));
   const shownRef = useRef(shown);
@@ -505,7 +512,7 @@ export function ShelfRow({
       setNear(true);
       const el = scroller.current;
       const width = el?.clientWidth || 1280;
-      const left = Math.max(0, at * (measures.width + measures.gap) - (width - measures.width) / 2);
+      const left = centeredScroll({ ...slots, viewportWidth: width }, at);
       if (el) jumpTo(el, left);
       const next = windowAt(left, width);
       shownRef.current = next;
@@ -516,7 +523,7 @@ export function ShelfRow({
     return () => {
       if (homeRows.reveals.get(id) === reveal) homeRows.reveals.delete(id);
     };
-  }, [homeRows, preview, items, id, measures.width, measures.gap, windowAt]);
+  }, [homeRows, preview, items, id, slots, windowAt]);
   useEffect(() => {
     const el = scroller.current;
     const apply = () => {
