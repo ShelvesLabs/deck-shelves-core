@@ -45,25 +45,54 @@ describe("the badge over the focus ring", () => {
     expect(h.layers[0]?.ready).toBe(true);
     const card = h.card("a", 101);
     await focus(card);
-    expect(lifted(h)?.querySelector(".ds-new-badge")?.textContent).toBe(t("badge_new"));
+    expect(lifted(h)?.querySelector(".sh-new-badge")?.textContent).toBe(t("badge_new"));
     expect(card.getAttribute("data-ds-badge-lifted")).toBe("true");
   });
 
-  it("sits 8 pixels above the card's top, as wide as the card, and follows a scroll", async () => {
+  it("sits over the card at rest, its own size, and follows a scroll", async () => {
     const h = await draw({ aboveFocus: true });
     const card = h.card("a", 101);
     const layer = h.layerBox.querySelector<HTMLElement>(".ds-badge-layer");
-    if (!layer) throw new Error("no layer");
+    const row = card.closest<HTMLElement>(".ds-row-scroll");
+    const base = row?.parentElement;
+    if (!layer || !row || !base) throw new Error("no layer");
     layer.getBoundingClientRect = box(10, 20, 1280);
-    card.getBoundingClientRect = box(110, 220, 134);
+    base.getBoundingClientRect = box(100, 200, 1280);
+    // A focus transform moves the card's own box; the badge goes by its layout place.
+    card.getBoundingClientRect = box(0, 0, 0);
+    const own = {
+      offsetParent: base,
+      offsetLeft: 30,
+      offsetTop: 40,
+      offsetWidth: 134,
+      offsetHeight: 171,
+    };
+    for (const [name, value] of Object.entries(own))
+      Object.defineProperty(card, name, { configurable: true, value });
     await focus(card);
-    const at = () => [lifted(h)?.style.left, lifted(h)?.style.top, lifted(h)?.style.width];
-    expect(at()).toEqual(["100px", "192px", "134px"]);
-    card.getBoundingClientRect = box(60, 220, 134);
+    const at = () => {
+      const style = lifted(h)?.style;
+      return [style?.left, style?.top, style?.width, style?.height];
+    };
+    expect(at()).toEqual(["120px", "220px", "134px", "171px"]);
+    Object.defineProperty(row, "scrollLeft", { configurable: true, value: 50 });
     await act(async () => {
-      card.parentElement?.dispatchEvent(new Event("scroll"));
+      row.dispatchEvent(new Event("scroll"));
     });
-    expect(at()).toEqual(["50px", "192px", "134px"]);
+    expect(at()).toEqual(["70px", "220px", "134px", "171px"]);
+  });
+
+  it("rises as the client's badge does when its card takes the focus", async () => {
+    const h = await draw({ aboveFocus: true });
+    await focus(h.card("a", 101));
+    expect(lifted(h)?.getAttribute("data-ds-badge-risen")).toBe("true");
+    expect(shelfCss).toContain(".ds-badge-lifted { position: absolute; perspective: 300px; }");
+    expect(shelfCss).toContain(
+      ".ds-badge-lifted > .ds-new-badge-band { transition: transform 0.32s cubic-bezier(0, 0.73, 0.48, 1); }",
+    );
+    expect(shelfCss).toContain(
+      '.ds-badge-lifted[data-ds-badge-risen="true"] > .ds-new-badge-band { transform: translateZ(28px); }',
+    );
   });
 
   it("leaves with the focus, and draws nothing for a card without a badge", async () => {
@@ -92,7 +121,7 @@ describe("the badge over the focus ring", () => {
     await focus(card);
     expect(h.layers).toHaveLength(0);
     expect(card.hasAttribute("data-ds-badge-lifted")).toBe(false);
-    expect(card.querySelector(".ds-new-badge")?.textContent).toBe(t("badge_new"));
+    expect(card.querySelector(".sh-new-badge")?.textContent).toBe(t("badge_new"));
   });
 });
 
@@ -102,7 +131,7 @@ describe("the lifted badge kept to the card's own", () => {
     const card = h.card("a", 101);
     await focus(card);
     await act(async () => {
-      const own = card.querySelector(".ds-new-badge");
+      const own = card.querySelector(".sh-new-badge");
       if (own) own.textContent = "Sale";
     });
     expect(lifted(h)?.textContent).toBe("Sale");

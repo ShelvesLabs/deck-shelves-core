@@ -1,6 +1,6 @@
 {
   "name": "@deck-shelves/core",
-  "version": "0.2.2",
+  "version": "0.2.5",
   "description": "The implementation the official Deck Shelves editions share: everything apart from where the plugin runs, the ports each edition fills and the Python backend.",
   "type": "module",
   "main": "./dist/index.cjs",
@@ -97,7 +97,7 @@
   "dependencies": {
     "@open-gaming-tools/game-criteria": "0.3.0",
     "@santojon/resolver": "0.2.0",
-    "@shelveslabs/data": "^0.1.0"
+    "@shelveslabs/data": "^0.1.1"
   },
   "peerDependencies": {
     "@deck-shelves/api": ">=5.0.0 <6.0.0",
@@ -108,7 +108,7 @@
     "@arethetypeswrong/cli": "^0.18.5",
     "@biomejs/biome": "~2.6.7",
     "@deck-shelves/api": "link:../deck-shelves-api",
-    "@shelveslabs/ui": "1.0.0-beta.3",
+    "@shelveslabs/ui": "1.0.0",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",

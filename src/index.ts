@@ -1,9 +1,10 @@
 // The domain entry, for the official editions: the types of the ports they fill and the errors
 // their bindings throw, the hosts the Network port may reach, the settings reader, the ids the
-// editors know, and the shapes of a condition tree and of an update check. Nothing here draws, so a
-// consumer without a UI loads no UI library.
+// editors know, the base each regional catalog builds on, and the shapes of a condition tree and of
+// an update check. Nothing here draws, so a consumer without a UI loads no UI library.
 export type { ConditionGroup, FilterCondition } from "./conditions";
 export { EDITOR_IDS } from "./editor/ids";
+export { VARIANT_BASES } from "./languages";
 export {
   type AccountPort,
   type AppArt,

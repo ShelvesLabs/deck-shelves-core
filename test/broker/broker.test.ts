@@ -589,6 +589,24 @@ describe("the data broker", () => {
     expect(a.subscriptions).toBe(0);
   });
 
+  it("hears a provider's notices while it keeps its cells", async () => {
+    let value = 1;
+    const a = recording("a", [field("a.x")], (q) => each(q, () => value));
+    const { env, broker } = brokerWith([a.descriptor]);
+    const query = { scope: "game" as const, entities: ["1"], fields: ["a.x"] };
+    const ask = async () => (await settled(env, broker.snapshot(query))).cells.get("a.x")?.get("1");
+    const stop = broker.subscribe(query, () => {});
+    await ask();
+    stop();
+    expect(a.subscriptions).toBe(1);
+    value = 2;
+    a.notify({ entities: ["1"] });
+    await env.advance(0);
+    expect(await ask()).toMatchObject({ state: "known", value: 2 });
+    await ask();
+    expect(a.calls).toHaveLength(2);
+  });
+
   it("keeps no game name, app id, account or value in its diagnostics", async () => {
     const account: AccountPort = { current: () => "76561190000000001", subscribe: () => () => {} };
     const a = recording("a", [field("a.title", { type: "string", dependsOnAccount: true })], (q) =>
