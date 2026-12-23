@@ -503,7 +503,7 @@ export function ShelfRow({
   useEffect(() => {
     if (!homeRows || preview) return;
     const reveal = (appId: number) => {
-      const at = items.findIndex((item) => item.kind === "game" && item.app.appId === appId);
+      const at = items.findIndex((item) => isCard(item) && cardId(item) === appId);
       if (at < 0) return false;
       setNear(true);
       const el = scroller.current;
