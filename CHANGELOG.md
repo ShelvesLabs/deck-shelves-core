@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.5 - 2026-12-23
+
+- Hear a provider's notices while its cells are kept
+
 ## 0.2.4 - 2026-12-22
 
 - Changed art without a restart and the new badge from the library
