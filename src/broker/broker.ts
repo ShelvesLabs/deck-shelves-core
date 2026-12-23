@@ -397,6 +397,7 @@ export function createBroker(options: BrokerOptions): Broker {
     release(call);
     notify();
     trim();
+    followNotices(state);
   }
 
   // A cell still loading in a consumer's snapshot holds the consumer until the call asking it
@@ -684,10 +685,19 @@ export function createBroker(options: BrokerOptions): Broker {
     }
     followNotices(state);
   }
-  // A provider's change notices are heard while a consumer subscribes to one of its fields.
+  function keeps(id: string): boolean {
+    for (const key of cache.keys()) if (key.startsWith(`${id}\u0000`)) return true;
+    return false;
+  }
+
+  // A provider's change notices are heard while a consumer subscribes to one of its fields, and
+  // while the cache keeps cells of it, so no kept cell outlives a change it was not told of.
+  const wants = (id: string) =>
+    [...subscriptions].some((s) => s.query.fields.some((f) => providerOf(f) === id)) || keeps(id);
+
   function followNotices(state: ProviderState) {
     const id = state.descriptor.id;
-    const wanted = [...subscriptions].some((s) => s.query.fields.some((f) => providerOf(f) === id));
+    const wanted = wants(id);
     if (wanted && !state.notices && state.descriptor.subscribe) {
       try {
         state.notices = state.descriptor.subscribe((change) => {

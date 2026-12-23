@@ -104,6 +104,7 @@ export function mountHome(home: HomePort, screen: Screen, facade: Presentation):
     heard: (button) => overlays?.heard(button),
     reveals,
     cards,
+    entered: focuser.entered,
     step: focuser.step,
   };
   const focusCard = focuser.focus;

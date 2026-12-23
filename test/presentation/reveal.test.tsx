@@ -32,17 +32,17 @@ const drawn = (h: Home, appId: number) =>
   h.shelfOf("a").querySelector(`.ds-card[data-appid="${appId}"]`) !== null;
 
 // The row scrolled so its window starts at the card, as moving along it does.
-async function scrollTo(h: Home, appId: number) {
+async function scrollTo(h: Home, appId: number, slot = 146) {
   await act(async () => {
-    scroller(h).scrollLeft = (appId - 101) * 146;
+    scroller(h).scrollLeft = (appId - 101) * slot;
     scroller(h).dispatchEvent(new Event("scroll"));
     await new Promise((done) => setTimeout(done, 50));
   });
 }
 
 // The far card took the focus, then the row scrolled back to its start.
-async function focusFarAndLeave(h: Home) {
-  await scrollTo(h, FAR);
+async function focusFarAndLeave(h: Home, slot = 146) {
+  await scrollTo(h, FAR, slot);
   await act(async () => {
     h.card("a", FAR).dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
   });
@@ -73,6 +73,25 @@ describe("a focus request on a card", () => {
     h.calls.length = 0;
     await h.closeOverlay("back");
     expect(drawn(h, FAR)).toBe(true);
+    expect(h.calls).toContain(`focus a ${FAR}`);
+  });
+
+  it("centers a card past featured ones where it sits in the row", async () => {
+    const h = await draw(forty({ shelves: [byName("a", { limit: 40, highlightFirst: true })] }));
+    await focusFarAndLeave(h);
+    await h.rebuild();
+    await h.flush();
+    expect(scroller(h).scrollLeft).toBe(442 + 38 * 146 - (1280 - 134) / 2);
+    expect(h.calls).toContain(`focus a ${FAR}`);
+  });
+
+  it("draws a far card of a row of featured cards, centered by its own width", async () => {
+    const h = await draw(forty({ shelves: [byName("a", { limit: 40, highlightAll: true })] }));
+    await focusFarAndLeave(h, 442);
+    await h.rebuild();
+    await h.flush();
+    expect(drawn(h, FAR)).toBe(true);
+    expect(scroller(h).scrollLeft).toBe(39 * 442 - (1280 - 430) / 2);
     expect(h.calls).toContain(`focus a ${FAR}`);
   });
 
