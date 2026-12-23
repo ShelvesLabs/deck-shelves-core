@@ -103,15 +103,15 @@ export interface CardRow {
   readonly badgeModes: BadgeModes;
   /** The user's language, for the badge's own percent format. */
   readonly language: string;
-  /** Moves the focus to the row above or below, at the card in the same place; true when it did. */
-  readonly step?: (appId: number, down: boolean) => boolean;
+  /** Moves the focus to the row above or below, at the card it last had there; true when it did. */
+  readonly step?: (down: boolean) => boolean;
 }
 
-/** Up and down from a card on the Home go to the next row's card in the same place. */
-export function verticalSteps(row: CardRow, appId: number) {
+/** Up and down from a card on the Home go to the card the next row last had the focus on. */
+export function verticalSteps(row: CardRow) {
   const { step } = row;
   if (!step) return undefined;
-  return (dir: ShDirection) => (dir === "up" || dir === "down") && step(appId, dir === "down");
+  return (dir: ShDirection) => (dir === "up" || dir === "down") && step(dir === "down");
 }
 
 // Two presses within this time are one: the place can deliver A both as a press and an activation.
@@ -658,7 +658,7 @@ export function GameCard({
       {...libraryHooks(app, failed)}
       onActivate={activate}
       onPress={press}
-      onDirection={verticalSteps(row, appId)}
+      onDirection={verticalSteps(row)}
       onContextMenu={(e) => {
         e.preventDefault();
         openMenu();

@@ -77,7 +77,9 @@ export interface HomeRows {
   heard(button: ShPressButton): void;
   readonly reveals: Map<string, (appId: number) => boolean>;
   readonly cards: Map<string, readonly number[]>;
-  step(shelfId: string, appId: number, down: boolean): boolean;
+  /** A card of the row took the focus; without an app, one that is not a game's. */
+  entered(shelfId: string, appId?: number): void;
+  step(shelfId: string, down: boolean): boolean;
 }
 
 export const HomeRowsContext = createContext<HomeRows | undefined>(undefined);
@@ -174,7 +176,7 @@ const cardsShown = (locked: boolean, look: RowLook, byUser: boolean, byRule: () 
   locked || look.hideShelfTitle || !(byUser || byRule());
 
 const stepIn = (rows: HomeRows | undefined, id: string) =>
-  rows ? (appId: number, down: boolean) => rows.step(id, appId, down) : undefined;
+  rows ? (down: boolean) => rows.step(id, down) : undefined;
 
 const heights = new Map<string, number>();
 
@@ -730,6 +732,11 @@ export function ShelfRow({
     }
   };
 
+  const entered = (item: Item | undefined) => {
+    if (!item) return;
+    setFocusedItem(item.key);
+    stepRows?.entered(id, isCard(item) ? cardId(item) : undefined);
+  };
   // The focused card goes to the middle of the row, and the row to the middle of the Home.
   const center = (e: FocusEvent) => {
     const el = scroller.current;
@@ -738,8 +745,7 @@ export function ShelfRow({
     // One box per item, in order: the focused one is the hero's chosen card, and its box is where
     // the card sits in the row.
     const at = Array.from(el.children).findIndex((child) => child.contains(target));
-    const key = items[at]?.key;
-    if (key !== undefined) setFocusedItem(key);
+    entered(items[at]);
     const box = el.children[at] as HTMLElement;
     const left = box.offsetLeft - (el.clientWidth - box.offsetWidth) / 2;
     const max = Math.max(0, el.scrollWidth - el.clientWidth);
