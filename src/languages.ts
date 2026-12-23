@@ -25,6 +25,17 @@ export const LANGUAGES: readonly string[] = [
   "zh-TW",
 ];
 
+/**
+ * The catalog each regional variant builds on. Every variant keeps every key of its base, so an
+ * edition may ship a variant as only the texts that differ and lay them over the base on loading.
+ */
+export const VARIANT_BASES: Readonly<Record<string, string>> = {
+  "en-GB": "en-US",
+  "es-419": "es-ES",
+  "fr-CA": "fr-FR",
+  "pt-PT": "pt-BR",
+};
+
 // The first prefix that matches wins, so a variant comes before its language.
 const PREFIXES: readonly (readonly [string, string])[] = [
   ["pt-pt", "pt-PT"],
