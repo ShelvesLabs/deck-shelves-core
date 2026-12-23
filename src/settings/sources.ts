@@ -125,11 +125,31 @@ export function readSource(
   return value;
 }
 
+const isStore = (type: unknown): type is "wishlist" | "store" =>
+  type === "wishlist" || type === "store";
+
+type Store = "wishlist" | "store" | "mixed";
+
+// Several sources are of one store when all of them are, and mixed when each is of some store.
+function storeOfAll(stores: ReadonlySet<Store | undefined>): Store | undefined {
+  if (stores.size === 1) return [...stores][0];
+  return stores.size === 0 || stores.has(undefined) ? undefined : "mixed";
+}
+
+/** Where every game of a source comes from: the wishlist, the store or both; none for a source with
+ *  any game of the library. */
+export function storeOf(source: unknown): Store | undefined {
+  const s = source as Record<string, unknown> | undefined;
+  if (isStore(s?.type)) return s.type;
+  if (s?.type !== "composite" || !Array.isArray(s.sources)) return undefined;
+  return storeOfAll(new Set((s.sources as unknown[]).map(storeOf)));
+}
+
 /** A source of store or wishlist games, alone or inside a composite. */
 export function isOnlineSource(source: unknown): boolean {
   const s = source as Record<string, unknown> | undefined;
   if (!s) return false;
-  if (s.type === "wishlist" || s.type === "store") return true;
+  if (isStore(s.type)) return true;
   return (
     s.type === "composite" &&
     Array.isArray(s.sources) &&

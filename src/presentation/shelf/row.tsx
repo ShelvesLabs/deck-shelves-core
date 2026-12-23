@@ -19,7 +19,7 @@ import type { CardAppearance, EnvironmentPort, LibraryApp, LibraryPort } from ".
 import { type CardWindow, cardWindow, sameWindow } from "../../shelves/card-window";
 import { searchable } from "../../home/search";
 import { shelfYear } from "../../rewind/shelf";
-import { isOnlineSource } from "../../settings/sources";
+import { isOnlineSource, storeOf } from "../../settings/sources";
 import { useReading, useScreen, useTexts } from "../screen";
 import {
   type CardRow,
@@ -303,9 +303,8 @@ const languageOf = (environment: EnvironmentPort | undefined) =>
 
 function moreAction(shelf: Doc, preview: boolean, library: LibraryPort | undefined) {
   if (preview) return undefined;
-  const type = (shelf.source as Doc | undefined)?.type;
-  if (type === "wishlist" || type === "store")
-    return () => library?.openStore?.(type === "wishlist" ? "wishlist" : "specials");
+  const store = storeOf(shelf.source);
+  if (store) return () => library?.openStore?.(store === "wishlist" ? "wishlist" : "specials");
   return () => library?.openSource?.(shelf.source, String(shelf.title ?? ""));
 }
 
@@ -358,12 +357,8 @@ const withRewind = (items: Item[], id: string, year: number | undefined): Item[]
     : [...items, { kind: "rewind", key: `${id}__rewind`, year }];
 
 const moreLabel = (shelf: Doc) => {
-  const type = (shelf.source as Doc | undefined)?.type;
-  return type === "wishlist"
-    ? "view_more_wishlist"
-    : type === "store"
-      ? "view_more_store"
-      : "view_more";
+  const store = storeOf(shelf.source);
+  return store ? `view_more_${store}` : "view_more";
 };
 
 export interface ShelfRowProps {
