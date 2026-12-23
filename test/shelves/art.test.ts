@@ -133,6 +133,21 @@ describe("the art book", () => {
     expect(book.untried(["a?2", "b?2"], 7, "portrait")).toEqual(["a?2", "b?2"]);
   });
 
+  it("starts from the first address again once the app's art changed", () => {
+    const library = withArt();
+    const book = artBook(library);
+    book.ask(7);
+    book.loaded(7, "portrait", "b");
+    book.loaded(8, "portrait", "b");
+    library.change([7]);
+    expect(book.untried(["own", "b"], 7, "portrait")).toEqual(["own", "b"]);
+    expect(book.untried(["own", "b"], 8, "portrait")).toEqual(["b", "own"]);
+    library.change();
+    expect(book.untried(["own", "b"], 8, "portrait")).toEqual(["b", "own"]);
+    library.change([]);
+    expect(book.untried(["own", "b"], 8, "portrait")).toEqual(["own", "b"]);
+  });
+
   it("drops only the named apps' answers, and every one when the change names none", async () => {
     const library = withArt();
     const book = artBook(library);

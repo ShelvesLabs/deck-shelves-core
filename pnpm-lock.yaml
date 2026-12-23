@@ -182,8 +182,8 @@ importers:
         specifier: 0.2.0
         version: 0.2.0
       '@shelveslabs/data':
-        specifier: ^0.1.0
-        version: 0.1.0
+        specifier: ^0.1.1
+        version: 0.1.1
     devDependencies:
       '@arethetypeswrong/cli':
         specifier: ^0.18.5
@@ -195,8 +195,8 @@ importers:
         specifier: link:../deck-shelves-api
         version: link:../deck-shelves-api
       '@shelveslabs/ui':
-        specifier: 1.0.0-beta.3
-        version: 1.0.0-beta.3(react@19.3.1)
+        specifier: 1.0.0
+        version: 1.0.0(react@19.3.1)
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6
@@ -609,12 +609,12 @@ packages:
   '@santojon/resolver@0.2.0':
     resolution: {integrity: sha512-+x+B7chU2AVAS8FLH4gHT48Y19hMcY4YY8KErqXL4CUMv8f8953cKrhHcljRBmDuA3Y7q8ITZhi4ftS5dCP/Xw==}
 
-  '@shelveslabs/data@0.1.0':
-    resolution: {integrity: sha512-Dl4KhztjUkFB0evIbFxkjr0UcALLzW5jnp5yHLIwSUf2rdziA2zR7v2XXQpvJhSxly0DTDJMRVoGdxD0XACRPA==}
+  '@shelveslabs/data@0.1.1':
+    resolution: {integrity: sha512-7uR64xp9sVueX7fmnIqe6PEpTbJbQUHdQPKbk464A/y+jd0skpBiT0GXCau6btWGdP4ZzRHjkJhozzVnGhjFcg==}
     engines: {node: '>=26'}
 
-  '@shelveslabs/ui@1.0.0-beta.3':
-    resolution: {integrity: sha512-ODpMJP2BPkBnB6TMN0Qz0696ddMTXGs3sAFjnPxKwmXjmksPFL3rEy9HcuKy9tG2YIIxyG/k4rxiJFimz95AVg==}
+  '@shelveslabs/ui@1.0.0':
+    resolution: {integrity: sha512-SoSGBaN+idR+IIxioJEvWwEKE1T7Q/3zuKuNELHYXDsUpLsHWQgFKryNr1Kh67hMRoOYAygTiA23NetS4UwNyw==}
     engines: {node: '>=26'}
     peerDependencies:
       react: '>=18'
@@ -1795,9 +1795,9 @@ snapshots:
 
   '@santojon/resolver@0.2.0': {}
 
-  '@shelveslabs/data@0.1.0': {}
+  '@shelveslabs/data@0.1.1': {}
 
-  '@shelveslabs/ui@1.0.0-beta.3(react@19.3.1)':
+  '@shelveslabs/ui@1.0.0(react@19.3.1)':
     optionalDependencies:
       react: 19.3.1
 

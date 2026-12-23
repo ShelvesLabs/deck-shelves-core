@@ -70,10 +70,9 @@ function useTurn(orientation: Orientation, setOrientation: (next: Orientation) =
     setOrientation(turnedFrom(orientation, way));
     return true;
   };
-  return {
-    onPress,
-    hints: { TRIGGER_LEFT: t("rewind_switch_back"), TRIGGER_RIGHT: t("rewind_switch_next") },
-  };
+  // One text for both triggers, so the client's footer shows one hint for the two of them.
+  const label = t("rewind_switch");
+  return { onPress, hints: { TRIGGER_LEFT: label, TRIGGER_RIGHT: label } };
 }
 
 const twoScopes = (slide: Slide) => slide.kind === "card" && scopesOf(slide.card).length > 1;

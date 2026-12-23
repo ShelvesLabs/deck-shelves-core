@@ -1,7 +1,7 @@
 // Moving the focus to one of the area's cards. The row brings the card into its window first, and
 // the focus is asked once the card is on the page: a row drawn again, or an area the place has not
-// put back yet, draws it a moment later. Up and down go to the card in the same place of the next
-// row, whatever its width.
+// put back yet, draws it a moment later. Up and down go to the card the next row last
+// had the focus on, or to its first game.
 import type { EnvironmentPort, NavigationPort } from "../../ports";
 
 const WAIT_MS = 100;
@@ -34,17 +34,29 @@ function neighbour(rows: readonly string[], shelfId: string, down: boolean): str
   return at < 0 ? undefined : rows[at + (down ? 1 : -1)];
 }
 
-// The card at the same place in the next row, or its last; none in a row without cards.
-function samePlace(from: readonly number[], appId: number, to: readonly number[] = []) {
-  const at = Math.max(0, from.indexOf(appId));
-  return to[Math.min(at, to.length - 1)];
+// The game whose card last had the focus in a row, and its place there; 0 for a card of its end.
+interface Last {
+  readonly appId: number;
+  readonly at: number;
 }
 
-const nextIn = (cards: CardFocusOptions["cards"], next: string | undefined) =>
-  next === undefined ? undefined : cards.get(next);
+// The card to go back to: the same game, or the one that took its place when it left the row.
+function backTo(ids: readonly number[], last: Last): number | undefined {
+  return ids.includes(last.appId) ? last.appId : ids[Math.min(last.at, ids.length - 1)];
+}
 
 export function cardFocus(o: CardFocusOptions) {
   let wanted: Wanted | undefined;
+  const lasts = new Map<string, Last>();
+
+  // The row's card to go to; none in a row without games, or one left from a card of its end,
+  // which the place goes back to by itself.
+  function cardIn(row: string): number | undefined {
+    const ids = o.cards.get(row) ?? [];
+    const last = lasts.get(row);
+    if (!last) return ids[0];
+    return last.appId === 0 ? undefined : backTo(ids, last);
+  }
 
   function ask(w: Wanted) {
     wanted = undefined;
@@ -73,10 +85,15 @@ export function cardFocus(o: CardFocusOptions) {
 
   return {
     focus,
+    /** A card of the row took the focus; without an app, one that is not a game's. */
+    entered(shelfId: string, appId = 0): void {
+      const at = (o.cards.get(shelfId) ?? []).indexOf(appId);
+      lasts.set(shelfId, { appId, at: Math.max(0, at) });
+    },
     /** The focus to the row above or below; false where there is none to go to. */
-    step(shelfId: string, appId: number, down: boolean): boolean {
+    step(shelfId: string, down: boolean): boolean {
       const next = neighbour([...o.rows()], shelfId, down);
-      const target = samePlace(o.cards.get(shelfId) ?? [], appId, nextIn(o.cards, next));
+      const target = next === undefined ? undefined : cardIn(next);
       if (next === undefined || target === undefined) return false;
       focus(next, target);
       return true;

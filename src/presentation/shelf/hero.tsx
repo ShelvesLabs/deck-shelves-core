@@ -154,9 +154,11 @@ function useArt(
   const goneNow = useRef(false);
   const token = useRef(0);
   const shownOnce = useRef(false);
+  const onShow = useRef<string>(undefined);
 
-  // An image already shown for this choice stays.
-  const showing = () => shownOnce.current && !goneNow.current;
+  // An image already shown for this choice stays until the art's first address is another one.
+  const stays = (addresses: readonly string[]) =>
+    shownOnce.current && !goneNow.current && addresses[0] === onShow.current;
   const begin = (next: Shown) => {
     token.current++;
     setList(next);
@@ -182,8 +184,8 @@ function useArt(
       if (!made || made === last) return;
       last = made;
       void made.then((art) => {
-        if (live && !showing())
-          begin({ key: target.key, appId, addresses: heroChain(book, art, appId) });
+        const addresses = heroChain(book, art, appId);
+        if (live && !stays(addresses)) begin({ key: target.key, appId, addresses });
       });
     };
     ask();
@@ -199,6 +201,7 @@ function useArt(
     tell(book, list?.appId, src, ok);
     if (ok) {
       shownOnce.current = true;
+      onShow.current = src;
       setFront((f) => ({ at: f.at === 0 ? 1 : 0, src }));
       setLoading(undefined);
       return;
@@ -227,6 +230,10 @@ function tell(book: ArtBook | undefined, appId: number | undefined, src: string,
   else book.missed(src);
 }
 
+// A new answer whose first address is the one on show changes nothing.
+const leads = (addresses: readonly string[], shown: string | undefined) =>
+  shown !== undefined && addresses[0] === shown;
+
 function useLogo(
   appId: number | undefined,
   book: ArtBook | undefined,
@@ -235,22 +242,32 @@ function useLogo(
 ) {
   const [addresses, setAddresses] = useState<readonly string[]>([]);
   const [tried, setTried] = useState(0);
+  const onShow = useRef<string>(undefined);
   useEffect(() => {
     setTried(0);
     setAddresses([]);
+    onShow.current = undefined;
     if (!wanted || appId === undefined || !book) return;
     let live = true;
-    void book
-      .ask(appId)
-      ?.then((art) => live && setAddresses(book.untried(art.logo, appId, "logo")));
+    const ask = () =>
+      void book.ask(appId)?.then((art) => {
+        const next = book.untried(art.logo, appId, "logo");
+        if (!live || leads(next, onShow.current)) return;
+        setAddresses(next);
+        setTried(0);
+      });
+    ask();
+    const stop = book.subscribe(ask);
     return () => {
       live = false;
+      stop();
     };
   }, [appId, book, wanted, again]);
   const src = addresses[tried];
   return {
     src,
     shown: () => {
+      onShow.current = src;
       if (src && appId !== undefined) book?.loaded(appId, "logo", src);
     },
     failed: () => {
