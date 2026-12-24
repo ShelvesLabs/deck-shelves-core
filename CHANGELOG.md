@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.6 - 2026-12-24
+
+- Card shortcuts by combination, kept settings and history
+
 ## 0.2.5 - 2026-12-23
 
 - Hear a provider's notices while its cells are kept
