@@ -55,7 +55,15 @@ export interface Base<D extends EditedDraft> {
   readonly tab: string;
   setTab(id: string): void;
   readonly pickers: Pickers;
+  /** The draft and pickers the shelf opened with, before any edit. */
+  readonly opened: { readonly draft: D; readonly pickers: Pickers };
   close(): void;
+}
+
+/** What a save would write of a draft. */
+export interface Written<D> {
+  readonly draft: D;
+  readonly patch: Doc;
 }
 
 /** The open editor as its tabs and preview read it. */
@@ -83,7 +91,10 @@ export interface Kind<D extends EditedDraft, X> {
   first(shelf: Doc, opening: EditorOpening, facade: Presentation): D;
   /** The kind's own state and lists, held beside the draft. */
   useOwn(base: Base<D>): X;
+  /** Every field the draft writes. */
   patch(base: Base<D>, own: X): Doc;
+  /** The fields to write over the stored shelf, from what it opened with. */
+  changes(stored: Doc, now: Written<D>, opened: Written<D>): Doc;
   /** Whether the preview shows the games in the manual order. */
   manual(draft: D): boolean;
   /** A draft that resolves to nothing without asking. */
@@ -119,6 +130,13 @@ function usePickers(shelf: Doc): Pickers {
   };
 }
 
+// The pickers' own state says whether each list is written, as the shelf opened.
+const openedPickers = (pickers: Pickers, shelf: Doc): Pickers => ({
+  ...pickers,
+  highlight: { ...pickers.highlight, open: picked(shelf.highlightedAppIds) },
+  hidden: { ...pickers.hidden, open: picked(shelf.hiddenAppIds) },
+});
+
 function firstTab<D extends EditedDraft, X>(kind: Kind<D, X>, asked: string | undefined) {
   return kind.tabs.some((tab) => tab.id === asked) ? String(asked) : "source";
 }
@@ -134,16 +152,29 @@ function useBase<D extends EditedDraft, X>(kind: Kind<D, X>, p: Opened): Base<D>
   const t = useTexts();
   const doc = (useReading(screen.facade.document) ?? {}) as Doc;
   const [draft, setDraft] = useState<D>(() => kind.first(p.shelf, p.opening, screen.facade));
+  const [first] = useState<D>(() =>
+    kind.first(p.shelf, { ...p.opening, apply: undefined }, screen.facade),
+  );
   const [tab, setTab] = useState(() => firstTab(kind, p.opening.tab));
   const pickers = usePickers(p.shelf);
   const base = { screen, t, doc, shelf: p.shelf, opening: p.opening, draft, tab, setTab, pickers };
-  return { ...base, update: setDraft, close: p.close };
+  const opened = { draft: first, pickers: openedPickers(pickers, p.shelf) };
+  return { ...base, opened, update: setDraft, close: p.close };
+}
+
+// A new shelf is written whole; a stored one, only where the edit changed it.
+function patchOf<D extends EditedDraft, X>(kind: Kind<D, X>, base: Base<D>, own: X): Doc {
+  const patch = kind.patch(base, own);
+  if (base.opening.mode === "create") return patch;
+  const { opened, draft, shelf } = base;
+  const before = kind.patch({ ...base, ...opened }, own);
+  return kind.changes(shelf, { draft, patch }, { draft: opened.draft, patch: before });
 }
 
 function useEditing<D extends EditedDraft, X>(kind: Kind<D, X>, p: Opened): Editing<D, X> {
   const base = useBase(kind, p);
   const own = kind.useOwn(base);
-  const patch = kind.patch(base, own);
+  const patch = patchOf(kind, base, own);
   const { draft, pickers } = base;
   const result = useDraftResult({
     saved: { ...base.shelf, ...patch },
@@ -211,7 +242,7 @@ export function useDrawn<D extends EditedDraft, X>(kind: Kind<D, X>, e: Editing<
   const { draft, patch } = e;
   const id = e.shelf.id;
   const title = draft.title || e.t("new_shelf");
-  const { source, sort } = patch;
+  const { source, sort } = { ...e.shelf, ...patch };
   return useMemo(() => {
     const look = Object.fromEntries(
       LOOK_FIELDS.map((field) => [field, (draft as unknown as Doc)[field]]),
