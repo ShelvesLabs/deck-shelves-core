@@ -70,6 +70,27 @@ describe("the merge", () => {
     expect(Object.keys(merged.syncTombstones as Doc)).toEqual(["kept"]);
   });
 
+  it("keeps a shelf without a clock, or at clock 0, that no tombstone holds back", () => {
+    const undated = { id: "undated", title: "Undated" };
+    const a: Doc = { shelves: [undated, shelf("zero", 0), shelf("a", 3)] };
+    const b: Doc = { shelves: [shelf("b", 4), { id: "both", title: "Both" }] };
+    const both: Doc = { shelves: [...(a.shelves as Doc[]), { id: "both", title: "Both" }] };
+    const ids = (d: Doc) => (d.shelves as Doc[]).map((s) => s.id).sort();
+    const all = ["a", "b", "both", "undated", "zero"];
+    expect(ids(mergeSettings(a, b, { now: NOW }) as Doc)).toEqual(all);
+    expect(ids(mergeSettings(b, a, { now: NOW }) as Doc)).toEqual(all);
+    expect(ids(mergeSettings(both, b, { now: NOW }) as Doc)).toEqual(all);
+    expect(mergeSettings(a, {}, { now: NOW }).shelves).toEqual(a.shelves);
+  });
+
+  it("leaves out a shelf without a clock that a tombstone holds back, from either side", () => {
+    const a: Doc = { shelves: [{ id: "gone", title: "Gone" }, shelf("zero", 0), shelf("a", 3)] };
+    const b: Doc = { syncTombstones: { gone: NOW - 1000, zero: NOW - 1000 } };
+    const ids = (d: Doc) => (d.shelves as Doc[]).map((s) => s.id);
+    expect(ids(mergeSettings(a, b, { now: NOW }) as Doc)).toEqual(["a"]);
+    expect(ids(mergeSettings(b, a, { now: NOW }) as Doc)).toEqual(["a"]);
+  });
+
   it("merges the game lists entry by entry", () => {
     const a: Doc = {
       pinnedGames: [{ id: "pin:1", appId: 1, rank: 1, updatedAt: 5, deviceId: "a" }],

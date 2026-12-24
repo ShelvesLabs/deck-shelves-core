@@ -106,11 +106,15 @@ const visibleChange = (before: SettingsDocument, after: SettingsDocument, active
   JSON.stringify(withoutClocks(payloadOf(before, active))) !==
   JSON.stringify(withoutClocks(payloadOf(after, active)));
 
+// A null and a list are objects too, and neither is a payload.
+const isPayload = (value: unknown): boolean =>
+  !!value && typeof value === "object" && !Array.isArray(value);
+
 function cloudOf(raw: unknown): CloudCopy | undefined {
   if (typeof raw !== "string" || !raw) return undefined;
   try {
     const parsed = JSON.parse(raw) as Partial<CloudCopy> | null;
-    if (!parsed || typeof parsed.updatedAt !== "number" || typeof parsed.settings !== "object")
+    if (!parsed || typeof parsed.updatedAt !== "number" || !isPayload(parsed.settings))
       return undefined;
     return parsed as CloudCopy;
   } catch {

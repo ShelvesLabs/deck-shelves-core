@@ -354,6 +354,35 @@ describe("the payload", () => {
     }
   });
 
+  it("counts a copy whose settings are null, or a list, as no copy, and writes over it", async () => {
+    for (const settings of [null, []]) {
+      const unreadable = JSON.stringify({ updatedAt: 9, settings });
+      for (const given of [{ cloud: unreadable }, { earlier: unreadable }]) {
+        const h = harness(given);
+        h.sync.start();
+        h.settle();
+        await h.environment.advance(1);
+        expect(h.cloud().settings.shelves.map((s: Doc) => s.id)).toEqual(["a"]);
+      }
+    }
+  });
+
+  it("adopts a shelf the copy holds without a clock, and keeps it in the copy", async () => {
+    const { schemaVersion } = doc({});
+    const undated = { id: "z", title: "Z", source: { type: "tab", tab: "all" } };
+    const h = harness({ cloud: copy({ schemaVersion, shelves: [undated] }) });
+    h.sync.start();
+    h.settle();
+    await h.environment.advance(1);
+    expect((h.shown().shelves as Doc[]).map((s: Doc) => s.id).sort()).toEqual(["a", "z"]);
+    expect(
+      h
+        .cloud()
+        .settings.shelves.map((s: Doc) => s.id)
+        .sort(),
+    ).toEqual(["a", "z"]);
+  });
+
   it("writes nothing above the ceiling, and leaves the game lists out when that fits", async () => {
     const pins = Array.from({ length: 150 }, (_, i) => ({
       id: `pin:${i + 1}`,
