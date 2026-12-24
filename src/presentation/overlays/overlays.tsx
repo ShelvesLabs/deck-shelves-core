@@ -79,7 +79,7 @@ const NAME_OF: Partial<Record<ShPressButton, ControllerButton>> = {
 export interface AreaReach {
   /** The area's root, once it drew. */
   root(): HTMLElement | undefined;
-  /** The area's card that holds the focus. */
+  /** The area's card that holds the focus; at app 0, one that is not a game's. */
   focused(): Card | undefined;
   /** Brings a game's card into its row's window; false when the row does not have it. */
   reveal(rowId: string, appId: number): boolean;
@@ -224,9 +224,10 @@ export function homeOverlays(
     return true;
   }
 
-  // Back to the remembered card, which its row draws first.
+  // Back to the remembered card, which its row draws first. One that is not a game's has no app
+  // to ask by: the place puts the focus back on it as the overlay closes.
   function refocus(prior: Card) {
-    if (!navigation) return;
+    if (!navigation || !(prior.appId > 0)) return;
     area.reveal(prior.shelfId, prior.appId);
     navigation.focusApp(prior.shelfId, prior.appId);
   }
@@ -412,7 +413,7 @@ export function homeOverlays(
     if (!anchor || !mayOpen("nav")) return;
     navigation?.closeMenus();
     const rows = navRows();
-    const context = { shelfId: anchor, focusedAppid: focused?.appId ?? null };
+    const context = { shelfId: anchor, focusedAppid: focused?.appId || null };
     const providers = facade.registrations.list<SideMenuProviderDescriptor & { id: string }>(
       "sideMenuProvider",
     );

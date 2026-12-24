@@ -318,7 +318,7 @@ export function mountHome(home: HomePort, screen: Screen, facade: Presentation):
   function startOverlays() {
     const made = homeOverlays(screen, facade, home, {
       root: () => tracker.root(),
-      focused: () => (tracker.view().holding ? tracker.view().lastFocus : undefined),
+      focused: () => tracker.view().held,
       reveal: (rowId, appId) => reveals.get(rowId)?.(appId) ?? false,
       recentsShown: () => !hidingRecents,
       recentsFocused: () => !hidingRecents && focusAbove(tracker.root()),
