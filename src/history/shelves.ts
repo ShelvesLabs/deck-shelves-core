@@ -192,7 +192,7 @@ export function shelfRecords(o: ShelvesOptions) {
         t.update(SHELVES, change, { account, id: month }),
       );
       return saved.ok;
-    });
+    }, month);
   }
 
   function snapshot() {

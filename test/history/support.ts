@@ -5,7 +5,7 @@ import { type HistoryAccount, historyCollector } from "../../src/history/collect
 import { openHistoryData } from "../../src/history/data";
 import { localClock } from "../../src/local-time";
 import { numbersOf, queryParts } from "../../src/history/reads";
-import type { LogFields, Logger } from "../../src/ports";
+import type { LogFields, Logger, StoragePort } from "../../src/ports";
 import { manualEnvironment } from "../support/fakes";
 
 export const NOW = Date.parse("2026-12-10T15:00:00Z");
@@ -33,6 +33,8 @@ interface MemoryOptions {
   readonly counting?: () => boolean;
   /** Every write of the history fails. */
   readonly failing?: boolean;
+  /** Where the history lives; memory when left out. */
+  readonly storage?: StoragePort;
 }
 
 /** A log that keeps its warnings. */
@@ -55,7 +57,11 @@ const failingWrites = (data: Data): Data => ({
 export async function memoryHistory(o: MemoryOptions = {}) {
   const env = manualEnvironment(NOW);
   const clock = localClock(env.clock);
-  const { data } = await openHistoryData({ filesOn: false, clock: env.clock });
+  const { data } = await openHistoryData({
+    filesOn: false,
+    storage: o.storage,
+    clock: env.clock,
+  });
   const account = settableAccount("account" in o ? o.account : ACCOUNT);
   const log = keptLog();
   const collector = historyCollector({

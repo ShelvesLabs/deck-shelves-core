@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { SHELVES } from "../../src/history/datasets";
 import { eventsOf, kindsOf, shelfRecords } from "../../src/history/shelves";
+import { memoryStorage } from "../support/fakes";
 import { ACCOUNT, memoryHistory } from "./support";
 
 const shelf = (id: string, more: Record<string, unknown> = {}) => ({
@@ -24,6 +26,34 @@ describe("the shelves' history", () => {
     ]);
     expect(eventsOf(before, after, "profile")).toEqual([{ kind: "profile" }]);
     expect(eventsOf(before, before, "sync")).toEqual([]);
+  });
+
+  it("keeps two changes in the order they were made when only the second fits at first", async () => {
+    const storage = memoryStorage();
+    let room = Number.POSITIVE_INFINITY;
+    const write = async (key: string, value: unknown) => {
+      if (JSON.stringify(value).length > room)
+        throw Object.assign(new Error("full"), { code: "no-space" });
+      await storage.write(key, value);
+    };
+    const h = await memoryHistory({ storage: { ...storage, write } });
+    const records = shelfRecords({
+      data: h.data,
+      collector: h.collector,
+      clock: h.clock,
+      document: () => undefined,
+      games: () => undefined,
+    });
+    const long = shelf("a", { title: "A shelf with a long name ".repeat(40) });
+    records.committed({ shelves: [] }, { shelves: [long] }, "user");
+    records.committed({ shelves: [long] }, { shelves: [long, shelf("b")] }, "user");
+    room = 600;
+    await h.collector.flush();
+    room = Number.POSITIVE_INFINITY;
+    await h.collector.flush();
+    const month = await h.data.readDocument(SHELVES, { account: ACCOUNT, id: "2026-12" });
+    const events = month.ok ? (month.value?.value.events ?? []) : [];
+    expect(events.map((e) => e.shelf)).toEqual(["a", "b"]);
   });
 
   it("takes one snapshot a day and reads the days back for the statistics", async () => {
