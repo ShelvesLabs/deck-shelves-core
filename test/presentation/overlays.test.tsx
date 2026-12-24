@@ -58,6 +58,17 @@ function focusCard(h: Home, row: string, appId: number) {
   return card;
 }
 
+// Row "b" ends in a View more card, which takes the focus after a game's card of `from`.
+async function onMoreCard(from: string) {
+  const h = await draw(onHome({ shelves: [byName("a"), byName("b", { limit: 3 })] }));
+  focusCard(h, from, 102);
+  const more = h.shelfOf("b").querySelector('[data-ds-card="more"]') as Element;
+  more.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+  return { h, more };
+}
+
+const focusAsks = (h: Home) => h.calls.filter((call) => call.startsWith("focus "));
+
 async function pressBoth(
   h: Home,
   card: Element,
@@ -191,6 +202,22 @@ describe("the search", () => {
     await pressBoth(h, focusCard(h, "b", 102), "BUMPER_LEFT", "BUMPER_RIGHT");
     await h.drawOverlay();
     expect((h.overlayBox.querySelector("input") as HTMLInputElement).value).toBe("");
+  });
+
+  it("asks no focus back as it closes from a card that is not a game's, which the place returns to", async () => {
+    const { h, more } = await onMoreCard("b");
+    await pressBoth(h, more, "BUMPER_LEFT", "BUMPER_RIGHT");
+    await h.drawOverlay();
+    expect(h.overlayBox.querySelector(".ds-search-overlay input")).not.toBeNull();
+    await h.closeOverlay("back");
+    await later(h, 180);
+    expect(focusAsks(h)).toEqual([]);
+
+    await later(h, 1_000);
+    await pressBoth(h, focusCard(h, "b", 102), "BUMPER_LEFT", "BUMPER_RIGHT");
+    await h.closeOverlay("back");
+    await later(h, 180);
+    expect(focusAsks(h)).toEqual(["focus b 102"]);
   });
 
   it("closes on L1, R1 and B, and runs only on Enter in that mode", async () => {
@@ -492,6 +519,26 @@ describe("the shelf nav", () => {
       expect(h.overlays.at(-1)?.closedWith).toBeNull();
       expect(h.calls).toContain("focus b 103");
     }
+  });
+
+  it("opens on the row of a card that is not a game's, names no app to a plugin, and asks no focus back", async () => {
+    const { h, more } = await onMoreCard("a");
+    const asked: Doc[] = [];
+    h.start.activation?.registry.register("sideMenuProvider", "mount:1", {
+      id: "p",
+      displayName: "P",
+      resolve(context: Doc) {
+        asked.push(context);
+        return [];
+      },
+    } as never);
+    await pressBoth(h, more, "BUMPER_LEFT", "BUMPER_LEFT");
+    await h.drawOverlay();
+    expect(rowNamed(h, "B").getAttribute("aria-current")).toBe("true");
+    expect(asked).toEqual([{ shelfId: "b", focusedAppid: null }]);
+    await act(async () => pressOn(rowNamed(h, "B"), "CANCEL"));
+    expect(h.overlays[0]?.closedWith).toBeNull();
+    expect(focusAsks(h)).toEqual([]);
   });
 
   it("picks a row that keeps the focus 3 s, and the recents row through its own focus", async () => {

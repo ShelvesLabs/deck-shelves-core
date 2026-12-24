@@ -352,12 +352,32 @@ class Files(BackupsCase):
         os.rmdir(self.home / "Downloads")
         self.assertEqual(self.call("default_folder"), str(self.home))
 
+    def test_writes_in_the_default_folder_of_a_home_behind_a_symbolic_link(self):
+        real = self.root / "disk"
+        self.home.rename(real)
+        self.home.symlink_to(real)
+        folder = self.call("default_folder")
+        self.assertEqual(folder, str(real / "Downloads"))
+        self.assertTrue(self.call("write_json_file", f"{folder}/a.json", "{}"))
+        self.assertTrue(self.call("write_json_file", "~/Downloads/b.json", "{}"))
+        self.assertTrue(self.call("export_settings", f"{folder}/c.json"))
+        self.assertEqual(
+            sorted(p.name for p in (real / "Downloads").iterdir())[:2], ["a.json", "b.json"]
+        )
+
 
 class Images(BackupsCase):
     def test_the_pictures_folder_is_pictures_then_home(self):
         self.assertEqual(self.call("pictures_folder"), str(self.home))
         (self.home / "Pictures").mkdir()
         self.assertEqual(self.call("pictures_folder"), str(self.home / "Pictures"))
+
+    def test_the_pictures_folder_of_a_home_behind_a_symbolic_link_is_the_real_one(self):
+        real = self.root / "disk"
+        (self.home / "Pictures").mkdir()
+        self.home.rename(real)
+        self.home.symlink_to(real)
+        self.assertEqual(self.call("pictures_folder"), str(real / "Pictures"))
 
     def test_reads_images_only_from_pictures_and_the_folders_of_the_file_dialogs(self):
         store = self.home / ".local" / "share" / "deck-shelves"

@@ -55,6 +55,13 @@ function mergeTombstones(a: Tombstones, b: Tombstones, now: number): Tombstones 
   return out;
 }
 
+// An edit newer than the delete brings the entity back, and one never deleted stays whatever its
+// clock says, or with none.
+function deleted(e: Entity, tombstones: Tombstones): boolean {
+  const at = tombstones[e.id];
+  return at !== undefined && at >= clockOf(e);
+}
+
 function inOrder<T extends Entity>(merged: T[], order: readonly string[]): T[] {
   const position = new Map(order.map((id, i) => [id, i] as const));
   const rank = (e: T) => position.get(e.id) ?? Number.MAX_SAFE_INTEGER;
@@ -75,9 +82,10 @@ function mergeList<T extends Entity>(
     const seen = byId.get(e.id);
     byId.set(e.id, seen ? newer(seen, e) : e);
   }
-  // An edit newer than the delete brings the entity back.
-  const alive = [...byId.values()].filter((e) => (tombstones[e.id] ?? 0) < clockOf(e));
-  return inOrder(alive, order);
+  return inOrder(
+    [...byId.values()].filter((e) => !deleted(e, tombstones)),
+    order,
+  );
 }
 
 const listOf = (doc: Doc, field: string): Entity[] =>

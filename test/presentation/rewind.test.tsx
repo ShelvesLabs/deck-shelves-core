@@ -196,6 +196,34 @@ describe("the recap's entries", () => {
     await p.close();
   });
 
+  it("play and open the archive at Light too, out of season", async () => {
+    const p = await withEditions({ ...BASE, lightModeEnabled: true }, { focus: true });
+    expect(rowLabels(p.container)).toEqual([]);
+    await play(p);
+    expect(story()).not.toBeNull();
+    await press(p, "CANCEL");
+    expect(rowLabels(p.page)).toEqual(["Deck Shelves Rewind 2026", "Deck Shelves Rewind 2025"]);
+    await act(async () => {
+      focusProps(rowNamed(p.page, "Deck Shelves Rewind 2025")).onSecondaryButton?.();
+    });
+    expect(p.opened.at(-1)).toBe(REWIND);
+    await p.close();
+  });
+
+  it("leave the two switches alone in the tab at Light with no edition held", async () => {
+    const p = await drawPanel({ ...BASE, lightModeEnabled: true }, { pages: true });
+    await statistics(p);
+    const switches = Array.from(p.page.querySelectorAll<HTMLElement>('[role="switch"]'));
+    expect(switches.map(p.labelOf)).toEqual([
+      t("rewind_seasonal_entry"),
+      t("rewind_reduced_motion"),
+    ]);
+    expect(p.page.querySelectorAll(".sh-row")).toHaveLength(2);
+    for (const row of switches) await p.click(row);
+    expect(p.saved()).toMatchObject({ rewindSeasonalEntry: false, rewindReducedMotion: true });
+    await p.close();
+  });
+
   it("do not play the recap while a game runs", async () => {
     const p = await withEditions(BASE, { readings: { gameRunning: true } });
     await play(p);

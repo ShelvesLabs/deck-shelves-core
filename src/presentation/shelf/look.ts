@@ -269,6 +269,10 @@ const BINDING: Record<CardAction, string> = {
   highlight: "cardHighlightToggle",
   quick: "cardQuickLaunch",
 };
+/** The card's action a binding names; none for one that is not a card's. */
+export const cardActionOf = (binding: string | undefined): CardAction | undefined =>
+  (Object.keys(BINDING) as CardAction[]).find((action) => BINDING[action] === binding);
+
 const DEFAULT_TOKEN: Record<CardAction, string> = { hide: "X", highlight: "Y", quick: "VIEW" };
 
 const BUTTON_OF: Record<string, ShPressButton> = {
@@ -285,6 +289,10 @@ const BUTTON_OF: Record<string, ShPressButton> = {
   DPAD_LEFT: "DIR_LEFT",
   DPAD_RIGHT: "DIR_RIGHT",
 };
+
+/** The name a binding gives a button. */
+export const nameOfButton = (button: ShPressButton): string | undefined =>
+  Object.keys(BUTTON_OF).find((name) => BUTTON_OF[name] === button);
 
 /** The button of each card action: the user's single-button binding, the default, or none. */
 export function cardButtons(doc: Doc): Partial<Record<CardAction, ShPressButton>> {

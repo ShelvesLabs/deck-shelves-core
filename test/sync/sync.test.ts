@@ -34,11 +34,14 @@ function harness(given: Given = {}) {
   const values = new Map<string, string>(given.cloud ? [[SYNC_KEY, given.cloud]] : []);
   const calls: string[] = [];
   const gates: Partial<Record<"read" | "write", Promise<void>>> = {};
+  let fails = false;
+  let earlierFails = false;
   const roaming: RoamingStoragePort = {
     ceiling: given.ceiling,
     async read(key) {
       calls.push(`read ${key}`);
       await gates.read;
+      if (fails) throw new Error("not read");
       return values.get(key);
     },
     async write(key, value) {
@@ -104,7 +107,13 @@ function harness(given: Given = {}) {
       gains.add(listener);
       return () => gains.delete(listener);
     },
-    earlierCopy: given.earlier === undefined ? undefined : async () => given.earlier,
+    earlierCopy:
+      given.earlier === undefined
+        ? undefined
+        : async () => {
+            if (earlierFails) throw new Error("not read");
+            return given.earlier;
+          },
     notify: (n) => notices.push(n),
     log,
     fixtureBuild: given.fixtureBuild,
@@ -130,6 +139,11 @@ function harness(given: Given = {}) {
         release = resolve;
       });
       return release;
+    },
+    /** Whether the reads of the roaming storage, or of the earlier copy alone, fail. */
+    failReads(which: "all" | "earlier" | "none") {
+      fails = which === "all";
+      earlierFails = which === "earlier";
     },
     changeAccount() {
       round = undefined;
@@ -338,6 +352,30 @@ describe("the payload", () => {
     expect(payload).toEqual({ shelves: [], syncActiveProfile: "Docked" });
   });
 
+  it("writes nothing over a copy it could not read, and merges it at the next pass", async () => {
+    const theirs = copy(payloadOf(doc({ shelves: [shelf("only-there", 5)] }), null));
+    for (const [which, given] of [
+      ["all", { cloud: theirs }],
+      ["earlier", { earlier: theirs }],
+    ] as const) {
+      const h = harness(given);
+      h.failReads(which);
+      h.sync.start();
+      h.settle();
+      await h.environment.advance(1);
+      await h.edit({ shelves: [shelf("a"), shelf("made-meanwhile", 9)] });
+      await h.environment.advance(10_000);
+      expect(h.calls.filter((call) => call.startsWith("write"))).toEqual([]);
+      expect(h.synced()).toBe(0);
+      h.failReads("none");
+      await h.environment.advance(3 * 60_000);
+      const all = ["a", "made-meanwhile", "only-there"];
+      const ids = (settings: Doc) => (settings.shelves as Doc[]).map((s) => s.id as string).sort();
+      expect(ids(h.shown())).toEqual(all);
+      expect(ids(h.cloud().settings)).toEqual(all);
+    }
+  });
+
   it("counts a copy that is not one, or a fixture build's, as no copy", async () => {
     for (const cloud of [
       "7",
@@ -352,6 +390,35 @@ describe("the payload", () => {
       expect((h.shown().shelves as Doc[]).map((s: Doc) => s.id)).toEqual(["a"]);
       expect(h.cloud().settings.shelves.map((s: Doc) => s.id)).toEqual(["a"]);
     }
+  });
+
+  it("counts a copy whose settings are null, or a list, as no copy, and writes over it", async () => {
+    for (const settings of [null, []]) {
+      const unreadable = JSON.stringify({ updatedAt: 9, settings });
+      for (const given of [{ cloud: unreadable }, { earlier: unreadable }]) {
+        const h = harness(given);
+        h.sync.start();
+        h.settle();
+        await h.environment.advance(1);
+        expect(h.cloud().settings.shelves.map((s: Doc) => s.id)).toEqual(["a"]);
+      }
+    }
+  });
+
+  it("adopts a shelf the copy holds without a clock, and keeps it in the copy", async () => {
+    const { schemaVersion } = doc({});
+    const undated = { id: "z", title: "Z", source: { type: "tab", tab: "all" } };
+    const h = harness({ cloud: copy({ schemaVersion, shelves: [undated] }) });
+    h.sync.start();
+    h.settle();
+    await h.environment.advance(1);
+    expect((h.shown().shelves as Doc[]).map((s: Doc) => s.id).sort()).toEqual(["a", "z"]);
+    expect(
+      h
+        .cloud()
+        .settings.shelves.map((s: Doc) => s.id)
+        .sort(),
+    ).toEqual(["a", "z"]);
   });
 
   it("writes nothing above the ceiling, and leaves the game lists out when that fits", async () => {
