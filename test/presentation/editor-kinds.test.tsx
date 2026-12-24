@@ -439,26 +439,44 @@ describe("one editor for every shelf kind", () => {
     await p.close();
   });
 
-  it.each([
-    ["tab shelf", tabShelf],
-    ["manual filter shelf", manual],
-    ["three-source shelf", three],
-    ["recipe shelf", recipe],
-  ])("keeps every field of a %s saved untouched", async (name, row) => {
-    const c = CASES.find((x) => x.name === name) as Case;
-    const p = await open(c);
-    await p.save();
-    expect(p.written).toHaveLength(1);
-    expect(p.saved().shelves?.[0]).toMatchObject(row);
-    expect(p.toasts.at(-1)?.body).toBe(t("toast_shelf_saved"));
+  it.each(["tab shelf", "manual filter shelf", "three-source shelf", "recipe shelf"])(
+    "writes nothing of a %s saved untouched",
+    async (name) => {
+      const c = CASES.find((x) => x.name === name) as Case;
+      const p = await open(c);
+      await p.save();
+      expect(p.written).toHaveLength(0);
+      expect(p.toasts.at(-1)?.body).toBe(t("toast_shelf_saved"));
+      await p.close();
+    },
+  );
+
+  it("keeps the order by hand a shelf holds outside its filter, however many times it is saved", async () => {
+    const { sort: _, ...filter } = (manual.source as { filter: Doc }).filter;
+    const source = { type: "filter", filter };
+    const byHand: Doc = { ...manual, source, sort: "manual" };
+    const p = await drawPanel(
+      { ...BASE, advancedModeEnabled: true, shelves: [byHand] },
+      { ports: { library: library() } },
+    );
+    const stored = () => p.screen().facade.document.current()?.shelves?.[0] as unknown as Doc;
+    for (const title of ["Once", "Twice"]) {
+      await act(async () => openEditor(p.screen(), stored(), { kind: "shelf", mode: "edit" }));
+      await p.flush();
+      expect(p.dialog().textContent).toContain(t("manual_base_sort"));
+      await p.type(title);
+      await p.click(p.button(t("save"), p.dialog()));
+      await p.flush();
+      expect(stored()).toMatchObject({ ...byHand, title });
+    }
     await p.close();
   });
 
-  it("keeps every field of a smart shelf saved untouched", async () => {
+  it("writes nothing of a smart shelf saved untouched", async () => {
     const p = await open(CASES.find((x) => x.name.startsWith("smart shelf with")) as Case);
     await p.save();
-    expect(p.written).toHaveLength(1);
-    expect(p.saved().smartShelves?.[0]).toMatchObject(quick);
+    expect(p.written).toHaveLength(0);
+    expect(p.toasts.at(-1)?.body).toBe(t("toast_shelf_saved"));
     await p.close();
   });
 

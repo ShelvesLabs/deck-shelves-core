@@ -188,6 +188,25 @@ const HIDE_FLAGS = [
   "hideRefreshCard",
 ] as const;
 
+// The sort the editor shows for a filter as first source, as the Home orders the shelf: by hand
+// where the shelf says so, a composite by the shelf's sort, and a filter alone by its own, else by
+// the shelf's.
+function filterOrder(shelf: Doc, own: Doc, composite: boolean): ShelfDraft["filter"] {
+  const sort = shelf.sort as Sort | undefined;
+  if (sort === undefined) return own;
+  if (primarySortKey(sort) === "manual") return { ...own, sort: "manual" };
+  if (composite) return { ...own, sort };
+  return own.sort === undefined ? { sort, sortReverse: shelf.sortReverse as Reverse } : own;
+}
+
+// Where the editor has the shelf's sort: a filter as first source has the one by hand in its own.
+function sortsRead(shelf: Doc, first: Doc, own: Doc, composite: boolean) {
+  if (first.type !== "filter") return { filter: own, sort: shelf.sort as Sort | undefined };
+  const byHand = primarySortKey(shelf.sort) === "manual";
+  const sort = byHand ? undefined : (shelf.sort as Sort | undefined);
+  return { filter: filterOrder(shelf, own, composite), sort };
+}
+
 /** The editor's draft of a stored shelf, or of a new one in create mode. */
 export function shelfDraft(shelf: Doc, ctx: DraftContext): ShelfDraft {
   const source = (shelf.source ?? {}) as Doc;
@@ -196,6 +215,7 @@ export function shelfDraft(shelf: Doc, ctx: DraftContext): ShelfDraft {
   const first: Doc = composite ? (children[0] ?? { type: "tab", tab: "all" }) : source;
   const filter = first.type === "filter" ? ((first.filter ?? {}) as Doc) : {};
   const { condition, ...filterRest } = filter;
+  const sorts = sortsRead(shelf, first, filterRest, composite);
   // Built-in lists and recipes have an order of their own, which a new pick keeps.
   const ownOrder = source.type === "builtin" || source.type === "smart";
   const childFilter = takesChildFilter(source.type)
@@ -237,9 +257,9 @@ export function shelfDraft(shelf: Doc, ctx: DraftContext): ShelfDraft {
         ? String(first.sourceId ?? BUILT_IN_LISTS[0]?.id)
         : String(BUILT_IN_LISTS[0]?.id ?? ""),
     smartMode: first.type === "smart" ? String(first.mode ?? "") : "",
-    filter: { sort: "alphabetical", ...filterRest },
+    filter: { sort: "alphabetical", ...sorts.filter },
     condition: tree(condition),
-    sort: (shelf.sort as Sort | undefined) ?? (ownOrder ? "source_order" : "alphabetical"),
+    sort: sorts.sort ?? (ownOrder ? "source_order" : "alphabetical"),
     sortReverse: (shelf.sortReverse as Reverse | undefined) ?? false,
     primaryOrder,
     manualBaseSort: (shelf.manualBaseSort as Sort | undefined) ?? "alphabetical",

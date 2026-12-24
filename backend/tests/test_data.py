@@ -281,6 +281,16 @@ class FullBackup(DataCase):
         named = self.path("backup.json")
         self.assertEqual(self.call("export_full_backup", named)["error"], "invalid_path")
 
+    def test_writes_in_the_default_folder_of_a_home_behind_a_symbolic_link(self):
+        real = self.root / "disk"
+        self.home.rename(real)
+        self.home.symlink_to(real)
+        started = SettingsMethods(self.store, None, self.files, data=data_place(self.host))
+        target = asyncio.run(started.default_folder()) + "/a.slvault"
+        written = asyncio.run(started.export_full_backup(target, "account", ACCOUNT))
+        self.assertTrue(written["ok"])
+        self.assertTrue(zipfile.is_zipfile(real / "Downloads" / "a.slvault"))
+
     def test_an_import_takes_its_restore_point_and_answers_the_settings(self):
         self.call("export_full_backup", self.path(), "account", ACCOUNT)
         imported = self.call("import_full_backup", self.path())

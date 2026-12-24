@@ -1,5 +1,6 @@
 // The shelf in the editor: its sources, filters, decoration cards and what a save writes.
 import { type ReactNode, useCallback, useRef, useState, useSyncExternalStore } from "react";
+import { shelfChanges } from "../../editor/changed";
 import { withNewCard } from "../../editor/decorations";
 import { reordered } from "../../editor/preview";
 import {
@@ -159,6 +160,7 @@ export const SHELF_KIND: Kind<ShelfDraft, ShelfOwn> = {
       hiddenPickerOpen: b.pickers.hidden.open,
       newShelf: b.t("new_shelf"),
     }),
+  changes: shelfChanges,
   manual: manualOf,
   empty: (d) => d.sourceType === "tab" && !d.tab.trim() && d.additionalSources.length === 0,
   drawn: (draft, patch) => ({

@@ -1,7 +1,6 @@
 // Bindings acted on over the Input port, and the capture of a new combination from it.
 import type { EnvironmentPort, InputEvent, InputPort } from "../ports";
 import {
-  ACTIONS,
   type BindingAction,
   buttonBindings,
   buttonName,
@@ -9,12 +8,19 @@ import {
   isReservedKey,
   keyBindings,
   keyParts,
+  NAV_ACTIONS,
 } from "./bindings";
 
 type Doc = Record<string, unknown>;
 
 const DOUBLE_MS = 300;
 const CHORD_MS = 200;
+// The Input port and the card with the focus both tell a press, this close to each other.
+const SAME_PRESS_MS = 60;
+// The order one press picks among the card's actions, which are taken before the others.
+const CARD_ORDER = ["cardQuickLaunch", "cardHideRemove", "cardHighlightToggle"] as const;
+const ORDER: readonly BindingAction[] = [...CARD_ORDER, ...NAV_ACTIONS];
+const isCardAction = (action: BindingAction) => ORDER.indexOf(action) < CARD_ORDER.length;
 const MODIFIERS: Readonly<Record<string, "ctrl" | "shift" | "alt">> = {
   ControlLeft: "ctrl",
   ControlRight: "ctrl",
@@ -24,12 +30,15 @@ const MODIFIERS: Readonly<Record<string, "ctrl" | "shift" | "alt">> = {
   AltRight: "alt",
 };
 
+/** When a button or key was last pressed. */
+type Earlier = Pick<ReadonlyMap<string, number>, "get">;
+
 /** Whether one press, after the earlier ones, completes a combination. */
 export function completes(
   parts: readonly string[],
   name: string,
   now: number,
-  earlier: ReadonlyMap<string, number>,
+  earlier: Earlier,
   held: (name: string) => boolean = () => false,
 ): boolean {
   if (parts.length === 0 || !parts.includes(name)) return false;
@@ -46,6 +55,49 @@ export function completes(
   );
 }
 
+interface Press {
+  readonly at: number;
+  readonly by: "port" | "card";
+  /** When the button was pressed before. */
+  readonly before?: number;
+}
+
+/** A press taken: when each button was pressed before it, and whether it was told already. */
+interface Taken extends Earlier {
+  readonly told: boolean;
+}
+
+/** The presses of the buttons, each counted once when the port and the card both tell it. */
+export function buttonPresses() {
+  const heard = new Map<string, Press>();
+  return {
+    take(name: string, now: number, by: Press["by"]): Taken {
+      const last = heard.get(name);
+      const told = last !== undefined && last.by !== by && now - last.at < SAME_PRESS_MS;
+      const press = told ? last : { at: now, by, before: last?.at };
+      heard.set(name, press);
+      return {
+        told,
+        get: (button) => (button === name ? press.before : heard.get(button)?.at),
+      };
+    },
+  };
+}
+
+export type ButtonPresses = ReturnType<typeof buttonPresses>;
+
+const completedBy = (doc: Doc, name: string, now: number, earlier: Earlier) => {
+  const bound = buttonBindings(doc);
+  return (action: BindingAction) => {
+    const combo = bound[action];
+    return !!combo && completes(buttonParts(combo), name, now, earlier);
+  };
+};
+
+/** The one action of the card's that a press completes. */
+export const cardActionAt = (doc: Doc, name: string, now: number, earlier: Earlier) =>
+  CARD_ORDER.find(completedBy(doc, name, now, earlier));
+
 export interface BindingListenOptions {
   readonly input: InputPort;
   readonly environment: Pick<EnvironmentPort, "clock">;
@@ -54,11 +106,13 @@ export interface BindingListenOptions {
   readonly act: (action: BindingAction, device: "controller" | "keyboard") => boolean;
   /** Whether a text field has the focus, when keys go to it. */
   readonly typing?: () => boolean;
+  /** The buttons' presses, when something else tells them too. */
+  readonly presses?: ButtonPresses;
 }
 
 /** Hears the Input port and runs each action whose combination a press completes. */
 export function listenBindings(options: BindingListenOptions): () => void {
-  const buttons = new Map<string, number>();
+  const presses = options.presses ?? buttonPresses();
   const keys = new Map<string, number>();
   return options.input.subscribe((event: InputEvent) => {
     if (!event.pressed) return;
@@ -68,17 +122,13 @@ export function listenBindings(options: BindingListenOptions): () => void {
     if (event.device === "controller") {
       if (!event.name) return;
       const name = buttonName(event.name);
-      const bound = buttonBindings(doc);
-      for (const action of ACTIONS) {
-        const combo = bound[action];
-        if (
-          combo &&
-          completes(buttonParts(combo), name, now, buttons) &&
-          options.act(action, "controller")
-        )
-          break;
-      }
-      buttons.set(name, now);
+      const taken = presses.take(name, now, "port");
+      const completed = completedBy(doc, name, now, taken);
+      // The card that told the press already ran its own action.
+      const ran = (action: BindingAction) => taken.told && isCardAction(action);
+      ORDER.find(
+        (action) => completed(action) && (ran(action) || options.act(action, "controller")),
+      );
       return;
     }
     if (event.repeat || options.typing?.()) return;
@@ -87,7 +137,7 @@ export function listenBindings(options: BindingListenOptions): () => void {
       return flag !== undefined && event.modifiers[flag];
     };
     const bound = keyBindings(doc);
-    for (const action of ACTIONS) {
+    for (const action of ORDER) {
       const combo = bound[action];
       if (
         combo &&

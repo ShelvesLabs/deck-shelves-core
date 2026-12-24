@@ -1,6 +1,6 @@
 // How long the history stays and how it goes: the daily records of this year and the last, older
-// years by month; the removals the user asks for; and, in the Storage port, months past 60 days
-// under a cap per account.
+// years by month; the removals the user asks for; and, in the Storage port, months past 60 days by
+// month, and whether each account's history fits its cap.
 import type { Clock, Data, Dataset } from "@shelveslabs/data";
 import { applyRetention, localDay, removeHistory } from "@shelveslabs/data/history";
 import type { Logger } from "../ports";
@@ -74,6 +74,15 @@ export function historyKeeping({ data, clock, log }: KeepingOptions) {
       async (dataset) => (await removeHistory(data, dataset, { account, range, clock })).ok,
     );
 
+  async function fits(account: string) {
+    const sizes = await data.store.measure();
+    if (!sizes.ok) return false;
+    const bytes = bytesOf(account, sizes.value);
+    if (bytes <= STORAGE_CAP_BYTES) return true;
+    log?.warn("history: over the storage cap", { bytes, cap: STORAGE_CAP_BYTES });
+    return false;
+  }
+
   return {
     /** At the first start of a year: the year before the previous one goes to months. */
     async newYear(account: string) {
@@ -81,10 +90,10 @@ export function historyKeeping({ data, clock, log }: KeepingOptions) {
       const ok = await retain(account, month + 12);
       return ok && (await foldShelves(data, account, yearOf(clock) - 1));
     },
-    /** In the Storage port: months past the last 60 days, then the oldest months over the cap. */
+    /** In the Storage port: months past the last 60 days lose their days, never their records.
+     *  Whether the account's history then fits the cap. */
     async compact(account: string) {
-      if (!(await retain(account, STORAGE_DAILY_MONTHS))) return false;
-      return trimToCap({ data, account, current: localDay(clock, clock.now()).slice(0, 7), log });
+      return (await retain(account, STORAGE_DAILY_MONTHS)) && fits(account);
     },
     /** Every record of the account but the recap's archive, which goes apart. */
     async removeAll(account: string) {
@@ -134,52 +143,11 @@ export function historyKeeping({ data, clock, log }: KeepingOptions) {
 const replacedBy = (kept: ExternalSummary, summaries: readonly ExternalSummary[]) =>
   summaries.some((s) => s.metric === kept.metric && s.period === kept.period);
 
-interface Trim {
-  readonly data: Data;
-  readonly account: string;
-  /** The current month, `YYYY-MM`. */
-  readonly current: string;
-  readonly log?: Logger | undefined;
-}
-
-// The oldest month of the account goes until its history fits; the current month always stays.
-async function trimToCap(trim: Trim) {
-  for (let left = 24; left > 0; left--) {
-    const done = await trimOnce(trim);
-    if (done !== undefined) return done;
-  }
-  return true;
-}
-
-// True once it fits or only the current month is left, false when its size cannot be read,
-// nothing while there is more to trim.
-async function trimOnce({ data, account, current, log }: Trim): Promise<boolean | undefined> {
-  const measured = await data.measure();
-  if (!measured.ok) return false;
-  // The recap's archive is not history: it never pushes a month out.
-  const total = Object.entries(measured.value.datasets)
-    .filter(([id]) => id !== REWIND.id)
-    .reduce((sum, [, n]) => sum + n, 0);
-  if (total <= STORAGE_CAP_BYTES) return true;
-  if (await removeOldestMonth(data, account, current)) return undefined;
-  log?.warn("history: the current month alone is over the storage cap", { bytes: total });
-  return true;
-}
-
-// False when no month before the current one is left to remove.
-async function removeOldestMonth(data: Data, account: string, current: string) {
-  const oldest = (await idsOf(data, SEGMENTED[0] as Dataset, account))[0];
-  if (!oldest || oldest >= current) return false;
-  const from = oldest.length === 4 ? `${oldest}-01-01` : `${oldest}-01`;
-  const to = nextPeriod(oldest);
-  for (const dataset of SEGMENTED)
-    await removeHistory(data, dataset, { account, range: { from, to } });
-  await data.transaction((t) => t.remove(SHELVES, { account, id: oldest }));
-  return true;
-}
-
-function nextPeriod(id: string): string {
-  if (id.length === 4) return `${Number(id) + 1}-01-01`;
-  const [year, month] = id.split("-").map(Number) as [number, number];
-  return month === 12 ? `${year + 1}-01-01` : `${year}-${String(month + 1).padStart(2, "0")}-01`;
+/** What the account's history takes. The recap's archive is not history. */
+function bytesOf(account: string, sizes: Readonly<Record<string, number>>): number {
+  const own = Object.entries(sizes).filter(([key]) => {
+    const [dataset, owner] = key.split(":");
+    return owner === account && dataset !== REWIND.id;
+  });
+  return own.reduce((sum, [, bytes]) => sum + bytes, 0);
 }
