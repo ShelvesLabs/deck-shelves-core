@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// The card's three actions by the controller's buttons, their combinations and the keyboard. The
-// place tells a press twice, to the card and to the Input port, in either order.
+// The card's three actions by the controller's buttons, their combinations and the keyboard. A
+// place leaves a press on a card to it, or tells it to the Input port too, in either order.
 import { act } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ControllerButton } from "../../src/ports";
@@ -9,8 +9,15 @@ import { byName, drawHome, focusOn, pressOn } from "../support/rows";
 
 const CARD = 103;
 // The buttons a card hears by itself, as the place names them.
-const NATIVE = { X: "SECONDARY", Y: "OPTIONS", VIEW: "SELECT" } as const;
-type Order = "card first" | "port first";
+const NATIVE = {
+  X: "SECONDARY",
+  Y: "OPTIONS",
+  L2: "TRIGGER_LEFT",
+  R2: "TRIGGER_RIGHT",
+  VIEW: "SELECT",
+} as const;
+const ORDERS = ["card alone", "card first", "port first"] as const;
+type Order = (typeof ORDERS)[number];
 
 // Three games, the last one CARD, then View more.
 const LIMITED = byName("a", { limit: 3 });
@@ -25,16 +32,21 @@ async function home(fields: Doc) {
   await act(async () => focusOn(card));
   const toPort = (name: ControllerButton) =>
     h.sendInput({ device: "controller", button: 0, name, pressed: true });
-  const toCard = async (name: string) => {
+  const toCard = async (name: ControllerButton) => {
     const button = NATIVE[name as keyof typeof NATIVE];
     if (button) await act(async () => pressOn(card, button));
   };
+  // A button the card does not hear is always the port's to tell.
+  const tellers = (name: ControllerButton) => ({
+    "card alone": [name in NATIVE ? toCard : toPort],
+    "card first": [toCard, toPort],
+    "port first": [toPort, toCard],
+  });
   return {
     h,
     async press(name: ControllerButton, order: Order = "port first") {
-      const told = [() => toPort(name), () => toCard(name)];
-      for (const tell of order === "port first" ? told : told.reverse()) {
-        await tell();
+      for (const tell of tellers(name)[order]) {
+        await tell(name);
         await h.env.advance(5);
       }
       await h.env.advance(70);
@@ -65,7 +77,7 @@ const NOTHING = { hidden: [], highlighted: [], launched: 0 };
 const HIDDEN = { ...NOTHING, hidden: [CARD] };
 const HIGHLIGHTED = { ...NOTHING, highlighted: [CARD] };
 
-describe.each<Order>(["card first", "port first"])("a press told to the %s", (order) => {
+describe.each(ORDERS)("a press told to the %s", (order) => {
   it("runs each action once by its own button", async () => {
     const x = await home({});
     await x.press("X", order);
@@ -109,7 +121,7 @@ describe.each<Order>(["card first", "port first"])("a press told to the %s", (or
   });
 });
 
-describe.each<Order>(["card first", "port first"])("a combination told to the %s", (order) => {
+describe.each(ORDERS)("a combination told to the %s", (order) => {
   it.each<[string, readonly ControllerButton[]]>([
     ["L3", ["L3"]],
     ["R3", ["R3"]],

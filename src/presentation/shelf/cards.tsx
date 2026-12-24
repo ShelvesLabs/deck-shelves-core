@@ -614,9 +614,9 @@ export function GameCard({
   }
   const runnable = (action: CardAction) => action !== "quick" || !!quick;
   // Runs the button's action, unless the press completes a combination of another.
-  const act = (button: ShPressButton) => {
-    if (held?.claimed(button)) return true;
-    const action = (Object.keys(buttons) as CardAction[]).find((a) => buttons[a] === button);
+  const act = (p: ShPress) => {
+    if (held?.claimed(p)) return true;
+    const action = (Object.keys(buttons) as CardAction[]).find((a) => buttons[a] === p.button);
     if (!action || !runnable(action)) return false;
     run[action]();
     return true;
@@ -637,7 +637,7 @@ export function GameCard({
         return row.move(appId, p.button === "DIR_LEFT" ? -1 : 1);
       if (p.button === "DIR_UP" || p.button === "DIR_DOWN") return true;
     }
-    return !preview && act(p.button);
+    return !preview && act(p);
   };
 
   const { failed, shown } = tries;
