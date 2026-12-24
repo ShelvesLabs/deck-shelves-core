@@ -612,6 +612,15 @@ export function GameCard({
     if (buttons.highlight) labels[buttons.highlight] = t("card_highlight_toggle");
     if (buttons.quick && quick) labels[buttons.quick] = t(QUICK_TEXT[quick.kind]);
   }
+  const runnable = (action: CardAction) => action !== "quick" || !!quick;
+  // Runs the button's action, unless the press completes a combination of another.
+  const act = (button: ShPressButton) => {
+    if (held?.claimed(button)) return true;
+    const action = (Object.keys(buttons) as CardAction[]).find((a) => buttons[a] === button);
+    if (!action || !runnable(action)) return false;
+    run[action]();
+    return true;
+  };
   const press = (p: ShPress) => {
     row.heard?.(p.button);
     if (p.button === "OK") {
@@ -628,11 +637,7 @@ export function GameCard({
         return row.move(appId, p.button === "DIR_LEFT" ? -1 : 1);
       if (p.button === "DIR_UP" || p.button === "DIR_DOWN") return true;
     }
-    if (preview) return false;
-    const action = (Object.keys(buttons) as CardAction[]).find((a) => buttons[a] === p.button);
-    if (!action || (action === "quick" && !quick)) return false;
-    run[action]();
-    return true;
+    return !preview && act(p.button);
   };
 
   const { failed, shown } = tries;

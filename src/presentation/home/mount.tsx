@@ -27,12 +27,13 @@ import {
 import { cardFocus } from "./focus";
 import { type FocusTarget, focusAfterLeaving } from "./leaving";
 import { homeTracker, returnTo } from "./tracker";
-import { CARD_ACTIONS } from "../../bindings/bindings";
-import { listenBindings } from "../../bindings/input";
+import { buttonPresses, cardActionAt, listenBindings } from "../../bindings/input";
 import { CardActionsContext, cardActions } from "../shelf/actions";
 import { LiftedBadge } from "../shelf/lifted-badge";
-import { type CardAction, cardButtons } from "../shelf/look";
+import { cardActionOf, cardButtons, nameOfButton } from "../shelf/look";
 import type { Stored } from "../../settings/values";
+
+const TEXT_FIELD = "input, textarea, [contenteditable]";
 
 // Asks the focus for a card, a row, or the client's recents row without either.
 function focusOn(navigation: NavigationPort | undefined, target: FocusTarget | undefined) {
@@ -133,21 +134,31 @@ export function mountHome(home: HomePort, screen: Screen, facade: Presentation):
       focusOn(navigation, focusAfterLeaving(card, rowGoes, rows, cardsOf));
     },
   };
-  const held = cardActions();
   const { input, environment } = facade.ports;
+  const presses = buttonPresses();
+  const held = cardActions((button) => {
+    const name = nameOfButton(button);
+    if (!input || !environment || !name) return false;
+    const now = environment.clock.now();
+    const earlier = presses.take(name, now, "card");
+    const own = cardActionOf(cardActionAt(doc(), name, now, earlier));
+    return own !== undefined && !cardButtons(doc())[own];
+  });
   if (input && environment)
     stops.push(
       listenBindings({
         input,
         environment,
         document: doc,
-        act(action) {
-          const view = tracker.view();
-          if (!(CARD_ACTIONS as readonly string[]).includes(action) || !view.holding) return false;
+        presses,
+        typing: () => tracker.root()?.ownerDocument.activeElement?.matches(TEXT_FIELD) === true,
+        act(action, device) {
+          const { held: focus } = tracker.view();
+          const own = cardActionOf(action);
+          if (!own || !focus) return false;
           // A single button the card's own presses name reaches the card already.
-          if (cardButtons(doc())[action as CardAction]) return false;
-          const focus = view.lastFocus;
-          const run = focus && held.of(focus.shelfId, focus.appId)?.[action as CardAction];
+          if (device === "controller" && cardButtons(doc())[own]) return true;
+          const run = held.of(focus.shelfId, focus.appId)?.[own];
           run?.();
           return !!run;
         },
