@@ -230,25 +230,25 @@ export function cloudSync(options: SyncOptions) {
     !account.syncHeld() &&
     enabled(store.current());
 
-  async function readCloud(): Promise<CloudCopy | undefined> {
-    try {
-      return cloudOf(await roaming?.read(SYNC_KEY));
-    } catch {
-      return undefined;
-    }
-  }
+  // Rejects when the account's storage was not read, which says nothing of what it holds.
+  const readCloud = async () => cloudOf(await roaming?.read(SYNC_KEY));
 
   // The earlier line's copy is read once, as the remote, while this line's key holds nothing.
-  async function readRemote(): Promise<Read> {
+  async function remoteNow(): Promise<Read> {
     const cloud = await readCloud();
     if (cloud || earlierRead || !options.earlierCopy) return { cloud };
+    const earlier = cloudOf(await options.earlierCopy());
     earlierRead = true;
-    try {
-      return { earlier: cloudOf(await options.earlierCopy()) };
-    } catch {
-      return {};
-    }
+    return { earlier };
   }
+
+  // Undefined when a copy was not read: the pass ends there, so none is written over, and the next
+  // one reads again.
+  const readRemote = (): Promise<Read | undefined> =>
+    remoteNow().catch((error) => {
+      log?.debug("sync: the account's copy was not read", { error: String(error) });
+      return undefined;
+    });
 
   async function writeCloud(
     doc: SettingsDocument,
@@ -354,7 +354,8 @@ export function cloudSync(options: SyncOptions) {
   async function pass(): Promise<void> {
     const round = account.round();
     const still = () => round !== undefined && canSync() && account.round() === round;
-    if (still()) await merge(await readRemote(), still);
+    const read = still() ? await readRemote() : undefined;
+    if (read) await merge(read, still);
   }
 
   // One pass at a time: the triggers that come while one runs make a single pass after it.
