@@ -1,7 +1,7 @@
 import type { Dataset } from "@shelveslabs/data";
 import { describe, expect, it, vi } from "vitest";
 import { EXTERNAL, PLAYTIME_FIRST, REWIND, SHELVES, USAGE } from "../../src/history/datasets";
-import { historyKeeping } from "../../src/history/keeping";
+import { historyKeeping, STORAGE_CAP_BYTES } from "../../src/history/keeping";
 import { idsOf } from "../../src/history/reads";
 import { ACCOUNT, memoryHistory, valuesOf } from "./support";
 
@@ -83,17 +83,61 @@ describe("the history's keeping", () => {
     expect(await ids(h, REWIND)).toEqual(["2024", "2025"]);
   });
 
-  it("keeps the current month over the Storage port's cap, start after start", async () => {
+  // Months with a use and the playtime of `games` games, and how many games each still holds.
+  async function crowded(days: readonly string[], games: number) {
     const h = await kept();
+    for (const day of days) {
+      const at = Date.parse(`${day}T12:00:00Z`);
+      h.collector.record(USAGE, { metric: "feature", entity: day, kind: "count", value: 1, at });
+      for (let n = 0; n < games; n++) {
+        const entity = `game-${n}`;
+        const played = { metric: "playtime", entity, kind: "last", value: 60, at } as const;
+        h.collector.record(PLAYTIME_FIRST, played);
+      }
+    }
+    await h.collector.flush();
+    const held = async (id: string) => {
+      const month = await h.data.readDocument(PLAYTIME_FIRST, { account: ACCOUNT, id });
+      return month.ok ? month.value?.value.records.length : undefined;
+    };
+    return { ...h, held: () => Promise.all(days.map((day) => held(day.slice(0, 7)))) };
+  }
+
+  it("removes no month over the Storage port's cap, and says it does not fit", async () => {
+    const h = await crowded(["2026-08-20", "2026-09-20", "2026-10-20", "2026-11-05"], 1000);
     const warn = vi.fn();
     const log = { debug() {}, info() {}, warn, error() {} };
-    h.keeping = historyKeeping({ data: h.data, clock: h.clock, log });
-    const games = Array.from({ length: 4000 }, (_, n) => `game-${n}`);
-    expect(await started(h, games)).toBe(true);
-    expect(await started(h, games)).toBe(true);
-    expect(warn).toHaveBeenCalledWith("history: the current month alone is over the storage cap", {
+    const keeping = historyKeeping({ data: h.data, clock: h.clock, log });
+    expect(await keeping.compact(ACCOUNT)).toBe(false);
+    expect(await keeping.compact(ACCOUNT)).toBe(false);
+    expect(await h.held()).toEqual([1000, 1000, 1000, 1000]);
+    expect(await ids(h, SHELVES)).toEqual(["2025-06", "2026-12"]);
+    expect(warn).toHaveBeenCalledWith("history: over the storage cap", {
       bytes: expect.any(Number),
+      cap: STORAGE_CAP_BYTES,
     });
+  });
+
+  it("measures the Storage port's cap by the account's own history", async () => {
+    const h = await crowded(["2026-10-20", "2026-11-05"], 1000);
+    const other = { account: "fedcba9876543210", id: "2026-11" };
+    const month = await h.data.readDocument(PLAYTIME_FIRST, { account: ACCOUNT, id: "2026-11" });
+    const segment = month.ok && month.value?.value;
+    if (!segment) throw new Error("no month");
+    const copies = Array.from({ length: 3 }, (_, n) =>
+      segment.records.map((r) => ({ ...r, entity: `${r.entity}-${n}` })),
+    );
+    const records = copies.flat();
+    await h.data.transaction((t) => t.write(PLAYTIME_FIRST, { ...segment, records }, other));
+    expect(await h.keeping.compact(ACCOUNT)).toBe(true);
+    expect(await h.held()).toEqual([1000, 1000]);
+  });
+
+  it("keeps the current month whole over the Storage port's cap, start after start", async () => {
+    const h = await kept();
+    const games = Array.from({ length: 4000 }, (_, n) => `game-${n}`);
+    expect(await started(h, games)).toBe(false);
+    expect(await started(h, games)).toBe(false);
     const month = await h.data.readDocument(PLAYTIME_FIRST, { account: ACCOUNT, id: "2026-12" });
     expect(month.ok && month.value?.value.tombstones).toEqual([]);
     expect(Object.keys(await valuesOf(h.data, PLAYTIME_FIRST, "playtime"))).toHaveLength(4000);

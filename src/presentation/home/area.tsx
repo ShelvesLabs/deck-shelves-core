@@ -191,10 +191,9 @@ export function HomeArea({ tracker, notice }: { tracker: HomeTracker; notice: bo
     const el = root.current;
     if (!el) return;
     const into = (e: Event) => {
-      const card = (e.target as HTMLElement).closest?.(".ds-card[data-appid]");
+      const card = (e.target as HTMLElement).closest?.(".ds-card");
       const shelfId = card?.closest(".ds-shelf[data-shelfid]")?.getAttribute("data-shelfid");
-      const appId = Number(card?.getAttribute("data-appid"));
-      if (shelfId && appId > 0) tracker.focused(shelfId, appId);
+      if (shelfId) tracker.focused(shelfId, Number(card?.getAttribute("data-appid")) || 0);
     };
     const out = (e: Event) => {
       const to = (e as FocusEvent).relatedTarget as Node | null;

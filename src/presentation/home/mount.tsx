@@ -1,6 +1,7 @@
 // The placed Home outside the area's own drawing: the area mounted through the Home port once Safe
 // Mode is known or left, mounted again after its failure is cleared, the client's blocks it hides, the
 // focus it asks for, the boots it records and the menus of its cards.
+import type { ShPress } from "@shelveslabs/ui";
 import type { GameLists } from "../../game-lists/lists";
 import type {
   AppMenuContext,
@@ -27,12 +28,28 @@ import {
 import { cardFocus } from "./focus";
 import { type FocusTarget, focusAfterLeaving } from "./leaving";
 import { homeTracker, returnTo } from "./tracker";
-import { CARD_ACTIONS } from "../../bindings/bindings";
-import { listenBindings } from "../../bindings/input";
+import {
+  type ButtonPresses,
+  buttonPresses,
+  cardActionAt,
+  listenBindings,
+} from "../../bindings/input";
 import { CardActionsContext, cardActions } from "../shelf/actions";
 import { LiftedBadge } from "../shelf/lifted-badge";
-import { type CardAction, cardButtons } from "../shelf/look";
+import { type CardAction, cardActionOf, cardButtons, nameOfButton } from "../shelf/look";
 import type { Stored } from "../../settings/values";
+
+const TEXT_FIELD = "input, textarea, [contenteditable]";
+
+// The card's action a press on it completes by a combination, and whether the Input port told the
+// press first. A single button's action is the card's to run.
+function combined(doc: Stored, press: ShPress, presses: ButtonPresses, now: number) {
+  const name = press.repeat ? undefined : nameOfButton(press.button);
+  if (!name) return undefined;
+  const taken = presses.take(name, now, "card");
+  const own = cardActionOf(cardActionAt(doc, name, now, taken));
+  return own && !cardButtons(doc)[own] ? { own, told: taken.told } : undefined;
+}
 
 // Asks the focus for a card, a row, or the client's recents row without either.
 function focusOn(navigation: NavigationPort | undefined, target: FocusTarget | undefined) {
@@ -133,23 +150,34 @@ export function mountHome(home: HomePort, screen: Screen, facade: Presentation):
       focusOn(navigation, focusAfterLeaving(card, rowGoes, rows, cardsOf));
     },
   };
-  const held = cardActions();
   const { input, environment } = facade.ports;
+  const presses = buttonPresses();
+  // A place can leave the presses on a card to it, or tell them to the Input port too.
+  const held = cardActions((press) => {
+    const found = environment && combined(doc(), press, presses, environment.clock.now());
+    if (found && !found.told) runOnFocused(found.own);
+    return !!found;
+  });
+  function runOnFocused(own: CardAction) {
+    const { held: focus } = tracker.view();
+    const run = focus && held.of(focus.shelfId, focus.appId)?.[own];
+    run?.();
+    return !!run;
+  }
   if (input && environment)
     stops.push(
       listenBindings({
         input,
         environment,
         document: doc,
-        act(action) {
-          const view = tracker.view();
-          if (!(CARD_ACTIONS as readonly string[]).includes(action) || !view.holding) return false;
+        presses,
+        typing: () => tracker.root()?.ownerDocument.activeElement?.matches(TEXT_FIELD) === true,
+        act(action, device) {
+          const own = cardActionOf(action);
+          if (!own || !tracker.view().held) return false;
           // A single button the card's own presses name reaches the card already.
-          if (cardButtons(doc())[action as CardAction]) return false;
-          const focus = view.lastFocus;
-          const run = focus && held.of(focus.shelfId, focus.appId)?.[action as CardAction];
-          run?.();
-          return !!run;
+          if (device === "controller" && cardButtons(doc())[own]) return true;
+          return runOnFocused(own);
         },
       }),
     );
@@ -318,7 +346,7 @@ export function mountHome(home: HomePort, screen: Screen, facade: Presentation):
   function startOverlays() {
     const made = homeOverlays(screen, facade, home, {
       root: () => tracker.root(),
-      focused: () => (tracker.view().holding ? tracker.view().lastFocus : undefined),
+      focused: () => tracker.view().held,
       reveal: (rowId, appId) => reveals.get(rowId)?.(appId) ?? false,
       recentsShown: () => !hidingRecents,
       recentsFocused: () => !hidingRecents && focusAbove(tracker.root()),

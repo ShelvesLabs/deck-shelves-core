@@ -127,6 +127,22 @@ describe("the settings page's search", () => {
     await p.close();
   });
 
+  it("reaches the recap at Light with the level kept, and the rest of its tab at Normal", async () => {
+    const p = await settings({ ...BASE, lightModeEnabled: true });
+    await search(p, t("rewind_reduced_motion"));
+    expect(results(p)[0]?.textContent).not.toContain("Available in");
+    await p.click(results(p)[0] as HTMLElement);
+    expect(selectedTab(p)).toBe(t("settings_card_statistics_title"));
+    expect(focusedIn("pref:rewindReducedMotion")).toBe(true);
+    expect(p.written).toHaveLength(0);
+    await search(p, t("settings_statistics_trends"));
+    expect(results(p)[0]?.textContent).toContain("Available in Normal");
+    await p.click(results(p)[0] as HTMLElement);
+    expect(p.saved().lightModeEnabled).toBe(false);
+    expect(focusedIn("group:stat-trends")).toBe(true);
+    await p.close();
+  });
+
   it("names the mode a tab also waits for, and leaves it alone", async () => {
     const p = await settings(BASE);
     await search(p, t("settings_advanced_verbose_title"));

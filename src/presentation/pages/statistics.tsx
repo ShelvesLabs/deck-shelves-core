@@ -1,5 +1,5 @@
 // The Statistics tab: the last two weeks of use against the week before, the library's counts, the
-// usage blocks, and each statistics provider's entries by category.
+// usage blocks, and each statistics provider's entries by category; at Light, the recap alone.
 import {
   ShBlock,
   ShBlockGrid,
@@ -677,10 +677,15 @@ function ProviderArea({ group }: { group: StatisticsGroup }) {
 }
 
 // The recap's two switches; its editions are the rows above the description.
-function RewindSection() {
+function RewindSection({ open }: { open: boolean }) {
   const t = useTexts();
   return (
-    <PageSection id="stat-rewind" title={t("rewind_section")} icon={<RewindIcon size={14} />}>
+    <PageSection
+      id="stat-rewind"
+      title={t("rewind_section")}
+      icon={<RewindIcon size={14} />}
+      initialOpen={open}
+    >
       <PrefToggle
         field="rewindSeasonalEntry"
         label={t("rewind_seasonal_entry")}
@@ -696,7 +701,8 @@ function RewindSection() {
   );
 }
 
-export function StatisticsTab() {
+// Drawn from Normal on, so Light neither asks the providers nor reads the usage.
+function Figures() {
   const t = useTexts();
   const groups = useStatistics();
   const [shares, toggle] = useShares();
@@ -704,7 +710,6 @@ export function StatisticsTab() {
   const areas = (groups ?? []).filter((g) => g.entries.length > 0 && g.id !== LIBRARY_STATISTICS);
   return (
     <>
-      <RewindRows />
       <div className="ds-page-hint">{t("settings_statistics_desc")}</div>
       <EarlierHistoryHint />
       <Trends shares={shares} toggle={toggle} />
@@ -713,7 +718,17 @@ export function StatisticsTab() {
       {areas.map((g) => (
         <ProviderArea key={g.id} group={g} />
       ))}
-      <RewindSection />
+    </>
+  );
+}
+
+export function StatisticsTab() {
+  const light = useDoc()?.lightModeEnabled === true;
+  return (
+    <>
+      <RewindRows />
+      {light ? null : <Figures />}
+      <RewindSection open={light} />
     </>
   );
 }
