@@ -18,6 +18,12 @@ const NOW = Date.parse("2026-10-15T15:00:00Z");
 
 const home = (...shelves: Doc[]): Doc => ({ enabled: true, shelves });
 const boxOf = (card: HTMLElement) => card.closest(".ds-card-box") as HTMLElement;
+// A decoration and an end card read by their text, a game by its id, the row's end by its class.
+function kindOf(placed: Element) {
+  if (placed.classList.contains("ds-card--decoration")) return `deco:${placed.textContent}`;
+  if (placed.classList.contains("ds-card--end")) return placed.textContent;
+  return placed.getAttribute("data-appid") ?? placed.className;
+}
 let open: { close(): Promise<void> }[] = [];
 async function draw(fields: Doc, options: Parameters<typeof drawHome>[1] = {}) {
   const h = await drawHome(fields, options);
@@ -75,14 +81,7 @@ describe("the row", () => {
     const row = h.shelfOf("a").querySelector(".ds-row-scroll") as HTMLElement;
     // Each card in its box, then the row's end.
     const placed = [...row.children].map((box) => box.firstElementChild ?? box);
-    const kinds = placed.map((c) =>
-      c.classList.contains("ds-card--decoration")
-        ? `deco:${c.textContent}`
-        : c.classList.contains("ds-card--end")
-          ? c.textContent
-          : (c.getAttribute("data-appid") ?? c.className),
-    );
-    expect(kinds).toEqual([
+    expect(placed.map(kindOf)).toEqual([
       "deco:Start",
       "101",
       "102",
