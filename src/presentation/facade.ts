@@ -2,7 +2,6 @@
 // ports the edition filled, so no screen reaches into the store, the registry or the broker. One
 // facade per activation; it goes with the teardown.
 import type { Result } from "@santojon/resolver";
-import type { ArtStore } from "@shelveslabs/data/art";
 import type { Activation } from "../activation";
 import type { FieldsInUse } from "../shelves/fields-in-use";
 import type { Accounts } from "../accounts/accounts";
@@ -59,7 +58,7 @@ import type { UsageCounts } from "../usage/usage";
 import { describer } from "../online/describe";
 import { type Discoveries, discoveries } from "../discovery/discovery";
 import { localNow } from "../local-time";
-import type { AppDescriptions, Logger } from "../ports";
+import type { AppDescriptions, ArtCache, Logger } from "../ports";
 import { type Folders, folders } from "./folders";
 import { type LocalImages, localImages } from "./images";
 import type { Discounted } from "./shelf/badge";
@@ -319,7 +318,7 @@ function rewindOf(rewind: Rewind, ports: CoreBindings): Presentation["rewind"] {
 }
 
 // Sized in bytes: the store keeps image files, the other groups keep text.
-function storeArtGroup(store: ArtStore): CacheGroup {
+function storeArtGroup(store: ArtCache): CacheGroup {
   return {
     size: async () => {
       const measured = await store.measure();

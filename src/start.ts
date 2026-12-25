@@ -4,7 +4,6 @@
 // earlier line's records, the account, the game lists, the sync, the domain over them, the rules,
 // the profiles and their triggers. The teardown stops them in the reverse order. With other copies
 // of the plugin running, each effect waits until this copy holds it.
-import type { ArtStore } from "@shelveslabs/data/art";
 import { type Activation, type ActivationOptions, activate } from "./activation";
 import { type Accounts, accounts } from "./accounts/accounts";
 import { type Alerts, createAlerts } from "./alerts/alerts";
@@ -45,6 +44,8 @@ import type {
   AccountPort,
   AppEventsPort,
   AppMenuPort,
+  ArtCache,
+  ArtCachePort,
   BackendPort,
   ClientSettingsPort,
   CoexistencePort,
@@ -175,8 +176,10 @@ export interface CoreBindings extends PortBindings {
   readonly network?: NetworkPort;
   /** How running copies of the plugin find each other. */
   readonly coexistence?: CoexistencePort;
+  /** The store's art kept on the device: what the core opens its cache from, or a cache. */
+  readonly artCache?: ArtCachePort;
   /** The store's art kept on the device, so a card draws it at once after a start. */
-  readonly images?: ArtStore;
+  readonly images?: ArtCache;
 }
 
 export interface CoreDiagnostics {
@@ -409,7 +412,7 @@ const KEPT_ART_DELAY_MS = 5_000;
 const KEPT_ART_HELD = 64;
 
 // The newest kept art comes into memory a while after the Home's first draw, then the old goes.
-function holdKeptArt(environment: EnvironmentPort, images: ArtStore | undefined): () => void {
+function holdKeptArt(environment: EnvironmentPort, images: ArtCache | undefined): () => void {
   if (!images) return () => {};
   return environment.timers.set(KEPT_ART_DELAY_MS, () => {
     void images.warm(KEPT_ART_HELD).then(() => images.expire());

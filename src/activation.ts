@@ -1,6 +1,5 @@
 // One activation of the core's domain: the public registry, the data broker, the official
 // providers registered through the public calls, the shelf resolver and the runtime global.
-import type { ArtStore } from "@shelveslabs/data/art";
 import { type Broker, createBroker } from "./broker/broker";
 import { dataProviderReason } from "./broker/catalog";
 import type { GameLists } from "./game-lists/lists";
@@ -8,6 +7,7 @@ import type {
   AccountPort,
   AppEvent,
   AppEventsPort,
+  ArtCache,
   DeviceReadings,
   EarlierRecordsPort,
   EnvironmentPort,
@@ -77,7 +77,7 @@ export interface ActivationOptions
   readonly environment: EnvironmentPort;
   readonly library: LibraryPort;
   /** The store's art kept on the device. */
-  readonly images?: ArtStore;
+  readonly images?: ArtCache;
   /** The account the shelves, their kept answers and the broker follow, by its key. */
   readonly account?: AccountPort;
   /** What a data provider is told of the account: a value derived for it. */

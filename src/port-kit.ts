@@ -3,7 +3,7 @@
 // write, Account keeps its id across two starts, Network refuses a host off its list, Coexistence
 // never lists this copy among the others and lists a copy of the earlier line acting and active,
 // the screens' ports give back what they take, Tab sections answers every tab whole and ends a
-// removed section once, and the
+// removed section once, the Art cache gives origins alone or a whole cache, and the
 // stated ports version has the core's major. Nothing here opens a page, a menu, the store or a
 // game.
 import { incomplete, PORTS, type PortBindings, type PortName, PORTS_VERSION } from "./port-set";
@@ -18,6 +18,7 @@ import {
 import type {
   AccountPort,
   AppMenuPort,
+  ArtCachePort,
   CoexistencePort,
   CopyState,
   EarlierRecordsPort,
@@ -74,6 +75,9 @@ const COPY_LINES = [undefined, "core", "earlier"];
 const COPY_STATES = [undefined, "active", "standing-by", "releasing"];
 const LOG_LEVELS = ["debug", "info", "warn", "error"] as const;
 const HOST_PAGES = ["plugin", "logs", "updates"];
+// A scheme and a host, with nothing after.
+const ORIGIN = /^https?:\/\/[^/?#\s]+$/;
+const PLATFORM_NEEDS = ["fetch", "urls", "respond"];
 const KIT_PANEL: QuickAccessPanel = {
   title: "port-kit-check",
   iconMarkup: "<svg></svg>",
@@ -105,6 +109,9 @@ const DATA_MEMBERS = new Set([
   "portal",
   "log",
   "pages",
+  "origins",
+  "platform",
+  "cache",
 ]);
 
 const isId = (value: unknown) => Number.isInteger(value);
@@ -462,6 +469,28 @@ function ownPages(hostPage: HostPagePort): Outcome {
   return listOf(pages, (p) => HOST_PAGES.includes(p as string)) || "a page it cannot have";
 }
 
+const isOrigin = (value: unknown) => typeof value === "string" && ORIGIN.test(value);
+
+function platformWhole(platform: unknown): Outcome {
+  if (platform === undefined) return true;
+  const given = isRecord(platform) ? platform : {};
+  const missing = PLATFORM_NEEDS.filter((member) => given[member] === undefined);
+  return missing.length === 0 || `the platform lacks ${missing.join(", ")}`;
+}
+
+// No member is called: an ask would download, and the end would stop the cache.
+function cacheWhole(cache: unknown): Outcome {
+  const given = isRecord(cache) ? cache : {};
+  const missing = PORTS.images.members.filter((member) => typeof given[member] !== "function");
+  return missing.length === 0 || `the cache lacks ${missing.join(", ")}`;
+}
+
+function artCacheFormed(port: ArtCachePort): Outcome {
+  if ("cache" in port) return cacheWhole(port.cache);
+  if (!listOf(port.origins, isOrigin)) return "an origin that is not a scheme and a host";
+  return platformWhole(port.platform);
+}
+
 async function digestsAbc(environment: EnvironmentPort): Promise<Outcome> {
   return (await environment.digest?.("abc")) === ABC || "not SHA-256 in hex";
 }
@@ -587,6 +616,7 @@ const CHECKS: readonly Check[] = [
     when(ports.network?.wishlist && ports.network, "network wishlist gives app ids", wishlistIds),
   (ports) =>
     when(ports.coexistence, "coexistence never lists this copy among the others", othersOnly),
+  (ports) => when(ports.artCache, "art cache gives origins alone or a whole cache", artCacheFormed),
   (ports) => when(ports.environment?.digest && ports.environment, "environment digest", digestsAbc),
   (ports) => when(ports.environment?.clock && ports.environment, "environment clock", clockReads),
 ];

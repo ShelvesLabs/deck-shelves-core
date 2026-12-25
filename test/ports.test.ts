@@ -90,8 +90,8 @@ function screenPorts() {
 }
 
 describe("the port set", () => {
-  it("declares the 26 ports, Lifecycle and Environment required", () => {
-    expect(Object.keys(PORTS)).toHaveLength(26);
+  it("declares the 27 ports, Lifecycle and Environment required", () => {
+    expect(Object.keys(PORTS)).toHaveLength(27);
     const required = Object.entries(PORTS)
       .filter(([, rule]) => "required" in rule)
       .map(([name]) => name);
@@ -172,6 +172,12 @@ describe("the port kit", () => {
   it("passes against the core's fakes", async () => {
     const results = await runPortKit(bindings(), { statedVersion: PORTS_VERSION, again: bindings });
     expect(results.filter((r) => !r.ok)).toEqual([]);
+    expect(kitPassed(results)).toBe(true);
+  });
+
+  it("is at 2.9.0 and passes bindings that state 2.8.0", async () => {
+    expect(PORTS_VERSION).toBe("2.9.0");
+    const results = await runPortKit(bindings(), { statedVersion: "2.8.0", again: bindings });
     expect(kitPassed(results)).toBe(true);
   });
 
