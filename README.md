@@ -26,11 +26,10 @@ public API, and the panel's notice. It is tested against reference data of the 3
 
 ## Install
 
-The API and the UI library are peers. The UI library is still a pre-release, so it comes from the
-`next` tag:
+The API and the UI library are peers:
 
 ```sh
-pnpm add @deck-shelves/core @deck-shelves/api @shelveslabs/ui@next
+pnpm add @deck-shelves/core @deck-shelves/api @shelveslabs/ui
 ```
 
 React 18 or newer is a peer as well; an edition uses the one its place gives it.
