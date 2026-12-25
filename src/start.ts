@@ -96,6 +96,7 @@ import {
   type SettingsStore,
 } from "./settings/store";
 import { ANSWERS_KEY } from "./shelves/answers";
+import { storeArt } from "./shelves/art-cache";
 import { isOnlineSource } from "./settings/sources";
 import type { Stored } from "./settings/values";
 import { type ShelfCommands, shelfCommands } from "./shelves/commands";
@@ -263,6 +264,8 @@ export interface CoreFeatures {
   readonly online: Online;
   /** The short descriptions the screens got, kept between starts. */
   readonly descriptions: KeptDescriptions;
+  /** The cache of the store's art the core opened or was given; none without the Art cache. */
+  readonly storeArt?: ArtCache;
   readonly notice: {
     current(): PanelNotice | undefined;
     marked(): boolean;
@@ -478,6 +481,7 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
   const userStorage = fixtureBuild ? undefined : storage;
   const notices = listeners<CoreNotice>();
   const stops: (() => void)[] = [];
+  const art = storeArt(bindings.artCache, environment.clock, options.log);
   let lists: GameLists | undefined;
   let history: History | undefined;
   const told: Told = (before, after, origin) => history?.shelvesChanged(before, after, origin);
@@ -1007,6 +1011,7 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
     },
     online,
     descriptions,
+    storeArt: art.cache,
     notice,
     started: Promise.all([started, rowStarted]).then(
       () => {},
@@ -1047,11 +1052,12 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
     for (const stop of stops.splice(0).reverse()) stop();
     home.teardown();
     await activation.teardown();
+    art.cache?.end();
     bindings.images?.end();
     store.stop();
   }
 
-  return { activation, features, teardown };
+  return { activation, features, teardown, unavailable: art.unavailable };
 }
 
 // Stands in for a Library port the edition does not give: the panel draws, no shelf gives a game.
@@ -1138,6 +1144,7 @@ export function startCore(bindings: CoreBindings, options: StartOptions): CoreSt
     });
     ({ activation, features } = composed);
     stop = composed.teardown;
+    missing.push(...composed.unavailable);
   } else if (library) {
     // Without a backend there is no salt, so no account reaches the shelves or the providers.
     const only = activate({

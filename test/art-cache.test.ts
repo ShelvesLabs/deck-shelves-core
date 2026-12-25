@@ -2,15 +2,19 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ArtPorts, ArtStore } from "@shelveslabs/data/art";
-import type { MemoryArtPorts } from "@shelveslabs/data/testing";
+import { type MemoryArtPorts, memoryArtPorts } from "@shelveslabs/data/testing";
 import { describe, expect, expectTypeOf, it } from "vitest";
-import type { ArtCache, ArtPlatform } from "../src/index";
+import type { ArtCache, ArtCachePort, ArtPlatform } from "../src/index";
 import { runPortKit } from "../src/port-kit";
 import { PORTS, PORTS_VERSION, unavailable } from "../src/port-set";
-import type { CoreBindings } from "../src/start";
+import { storeArt } from "../src/shelves/art-cache";
+import { type CoreBindings, startCore } from "../src/start";
 import { barePlatform, recordingCache } from "./support/art";
+import { fakeHost } from "./support/host";
+import { kit, THURSDAY_3PM } from "./support/kit";
 
 const STORE = "https://images.example.com";
+const COVER = `${STORE}/covers/1.jpg`;
 const CHECK = "art cache gives origins alone or a whole cache";
 
 describe("the Art cache port", () => {
@@ -82,5 +86,58 @@ describe("the port kit on the Art cache", () => {
       detail: "the cache lacks warm, end",
     });
     expect((await checked({ cache: undefined }))?.ok).toBe(false);
+  });
+});
+
+describe("the cache the core opens at its start", () => {
+  const startedOn = (artCache: ArtCachePort, images?: ArtCache) => {
+    const k = kit();
+    const start = startCore({ ...k.bindings, artCache, images }, { host: fakeHost() });
+    return { ...k, start, opened: start.features?.storeArt };
+  };
+
+  it("opens from the origins and the platform, and ends with the core", async () => {
+    const platform = memoryArtPorts();
+    platform.serve(COVER, 1000);
+    const { start, opened } = startedOn({ origins: [STORE], platform });
+    expect(start.diagnostics().unavailable).not.toContain("artCache");
+    const address = await opened?.ask(COVER);
+    expect(address).toMatch(/^blob:/);
+    expect(platform.names()).toEqual(["data-art-1"]);
+    await start.teardown();
+    platform.flush();
+    expect(platform.live()).toEqual([]);
+    expect(await opened?.ask(COVER)).toBe(COVER);
+  });
+
+  it("dates what it keeps by the environment's clock", async () => {
+    const platform = memoryArtPorts();
+    platform.serve(COVER, 1000);
+    const { start, opened } = startedOn({ origins: [STORE], platform });
+    await opened?.ask(COVER);
+    await start.teardown();
+    const aWeekOn = { now: () => THURSDAY_3PM + 8 * 24 * 60 * 60 * 1000 };
+    await storeArt({ origins: [STORE], platform }, aWeekOn).cache?.ask(COVER);
+    expect(platform.downloads).toEqual([COVER, COVER]);
+  });
+
+  it("takes a ready cache as it is and ends it with the core", async () => {
+    const calls: string[] = [];
+    const cache = recordingCache(calls);
+    const { start, opened } = startedOn({ cache });
+    expect(opened).toBe(cache);
+    await start.teardown();
+    expect(calls).toEqual(["end"]);
+  });
+
+  it("lists the port as unavailable when its origins are refused", async () => {
+    const platform = memoryArtPorts();
+    const { start, opened } = startedOn({ origins: [`${STORE}/covers`], platform });
+    expect(opened).toBeUndefined();
+    expect(start.diagnostics().unavailable).toContain("artCache");
+    const told = start.log.current().filter((entry) => entry.message.startsWith("art:"));
+    expect(told.map((entry) => entry.level)).toEqual(["warn"]);
+    await start.teardown();
+    expect(platform.names()).toEqual([]);
   });
 });
