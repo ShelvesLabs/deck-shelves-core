@@ -16,6 +16,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import type { CardAppearance, EnvironmentPort, LibraryApp, LibraryPort } from "../../ports";
+import { inWindow } from "../../shelves/card-window";
 import { searchable } from "../../home/search";
 import { shelfYear } from "../../rewind/shelf";
 import { isOnlineSource } from "../../settings/sources";
@@ -469,8 +470,8 @@ export function ShelfRow({
 
   const cards = useMemo(
     (): RowCards => ({
+      keys: items.map((item) => item.key),
       slotWidth: measures.width + measures.gap,
-      count: items.length,
       overscan: anyWide ? 9 : 6,
       ...(anyWide
         ? {
@@ -481,7 +482,7 @@ export function ShelfRow({
     }),
     [items, measures.width, measures.gap, measures.featuredWidth, anyWide, wide],
   );
-  const { shown, show } = useCardWindow(scroller, cards, [near, result, collapsedByUser]);
+  const { shown, show, hold } = useCardWindow(scroller, cards, [near, result, collapsedByUser]);
 
   // The search finds the games the row draws, and lands on them through the row.
   const title = typeof shelf.title === "string" ? shelf.title : "";
@@ -630,8 +631,7 @@ export function ShelfRow({
 
   const card = (item: Item, index: number): ReactNode => {
     const isWide = wide(item, index);
-    if (index < shown.start || index >= shown.end)
-      return <CardSlot key={item.key} featured={isWide} />;
+    if (!inWindow(shown, index)) return <CardSlot key={item.key} featured={isWide} />;
     switch (item.kind) {
       case "game":
         return (
@@ -710,9 +710,15 @@ export function ShelfRow({
     const box = card?.closest<HTMLElement>(".ds-card-box");
     if (!el || !box || !el.contains(box)) return;
     setFocusedItem(box.dataset.dsItem);
+    hold(box.dataset.dsItem);
     const left = box.offsetLeft - (el.clientWidth - box.offsetWidth) / 2;
     const max = Math.max(0, el.scrollWidth - el.clientWidth);
     jumpTo(el, Math.round(Math.max(0, Math.min(max, left))));
+  };
+  // The card that holds the focus stays mounted however the row is scrolled, until the focus goes
+  // out of the row's cards.
+  const release = (e: FocusEvent) => {
+    if (!scroller.current?.contains(e.relatedTarget as Node | null)) hold(undefined);
   };
 
   const showsHero = !preview && heroShows(hero);
@@ -807,6 +813,7 @@ export function ShelfRow({
           aria-label={title}
           flow="horizontal"
           onFocus={center}
+          onBlur={release}
         >
           {items.map((item, index) => (
             <div key={item.key} className="ds-card-box" data-ds-item={item.key}>

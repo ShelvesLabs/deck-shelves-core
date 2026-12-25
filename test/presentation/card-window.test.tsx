@@ -11,7 +11,8 @@ import {
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const FIFTY: RowCards = { slotWidth: 146, count: 50, overscan: 6 };
+const keys = (count: number, from = 0) => Array.from({ length: count }, (_, i) => `k${from + i}`);
+const FIFTY: RowCards = { keys: keys(50), slotWidth: 146, overscan: 6 };
 
 let cards: ShownCards;
 function Row({ of, drawn = true }: { of: RowCards; drawn?: boolean }) {
@@ -85,8 +86,47 @@ describe("a row's card window", () => {
     await draw(FIFTY);
     scrollTo(40);
     await nextFrame();
-    await draw({ ...FIFTY, count: 44 });
+    await draw({ ...FIFTY, keys: keys(44) });
     expect(cards.shown).toEqual({ start: 34, end: 44 });
+  });
+
+  it("keeps a held card and the card on each side when the box scrolls away", async () => {
+    await draw(FIFTY);
+    cards.hold("k40");
+    expect(cards.shown).toEqual({ start: 0, end: 16 });
+    scrollTo(1);
+    await nextFrame();
+    expect(cards.shown).toEqual({ start: 0, end: 17, anchored: { start: 39, end: 42 } });
+    scrollTo(40);
+    await nextFrame();
+    expect(cards.shown).toEqual({ start: 34, end: 50 });
+  });
+
+  it("lets a held card go from the next window on", async () => {
+    await draw(FIFTY);
+    cards.hold("k40");
+    scrollTo(1);
+    await nextFrame();
+    cards.hold(undefined);
+    scrollTo(0);
+    await nextFrame();
+    expect(cards.shown).toEqual({ start: 0, end: 16 });
+  });
+
+  it("holds the same card as the row's cards change, none once it is gone", async () => {
+    await draw(FIFTY);
+    cards.hold("k40");
+    await draw({ ...FIFTY, keys: keys(40, 10) });
+    expect(cards.shown).toEqual({ start: 0, end: 16, anchored: { start: 29, end: 32 } });
+    await draw({ ...FIFTY, keys: keys(30) });
+    expect(cards.shown).toEqual({ start: 0, end: 16 });
+  });
+
+  it("shows a place with the held card kept", async () => {
+    await draw(FIFTY);
+    cards.hold("k2");
+    await act(async () => cards.show(40 * 146, 1280));
+    expect(cards.shown).toEqual({ start: 34, end: 50, anchored: { start: 1, end: 4 } });
   });
 
   it("hears the box of each draw", async () => {

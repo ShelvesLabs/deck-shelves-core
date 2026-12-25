@@ -310,6 +310,54 @@ describe("the row", () => {
   });
 });
 
+describe("the card that holds the focus", () => {
+  const ids = (cards: Element[]) => cards.map((card) => Number(card.getAttribute("data-appid")));
+  const firstSixteen = Array.from({ length: 16 }, (_, i) => 101 + i);
+
+  // Fifty cards, the fortieth focused where the row was scrolled to it, then the row back at its
+  // start.
+  async function focusedFar() {
+    const h = await draw(home(byName("a", { limit: 50 })), { apps: games(50) });
+    const scroller = h.shelfOf("a").querySelector(".ds-row-scroll") as HTMLElement;
+    const scrollTo = (index: number) =>
+      act(async () => {
+        scroller.scrollLeft = index * 146;
+        scroller.dispatchEvent(new Event("scroll"));
+        await new Promise((done) => setTimeout(done, 50));
+      });
+    await scrollTo(39);
+    const card = h.card("a", 140);
+    await act(async () => card.dispatchEvent(new FocusEvent("focusin", { bubbles: true })));
+    await scrollTo(0);
+    return { h, card, scrollTo };
+  }
+
+  it("stays mounted with the card on each side of it when the row scrolls away", async () => {
+    const { h, card } = await focusedFar();
+    expect(ids(h.cards("a"))).toEqual([...firstSixteen, 139, 140, 141]);
+    expect(h.shelfOf("a").querySelectorAll(".ds-card-slot")).toHaveLength(31);
+    expect(h.card("a", 140)).toBe(card);
+  });
+
+  it("stays held while the focus moves between the row's own cards", async () => {
+    const { h, card, scrollTo } = await focusedFar();
+    const beside = h.card("a", 141);
+    await act(async () =>
+      card.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: beside })),
+    );
+    await scrollTo(1);
+    expect(ids(h.cards("a"))).toEqual([...firstSixteen, 117, 139, 140, 141]);
+  });
+
+  it("is let go at the row's next scroll once the focus leaves the row's cards", async () => {
+    const { h, card, scrollTo } = await focusedFar();
+    await act(async () => card.dispatchEvent(new FocusEvent("focusout", { bubbles: true })));
+    expect(ids(h.cards("a"))).toEqual([...firstSixteen, 139, 140, 141]);
+    await scrollTo(1);
+    expect(ids(h.cards("a"))).toEqual([...firstSixteen, 117]);
+  });
+});
+
 describe("the card's corner", () => {
   it("rounds the art with the card's corner, through every box between them", async () => {
     const h = await draw(home(byName("a")));

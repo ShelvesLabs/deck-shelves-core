@@ -10,7 +10,7 @@ import {
   showsMore,
   showsRefresh,
 } from "../../src/presentation/shelf/look";
-import { cardWindow } from "../../src/shelves/card-window";
+import { cardWindow, inWindow, sameWindow } from "../../src/shelves/card-window";
 
 const filter = { type: "filter", filter: { condition: { filter: "installed" } } };
 
@@ -168,7 +168,6 @@ describe("the card window", () => {
     const base = { viewportWidth: 1280, slotWidth: 146, count: 50, overscan: 6 };
     expect(cardWindow({ ...base, scrollLeft: 0 })).toEqual({ start: 0, end: 16 });
     expect(cardWindow({ ...base, scrollLeft: 146 * 40 })).toEqual({ start: 34, end: 50 });
-    expect(cardWindow({ ...base, scrollLeft: 0, anchor: 40 })).toEqual({ start: 0, end: 47 });
     const wide = cardWindow({
       ...base,
       overscan: 9,
@@ -178,6 +177,46 @@ describe("the card window", () => {
     });
     expect(wide).toEqual({ start: 0, end: 17 });
     expect(cardWindow({ ...base, count: 0, scrollLeft: 0 })).toEqual({ start: 0, end: 0 });
+  });
+
+  const fifty = { viewportWidth: 1280, slotWidth: 146, count: 50, overscan: 6, scrollLeft: 0 };
+  const far = cardWindow({ ...fifty, anchor: 40 });
+
+  it("keeps a far anchor with the card on each side, the cards between as slots", () => {
+    expect(far).toEqual({ start: 0, end: 16, anchored: { start: 39, end: 42 } });
+    expect([0, 15, 16, 38, 39, 40, 41, 42].map((i) => inWindow(far, i))).toEqual([
+      true,
+      true,
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+    ]);
+    const atEnd = cardWindow({ ...fifty, scrollLeft: 146 * 40, anchor: 2 });
+    expect(atEnd).toEqual({ start: 34, end: 50, anchored: { start: 1, end: 4 } });
+  });
+
+  it("leaves the window as it is for an anchor in it or out of the row", () => {
+    for (const anchor of [0, 10, 15, -1, 50])
+      expect(cardWindow({ ...fifty, anchor })).toEqual({ start: 0, end: 16 });
+  });
+
+  it("stops an anchor's cards at the row's ends and at the cards near the view", () => {
+    expect(cardWindow({ ...fifty, anchor: 49 }).anchored).toEqual({ start: 48, end: 50 });
+    expect(cardWindow({ ...fifty, anchor: 16 }).anchored).toEqual({ start: 16, end: 18 });
+    const atEnd = { ...fifty, scrollLeft: 146 * 40 };
+    expect(cardWindow({ ...atEnd, anchor: 0 }).anchored).toEqual({ start: 0, end: 2 });
+    expect(cardWindow({ ...atEnd, anchor: 33 }).anchored).toEqual({ start: 32, end: 34 });
+  });
+
+  it("tells two windows apart by the anchor's cards too", () => {
+    expect(sameWindow(far, cardWindow({ ...fifty, anchor: 40 }))).toBe(true);
+    expect(sameWindow(far, cardWindow({ ...fifty, anchor: 41 }))).toBe(false);
+    expect(sameWindow(far, cardWindow(fifty))).toBe(false);
+    expect(sameWindow(cardWindow(fifty), far)).toBe(false);
+    expect(sameWindow(undefined, far)).toBe(false);
   });
 
   it("keeps the reference load of 30 shelves and 17 smart shelves at 50 cards to a bounded count", () => {

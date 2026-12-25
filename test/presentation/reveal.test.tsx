@@ -40,12 +40,17 @@ async function scrollTo(h: Home, appId: number) {
   });
 }
 
-// The far card took the focus, then the row scrolled back to its start.
+const focusIn = (card: Element) =>
+  act(async () => card.dispatchEvent(new FocusEvent("focusin", { bubbles: true })));
+// The focus goes out of the row's cards, as when an overlay takes it.
+const focusOut = (card: Element) =>
+  act(async () => card.dispatchEvent(new FocusEvent("focusout", { bubbles: true })));
+
+// The far card took the focus and lost it, then the row scrolled back to its start.
 async function focusFarAndLeave(h: Home) {
   await scrollTo(h, FAR);
-  await act(async () => {
-    h.card("a", FAR).dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
-  });
+  await focusIn(h.card("a", FAR));
+  await focusOut(h.card("a", FAR));
   await scrollTo(h, 101);
   expect(drawn(h, FAR)).toBe(false);
   h.calls.length = 0;
@@ -65,14 +70,30 @@ describe("a focus request on a card", () => {
     const h = await draw(forty());
     await scrollTo(h, FAR);
     const card = h.card("a", FAR);
-    await act(async () => card.dispatchEvent(new FocusEvent("focusin", { bubbles: true })));
+    await focusIn(card);
     await h.press(card, "BUMPER_LEFT");
     await h.press(card, "BUMPER_LEFT");
     expect(h.overlays).toHaveLength(1);
+    await focusOut(card);
     await scrollTo(h, 101);
+    expect(drawn(h, FAR)).toBe(false);
     h.calls.length = 0;
     await h.closeOverlay("back");
     expect(drawn(h, FAR)).toBe(true);
+    expect(h.calls).toContain(`focus a ${FAR}`);
+  });
+
+  it("centers a card that kept the focus as its row scrolled, drawn all along", async () => {
+    const h = await draw(forty());
+    await scrollTo(h, FAR);
+    const card = h.card("a", FAR);
+    await focusIn(card);
+    await scrollTo(h, 101);
+    expect(h.card("a", FAR)).toBe(card);
+    h.calls.length = 0;
+    await h.rebuild();
+    await h.flush();
+    expect(scroller(h).scrollLeft).toBe(39 * 146 - (1280 - 134) / 2);
     expect(h.calls).toContain(`focus a ${FAR}`);
   });
 
