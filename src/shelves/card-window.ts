@@ -78,6 +78,27 @@ export function cardWindow(p: CardWindowInput): CardWindow {
   return anchored ? { ...near, anchored } : near;
 }
 
+export interface CenteredInput
+  extends Pick<CardWindowInput, "viewportWidth" | "slotWidth" | "wideSlotWidth" | "isWide"> {
+  /** The space after a card, which its slot counts. */
+  readonly gap: number;
+}
+
+// Where a card's slot starts: the widths of the cards before it.
+function slotLeft(p: CenteredInput, slot: number, index: number): number {
+  if (!p.isWide || !p.wideSlotWidth) return index * slot;
+  let left = 0;
+  for (let i = 0; i < index; i++) left += p.isWide(i) ? p.wideSlotWidth : slot;
+  return left;
+}
+
+/** The scroll that puts a card in the middle of the view, a row of wide and plain cards too. */
+export function centeredScroll(p: CenteredInput, index: number): number {
+  const slot = Math.max(1, p.slotWidth);
+  const own = p.isWide?.(index) && p.wideSlotWidth ? p.wideSlotWidth : slot;
+  return Math.max(0, slotLeft(p, slot, index) - (p.viewportWidth - (own - p.gap)) / 2);
+}
+
 /** Whether the window mounts the card. */
 export const inWindow = (shown: CardWindow, index: number) =>
   inSpan(shown, index) || (shown.anchored !== undefined && inSpan(shown.anchored, index));

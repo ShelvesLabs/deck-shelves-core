@@ -5,6 +5,7 @@ import {
   type CardWindow,
   type CardWindowInput,
   cardWindow,
+  centeredScroll,
   sameWindow,
 } from "../../shelves/card-window";
 
@@ -16,14 +17,23 @@ export interface RowCards
   extends Omit<CardWindowInput, "scrollLeft" | "viewportWidth" | "count" | "anchor"> {
   /** Each card's key, in the row's order. */
   readonly keys: readonly string[];
+  /** The space between two cards. */
+  readonly gap: number;
 }
 
 export interface ShownCards {
   readonly shown: CardWindow;
-  /** Takes the window of a place in the row at once, ahead of the scroll that leads there. */
-  show(scrollLeft: number, width: number): void;
+  /** Brings a card to the middle of the box, and takes the window there, at once. */
+  bring(index: number): void;
   /** Holds the card of a key from the next window on, wherever the row scrolls; none lets go. */
   hold(key: string | undefined): void;
+}
+
+// The row's moves, the focused card to the middle and a card brought back, are there at once, so
+// the focus ring lands where the card stays and never gets ahead of the row.
+export function jumpTo(el: HTMLElement, left: number) {
+  if (typeof el.scrollTo === "function") el.scrollTo({ left, behavior: "instant" });
+  else el.scrollLeft = left;
 }
 
 // Hears the box's scroll at most once a frame.
@@ -53,27 +63,29 @@ export function useCardWindow(
   // A held card is found by its key, so it stays the same card when the row's cards change.
   const places = useMemo(() => new Map(cards.keys.map((key, at) => [key, at])), [cards.keys]);
   const windowAt = useCallback(
-    (scrollLeft: number, width: number) => {
-      const { keys, ...sizes } = cards;
-      return cardWindow({
-        ...sizes,
-        count: keys.length,
+    (scrollLeft: number, width: number) =>
+      cardWindow({
+        ...cards,
+        count: cards.keys.length,
         scrollLeft,
         viewportWidth: width || VIEW_WIDTH,
         anchor: held.current === undefined ? undefined : places.get(held.current),
-      });
-    },
+      }),
     [cards, places],
   );
   const [shown, setShown] = useState(() => windowAt(0, 0));
   const shownRef = useRef(shown);
-  const show = useCallback(
-    (scrollLeft: number, width: number) => {
-      const next = windowAt(scrollLeft, width);
+  const bring = useCallback(
+    (index: number) => {
+      const box = scroller.current;
+      const width = box?.clientWidth || VIEW_WIDTH;
+      const left = centeredScroll({ ...cards, viewportWidth: width }, index);
+      if (box) jumpTo(box, left);
+      const next = windowAt(left, width);
       shownRef.current = next;
       setShown(next);
     },
-    [windowAt],
+    [scroller, cards, windowAt],
   );
   const hold = useCallback((key: string | undefined) => {
     held.current = key;
@@ -89,5 +101,5 @@ export function useCardWindow(
     follow();
     return box ? onScrollFrames(box, follow) : undefined;
   }, [scroller, windowAt, ...drawn]);
-  return { shown, show, hold };
+  return { shown, bring, hold };
 }

@@ -10,7 +10,7 @@ import {
   showsMore,
   showsRefresh,
 } from "../../src/presentation/shelf/look";
-import { cardWindow, inWindow, sameWindow } from "../../src/shelves/card-window";
+import { cardWindow, centeredScroll, inWindow, sameWindow } from "../../src/shelves/card-window";
 
 const filter = { type: "filter", filter: { condition: { filter: "installed" } } };
 
@@ -217,6 +217,16 @@ describe("the card window", () => {
     expect(sameWindow(far, cardWindow(fifty))).toBe(false);
     expect(sameWindow(cardWindow(fifty), far)).toBe(false);
     expect(sameWindow(undefined, far)).toBe(false);
+  });
+
+  it("centers a card by the widths of the cards before it and its own", () => {
+    const plain = { viewportWidth: 1280, slotWidth: 146, gap: 12 };
+    expect(centeredScroll(plain, 39)).toBe(39 * 146 - (1280 - 134) / 2);
+    expect(centeredScroll(plain, 2)).toBe(0);
+    const mixed = { ...plain, wideSlotWidth: 442, isWide: (i: number) => i % 5 === 0 };
+    expect(centeredScroll(mixed, 12)).toBe(3 * 442 + 9 * 146 - (1280 - 134) / 2);
+    expect(centeredScroll(mixed, 10)).toBe(2 * 442 + 8 * 146 - (1280 - 430) / 2);
+    expect(centeredScroll({ ...plain, isWide: () => true }, 39)).toBe(centeredScroll(plain, 39));
   });
 
   it("keeps the reference load of 30 shelves and 17 smart shelves at 50 cards to a bounded count", () => {

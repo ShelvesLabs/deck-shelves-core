@@ -54,7 +54,7 @@ import {
   showsMore,
   showsRefresh,
 } from "./look";
-import { type RowCards, useCardWindow } from "./card-window";
+import { jumpTo, type RowCards, useCardWindow } from "./card-window";
 import { useCentering } from "./centering";
 import { collapsedRows } from "./collapsed";
 import { observeNear } from "./near";
@@ -200,13 +200,6 @@ const drawnResult = (result: Result | undefined, count: number) =>
 
 // A row on the Home with its cards drawn comes to the middle when the focus comes into it.
 const centers = (onHome: boolean, near: boolean, cards: number) => onHome && near && cards > 0;
-
-// The row's moves, the focused card to the middle and a card brought back, are there at once, so
-// the focus ring lands where the card stays and never gets ahead of the row.
-function jumpTo(el: HTMLElement, left: number) {
-  if (typeof el.scrollTo === "function") el.scrollTo({ left, behavior: "instant" });
-  else el.scrollLeft = left;
-}
 
 // Under plain hiding the first row stays at the top, unless it fills the page.
 const pinnedTop = (place: HeroPlace, hero: HeroLook) => place === "first" && !hero.fullPage;
@@ -471,6 +464,7 @@ export function ShelfRow({
   const cards = useMemo(
     (): RowCards => ({
       keys: items.map((item) => item.key),
+      gap: measures.gap,
       slotWidth: measures.width + measures.gap,
       overscan: anyWide ? 9 : 6,
       ...(anyWide
@@ -482,7 +476,7 @@ export function ShelfRow({
     }),
     [items, measures.width, measures.gap, measures.featuredWidth, anyWide, wide],
   );
-  const { shown, show, hold } = useCardWindow(scroller, cards, [near, result, collapsedByUser]);
+  const { shown, bring, hold } = useCardWindow(scroller, cards, [near, result, collapsedByUser]);
 
   // The search finds the games the row draws, and lands on them through the row.
   const title = typeof shelf.title === "string" ? shelf.title : "";
@@ -503,18 +497,14 @@ export function ShelfRow({
       const at = items.findIndex((item) => item.kind === "game" && item.app.appId === appId);
       if (at < 0) return false;
       setNear(true);
-      const el = scroller.current;
-      const width = el?.clientWidth || 1280;
-      const left = Math.max(0, at * (measures.width + measures.gap) - (width - measures.width) / 2);
-      if (el) jumpTo(el, left);
-      show(left, width);
+      bring(at);
       return true;
     };
     homeRows.reveals.set(id, reveal);
     return () => {
       if (homeRows.reveals.get(id) === reveal) homeRows.reveals.delete(id);
     };
-  }, [homeRows, preview, items, id, measures.width, measures.gap, show]);
+  }, [homeRows, preview, items, id, bring]);
   useEffect(() => {
     const height = outer.current?.offsetHeight ?? 0;
     if (height > 0) heights.set(id, Math.round(height));

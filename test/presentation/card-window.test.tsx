@@ -12,7 +12,7 @@ import {
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const keys = (count: number, from = 0) => Array.from({ length: count }, (_, i) => `k${from + i}`);
-const FIFTY: RowCards = { keys: keys(50), slotWidth: 146, overscan: 6 };
+const FIFTY: RowCards = { keys: keys(50), gap: 12, slotWidth: 146, overscan: 6 };
 
 let cards: ShownCards;
 function Row({ of, drawn = true }: { of: RowCards; drawn?: boolean }) {
@@ -45,10 +45,15 @@ afterEach(async () => {
 const draw = (of: RowCards, drawn = true) =>
   act(async () => root.render(<Row of={of} drawn={drawn} />));
 
-// The box as wide as the screen, scrolled to a card's slot.
-function scrollTo(index: number) {
+// The box as wide as the screen.
+function sizedBox() {
   const box = container.firstElementChild as HTMLElement;
   Object.defineProperty(box, "clientWidth", { value: 1280, configurable: true });
+  return box;
+}
+
+function scrollTo(index: number) {
+  const box = sizedBox();
   box.scrollLeft = index * 146;
   box.dispatchEvent(new Event("scroll"));
   return box;
@@ -75,11 +80,30 @@ describe("a row's card window", () => {
     expect(cards.shown).toEqual({ start: 34, end: 50 });
   });
 
-  it("takes the window of a place at once when shown it", async () => {
+  it("brings a card to the middle of the box and takes the window there, at once", async () => {
     await draw(FIFTY);
-    await act(async () => cards.show(20 * 146, 1280));
-    expect(cards.shown).toEqual({ start: 14, end: 36 });
+    const box = sizedBox();
+    await act(async () => cards.bring(39));
+    expect(box.scrollLeft).toBe(39 * 146 - (1280 - 134) / 2);
+    expect(cards.shown).toEqual({ start: 29, end: 50 });
     expect(frames).toHaveLength(0);
+  });
+
+  it("brings a card past wide ones to where it sits, a wide one by its width", async () => {
+    const wide = { wideSlotWidth: 442, isWide: (i: number) => i < 3 || i === 39 };
+    await draw({ ...FIFTY, overscan: 9, ...wide });
+    const box = sizedBox();
+    await act(async () => cards.bring(20));
+    expect(box.scrollLeft).toBe(3 * 442 + 17 * 146 - (1280 - 134) / 2);
+    await act(async () => cards.bring(39));
+    expect(box.scrollLeft).toBe(3 * 442 + 36 * 146 - (1280 - 430) / 2);
+    expect(cards.shown).toEqual({ start: 27, end: 50 });
+  });
+
+  it("takes the window of a card brought before the box is drawn", async () => {
+    await draw(FIFTY, false);
+    await act(async () => cards.bring(39));
+    expect(cards.shown).toEqual({ start: 29, end: 50 });
   });
 
   it("counts the cards again where the box is when they change", async () => {
@@ -125,8 +149,8 @@ describe("a row's card window", () => {
   it("shows a place with the held card kept", async () => {
     await draw(FIFTY);
     cards.hold("k2");
-    await act(async () => cards.show(40 * 146, 1280));
-    expect(cards.shown).toEqual({ start: 34, end: 50, anchored: { start: 1, end: 4 } });
+    await act(async () => cards.bring(39));
+    expect(cards.shown).toEqual({ start: 29, end: 50, anchored: { start: 1, end: 4 } });
   });
 
   it("hears the box of each draw", async () => {
