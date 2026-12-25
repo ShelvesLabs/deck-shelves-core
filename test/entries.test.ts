@@ -98,6 +98,7 @@ describe("the core's entries", () => {
       "NETWORK_HOSTS",
       "PORTS_VERSION",
       "activate",
+      "artPlatform",
       "buttonBindings",
       "keepsDefaultButton",
       "kitPassed",
