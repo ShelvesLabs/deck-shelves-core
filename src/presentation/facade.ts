@@ -28,6 +28,7 @@ import { CORE } from "../registry/official";
 import type { Descriptor, Entry, Kind } from "../registry/registry";
 import type { SettingsDocument } from "../settings/model";
 import type { ArtBook } from "../shelves/art";
+import { shelfNames } from "../shelves/named-source";
 import type { ShelfCommands } from "../shelves/commands";
 import type {
   CoreBindings,
@@ -107,7 +108,7 @@ export interface Presentation {
     options?: { readonly smart?: boolean; readonly signal?: AbortSignal },
   ): Promise<Result>;
   /** An open preview counts as a shelf on show for the fields the place loads, and hears a
-   *  change of the data its draft reads. */
+   *  change of the data its draft reads and a refresh of a source it names. */
   readonly previewing: Pick<FieldsInUse, "show" | "hide"> & {
     follow(draft: Doc, smart: boolean, listener: () => void): () => void;
   };
@@ -399,10 +400,17 @@ export function presentation(start: CoreStart, ports: CoreBindings): Presentatio
       show: activation.fieldsInUse.show,
       hide: activation.fieldsInUse.hide,
       follow(draft, smart, listener) {
+        const refreshed = live.sourceRefreshed((kind, id) => {
+          if (shelfNames({ shelf: draft, smart }, kind, id)) listener();
+        });
         const fields = activation.fieldsInUse.readBy(draft, smart);
-        if (fields.length === 0) return () => {};
+        if (fields.length === 0) return refreshed;
         const entities = (ports.library?.apps() ?? []).map((a) => String(a.appId));
-        return broker.subscribe({ scope: "game", entities, fields }, () => listener());
+        const changed = broker.subscribe({ scope: "game", entities, fields }, () => listener());
+        return () => {
+          refreshed();
+          changed();
+        };
       },
     },
     preview(draft, options = {}) {

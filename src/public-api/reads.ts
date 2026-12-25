@@ -174,16 +174,20 @@ export interface IntegrationsSource {
 
 const standing = (r: RegistrationRecord) => r.state === "mounting" || r.state === "mounted";
 
+/** Whether the user left an integration on: every one is, unless the document turns its name off. */
+export const integrationOn = (doc: SettingsDocument, name: string): boolean =>
+  flagMap(doc.integrationsEnabled)[name] !== false;
+
 // One entry per name, in the order first received, installed while any of them stands.
 function integrationsOf(
   records: readonly RegistrationRecord[],
-  enabled: Readonly<Record<string, unknown>>,
+  on: (name: string) => boolean,
   nameOf: (name: string) => string,
 ): IntegrationInfo[] {
   const byName = new Map<string, IntegrationInfo>();
   for (const r of records.filter((record) => record.name)) {
     const installed = byName.get(r.name)?.installed === true || standing(r);
-    const entry = { id: r.name, displayName: nameOf(r.name), enabled: enabled[r.name] !== false };
+    const entry = { id: r.name, displayName: nameOf(r.name), enabled: on(r.name) };
     byName.set(r.name, { ...entry, installed });
   }
   return [...byName.values()];
@@ -216,7 +220,7 @@ export function documentReads(o: DocumentReadsOptions): Reads {
     return o.texts.find(language, key) ?? o.texts.find(ENGLISH, key) ?? name;
   };
   const integrations = () =>
-    integrationsOf(o.integrations.records(), flagMap(doc().integrationsEnabled), nameOf);
+    integrationsOf(o.integrations.records(), (name) => integrationOn(doc(), name), nameOf);
   const integrationChanges = (heard: () => void) => {
     const stops = [o.integrations.subscribe(heard), o.document.subscribe(heard)];
     return () => {
@@ -237,6 +241,8 @@ export function documentReads(o: DocumentReadsOptions): Reads {
     subscribeShelves: subscribeTo(shelves),
     subscribeSmartShelves: subscribeTo(smartShelves),
     refreshShelf: (id) => o.refreshShelf?.(id),
+    // Only a mount refreshes a source, through its own reads.
+    refreshShelfSource: () => {},
     getSavedFilters: savedFilters,
     getSavedSmartFilters: () => list(doc(), "savedSmartFilters").map(savedSmartOf),
     subscribeSavedFilters: subscribeTo(savedFilters),

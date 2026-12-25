@@ -299,6 +299,61 @@ describe("live shelves", () => {
     expect(t.count("pinned")).toBe(2);
   });
 
+  it("resolves again, at a source's refresh, only the shelves on show that name it", async () => {
+    const picks = { type: "external", sourceId: "acme.picks" };
+    const t = start({
+      shelves: [
+        shelf("plain", picks),
+        shelf("nested", { type: "composite", sources: [{ type: "composite", sources: [picks] }] }),
+        shelf("recipe", { type: "smart", mode: "acme.short" }),
+        shelf("other", { type: "external", sourceId: "other.picks" }),
+      ],
+      smartShelves: [
+        { id: "several", enabled: true, mode: "daily_pick", compositeModes: ["acme.short"] },
+      ],
+    });
+    const api = t.core.runtime.global.api;
+    for (const id of ["acme.picks", "other.picks"])
+      api.registerShelfSource({ id, resolve: () => [1] });
+    api.registerSmartShelfSource({ id: "acme.short", resolve: () => [2] });
+    const rows = ["plain", "nested", "recipe", "other", "several"].map(t.show);
+    await t.settle();
+
+    t.calls.length = 0;
+    t.live.refreshSource("source", "acme.picks");
+    t.live.refreshSource("source", "acme.picks");
+    await t.settle();
+    expect([...t.calls].sort()).toEqual(["nested", "plain"]);
+
+    t.calls.length = 0;
+    t.live.refreshSource("smartSource", "acme.short");
+    await t.settle();
+    expect([...t.calls].sort()).toEqual(["recipe", "several"]);
+
+    t.calls.length = 0;
+    rows[0]?.();
+    t.live.refreshSource("source", "acme.picks");
+    await t.settle();
+    expect(t.calls).toEqual(["nested"]);
+  });
+
+  it("takes an id two kinds share as the shelf's, at its refresh and at a source's", async () => {
+    const t = start({
+      shelves: [shelf("twice", { type: "collection", collectionId: "c1" })],
+      smartShelves: [{ id: "twice", enabled: true, mode: "acme.short" }],
+    });
+    t.core.runtime.global.api.registerSmartShelfSource({ id: "acme.short", resolve: () => [3] });
+    t.show("twice");
+    await t.settle();
+    t.live.refreshSource("smartSource", "acme.short");
+    await t.settle();
+    expect(t.count("twice")).toBe(1);
+    t.live.refresh("twice");
+    await t.settle();
+    expect(t.count("twice")).toBe(2);
+    expect(t.live.current("twice")?.ids).toEqual([1, 2]);
+  });
+
   it("tells listeners only when the result moves", async () => {
     const t = start({ shelves: [shelf("pinned", { type: "builtin", sourceId: "pinned_games" })] });
     t.show("pinned");
@@ -605,6 +660,32 @@ describe("kept recipe answers", () => {
     forgetting.answer();
     await forgot.ready;
     expect(forgot.size()).toBe(0);
+  });
+
+  it("drops every shelf's answers of one recipe, before the stored ones come back too", async () => {
+    const env = manualEnvironment(0);
+    const filled = memoryStorage();
+    const key = (shelfId: string, mode: string) => ({ ...keyOf(shelfId), mode });
+    const first = recipeAnswers({ storage: filled, environment: env });
+    first.keep(key("s1", "acme.short"), [1]);
+    first.keep(key("s2:acme.short", "acme.short"), [2]);
+    first.keep(key("s2:other", "other"), [3]);
+    await env.advance(0);
+    const stored = filled.entries.get(ANSWERS_KEY);
+
+    first.dropRecipe("acme.short");
+    await env.advance(0);
+    expect(first.reuse(key("s1", "acme.short"), 60_000)).toBeUndefined();
+    expect(first.reuse(key("s2:other", "other"), 60_000)).toEqual([3]);
+    expect(filled.entries.get(ANSWERS_KEY)).toHaveLength(1);
+
+    const dropping = slowRead(stored);
+    const dropped = recipeAnswers({ storage: dropping, environment: env });
+    dropped.dropRecipe("acme.short");
+    dropping.answer();
+    await dropped.ready;
+    expect(dropped.reuse(key("s2:acme.short", "acme.short"), 60_000)).toBeUndefined();
+    expect(dropped.reuse(key("s2:other", "other"), 60_000)).toEqual([3]);
   });
 
   it("lands the writes and removals of the stored answers in the order they were made", async () => {

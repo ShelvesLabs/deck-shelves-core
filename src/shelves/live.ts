@@ -10,7 +10,7 @@ import { SURPRISE_MODES, SURPRISE_PREFIX } from "../visibility/home";
 import { definitionsOf } from "./aliases";
 import type { RecipeAnswers } from "./answers";
 import type { FieldsInUse } from "./fields-in-use";
-import { type Found, shelfOf } from "./named-source";
+import { type Found, type SourceKind, shelfNames, shelfOf } from "./named-source";
 import { readsOf, requestKey, type ShelfReads } from "./reads";
 import { type ShelfResolver, shelfDependencies } from "./resolve";
 import { schemaOf } from "./schema";
@@ -47,6 +47,11 @@ export interface LiveShelves {
   current(shelfId: string): Result | undefined;
   /** Drops the shelf's kept recipe answers and resolves it again. */
   refresh(shelfId: string): void;
+  /** Resolves again each shelf on show that names the registered source, as when data it reads
+   *  changes; a recipe's kept answers are dropped first. */
+  refreshSource(kind: SourceKind, id: string): void;
+  /** Hears each source refresh, for a shelf shown outside the rows. */
+  sourceRefreshed(listener: SourceRefreshed): () => void;
   /** At an hour the Home's smart shelves can change: drops those shelves' kept answers and
    *  resolves again them and the shelves that read the time. */
   turnHour(shelfIds: readonly string[]): void;
@@ -116,9 +121,26 @@ function surpriseRow(id: string): Found | undefined {
   return { shelf: { id, mode, limit: 20, enabled: true }, smart: true };
 }
 
+type SourceRefreshed = (kind: SourceKind, id: string) => void;
+
+function sourceListeners() {
+  const listeners = new Set<SourceRefreshed>();
+  return {
+    add(listener: SourceRefreshed) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    tell(kind: SourceKind, id: string) {
+      for (const listener of [...listeners]) listener(kind, id);
+    },
+    clear: () => listeners.clear(),
+  };
+}
+
 export function liveShelves(o: LiveShelvesOptions): LiveShelves {
   const lives = new Map<string, Live>();
   const pending = new Set<string>();
+  const sourceHeard = sourceListeners();
   const stops: (() => void)[] = [];
   let flushTimer: (() => void) | undefined;
   let dayTimer: (() => void) | undefined;
@@ -130,6 +152,12 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
   };
 
   const find = (id: string) => shelfOf(o.document.current() as Stored, id) ?? surpriseRow(id);
+  // The shelves on show that name a registered source.
+  const naming = (kind: SourceKind, id: string) =>
+    [...lives.values()].filter((live) => {
+      const found = find(live.id);
+      return found !== undefined && shelfNames(found, kind, id);
+    });
 
   function keyOf(id: string): string | undefined {
     const found = find(id);
@@ -361,6 +389,12 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
       if (live) live.runs = [];
       schedule(shelfId);
     },
+    refreshSource(kind, id) {
+      if (kind === "smartSource") o.answers?.dropRecipe(id);
+      for (const live of naming(kind, id)) schedule(live.id);
+      sourceHeard.tell(kind, id);
+    },
+    sourceRefreshed: sourceHeard.add,
     turnHour(shelfIds) {
       for (const id of shelfIds) o.answers?.drop(id);
       scheduleWhere((r, live) => r.time || shelfIds.includes(live.id));
@@ -374,6 +408,7 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
       for (const live of lives.values()) release(live);
       lives.clear();
       pending.clear();
+      sourceHeard.clear();
     },
   };
 }

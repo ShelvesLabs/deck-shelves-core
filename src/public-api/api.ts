@@ -13,6 +13,7 @@ export type Reads = Pick<
   | "subscribeShelves"
   | "subscribeSmartShelves"
   | "refreshShelf"
+  | "refreshShelfSource"
   | "getSavedFilters"
   | "getSavedSmartFilters"
   | "subscribeSavedFilters"
@@ -102,11 +103,22 @@ const once = (run: () => void) => {
   };
 };
 
-// What an inert view answers: nothing registered, nothing to read.
-const EMPTY_READS: Partial<Record<string, unknown>> = {
+// What an inert view answers where an empty list would not do: nothing registered, nothing to
+// read.
+const INERT_READS: Readonly<Record<string, unknown>> = {
   getFocusedCard: null,
   getActiveProfile: null,
+  refreshShelf: undefined,
+  refreshShelfSource: undefined,
+  registerTranslations: undefined,
 };
+// A snapshot has no empty form: the inert view still reads the plugin's settings and place.
+const STILL_READ = new Set(["getSettingsSnapshot", "getEnvironment"]);
+
+function inertAnswer(name: string, read: () => unknown): unknown {
+  if (name in INERT_READS) return INERT_READS[name];
+  return STILL_READ.has(name) ? read() : [];
+}
 
 export function ownedApi(owner: string, registry: Registry, reads: Reads): OwnedApi {
   let valid = true;
@@ -164,12 +176,7 @@ export function ownedApi(owner: string, registry: Registry, reads: Reads): Owned
       members[name] = (...args: unknown[]) => {
         if (valid) return (read as (...a: unknown[]) => unknown)(...args);
         inertCalls += 1;
-        if (name in EMPTY_READS) return EMPTY_READS[name];
-        if (name === "refreshShelf" || name === "registerTranslations") return undefined;
-        // A snapshot has no empty form: the inert view still reads the plugin's settings and place.
-        return name === "getSettingsSnapshot" || name === "getEnvironment"
-          ? (read as () => unknown)()
-          : [];
+        return inertAnswer(name, read as () => unknown);
       };
     }
   }

@@ -25,7 +25,12 @@ import { deviceSession } from "./providers/device";
 import { type OfficialSources, registerOfficial } from "./providers/official";
 import { ownedApi } from "./public-api/api";
 import { contractVersionOf } from "./public-api/range";
-import { type DocumentSource, documentReads, environmentOf } from "./public-api/reads";
+import {
+  type DocumentSource,
+  documentReads,
+  environmentOf,
+  integrationOn,
+} from "./public-api/reads";
 import { type PluginTexts, pluginTexts } from "./public-api/translations";
 import { type HistoryAnswers, historyProvider } from "./history/provider";
 import { registerStatistics } from "./usage/providers";
@@ -407,6 +412,8 @@ export function activate(options: ActivationOptions): Activation {
     journal,
     held: o.publicApi,
     changed: judged.tell,
+    integrationOn: (name) => integrationOn(document.current(), name),
+    refreshSource: (kind, id) => live.refreshSource(kind, id),
     log: o.log,
   });
   let ended: Promise<void> | undefined;

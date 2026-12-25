@@ -132,6 +132,28 @@ describe("the shelf editor", () => {
     await p.close();
   });
 
+  it("resolves the open preview again when a plugin refreshes the source it is on", async () => {
+    const source = { type: "external", sourceId: "acme.picks" };
+    const p = await withEditor({ shelves: [shelf("a", { source })] });
+    let picks = [101];
+    let refresh = () => {};
+    p.start.activation?.runtime.global.register({
+      name: "acme",
+      apiRange: ">=5.0.0-0 <6.0.0",
+      onMount(api) {
+        api.registerShelfSource({ id: "acme.picks", resolve: () => picks });
+        refresh = () => api.refreshShelfSource("acme.picks");
+      },
+    });
+    await openEdit(p);
+    expect(p.cards()).toEqual([101]);
+    picks = [101, 102];
+    await act(async () => refresh());
+    await p.resolve();
+    expect(p.cards()).toEqual([101, 102]);
+    await p.close();
+  });
+
   it("saves with Save, and nothing with Cancel", async () => {
     const p = await withEditor({ shelves: [shelf("a", { source: installed })] });
     await openEdit(p);
