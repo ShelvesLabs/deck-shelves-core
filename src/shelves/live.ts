@@ -10,6 +10,7 @@ import { SURPRISE_MODES, SURPRISE_PREFIX } from "../visibility/home";
 import { definitionsOf } from "./aliases";
 import type { RecipeAnswers } from "./answers";
 import type { FieldsInUse } from "./fields-in-use";
+import { type Found, shelfOf } from "./named-source";
 import { readsOf, requestKey, type ShelfReads } from "./reads";
 import { type ShelfResolver, shelfDependencies } from "./resolve";
 import { schemaOf } from "./schema";
@@ -68,11 +69,6 @@ interface Live {
   runs: number[];
 }
 
-interface Found {
-  readonly shelf: Stored;
-  readonly smart: boolean;
-}
-
 // A shelf that keeps resolving, from data that changes with every answer or a cost that grows,
 // stops following its changes past this many runs in this long, keeping its last result.
 const MAX_RUNS = 20;
@@ -113,6 +109,13 @@ function smartSource(smart: Stored): Stored {
   };
 }
 
+// A Surprise Me row: its recipe with the recipe's defaults.
+function surpriseRow(id: string): Found | undefined {
+  const mode = id.startsWith(SURPRISE_PREFIX) ? id.slice(SURPRISE_PREFIX.length) : "";
+  if (!SURPRISE_MODES.includes(mode)) return undefined;
+  return { shelf: { id, mode, limit: 20, enabled: true }, smart: true };
+}
+
 export function liveShelves(o: LiveShelvesOptions): LiveShelves {
   const lives = new Map<string, Live>();
   const pending = new Set<string>();
@@ -126,18 +129,7 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
     if (stop) stops.push(stop);
   };
 
-  function find(id: string): { shelf: Stored; smart: boolean } | undefined {
-    const doc = o.document.current() as Stored;
-    const shelf = (doc.shelves ?? []).find((s: Stored) => s?.id === id);
-    if (shelf) return { shelf, smart: false };
-    const smart = (doc.smartShelves ?? []).find((s: Stored) => s?.id === id);
-    if (smart) return { shelf: smart, smart: true };
-    // A Surprise Me row: its recipe with the recipe's defaults.
-    const mode = id.startsWith(SURPRISE_PREFIX) ? id.slice(SURPRISE_PREFIX.length) : "";
-    return SURPRISE_MODES.includes(mode)
-      ? { shelf: { id, mode, limit: 20, enabled: true }, smart: true }
-      : undefined;
-  }
+  const find = (id: string) => shelfOf(o.document.current() as Stored, id) ?? surpriseRow(id);
 
   function keyOf(id: string): string | undefined {
     const found = find(id);
