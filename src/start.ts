@@ -179,7 +179,7 @@ export interface CoreBindings extends PortBindings {
   readonly coexistence?: CoexistencePort;
   /** The store's art kept on the device: what the core opens its cache from, or a cache. */
   readonly artCache?: ArtCachePort;
-  /** The store's art kept on the device, so a card draws it at once after a start. */
+  /** A store of that art the edition opened itself, read only while `artCache` is left out. */
   readonly images?: ArtCache;
 }
 
@@ -482,6 +482,8 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
   const notices = listeners<CoreNotice>();
   const stops: (() => void)[] = [];
   const art = storeArt(bindings.artCache, environment.clock, options.log);
+  // The edition's own store is read only while the Art cache is left out.
+  const images = art.cache ?? bindings.images;
   let lists: GameLists | undefined;
   let history: History | undefined;
   const told: Told = (before, after, origin) => history?.shelvesChanged(before, after, origin);
@@ -557,7 +559,7 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
     online: () => onlineOn(document.current() as OnlineSwitches),
     environment,
     library,
-    images: bindings.images,
+    images,
     account: byKey(people),
     providerAccount: providerAccounts(people, environment),
     appEvents,
@@ -994,7 +996,7 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
         if (!drawn) {
           drawn = true;
           rewindSoon();
-          stops.push(holdKeptArt(environment, bindings.images));
+          stops.push(holdKeptArt(environment, images));
         }
       },
     },
@@ -1052,8 +1054,7 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
     for (const stop of stops.splice(0).reverse()) stop();
     home.teardown();
     await activation.teardown();
-    art.cache?.end();
-    bindings.images?.end();
+    images?.end();
     store.stop();
   }
 

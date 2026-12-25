@@ -330,6 +330,11 @@ function storeArtGroup(store: ArtCache): CacheGroup {
   };
 }
 
+// The group of the cache the core reads; none while there is no cache.
+function storeArtGroups(store: ArtCache | undefined): { store_art?: CacheGroup } {
+  return store ? { store_art: storeArtGroup(store) } : {};
+}
+
 /** The facade over a start with its features; none without them. */
 export function presentation(start: CoreStart, ports: CoreBindings): Presentation | undefined {
   const { activation, features } = start;
@@ -501,7 +506,7 @@ export function presentation(start: CoreStart, ports: CoreBindings): Presentatio
       ),
     caches: {
       images: { size: () => images.size(), clear: () => images.clear() },
-      ...(ports.images ? { store_art: storeArtGroup(ports.images) } : {}),
+      ...storeArtGroups(features.storeArt ?? ports.images),
       smart_shelves: {
         size: () => activation.answers.size(),
         clear: () => activation.answers.clear(),
