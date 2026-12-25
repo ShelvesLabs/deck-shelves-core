@@ -39,6 +39,7 @@ import { type Boots, boots } from "./home/boots";
 import { type KeptDescriptions, keptDescriptions } from "./online/kept-descriptions";
 import { createOnline, type Online, type OnlineSwitches, onlineOn } from "./online/online";
 import { type PanelNotice, panelNoticeOf, type UpdateChecks, updateChecks } from "./panel/notice";
+import { NO_OWN_TAB, type OwnTab, ownTab } from "./panel/own-tab";
 import { type PortBindings, PORTS_VERSION, unavailable } from "./port-set";
 import type {
   AccountPort,
@@ -314,6 +315,8 @@ export interface CoreStart {
   readonly features?: CoreFeatures;
   /** Which effects this copy holds while other copies run, for the edition's own tab. */
   readonly copies: CopiesRead;
+  /** Whether the panel's own tab is asked for, for an edition that shows the panel in one. */
+  readonly ownTab: OwnTab;
   /** The ports version, the ports left out, the registrations and the copies' states, now. */
   diagnostics(): CoreDiagnostics;
   /** The last entries the core logged. */
@@ -497,6 +500,7 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
     deviceId: () => lists?.deviceId() ?? "",
     fixtureBuild,
   });
+  const tab = ownTab({ store, copies, timers: environment.timers });
   const fallback = migrate(defaultSettings());
   const document: DocumentSource = {
     current: () => store.current() ?? fallback,
@@ -1051,6 +1055,7 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
     ended = true;
     // What the history gathered is written before the copy withdraws, so the next one reads it.
     await history?.close();
+    tab.stop();
     for (const stop of stops.splice(0).reverse()) stop();
     home.teardown();
     await activation.teardown();
@@ -1058,7 +1063,7 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
     store.stop();
   }
 
-  return { activation, features, teardown, unavailable: art.unavailable };
+  return { activation, features, teardown, unavailable: art.unavailable, ownTab: tab.tab };
 }
 
 // Stands in for a Library port the edition does not give: the panel draws, no shelf gives a game.
@@ -1112,6 +1117,7 @@ export function startCore(bindings: CoreBindings, options: StartOptions): CoreSt
       logger,
       measures: measured,
       copies: NOTHING_STARTED,
+      ownTab: NO_OWN_TAB,
       diagnostics: () => ({
         portsVersion: PORTS_VERSION,
         unavailable: missing,
@@ -1135,6 +1141,7 @@ export function startCore(bindings: CoreBindings, options: StartOptions): CoreSt
   let activation: Activation | undefined;
   let features: CoreFeatures | undefined;
   let stop: () => Promise<void> = async () => {};
+  let tab = NO_OWN_TAB;
   if (backend) {
     const composed = compose({
       bindings: { ...bindings, environment, library: library ?? NO_LIBRARY },
@@ -1146,6 +1153,7 @@ export function startCore(bindings: CoreBindings, options: StartOptions): CoreSt
     ({ activation, features } = composed);
     stop = composed.teardown;
     missing.push(...composed.unavailable);
+    tab = composed.ownTab;
   } else if (library) {
     // Without a backend there is no salt, so no account reaches the shelves or the providers.
     const only = activate({
@@ -1172,6 +1180,7 @@ export function startCore(bindings: CoreBindings, options: StartOptions): CoreSt
     activation,
     features,
     copies,
+    ownTab: tab,
     log: book,
     logger,
     measures: measured,
