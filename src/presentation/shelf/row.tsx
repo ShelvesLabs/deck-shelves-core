@@ -16,7 +16,6 @@ import {
   useSyncExternalStore,
 } from "react";
 import type { CardAppearance, EnvironmentPort, LibraryApp, LibraryPort } from "../../ports";
-import { type CardWindow, cardWindow, sameWindow } from "../../shelves/card-window";
 import { searchable } from "../../home/search";
 import { shelfYear } from "../../rewind/shelf";
 import { isOnlineSource } from "../../settings/sources";
@@ -54,6 +53,7 @@ import {
   showsMore,
   showsRefresh,
 } from "./look";
+import { type RowCards, useCardWindow } from "./card-window";
 import { useCentering } from "./centering";
 import { collapsedRows } from "./collapsed";
 import { observeNear } from "./near";
@@ -467,25 +467,21 @@ export function ShelfRow({
   );
   const anyWide = look.highlightAll || look.highlightFirst || featured.size > 0;
 
-  const windowAt = useCallback(
-    (scrollLeft: number, width: number): CardWindow =>
-      cardWindow({
-        scrollLeft,
-        viewportWidth: width || 1280,
-        slotWidth: measures.width + measures.gap,
-        count: items.length,
-        overscan: anyWide ? 9 : 6,
-        ...(anyWide
-          ? {
-              wideSlotWidth: measures.featuredWidth + measures.gap,
-              isWide: (i: number) => wide(items[i] as Item, i),
-            }
-          : {}),
-      }),
+  const cards = useMemo(
+    (): RowCards => ({
+      slotWidth: measures.width + measures.gap,
+      count: items.length,
+      overscan: anyWide ? 9 : 6,
+      ...(anyWide
+        ? {
+            wideSlotWidth: measures.featuredWidth + measures.gap,
+            isWide: (i: number) => wide(items[i] as Item, i),
+          }
+        : {}),
+    }),
     [items, measures.width, measures.gap, measures.featuredWidth, anyWide, wide],
   );
-  const [shown, setShown] = useState<CardWindow>(() => windowAt(0, 0));
-  const shownRef = useRef(shown);
+  const { shown, show } = useCardWindow(scroller, cards, [near, result, collapsedByUser]);
 
   // The search finds the games the row draws, and lands on them through the row.
   const title = typeof shelf.title === "string" ? shelf.title : "";
@@ -510,39 +506,14 @@ export function ShelfRow({
       const width = el?.clientWidth || 1280;
       const left = Math.max(0, at * (measures.width + measures.gap) - (width - measures.width) / 2);
       if (el) jumpTo(el, left);
-      const next = windowAt(left, width);
-      shownRef.current = next;
-      setShown(next);
+      show(left, width);
       return true;
     };
     homeRows.reveals.set(id, reveal);
     return () => {
       if (homeRows.reveals.get(id) === reveal) homeRows.reveals.delete(id);
     };
-  }, [homeRows, preview, items, id, measures.width, measures.gap, windowAt]);
-  useEffect(() => {
-    const el = scroller.current;
-    const apply = () => {
-      const next = windowAt(el?.scrollLeft ?? 0, el?.clientWidth ?? 0);
-      if (sameWindow(shownRef.current, next)) return;
-      shownRef.current = next;
-      setShown(next);
-    };
-    apply();
-    if (!el) return;
-    let frame: number | undefined;
-    const onScroll = () => {
-      frame ??= requestAnimationFrame(() => {
-        frame = undefined;
-        apply();
-      });
-    };
-    el.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      el.removeEventListener("scroll", onScroll);
-      if (frame !== undefined) cancelAnimationFrame(frame);
-    };
-  }, [windowAt, near, result, collapsedByUser]);
+  }, [homeRows, preview, items, id, measures.width, measures.gap, show]);
   useEffect(() => {
     const height = outer.current?.offsetHeight ?? 0;
     if (height > 0) heights.set(id, Math.round(height));
