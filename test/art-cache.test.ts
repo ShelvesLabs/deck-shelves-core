@@ -74,6 +74,28 @@ describe("the port kit on the Art cache", () => {
     expect((await checked({}))?.ok).toBe(false);
   });
 
+  it("takes an origin exactly when the data library opens a cache on it", async () => {
+    const origins: readonly (readonly [origin: string, taken: boolean])[] = [
+      [STORE, true],
+      ["http://mirror.example", true],
+      [`${STORE}:8443`, true],
+      [`${STORE}/covers`, false],
+      [`${STORE}/`, false],
+      [`${STORE}?size=2`, false],
+      [`${STORE}#top`, false],
+      ["https://images example.com", false],
+      ["ftp://images.example.com", false],
+      ["images.example.com", false],
+      ["", false],
+    ];
+    for (const [origin, taken] of origins) {
+      const port = { origins: [origin], platform: undefined };
+      const kitTakes = (await checked(port))?.ok;
+      const opens = storeArt(port, { now: () => THURSDAY_3PM }).cache !== undefined;
+      expect({ origin, kitTakes, opens }).toEqual({ origin, kitTakes: taken, opens: taken });
+    }
+  });
+
   it("fails a platform or a cache that lacks a member", async () => {
     const { respond: _, ...platform } = barePlatform();
     expect(await checked({ origins: [STORE], platform })).toMatchObject({

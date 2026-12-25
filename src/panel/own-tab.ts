@@ -6,7 +6,7 @@ import type { CopiesRead } from "../coexistence/copies";
 import type { EnvironmentPort } from "../ports";
 import type { SettingsStore } from "../settings/store";
 
-/** How long after the start the local copy counts when the backend's settings have not come. */
+// The settings may never come from the backend: this long after the start the local copy counts.
 export const OWN_TAB_LATE_MS = 10_000;
 
 /** Whether an edition's own tab is asked for. */
@@ -19,7 +19,6 @@ export interface OwnTab {
   subscribe(listener: () => void): () => void;
 }
 
-/** The answer of a start without the user's state: never known, never asked. */
 export const NO_OWN_TAB: OwnTab = {
   asked: () => false,
   known: () => false,

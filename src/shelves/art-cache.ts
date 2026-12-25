@@ -5,9 +5,7 @@ import { openArt } from "@shelveslabs/data/art";
 import type { ArtCache, ArtCachePort, EnvironmentPort, Logger } from "../ports";
 
 export interface StoreArt {
-  /** The cache; none without the port, or with origins the data library refuses. */
   readonly cache?: ArtCache;
-  /** The port's name while its origins are refused, for the list of what is unavailable. */
   readonly unavailable: readonly string[];
 }
 

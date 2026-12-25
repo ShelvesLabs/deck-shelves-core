@@ -69,7 +69,6 @@
         "src/home/screensaver.ts",
         "src/home/search.ts",
         "src/home/showcase.ts",
-        "src/port-set.ts",
         "src/presentation/column/general.tsx",
         "src/presentation/description.ts",
         "src/presentation/editor/condition-fields.tsx",
