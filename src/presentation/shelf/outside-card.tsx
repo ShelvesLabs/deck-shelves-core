@@ -103,7 +103,7 @@ export function OutsideCard({ appId, name, discount, row, featured, index }: Out
       data-ds-outside="true"
       onActivate={open}
       onPress={press}
-      onDirection={verticalSteps(row)}
+      onDirection={verticalSteps(row, appId)}
       onContextMenu={(e) => {
         e.preventDefault();
         menu();

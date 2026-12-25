@@ -91,7 +91,6 @@ describe("the core's entries", () => {
       "NetworkError",
       "QAM_SECTION_ANCHORS",
       "QAM_TABS",
-      "VARIANT_BASES",
       "parseSettings",
     ]);
     expect(Object.keys(integrations).sort()).toEqual([

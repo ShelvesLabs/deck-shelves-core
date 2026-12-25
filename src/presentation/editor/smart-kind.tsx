@@ -13,7 +13,6 @@ import {
 } from "@shelveslabs/ui";
 import { type ReactNode, useId, useMemo, useState } from "react";
 import type { Condition } from "../../conditions";
-import { changedFields } from "../../editor/changed";
 import {
   DEFAULT_REFRESH_MINUTES,
   type EditorChoices,
@@ -707,8 +706,6 @@ export const SMART_KIND: Kind<SmartDraft, SmartOwn> = {
       },
       b.screen.facade.choices,
     ),
-  changes: (_stored, now, opened) =>
-    changedFields(now.patch, opened.patch, [["mode", "smartParams"]]),
   manual: manualOf,
   empty: () => false,
   drawn: (draft) => ({ source: smartSource(draft), sort: draft.sort }),

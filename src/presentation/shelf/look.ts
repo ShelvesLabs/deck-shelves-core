@@ -2,7 +2,7 @@
 // text goes, which cards are featured, which end cards follow, and what each card button does.
 import type { CardMeasures, LibraryApp } from "../../ports";
 import type { ShPressButton } from "@shelveslabs/ui";
-import { isOnlineSource, storeOf } from "../../settings/sources";
+import { isOnlineSource } from "../../settings/sources";
 
 type Doc = Record<string, unknown>;
 export type Position = "left" | "center" | "right";
@@ -167,16 +167,12 @@ export function showsRefresh(shelf: Doc, doc: Doc): boolean {
   return firstSort(shelf.sort) === "random" || firstSort(filterSort) === "random";
 }
 
-const hidesMore = (shelf: Doc, doc: Doc) =>
-  doc.globalHideSeeMore === true || shelf.hideSeeMore === true;
-
-/** Whether the shelf ends with a View more card, given how many games matched. A shelf of one store
- *  always leads there; one of two has no single page to open. */
+/** Whether the shelf ends with a View more card, given how many games matched. */
 export function showsMore(shelf: Doc, doc: Doc, total: number | undefined): boolean {
-  if (hidesMore(shelf, doc) || (shelf.source as Doc | undefined)?.type === "smart") return false;
-  const store = storeOf(shelf.source);
-  if (store) return store !== "mixed";
-  return total === undefined || typeof shelf.limit !== "number" || total > shelf.limit;
+  if (doc.globalHideSeeMore === true || shelf.hideSeeMore === true) return false;
+  if ((shelf.source as Doc | undefined)?.type === "smart") return false;
+  const limit = typeof shelf.limit === "number" ? shelf.limit : undefined;
+  return isOnlineShelf(shelf) || total === undefined || limit === undefined || total > limit;
 }
 
 const NEW_WINDOW_MS = 14 * 86_400_000;
@@ -269,10 +265,6 @@ const BINDING: Record<CardAction, string> = {
   highlight: "cardHighlightToggle",
   quick: "cardQuickLaunch",
 };
-/** The card's action a binding names; none for one that is not a card's. */
-export const cardActionOf = (binding: string | undefined): CardAction | undefined =>
-  (Object.keys(BINDING) as CardAction[]).find((action) => BINDING[action] === binding);
-
 const DEFAULT_TOKEN: Record<CardAction, string> = { hide: "X", highlight: "Y", quick: "VIEW" };
 
 const BUTTON_OF: Record<string, ShPressButton> = {
@@ -289,10 +281,6 @@ const BUTTON_OF: Record<string, ShPressButton> = {
   DPAD_LEFT: "DIR_LEFT",
   DPAD_RIGHT: "DIR_RIGHT",
 };
-
-/** The name a binding gives a button. */
-export const nameOfButton = (button: ShPressButton): string | undefined =>
-  Object.keys(BUTTON_OF).find((name) => BUTTON_OF[name] === button);
 
 /** The button of each card action: the user's single-button binding, the default, or none. */
 export function cardButtons(doc: Doc): Partial<Record<CardAction, ShPressButton>> {

@@ -49,7 +49,6 @@ interface Waiting {
 interface Deferred {
   readonly account: string;
   readonly change: DocumentWrite;
-  readonly document?: string;
 }
 
 /** A change of a document of the history, run at the next write; false when it failed. */
@@ -58,9 +57,8 @@ export type DocumentWrite = (account: string) => Promise<boolean>;
 export interface Collector {
   /** Gathers one value; dropped while this copy does not count. */
   record(dataset: HistoryDataset, entry: Entry): void;
-  /** Gathers a document change for the settled account; false when dropped, as `record` drops.
-   *  The changes of one `document` are written in the order they were made. */
-  defer(change: DocumentWrite, document?: string): boolean;
+  /** Gathers a document change for the settled account; false when dropped, as `record` drops. */
+  defer(change: DocumentWrite): boolean;
   /** Marks today as collected for the settled account, once a day. */
   touch(): void;
   /** The settled account's key; undefined while none is. */
@@ -189,25 +187,9 @@ export function historyCollector(o: CollectorOptions): Collector {
     for (const day of part.days) markDay(part.account, day);
   }
 
-  const documentOf = (deferred: Deferred) => `${deferred.account}/${deferred.document}`;
-
-  /** Whether the change went through; one behind a change of its document that failed waits. */
-  async function went(deferred: Deferred, held: ReadonlySet<string>) {
-    if (held.has(documentOf(deferred))) return false;
-    return deferred.change(deferred.account).catch(() => false);
-  }
-
-  // A change that fails holds back the later ones of its document, so none of them is written
-  // ahead of it; they wait for the next write, before what came since.
-  async function writeChanges(taken: readonly Deferred[]) {
-    const held = new Set<string>();
-    const left: Deferred[] = [];
-    for (const deferred of taken) {
-      if (await went(deferred, held)) continue;
-      held.add(documentOf(deferred));
-      left.push(deferred);
-    }
-    changes = [...left, ...changes].slice(-WAITING_MAX);
+  async function writeChange(deferred: Deferred) {
+    const ok = await deferred.change(deferred.account).catch(() => false);
+    if (!ok && changes.length < WAITING_MAX) changes.push(deferred);
   }
 
   async function writeAll(origin: Origin) {
@@ -229,7 +211,7 @@ export function historyCollector(o: CollectorOptions): Collector {
 
   async function writeEach(origin: Origin, parts: readonly Part[], taken: readonly Deferred[]) {
     for (const part of parts) await writePart(origin, part);
-    await writeChanges(taken);
+    for (const deferred of taken) await writeChange(deferred);
   }
 
   function flush(): Promise<void> {
@@ -258,10 +240,10 @@ export function historyCollector(o: CollectorOptions): Collector {
       if (closed || !o.counting()) return;
       take({ dataset, entry: { ...entry, at: entry.at ?? o.clock.now() } });
     },
-    defer(change, document) {
+    defer(change) {
       const key = settled();
       if (!key || closed || !o.counting()) return false;
-      changes.push({ account: key, change, document });
+      changes.push({ account: key, change });
       soon();
       return true;
     },

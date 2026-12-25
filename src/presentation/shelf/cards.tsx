@@ -103,15 +103,15 @@ export interface CardRow {
   readonly badgeModes: BadgeModes;
   /** The user's language, for the badge's own percent format. */
   readonly language: string;
-  /** Moves the focus to the row above or below, at the card it last had there; true when it did. */
-  readonly step?: (down: boolean) => boolean;
+  /** Moves the focus to the row above or below, at the card in the same place; true when it did. */
+  readonly step?: (appId: number, down: boolean) => boolean;
 }
 
-/** Up and down from a card on the Home go to the card the next row last had the focus on. */
-export function verticalSteps(row: CardRow) {
+/** Up and down from a card on the Home go to the next row's card in the same place. */
+export function verticalSteps(row: CardRow, appId: number) {
   const { step } = row;
   if (!step) return undefined;
-  return (dir: ShDirection) => (dir === "up" || dir === "down") && step(dir === "down");
+  return (dir: ShDirection) => (dir === "up" || dir === "down") && step(appId, dir === "down");
 }
 
 // Two presses within this time are one: the place can deliver A both as a press and an activation.
@@ -612,15 +612,6 @@ export function GameCard({
     if (buttons.highlight) labels[buttons.highlight] = t("card_highlight_toggle");
     if (buttons.quick && quick) labels[buttons.quick] = t(QUICK_TEXT[quick.kind]);
   }
-  const runnable = (action: CardAction) => action !== "quick" || !!quick;
-  // Runs the button's action, unless the press completes a combination of another.
-  const act = (p: ShPress) => {
-    if (held?.claimed(p)) return true;
-    const action = (Object.keys(buttons) as CardAction[]).find((a) => buttons[a] === p.button);
-    if (!action || !runnable(action)) return false;
-    run[action]();
-    return true;
-  };
   const press = (p: ShPress) => {
     row.heard?.(p.button);
     if (p.button === "OK") {
@@ -637,7 +628,11 @@ export function GameCard({
         return row.move(appId, p.button === "DIR_LEFT" ? -1 : 1);
       if (p.button === "DIR_UP" || p.button === "DIR_DOWN") return true;
     }
-    return !preview && act(p);
+    if (preview) return false;
+    const action = (Object.keys(buttons) as CardAction[]).find((a) => buttons[a] === p.button);
+    if (!action || (action === "quick" && !quick)) return false;
+    run[action]();
+    return true;
   };
 
   const { failed, shown } = tries;
@@ -663,7 +658,7 @@ export function GameCard({
       {...libraryHooks(app, failed)}
       onActivate={activate}
       onPress={press}
-      onDirection={verticalSteps(row)}
+      onDirection={verticalSteps(row, appId)}
       onContextMenu={(e) => {
         e.preventDefault();
         openMenu();
