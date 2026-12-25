@@ -704,14 +704,12 @@ export function ShelfRow({
   // The focused card goes to the middle of the row, and the row to the middle of the Home.
   const center = (e: FocusEvent) => {
     const el = scroller.current;
-    const target = (e.target as HTMLElement).closest?.(".ds-card") as HTMLElement | null;
-    if (!el || !target || !el.contains(target)) return;
-    // One box per item, in order: the focused one is the hero's chosen card, and its box is where
+    const card = (e.target as HTMLElement).closest?.(".ds-card");
+    // Each item's box names it: the focused item is the hero's chosen card, and its box is where
     // the card sits in the row.
-    const at = Array.from(el.children).findIndex((child) => child.contains(target));
-    const key = items[at]?.key;
-    if (key !== undefined) setFocusedItem(key);
-    const box = el.children[at] as HTMLElement;
+    const box = card?.closest<HTMLElement>(".ds-card-box");
+    if (!el || !box || !el.contains(box)) return;
+    setFocusedItem(box.dataset.dsItem);
     const left = box.offsetLeft - (el.clientWidth - box.offsetWidth) / 2;
     const max = Math.max(0, el.scrollWidth - el.clientWidth);
     jumpTo(el, Math.round(Math.max(0, Math.min(max, left))));
@@ -811,7 +809,7 @@ export function ShelfRow({
           onFocus={center}
         >
           {items.map((item, index) => (
-            <div key={item.key} className="ds-card-box">
+            <div key={item.key} className="ds-card-box" data-ds-item={item.key}>
               {card(item, index)}
             </div>
           ))}

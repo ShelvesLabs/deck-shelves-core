@@ -208,6 +208,52 @@ describe("the row", () => {
     expect(asked).toEqual([{ left: Math.round(1100 - (600 - 134) / 2), behavior: "instant" }]);
   });
 
+  it("finds a focused card by its own box, without reading the row's other cards", async () => {
+    const h = await draw(home(byName("a")));
+    const scroller = h.shelfOf("a").querySelector(".ds-row-scroll") as HTMLElement;
+    const card = h.card("a", 108);
+    const boxes = scroller.children;
+    let reads = 0;
+    Object.defineProperties(scroller, {
+      clientWidth: { value: 600 },
+      scrollWidth: { value: 3000 },
+      children: {
+        get() {
+          reads += 1;
+          return boxes;
+        },
+      },
+    });
+    Object.defineProperties(boxOf(card), {
+      offsetLeft: { value: 1100 },
+      offsetWidth: { value: 134 },
+    });
+    await act(async () => card.dispatchEvent(new FocusEvent("focusin", { bubbles: true })));
+    expect(scroller.scrollLeft).toBe(Math.round(1100 - (600 - 134) / 2));
+    expect(reads).toBe(0);
+  });
+
+  it("centers a decoration and an end card as it does a game's", async () => {
+    const h = await draw(
+      home(byName("a", { limit: 5, syntheticCards: [{ position: 0, text: "Start" }] })),
+    );
+    const scroller = h.shelfOf("a").querySelector(".ds-row-scroll") as HTMLElement;
+    Object.defineProperties(scroller, {
+      clientWidth: { value: 600 },
+      scrollWidth: { value: 3000 },
+    });
+    const places = { ".ds-card--decoration": 700, ".ds-card--end": 1500 };
+    for (const [selector, left] of Object.entries(places)) {
+      const card = h.shelfOf("a").querySelector(selector) as HTMLElement;
+      Object.defineProperties(boxOf(card), {
+        offsetLeft: { value: left },
+        offsetWidth: { value: 134 },
+      });
+      await act(async () => card.dispatchEvent(new FocusEvent("focusin", { bubbles: true })));
+      expect(scroller.scrollLeft).toBe(Math.round(left - (600 - 134) / 2));
+    }
+  });
+
   it("keeps each card in a box of its own, straight in the row", async () => {
     const h = await draw(home(byName("a")));
     const scroller = h.shelfOf("a").querySelector(".ds-row-scroll") as HTMLElement;
