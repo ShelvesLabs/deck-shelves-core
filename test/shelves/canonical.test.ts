@@ -126,6 +126,13 @@ describe("the canonical shelves", () => {
     expect(twins[1]?.source).toMatchObject({ type: "smart", mode: "deck_picks" });
   });
 
+  it("are those of one list alone, when asked by its stored kind", () => {
+    const doc = bothKinds();
+    const all = canonicalShelves(doc);
+    expect(canonicalShelves(doc, "shelf")).toEqual(all.filter((s) => s.stored === "shelf"));
+    expect(canonicalShelves(doc, "smart")).toEqual(all.filter((s) => s.stored === "smart"));
+  });
+
   it("read a document without lists, and leave out what is not an entry", () => {
     expect(canonicalShelves({})).toEqual([]);
     const doc = { shelves: [null, "x", { id: "a" }], smartShelves: "none" } as unknown as Stored;

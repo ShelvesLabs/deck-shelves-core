@@ -1,6 +1,7 @@
-// What the public API reads: the settings document's shelves, smart shelves, saved filters,
-// profiles and snapshot, the catalogs, the focused card, the art the cards hold, the integrations,
-// the plugins' texts and the environment, as plain data. Nothing here runs before a plugin asks.
+// What the public API reads: the settings document's shelves and smart shelves as views of its
+// canonical shelves, its saved filters, profiles and snapshot, the catalogs, the focused card, the
+// art the cards hold, the integrations, the plugins' texts and the environment, as plain data.
+// Nothing here runs before a plugin asks.
 import type {
   AssetType,
   EnvironmentInfo,
@@ -16,7 +17,9 @@ import { ENGLISH, languageOf } from "../languages";
 import type { AppArt, EnvironmentPort, SystemName } from "../ports";
 import type { Registry } from "../registry/registry";
 import type { SettingsDocument } from "../settings/model";
+import type { Stored } from "../settings/values";
 import type { ArtBook } from "../shelves/art";
+import { type CanonicalShelf, canonicalShelves } from "../shelves/canonical";
 import type { Reads } from "./api";
 import { keyboardShortcuts, shelfTemplates, shortcuts, triggerCatalog } from "./catalogs";
 import type { RegistrationRecord } from "./runtime";
@@ -36,27 +39,28 @@ const flag = (value: unknown) => value === true;
 const optional = <K extends string>(key: K, value: unknown) =>
   value === undefined ? {} : ({ [key]: value } as Record<K, never>);
 
-const shelfOf = (s: Doc): PublicShelf => ({
-  id: String(s.id),
-  title: String(s.title ?? ""),
-  enabled: s.enabled !== false,
-  hidden: flag(s.hidden),
-  source: s.source as PublicShelf["source"],
-  ...optional("limit", s.limit),
-  ...optional("sort", s.sort),
-  ...optional("sortReverse", s.sortReverse),
+const shelfOf = ({ id, source, fields }: CanonicalShelf): PublicShelf => ({
+  id: String(id),
+  title: String(fields.title ?? ""),
+  enabled: fields.enabled !== false,
+  hidden: flag(fields.hidden),
+  source: source as PublicShelf["source"],
+  ...optional("limit", fields.limit),
+  ...optional("sort", fields.sort),
+  ...optional("sortReverse", fields.sortReverse),
 });
 
-const smartOf = (s: Doc): PublicSmartShelf => ({
-  id: String(s.id),
-  title: String(s.title ?? ""),
-  mode: String(s.mode ?? ""),
-  enabled: s.enabled !== false,
-  hidden: flag(s.hidden),
-  ...optional("limit", s.limit),
-  ...optional("sort", s.sort),
-  ...optional("sortReverse", s.sortReverse),
-  ...optional("smartParams", s.smartParams),
+// A smart shelf as a plugin reads one: its recipe and the recipe's parameters come from its source.
+const smartOf = ({ id, source, fields }: CanonicalShelf): PublicSmartShelf => ({
+  id: String(id),
+  title: String(fields.title ?? ""),
+  mode: String(source?.mode ?? ""),
+  enabled: fields.enabled !== false,
+  hidden: flag(fields.hidden),
+  ...optional("limit", fields.limit),
+  ...optional("sort", fields.sort),
+  ...optional("sortReverse", fields.sortReverse),
+  ...optional("smartParams", source?.smartParams),
 });
 
 const savedOf = (f: Doc): PublicSavedFilter => ({
@@ -210,8 +214,8 @@ export interface DocumentReadsOptions {
 export function documentReads(o: DocumentReadsOptions): Reads {
   const doc = () => o.document.current();
   const subscribeTo = <T>(read: () => T) => changesOf(read, o.document.subscribe);
-  const shelves = () => list(doc(), "shelves").map(shelfOf);
-  const smartShelves = () => list(doc(), "smartShelves").map(smartOf);
+  const shelves = () => canonicalShelves(doc() as Stored, "shelf").map(shelfOf);
+  const smartShelves = () => canonicalShelves(doc() as Stored, "smart").map(smartOf);
   const savedFilters = () => [
     ...list(doc(), "savedFilters").map(savedOf),
     ...o.registry.list<PublicSavedFilter & Doc>("savedFilter").map(savedOf),

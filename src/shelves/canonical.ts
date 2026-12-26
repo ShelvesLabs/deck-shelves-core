@@ -74,17 +74,21 @@ const LISTS = [
   ["smartShelves", "smart"],
 ] as const;
 
-/** The document's two lists as one: its shelves in their order, then its smart shelves in theirs. */
-export function canonicalShelves(doc: Stored): CanonicalShelf[] {
-  return LISTS.flatMap(([list, stored]) =>
-    entriesOf(doc[list]).map((entry) => canonicalShelf(entry, stored)),
+// The lists to read: both, or the one that stores a kind.
+const listsOf = (stored?: StoredKind) => LISTS.filter(([, kind]) => !stored || kind === stored);
+
+/** The document's two lists as one: its shelves in their order, then its smart shelves in theirs.
+ *  With a stored kind, those of its list alone. */
+export function canonicalShelves(doc: Stored, stored?: StoredKind): CanonicalShelf[] {
+  return listsOf(stored).flatMap(([list, kind]) =>
+    entriesOf(doc[list]).map((entry) => canonicalShelf(entry, kind)),
   );
 }
 
 /** The first of them with that id: a shelf before a smart shelf of the same id. With a stored
  *  kind, the one of that id its list holds. */
 export function shelfOf(doc: Stored, id: string, stored?: StoredKind): CanonicalShelf | undefined {
-  for (const [list, kind] of LISTS.filter(([, kind]) => !stored || kind === stored)) {
+  for (const [list, kind] of listsOf(stored)) {
     const entry = entriesOf(doc[list]).find((s) => s.id === id);
     if (entry) return canonicalShelf(entry, kind);
   }
