@@ -163,6 +163,74 @@ describe("the online sources", () => {
   });
 });
 
+// A wishlist and a store search with games outside the library: a discount known on some, a genre
+// on others, and no price for 51, 900 and 901.
+const MIXED: StoreWorld = {
+  ...WORLD,
+  apps: {
+    ...WORLD.apps,
+    40: { ...WORLD.apps?.[40], genres: ["Puzzle"] },
+    41: { ...WORLD.apps?.[41], genres: ["Action"] },
+    50: { final: 500, initial: 1000, discount: 50 },
+  },
+};
+
+describe("a composite with games outside the library", () => {
+  const wishlist = { type: "wishlist" };
+  const store = { type: "store" };
+  const library = { type: "filter" };
+  const composite = (combine: string, sources: Doc[], more: Doc = {}) => ({
+    type: "composite",
+    combine,
+    sources,
+    ...more,
+  });
+  const idsOf = async (source: Doc, more: Doc = {}) =>
+    (await start(ON, MIXED).resolve(source, more)).ids;
+
+  it("takes one new game from each source in turn, or each source whole in its order", async () => {
+    const both = composite("union", [wishlist, store]);
+    expect(await idsOf(both)).toEqual([40, 50, 1, 51, 41, 900, 901]);
+    expect(await idsOf(both, { sort: "source_order" })).toEqual([40, 1, 41, 900, 901, 50, 51]);
+  });
+
+  it("keeps in an intersection only the games every source gives", async () => {
+    expect(await idsOf(composite("intersection", [wishlist, store]))).toEqual([1]);
+    expect(await idsOf(composite("intersection", [wishlist, library]))).toEqual([1, 900, 901]);
+  });
+
+  const discount = { filter: "discount", options: { minDiscount: 40 } };
+  const joined = (condition: Doc, negate = false) =>
+    idsOf(composite("union", [wishlist, store], { postFilter: { ...condition, negate } }));
+
+  it("judges the joined games by a discount, leaving out the unpriced ones either way", async () => {
+    expect(await joined(discount)).toEqual([40, 50, 1]);
+    expect(await joined(discount, true)).toEqual([41]);
+  });
+
+  it("weighs the joined games' known data against the threshold", async () => {
+    const puzzle = { filter: "genres", options: { genres: ["puzzle"] } };
+    const weighted = (threshold: number) => ({
+      filter: "weightedFilter",
+      options: {
+        threshold,
+        weights: [2, 1],
+        conditions: [discount, puzzle],
+      },
+    });
+    expect(await joined(weighted(2))).toEqual([40, 50, 1]);
+    expect(await joined(weighted(2), true)).toEqual([41]);
+    expect(await joined(weighted(3))).toEqual([40]);
+    expect(await joined(weighted(3), true)).toEqual([50, 1, 51, 41, 900, 901]);
+  });
+
+  it("drops every outside game at the composite's own filter on installed", async () => {
+    const childFilter = { match: "all", conditions: [{ filter: "installed" }] };
+    const source = composite("union", [wishlist, library], { childFilter });
+    expect(await idsOf(source)).toEqual([1]);
+  });
+});
+
 describe("the wishlist's failures", () => {
   it("tell the network from any other failure, and an empty answer keeps nothing", async () => {
     for (const [wishlist, state] of [
