@@ -3,7 +3,6 @@
 // records written after it.
 import { localClock, nextMidnight } from "../local-time";
 import type { AppEvent, AppEventsPort, EnvironmentPort } from "../ports";
-import { canonicalShelf } from "../shelves/canonical";
 import type { FieldsInUse } from "../shelves/fields-in-use";
 import type { ShelfReads } from "../shelves/reads";
 import { baseline, type Judged, judge, type Kept } from "./changes";
@@ -139,9 +138,7 @@ export function alertSession(o: SessionOptions): Session {
   // While due or checked, an alert's request counts as a shelf on show.
   function show(id: string) {
     const planned = plan.get(id);
-    if (!planned) return;
-    const { shelf, smart } = planned.request;
-    o.fieldsInUse?.show(`alert:${id}`, canonicalShelf(shelf, smart ? "smart" : "shelf"));
+    if (planned) o.fieldsInUse?.show(`alert:${id}`, planned.request);
   }
 
   function markDue(ids: Iterable<string>, at = now()) {

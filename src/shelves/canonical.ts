@@ -81,11 +81,12 @@ export function canonicalShelves(doc: Stored): CanonicalShelf[] {
   );
 }
 
-/** The first of them with that id: a shelf before a smart shelf of the same id. */
-export function shelfOf(doc: Stored, id: string): CanonicalShelf | undefined {
-  for (const [list, stored] of LISTS) {
+/** The first of them with that id: a shelf before a smart shelf of the same id. With a stored
+ *  kind, the one of that id its list holds. */
+export function shelfOf(doc: Stored, id: string, stored?: StoredKind): CanonicalShelf | undefined {
+  for (const [list, kind] of LISTS.filter(([, kind]) => !stored || kind === stored)) {
     const entry = entriesOf(doc[list]).find((s) => s.id === id);
-    if (entry) return canonicalShelf(entry, stored);
+    if (entry) return canonicalShelf(entry, kind);
   }
   return undefined;
 }

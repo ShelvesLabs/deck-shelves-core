@@ -209,6 +209,13 @@ describe("the shelf an id means", () => {
     expect(shelfOf(doc, "m-deck")).toEqual(byId(canonicalShelves(doc), "m-deck")[0]);
   });
 
+  it("is the one a list stores, when asked by its stored kind", () => {
+    const doc = bothKinds();
+    expect(shelfOf(doc, "twin", "smart")).toEqual(byId(canonicalShelves(doc), "twin")[1]);
+    expect(shelfOf(doc, "twin", "shelf")?.stored).toBe("shelf");
+    expect(shelfOf(doc, "m-deck", "shelf")).toBeUndefined();
+  });
+
   it("is none for an id the document lacks, or a document without shelves", () => {
     expect(shelfOf(bothKinds(), "missing")).toBeUndefined();
     expect(shelfOf({}, "twin")).toBeUndefined();

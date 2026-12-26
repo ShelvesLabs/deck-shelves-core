@@ -13,6 +13,7 @@ import {
 } from "../../alerts/requests";
 import { TARGET_KINDS, type TargetKind, targetEntities } from "../../alerts/targets";
 import type { Condition } from "../../conditions";
+import { storedEntry } from "../../shelves/canonical";
 import { ConditionEditor } from "../editor/conditions";
 import { Hint } from "../editor/fields";
 import { EditorFrame, type EditorTab } from "../editor/frame";
@@ -73,8 +74,8 @@ function requestOfDraft(doc: Doc | undefined, id: string, draft: Draft, narrowed
 function useMatches(doc: Doc | undefined, id: string, draft: Draft): number | null {
   const request = requestOfDraft(doc, id, draft);
   return useDraftResult({
-    saved: request?.shelf ?? { id },
-    smart: request?.smart === true,
+    saved: request ? storedEntry(request) : { id },
+    smart: request?.stored === "smart",
     limit: ALERT_LIMIT,
     manual: false,
     manualOrder: NONE,
