@@ -144,7 +144,7 @@ const ART_KINDS = new Map<string, keyof AppArt>([
   ["icon", "icon"],
 ]);
 
-function tell<T>(listener: (value: T) => void, value: T) {
+export function tell<T>(listener: (value: T) => void, value: T) {
   try {
     listener(value);
   } catch {
@@ -200,7 +200,7 @@ export interface DocumentReadsOptions {
   /** Resolves a shelf again now. */
   readonly refreshShelf?: (id: string) => void;
   /** The results of the shelves on show. */
-  readonly results: Pick<Reads, "getShelfResult">;
+  readonly results: Pick<Reads, "getShelfResult" | "subscribeShelfResult">;
   readonly focusedCard: FocusedCard;
   readonly art: ArtBook;
   readonly texts: PluginTexts;

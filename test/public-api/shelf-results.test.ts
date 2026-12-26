@@ -1,5 +1,6 @@
-// A plugin reads what a shelf shows now, a page at a time, without making it resolve.
-import type { PublicShelfResult } from "@deck-shelves/api";
+// A plugin reads what a shelf shows now, a page at a time, without making it resolve, and follows
+// it, which keeps it resolved.
+import type { DeckShelvesPublicAPI, PublicShelfResult } from "@deck-shelves/api";
 import { describe, expect, it } from "vitest";
 import {
   collection,
@@ -215,5 +216,204 @@ describe("a result", () => {
     expect(t.brief("twelve").count).toBe(12);
     expect(t.read("twelve")?.ids).toEqual(upTo(12));
     expect(t.core.live.current("twelve")?.ids).toEqual(upTo(12));
+  });
+});
+
+describe("a result subscription", () => {
+  const DOC = { shelves: [shelf("weekend", collection()), shelf("other", collection())] };
+
+  // What a subscription heard, each result as its stale flag and its games.
+  function listen(api: DeckShelvesPublicAPI, shelfId: string) {
+    const heard: PublicShelfResult[] = [];
+    const stop = api.subscribeShelfResult(shelfId, (result) => heard.push(result));
+    const brief = () => heard.map((r) => `${r.stale ? "stale" : "fresh"} ${r.ids.join(",")}`);
+    return { heard, stop, brief };
+  }
+
+  it("resolves the shelf once per change for every subscription and row, and hands each the result", async () => {
+    const t = shownWorld(DOC);
+    const first = listen(t.mount("one").api, "weekend");
+    await t.settle();
+    const second = listen(t.mount("two").api, "weekend");
+    expect(second.brief()).toEqual(["fresh 1,2"]);
+    t.show("weekend");
+    t.collect([1, 2, 3]);
+    await t.settle();
+    expect(t.calls).toEqual(["weekend", "weekend"]);
+    expect(first.brief()).toEqual(["fresh 1,2", "stale 1,2", "fresh 1,2,3"]);
+    expect(second.brief()).toEqual(first.brief());
+  });
+
+  it("hands nothing for a change that moves neither the games nor the stale flag", async () => {
+    const t = shownWorld(DOC);
+    const mine = listen(t.mount("one").api, "weekend");
+    await t.settle();
+    t.change({ shelves: [DOC.shelves[0], shelf("other", collection(), { name: "Renamed" })] });
+    await t.settle();
+    expect(mine.brief()).toEqual(["fresh 1,2"]);
+    expect(t.calls).toEqual(["weekend"]);
+  });
+
+  it("lets the shelf go only when the last subscription ends", async () => {
+    const t = shownWorld(DOC);
+    const first = listen(t.mount("one").api, "weekend");
+    const second = listen(t.mount("two").api, "weekend");
+    await t.settle();
+    first.stop();
+    expect(t.core.live.held("weekend")).toBeDefined();
+    second.stop();
+    expect(t.core.live.held("weekend")).toBeUndefined();
+    t.collect([3]);
+    await t.settle();
+    expect(first.brief()).toEqual(["fresh 1,2"]);
+    expect(t.calls).toEqual(["weekend"]);
+  });
+
+  it("always hands the first page", async () => {
+    const all = Array.from({ length: 150 }, (_, i) => i + 1);
+    const t = shownWorld(
+      { shelves: [shelf("wide", collection(), { limit: 150 })] },
+      { apps: games(150), collections: [listed("c1", all)] },
+    );
+    const mine = listen(t.mount("one").api, "wide");
+    await t.settle();
+    expect(mine.heard[0]).toMatchObject({ ids: all.slice(0, 100), offset: 0, count: 150 });
+  });
+
+  it("hands nothing until a shelf takes the id, and nothing more once it leaves the document", async () => {
+    const t = shownWorld({ shelves: [] });
+    const later = listen(t.mount("one").api, "later");
+    await t.settle();
+    expect(t.calls).toEqual([]);
+    t.change({ shelves: [shelf("later", collection())] });
+    await t.settle();
+    expect(later.brief()).toEqual(["fresh 1,2"]);
+    t.change({ shelves: [] });
+    t.collect([3]);
+    await t.settle();
+    expect(later.brief()).toEqual(["fresh 1,2"]);
+    expect(t.core.live.held("later")).toBeUndefined();
+  });
+
+  it("lets go of a canceled plugin's shelf and tells its listener nothing more", async () => {
+    const t = shownWorld(DOC);
+    const one = t.mount("one");
+    const mine = listen(one.api, "weekend");
+    await t.settle();
+    one.cancel();
+    await t.settle();
+    expect(t.core.live.held("weekend")).toBeUndefined();
+    t.show("weekend");
+    t.collect([3]);
+    await t.settle();
+    expect(mine.brief()).toEqual(["fresh 1,2"]);
+  });
+
+  it("hands nothing at a change of account or from a resolution held across it, then the new account's result", async () => {
+    const t = shownWorld({ shelves: [shelf("slow", external("acme.slow"))] });
+    let release: (ids: number[]) => void = () => {};
+    const acme = t.mount("acme", (api) => {
+      api.registerShelfSource({
+        id: "acme.slow",
+        resolve: () => new Promise<number[]>((resolve) => (release = resolve)),
+      });
+    });
+    const mine = listen(acme.api, "slow");
+    await t.settle();
+    release([1, 2]);
+    await t.settle();
+    acme.api.refreshShelfSource("acme.slow");
+    await t.settle();
+    const held = release;
+    t.switchAccount("b");
+    await t.settle();
+    held([3]);
+    await t.settle();
+    expect(mine.brief()).toEqual(["fresh 1,2", "stale 1,2"]);
+    release([1, 2]);
+    await t.settle();
+    expect(mine.brief()).toEqual(["fresh 1,2", "stale 1,2", "fresh 1,2"]);
+  });
+
+  it("hands the new account's result though it equals the earlier account's", async () => {
+    const t = shownWorld(DOC);
+    const mine = listen(t.mount("one").api, "weekend");
+    await t.settle();
+    t.switchAccount("b");
+    await t.settle();
+    expect(mine.brief()).toEqual(["fresh 1,2", "fresh 1,2"]);
+  });
+
+  it("follows the document at a change of profile: a changed shelf resolves again, a missing one hands nothing", async () => {
+    const t = shownWorld(DOC);
+    const api = t.mount("one").api;
+    const kept = listen(api, "weekend");
+    const gone = listen(api, "other");
+    await t.settle();
+    t.change({ shelves: [shelf("weekend", collection(), { limit: 1 })] });
+    expect(kept.brief()).toEqual(["fresh 1,2", "stale 1,2"]);
+    await t.settle();
+    expect(kept.brief()).toEqual(["fresh 1,2", "stale 1,2", "fresh 1"]);
+    expect(gone.brief()).toEqual(["fresh 1,2"]);
+    expect(t.core.live.held("other")).toBeUndefined();
+  });
+
+  it("names no account or profile, and leaves no game in the diagnostics", async () => {
+    const t = shownWorld(
+      { shelves: [shelf("weekend", collection())], activeProfileName: "Couch" },
+      { apps: [{ appId: 4101, name: "Amber Coast" }], collections: [listed("c1", [4101])] },
+    );
+    const mine = listen(t.mount("one").api, "weekend");
+    await t.settle();
+    expect(mine.brief()).toEqual(["fresh 4101"]);
+    expect(JSON.stringify(mine.heard)).not.toMatch(/Couch|"a"/);
+    expect(JSON.stringify(t.core.runtime.diagnostics())).not.toMatch(/4101|Amber/);
+  });
+
+  it("keeps no shelf resolved and hands nothing while the user has the plugin's integration off", async () => {
+    const t = shownWorld({ ...DOC, integrationsEnabled: { one: false } });
+    const mine = listen(t.mount("one").api, "weekend");
+    await t.settle();
+    expect(t.calls).toEqual([]);
+    t.change({ integrationsEnabled: {} });
+    await t.settle();
+    expect(mine.brief()).toEqual(["fresh 1,2"]);
+    t.change({ integrationsEnabled: { one: false } });
+    t.collect([3]);
+    await t.settle();
+    expect(mine.brief()).toEqual(["fresh 1,2"]);
+    expect(t.core.live.held("weekend")).toBeUndefined();
+  });
+
+  it("goes on when a listener throws, and hands nothing to one ended by another's listener", async () => {
+    const t = shownWorld(DOC);
+    const api = t.mount("one").api;
+    let ending = () => {};
+    api.subscribeShelfResult("weekend", () => {
+      ending();
+      throw new Error("broken");
+    });
+    const ended = listen(api, "weekend");
+    const mine = listen(t.global, "weekend");
+    await t.settle();
+    ending = ended.stop;
+    t.collect([3]);
+    await t.settle();
+    expect(ended.brief()).toEqual(["fresh 1,2"]);
+    expect(mine.brief()).toEqual(["fresh 1,2", "stale 1,2", "fresh 3"]);
+  });
+
+  it("costs one listener of the document while it lasts, where a read costs nothing", async () => {
+    const t = shownWorld(DOC);
+    const api = t.mount("one").api;
+    await t.settle();
+    const before = t.costs();
+    api.getShelfResult("weekend");
+    expect(t.costs()).toEqual(before);
+    const stop = api.subscribeShelfResult("weekend", () => {});
+    await t.settle();
+    expect(t.costs()).toEqual({ ...before, document: before.document + 1 });
+    stop();
+    expect(t.costs()).toEqual(before);
   });
 });

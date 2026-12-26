@@ -24,6 +24,7 @@ import { type OwnedOptions, registerOnlineSources } from "./online/sources";
 import { deviceSession } from "./providers/device";
 import { type OfficialSources, registerOfficial } from "./providers/official";
 import { ownedApi } from "./public-api/api";
+import { mountReads } from "./public-api/mount-reads";
 import { contractVersionOf } from "./public-api/range";
 import {
   type DocumentSource,
@@ -352,6 +353,7 @@ export function activate(options: ActivationOptions): Activation {
   const texts = pluginTexts();
   const journal = journalOf(o.journal);
   const judged = heardBy();
+  const results = shelfResults({ document, held: live.held, follow: live.follow });
   const reads = documentReads({
     document,
     registry,
@@ -359,7 +361,7 @@ export function activate(options: ActivationOptions): Activation {
       o.refreshShelf?.(id);
       live.refresh(id);
     },
-    results: shelfResults({ document, held: live.held }),
+    results: { getShelfResult: results.read, subscribeShelfResult: results.follow },
     environment: () =>
       environmentOf(o.environment, {
         pluginVersion: o.shownVersion?.() ?? o.pluginVersion,
@@ -414,8 +416,15 @@ export function activate(options: ActivationOptions): Activation {
     journal,
     held: o.publicApi,
     changed: judged.tell,
-    integrationOn: (name) => integrationOn(document.current(), name),
-    refreshSource: (kind, id) => live.refreshSource(kind, id),
+    mountReads: (owner, name) =>
+      mountReads({
+        owner,
+        registry,
+        reads,
+        on: () => integrationOn(document.current(), name),
+        refreshSource: live.refreshSource,
+        followResult: results.follow,
+      }),
     log: o.log,
   });
   let ended: Promise<void> | undefined;

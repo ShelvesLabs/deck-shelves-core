@@ -1,8 +1,9 @@
 // A mount's own reads, over the ones every view shares: it refreshes the sources it registered,
-// and neither refreshes nor reads a result while the user has its integration off.
+// and neither refreshes, reads nor follows a result while the user has its integration off.
 import type { Registry } from "../registry/registry";
 import type { SourceKind } from "../shelves/named-source";
 import type { Reads } from "./api";
+import type { ShelfResults } from "./results";
 
 export interface MountReadsOptions {
   /** The owner the mount registers under. */
@@ -13,6 +14,8 @@ export interface MountReadsOptions {
   readonly on: () => boolean;
   /** Resolves again the shelves on show that name a registered source. */
   readonly refreshSource: (kind: SourceKind, id: string) => void;
+  /** Follows a shelf's result while its last argument holds. */
+  readonly followResult: ShelfResults["follow"];
 }
 
 const KINDS: readonly SourceKind[] = ["source", "smartSource"];
@@ -27,5 +30,6 @@ export function mountReads(o: MountReadsOptions): Reads {
       for (const kind of KINDS.filter((k) => owns(k, sourceId))) o.refreshSource(kind, sourceId);
     },
     getShelfResult: (shelfId, page) => (o.on() ? o.reads.getShelfResult(shelfId, page) : null),
+    subscribeShelfResult: (shelfId, listener) => o.followResult(shelfId, listener, o.on),
   };
 }

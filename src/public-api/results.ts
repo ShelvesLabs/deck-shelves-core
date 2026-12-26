@@ -1,10 +1,9 @@
-// What a shelf shows now, as a plugin reads it: one page of the result held for it.
+// What a shelf shows now, as a plugin reads and follows it: one page of the result held for it.
 import type { PublicShelfResult, PublicShelfResultPage } from "@deck-shelves/api";
 import type { Stored } from "../settings/values";
 import type { Held } from "../shelves/live";
 import { shelfOf } from "../shelves/named-source";
-import type { Reads } from "./api";
-import type { DocumentSource } from "./reads";
+import { type DocumentSource, tell } from "./reads";
 
 // A page holds from 1 to this many games, and this many when the read gives no size.
 const PAGE_MAX = 100;
@@ -40,20 +39,77 @@ export function shelfResult(
   };
 }
 
+type Listener = (result: PublicShelfResult) => void;
+
+const keyOf = (result: PublicShelfResult | null) => result && `${result.revision} ${result.stale}`;
+
+// Hands on each result whose revision or stale flag differs from the last one handed on; after a
+// read with none, the next result goes whatever it holds.
+function moves(read: () => PublicShelfResult | null, listener: Listener) {
+  let last: string | null = null;
+  return () => {
+    const result = read();
+    const same = keyOf(result) === last;
+    last = keyOf(result);
+    if (result && !same) tell(listener, result);
+  };
+}
+
+// Runs `start` while wanted, and what it returned once not.
+function whileWanted(start: () => () => void) {
+  let stop: (() => void) | undefined;
+  return (wanted: boolean) => {
+    if (wanted === (stop !== undefined)) return;
+    const end = stop;
+    stop = end ? undefined : start();
+    end?.();
+  };
+}
+
 export interface ShelfResultsOptions {
   readonly document: DocumentSource;
   /** What is held of a shelf on show. */
   readonly held: (shelfId: string) => Held | undefined;
+  /** Keeps a shelf resolved, and hears whenever what is held of it may have moved. */
+  readonly follow: (shelfId: string, listener: () => void) => () => void;
 }
 
-// A plugin reads any shelf or smart shelf of the document, whatever its switches.
+export interface ShelfResults {
+  /** One page of what a shelf of the document shows now; none when nothing is held of it. */
+  read(shelfId: string, page?: PublicShelfResultPage | null): PublicShelfResult | null;
+  /** Keeps the shelf resolved while one has the id and `allowed` holds. The listener gets the
+   *  first page at once when one is held, then each one whose revision or stale flag moved. */
+  follow(shelfId: string, listener: Listener, allowed?: () => boolean): () => void;
+}
+
+// A plugin reads and follows any shelf or smart shelf of the document, whatever its switches.
 const readable = (doc: Stored, shelfId: string) => shelfOf(doc, shelfId) !== undefined;
 
-export function shelfResults(o: ShelfResultsOptions): Pick<Reads, "getShelfResult"> {
+export function shelfResults(o: ShelfResultsOptions): ShelfResults {
+  const named = (shelfId: string) => readable(o.document.current() as Stored, shelfId);
+  const read: ShelfResults["read"] = (shelfId, page) => {
+    const held = named(shelfId) && o.held(shelfId);
+    return held ? shelfResult(shelfId, held, page) : null;
+  };
   return {
-    getShelfResult(shelfId, page) {
-      const held = readable(o.document.current() as Stored, shelfId) && o.held(shelfId);
-      return held ? shelfResult(shelfId, held, page) : null;
+    read,
+    follow(shelfId, listener, allowed = () => true) {
+      let ended = false;
+      const wanted = () => !ended && allowed() && named(shelfId);
+      const check = moves(() => (wanted() ? read(shelfId) : null), listener);
+      const following = whileWanted(() => o.follow(shelfId, check));
+      // The switches and the shelves that hold an id change only with the document.
+      const sync = () => {
+        following(wanted());
+        check();
+      };
+      const unsubscribe = o.document.subscribe(sync);
+      sync();
+      return () => {
+        ended = true;
+        unsubscribe();
+        following(false);
+      };
     },
   };
 }

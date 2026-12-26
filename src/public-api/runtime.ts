@@ -5,9 +5,7 @@
 import type { DeckShelvesGlobal, DeckShelvesIntegration } from "@deck-shelves/api";
 import type { EnvironmentPort, Logger } from "../ports";
 import type { Registry } from "../registry/registry";
-import type { SourceKind } from "../shelves/named-source";
 import { type OwnedApi, ownedApi, type Reads } from "./api";
-import { mountReads } from "./mount-reads";
 import { isRange, satisfies } from "./range";
 
 const QUEUE = Symbol.for("deck-shelves/pending");
@@ -74,10 +72,8 @@ export interface RuntimeOptions {
   readonly held?: { current(): boolean; subscribe(listener: () => void): () => void };
   /** Hears a registration judged or changing state. */
   readonly changed?: () => void;
-  /** Whether the user left an integration on, by its name; every one is on without it. */
-  readonly integrationOn?: (name: string) => boolean;
-  /** Resolves again the shelves on show that name a registered source. */
-  readonly refreshSource?: (kind: SourceKind, id: string) => void;
+  /** The reads of one mount, by its owner and its integration's name; `reads` without it. */
+  readonly mountReads?: (owner: string, name: string) => Reads;
 }
 
 export interface Runtime {
@@ -216,14 +212,7 @@ export function startRuntime(options: RuntimeOptions): Runtime {
   function mount(entry: Entry) {
     const i = entry.integration;
     const owner = `mount:${journal.next}`;
-    const own = mountReads({
-      owner,
-      registry,
-      reads,
-      on: () => options.integrationOn?.(i.name) !== false,
-      refreshSource: (kind, id) => options.refreshSource?.(kind, id),
-    });
-    const owned = ownedApi(owner, registry, own);
+    const owned = ownedApi(owner, registry, options.mountReads?.(owner, i.name) ?? reads);
     const r = record(i, "mounting");
     let failure: string | undefined;
     const settled = new Promise<boolean>((resolve) => {

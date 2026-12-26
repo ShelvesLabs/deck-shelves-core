@@ -46,7 +46,7 @@ export interface Held {
   readonly result: Result;
   /** The limit the request of that result carried. */
   readonly limit: number;
-  /** Whether the shelf started resolving again since. */
+  /** Whether the shelf is to resolve again, or already is. */
   readonly stale: boolean;
 }
 
@@ -57,6 +57,9 @@ export interface LiveShelves {
   current(shelfId: string): Result | undefined;
   /** What is held of a subscribed shelf; none before its first result. */
   held(shelfId: string): Held | undefined;
+  /** Keeps a shelf resolved as `subscribe` does, and hears whenever what is held of it may have
+   *  moved. */
+  follow(shelfId: string, listener: () => void): () => void;
   /** Drops the shelf's kept recipe answers and resolves it again. */
   refresh(shelfId: string): void;
   /** Resolves again each shelf on show that names the registered source, as when data it reads
@@ -73,6 +76,7 @@ export interface LiveShelves {
 interface Live {
   readonly id: string;
   readonly listeners: Set<(result: Result) => void>;
+  readonly followers: Set<() => void>;
   key?: string;
   reads?: ShelfReads;
   /** The collections and tabs it reads, as their apps were. */
@@ -103,24 +107,30 @@ function countRun(live: Live, now: number): number {
   return live.runs.length;
 }
 
-function deliver(live: Live, result: Result, limit: number): void {
-  live.controller = undefined;
-  live.from = { generation: live.generation, limit };
-  if (result.revision === live.result?.revision) return;
-  live.result = result;
-  for (const listener of [...live.listeners]) {
+function tell<A extends unknown[]>(listeners: Iterable<(...args: A) => void>, ...args: A): void {
+  for (const listener of [...listeners]) {
     try {
-      listener(result);
+      listener(...args);
     } catch {
       // A listener that throws stops only itself.
     }
   }
 }
 
-function heldOf(live: Live | undefined): Held | undefined {
+function deliver(live: Live, result: Result, limit: number): void {
+  live.controller = undefined;
+  live.from = { generation: live.generation, limit };
+  if (result.revision !== live.result?.revision) {
+    live.result = result;
+    tell(live.listeners, result);
+  }
+  tell(live.followers);
+}
+
+function heldOf(live: Live | undefined, pending: boolean): Held | undefined {
   if (!live?.result || !live.from) return undefined;
   const { generation, limit } = live.from;
-  return { result: live.result, limit, stale: generation !== live.generation };
+  return { result: live.result, limit, stale: pending || generation !== live.generation };
 }
 
 function smartSource(smart: Stored): Stored {
@@ -296,11 +306,16 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
     return false;
   }
 
+  function start(live: Live) {
+    if (admitted(live)) void run(live);
+    tell(live.followers);
+  }
+
   function flush() {
     flushTimer = undefined;
     const ids = [...pending];
     pending.clear();
-    for (const live of ids.flatMap((id) => lives.get(id) ?? [])) if (admitted(live)) void run(live);
+    for (const live of ids.flatMap((id) => lives.get(id) ?? [])) start(live);
   }
 
   function schedule(id: string) {
@@ -384,26 +399,53 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
   };
   if (o.account) stops.push(o.account.subscribe(accountChanged));
 
+  // The shelf's record, made and resolved when the first one shows it.
+  function shown(shelfId: string): Live {
+    const known = lives.get(shelfId);
+    if (known) return known;
+    const live = {
+      id: shelfId,
+      listeners: new Set<(result: Result) => void>(),
+      followers: new Set<() => void>(),
+      generation: 0,
+      runs: [],
+    };
+    lives.set(shelfId, live);
+    schedule(shelfId);
+    return live;
+  }
+
+  function letGo(live: Live) {
+    if (live.listeners.size || live.followers.size || lives.get(live.id) !== live) return;
+    release(live);
+    lives.delete(live.id);
+  }
+
+  // Shows the shelf for as long as the listener stays in the set picked from its record.
+  function showing<L>(shelfId: string, pick: (live: Live) => Set<L>, listener: L) {
+    const live = shown(shelfId);
+    pick(live).add(listener);
+    return () => {
+      pick(live).delete(listener);
+      letGo(live);
+    };
+  }
+
   return {
-    subscribe(shelfId, listener) {
-      let live = lives.get(shelfId);
-      if (!live) {
-        live = { id: shelfId, listeners: new Set(), generation: 0, runs: [] };
-        lives.set(shelfId, live);
-        schedule(shelfId);
-      }
-      const own = live;
-      const wrapped = (result: Result) => listener(result);
-      own.listeners.add(wrapped);
-      return () => {
-        own.listeners.delete(wrapped);
-        if (own.listeners.size || lives.get(shelfId) !== own) return;
-        release(own);
-        lives.delete(shelfId);
-      };
-    },
+    subscribe: (shelfId, listener) =>
+      showing(
+        shelfId,
+        (live) => live.listeners,
+        (result: Result) => listener(result),
+      ),
     current: (shelfId) => lives.get(shelfId)?.result,
-    held: (shelfId) => heldOf(lives.get(shelfId)),
+    held: (shelfId) => heldOf(lives.get(shelfId), pending.has(shelfId)),
+    follow: (shelfId, listener) =>
+      showing(
+        shelfId,
+        (live) => live.followers,
+        () => listener(),
+      ),
     refresh(shelfId) {
       o.answers?.drop(shelfId);
       o.stopped?.resume(shelfId);

@@ -50,6 +50,7 @@ function told() {
     tell() {
       for (const listener of [...listeners]) listener();
     },
+    count: () => listeners.size,
   };
 }
 
@@ -115,6 +116,8 @@ export function shownWorld(extra: Doc = {}, world: World = {}) {
     global: core.runtime.global.api,
     count: (id: string) => calls.filter((call) => call === id).length,
     settle: () => env.advance(0),
+    /** The timers set and the document's listeners now. */
+    costs: () => ({ timers: env.pending, document: documentTold.count() }),
     /** Puts a shelf on show as a row does. */
     show: (id: string) => core.live.subscribe(id, () => {}),
     change(next: Doc) {

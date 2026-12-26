@@ -15,6 +15,7 @@ export type Reads = Pick<
   | "refreshShelf"
   | "refreshShelfSource"
   | "getShelfResult"
+  | "subscribeShelfResult"
   | "getSavedFilters"
   | "getSavedSmartFilters"
   | "subscribeSavedFilters"
@@ -78,6 +79,7 @@ const LISTS = {
 const SUBSCRIPTIONS = [
   "subscribeShelves",
   "subscribeSmartShelves",
+  "subscribeShelfResult",
   "subscribeSavedFilters",
   "subscribeFocusedCard",
   "subscribeProfiles",
@@ -164,15 +166,17 @@ export function ownedApi(owner: string, registry: Registry, reads: Reads): Owned
   for (const [name, read] of Object.entries(reads)) {
     if (typeof read !== "function") continue;
     if ((SUBSCRIPTIONS as readonly string[]).includes(name)) {
-      members[name] = (listener: (value: unknown) => void) => {
+      // The listener comes last, after what the subscription is to.
+      members[name] = (...args: unknown[]) => {
         if (!valid) {
           inertCalls += 1;
           return () => {};
         }
-        const stop = (read as (cb: (value: unknown) => void) => () => void)((value) => {
+        const listener = args.pop() as (value: unknown) => void;
+        const heard = (value: unknown) => {
           if (valid) listener(value);
-        });
-        return keep(stop);
+        };
+        return keep((read as (...a: unknown[]) => () => void)(...args, heard));
       };
     } else {
       members[name] = (...args: unknown[]) => {
