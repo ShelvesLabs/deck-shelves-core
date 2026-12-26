@@ -75,7 +75,7 @@ function loadStored(kept: Map<string, Kept>, stored: unknown, drops: readonly Dr
   for (const entry of stored) takeStored(kept, entry, drops);
 }
 
-/** Removes the answers to drop; true when there were some. */
+// Removes the answers to drop; true when there were some.
 function dropKept(kept: Map<string, Kept>, dropped: Dropped): boolean {
   const gone = [...kept.keys()].filter(dropped);
   for (const text of gone) kept.delete(text);

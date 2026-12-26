@@ -39,7 +39,7 @@ describe("the shelves that name a source", () => {
     expect(naming("source", "other.picks")).toEqual(["mixed", "other"]);
   });
 
-  it("are those that run it as a recipe, and the smart shelves with it among their modes", () => {
+  it("are those on it as a recipe, and the smart shelves with it among their modes", () => {
     expect(naming("smartSource", "acme.short")).toEqual([
       "short",
       "mixed",

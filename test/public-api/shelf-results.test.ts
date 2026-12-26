@@ -38,7 +38,7 @@ describe("the result read", () => {
     return { ...t, read: one.api.getShelfResult, cancel: one.cancel };
   }
 
-  it("answers what a shelf on show holds, the shelf's where a smart shelf shares its id", async () => {
+  it("answers what a shelf on show holds, the shelf's when a smart one shares the id", async () => {
     const t = await reading();
     expect(t.read("first")).toEqual({
       shelfId: "first",
@@ -55,7 +55,7 @@ describe("the result read", () => {
     });
   });
 
-  it("answers none for a shelf nothing shows or an id the document lacks, and resolves nothing", async () => {
+  it("answers none for a shelf nothing shows or an unknown id, and resolves nothing", async () => {
     const t = await reading();
     const read = ["hidden", "off", "theirs", "nobody"].map((id) => t.read(id));
     await t.settle();
@@ -94,7 +94,7 @@ describe("the result read", () => {
     expect(t.read("first")?.ids).toEqual([3]);
   });
 
-  it("answers the smart shelf's once the shelf leaves its id, and none once the profile lacks both", async () => {
+  it("answers the smart shelf's once the shelf leaves, and none once both are gone", async () => {
     const t = await reading();
     t.change({ shelves: [shelf("other", collection())] });
     await t.settle();
@@ -230,7 +230,7 @@ describe("a result subscription", () => {
     return { heard, stop, brief };
   }
 
-  it("resolves the shelf once per change for every subscription and row, and hands each the result", async () => {
+  it("resolves the shelf once per change, whatever the subscriptions and rows on it", async () => {
     const t = shownWorld(DOC);
     const first = listen(t.mount("one").api, "weekend");
     await t.settle();
@@ -280,7 +280,7 @@ describe("a result subscription", () => {
     expect(mine.heard[0]).toMatchObject({ ids: all.slice(0, 100), offset: 0, count: 150 });
   });
 
-  it("hands nothing until a shelf takes the id, and nothing more once it leaves the document", async () => {
+  it("hands nothing until a shelf takes the id, and nothing more once it leaves", async () => {
     const t = shownWorld({ shelves: [] });
     const later = listen(t.mount("one").api, "later");
     await t.settle();
@@ -309,7 +309,7 @@ describe("a result subscription", () => {
     expect(mine.brief()).toEqual(["fresh 1,2"]);
   });
 
-  it("hands nothing at a change of account or from a resolution held across it, then the new account's result", async () => {
+  it("hands nothing of the earlier account after a switch, then the new one's result", async () => {
     const t = shownWorld({ shelves: [shelf("slow", external("acme.slow"))] });
     let release: (ids: number[]) => void = () => {};
     const acme = t.mount("acme", (api) => {
@@ -344,7 +344,7 @@ describe("a result subscription", () => {
     expect(mine.brief()).toEqual(["fresh 1,2", "fresh 1,2"]);
   });
 
-  it("follows the document at a change of profile: a changed shelf resolves again, a missing one hands nothing", async () => {
+  it("at a change of profile resolves a changed shelf again and drops a missing one", async () => {
     const t = shownWorld(DOC);
     const api = t.mount("one").api;
     const kept = listen(api, "weekend");
@@ -370,7 +370,7 @@ describe("a result subscription", () => {
     expect(JSON.stringify(t.core.runtime.diagnostics())).not.toMatch(/4101|Amber/);
   });
 
-  it("keeps no shelf resolved and hands nothing while the user has the plugin's integration off", async () => {
+  it("keeps no shelf resolved and hands nothing while its integration is off", async () => {
     const t = shownWorld({ ...DOC, integrationsEnabled: { one: false } });
     const mine = listen(t.mount("one").api, "weekend");
     await t.settle();
@@ -385,7 +385,7 @@ describe("a result subscription", () => {
     expect(t.core.live.held("weekend")).toBeUndefined();
   });
 
-  it("goes on when a listener throws, and hands nothing to one ended by another's listener", async () => {
+  it("goes on when a listener throws, and hands nothing to a subscription just ended", async () => {
     const t = shownWorld(DOC);
     const api = t.mount("one").api;
     let ending = () => {};

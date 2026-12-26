@@ -174,7 +174,7 @@ export interface IntegrationsSource {
 
 const standing = (r: RegistrationRecord) => r.state === "mounting" || r.state === "mounted";
 
-/** Whether the user left an integration on: every one is, unless the document turns its name off. */
+// Whether the user left an integration on: each is, unless the document turns its name off.
 export const integrationOn = (doc: SettingsDocument, name: string): boolean =>
   flagMap(doc.integrationsEnabled)[name] !== false;
 

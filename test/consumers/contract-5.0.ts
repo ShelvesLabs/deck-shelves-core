@@ -1,5 +1,5 @@
 // A plugin as its author wrote it for contract 5.0, through the package's lifecycle client. It
-// stays as it was: every later 5.x has to run it the same.
+// stays as it was: every later 5.x has to treat it the same.
 import { type DeckShelvesPublicAPI, getApi, isReady, register } from "@deck-shelves/api";
 
 const CLUB_TOP = "club/top";
@@ -12,7 +12,7 @@ function refreshClubTop(api: DeckShelvesPublicAPI): void {
 }
 
 export interface Club {
-  /** The contract the plugin read at its mount, and whether it has unmounted since. */
+  // The contract the plugin read at its mount, and whether it has unmounted since.
   readonly seen: { contract?: string; unmounted?: boolean };
   setPlace(appid: number, place: number): void;
   cancel(): void;

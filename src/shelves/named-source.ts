@@ -12,7 +12,7 @@ export interface Found {
   readonly smart: boolean;
 }
 
-/** The document's shelf of that id, else its smart shelf of that id. */
+// The document's shelf of that id, else its smart shelf of that id.
 export function shelfOf(doc: Stored, id: string): Found | undefined {
   const shelf = (doc.shelves ?? []).find((s) => s?.id === id);
   if (shelf) return { shelf, smart: false };
@@ -28,8 +28,8 @@ const NAMES: Readonly<Record<SourceKind, (stored: Stored, id: string) => boolean
   smartSource: (stored, id) => stored.type === "smart" && recipeModes(stored).includes(id),
 };
 
-/** Whether a stored source names the registered one, itself or at any depth of a composite the
- *  resolver follows. */
+// Whether a stored source names the registered one, itself or at any depth of a composite the
+// resolver follows.
 export function namesSource(stored: unknown, kind: SourceKind, id: string, depth = 0): boolean {
   if (!stored || typeof stored !== "object" || depth > MAX_COMPOSITE_DEPTH) return false;
   const source = stored as Stored;
@@ -37,8 +37,8 @@ export function namesSource(stored: unknown, kind: SourceKind, id: string, depth
   return (source.sources ?? []).some((child) => namesSource(child, kind, id, depth + 1));
 }
 
-/** Whether a shelf names the registered source in its stored source, or a smart shelf among its
- *  modes. */
+// Whether a shelf names the registered source in its stored source, or a smart shelf among its
+// modes.
 export function shelfNames(found: Found, kind: SourceKind, id: string): boolean {
   if (!found.smart) return namesSource(found.shelf.source, kind, id);
   return kind === "smartSource" && recipeModes(found.shelf).includes(id);

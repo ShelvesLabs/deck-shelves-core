@@ -37,7 +37,7 @@ async function twoPlugins(doc = {}) {
 }
 
 describe("the source refresh", () => {
-  it("resolves once each shelf on show that names the plugin's source, with no cue of a manual refresh", async () => {
+  it("resolves once each shelf on show that names its source, without the manual cue", async () => {
     const t = await twoPlugins();
     for (let i = 0; i < 3; i++) t.one.api.refreshShelfSource("one.picks");
     await t.settle();
@@ -55,7 +55,7 @@ describe("the source refresh", () => {
     expect(t.asked()).toBe(2);
   });
 
-  it("does nothing for another plugin's source, an id nobody registered or the global's own API", async () => {
+  it("does nothing for another plugin's source, an unknown id or the global's API", async () => {
     const t = await twoPlugins();
     t.one.api.refreshShelfSource("two.picks");
     t.one.api.refreshShelfSource("nobody.picks");
@@ -75,7 +75,7 @@ describe("the source refresh", () => {
     expect(t.calls).toEqual([]);
   });
 
-  it("reaches a source only while its registration stands, a context-aware one included", async () => {
+  it("reaches a source, context-aware too, only while its registration stands", async () => {
     const t = shownWorld({ shelves: [shelf("near", external("three.near"))] });
     let release = () => {};
     const three = t.mount("three", (api) => {

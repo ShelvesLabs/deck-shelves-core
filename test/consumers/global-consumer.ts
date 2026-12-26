@@ -23,7 +23,7 @@ export interface ConsumerA {
   smartShelves: readonly PublicSmartShelf[];
   api?: DeckShelvesPublicAPI;
   stop?: () => void;
-  /** Says its picks moved, then that a source it never registered did. */
+  // Says its picks moved, then that a source it never registered did.
   sourcesMoved(): void;
 }
 

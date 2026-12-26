@@ -48,11 +48,11 @@ const PLAY_LOG: HistoryProviderDescriptor = {
 export interface ConsumerB {
   api?: DeckShelvesPublicAPI;
   cancel: () => void;
-  /** Each result of the shelf it follows. */
+  // Each result of the shelf it follows.
   readonly followed: PublicShelfResult[];
-  /** The page of that shelf's second and third games, as read at the last result. */
+  // The page of that shelf's second and third games, as read at the last result.
   page?: PublicShelfResult | null;
-  /** What a shelf nothing shows read then. */
+  // What a shelf nothing shows read then.
   unshown?: PublicShelfResult | null;
 }
 

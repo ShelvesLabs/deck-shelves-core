@@ -1,5 +1,5 @@
 // The contract's conformance suite: two reference consumers written against the public contract
-// alone, a plugin written for contract 5.0 and an integration of the earlier shape, run against
+// alone, a plugin written for contract 5.0 and an integration of the earlier shape, all against
 // the core.
 import { afterEach, describe, expect, it } from "vitest";
 import { type ActivationOptions, activate } from "../../src/activation";
@@ -165,7 +165,7 @@ describe("reference consumer A, on the global", () => {
 });
 
 describe("reference consumer A, at a change of its picks", () => {
-  it("resolves again the shelves on its plain source, a composite included, and nothing for a source it never registered", async () => {
+  it("resolves again only the shelves on its own plain source, composites included", async () => {
     const host = fakeHost();
     const w = world(host);
     const a = startConsumerA(host);
@@ -260,7 +260,7 @@ describe("reference consumer B, through the client", () => {
     await core.teardown();
   });
 
-  it("follows a shelf on a collection, reads a page of it and reads none for a shelf nothing shows", async () => {
+  it("follows a shelf's result, reads a page of it and none for a shelf not on show", async () => {
     pageEvents();
     const b = startConsumerB();
     const w = world(globalThis as never);
@@ -283,7 +283,7 @@ describe("reference consumer B, through the client", () => {
 
 describe("a plugin written for contract 5.0", () => {
   it.each(["5.0.0", "5.1.0"])(
-    "mounts and runs as it did, on a core whose contract is %s",
+    "mounts and behaves as it did, on a core whose contract is %s",
     async (contractVersion) => {
       pageEvents();
       const club = startClub();

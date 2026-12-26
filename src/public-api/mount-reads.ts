@@ -6,15 +6,15 @@ import type { Reads } from "./api";
 import type { ShelfResults } from "./results";
 
 export interface MountReadsOptions {
-  /** The owner the mount registers under. */
+  // The owner the mount registers under.
   readonly owner: string;
   readonly registry: Registry;
   readonly reads: Reads;
-  /** Whether the user left the mount's integration on. */
+  // Whether the user left the mount's integration on.
   readonly on: () => boolean;
-  /** Resolves again the shelves on show that name a registered source. */
+  // Resolves again the shelves on show that name a registered source.
   readonly refreshSource: (kind: SourceKind, id: string) => void;
-  /** Follows a shelf's result while its last argument holds. */
+  // Follows a shelf's result while its last argument holds.
   readonly followResult: ShelfResults["follow"];
 }
 

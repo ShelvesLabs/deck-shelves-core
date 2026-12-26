@@ -662,7 +662,7 @@ describe("kept recipe answers", () => {
     expect(forgot.size()).toBe(0);
   });
 
-  it("drops every shelf's answers of one recipe, before the stored ones come back too", async () => {
+  it("drops every shelf's answers of a recipe, before the stored ones come back too", async () => {
     const env = manualEnvironment(0);
     const filled = memoryStorage();
     const key = (shelfId: string, mode: string) => ({ ...keyOf(shelfId), mode });

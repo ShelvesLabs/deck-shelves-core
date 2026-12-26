@@ -14,7 +14,7 @@ function within(asked: unknown, low: number, high: number, unset: number): numbe
   return Math.min(Math.max(Math.trunc(asked), low), high);
 }
 
-/** One page of a held result, as a copy: changing it changes nothing that is held. */
+// One page of a held result, as a copy: changing it changes nothing that is held.
 export function shelfResult(
   shelfId: string,
   held: Held,
@@ -55,7 +55,7 @@ function moves(read: () => PublicShelfResult | null, listener: Listener) {
   };
 }
 
-// Runs `start` while wanted, and what it returned once not.
+// Keeps what `start` begins going while wanted, and ends it once not.
 function whileWanted(start: () => () => void) {
   let stop: (() => void) | undefined;
   return (wanted: boolean) => {
@@ -68,17 +68,17 @@ function whileWanted(start: () => () => void) {
 
 export interface ShelfResultsOptions {
   readonly document: DocumentSource;
-  /** What is held of a shelf on show. */
+  // What is held of a shelf on show.
   readonly held: (shelfId: string) => Held | undefined;
-  /** Keeps a shelf resolved, and hears whenever what is held of it may have moved. */
+  // Keeps a shelf resolved, and hears whenever what is held of it may have moved.
   readonly follow: (shelfId: string, listener: () => void) => () => void;
 }
 
 export interface ShelfResults {
-  /** One page of what a shelf of the document shows now; none when nothing is held of it. */
+  // One page of what a shelf of the document shows now; none when nothing is held of it.
   read(shelfId: string, page?: PublicShelfResultPage | null): PublicShelfResult | null;
-  /** Keeps the shelf resolved while one has the id and `allowed` holds. The listener gets the
-   *  first page at once when one is held, then each one whose revision or stale flag moved. */
+  // Keeps the shelf resolved while one has the id and `allowed` holds. The listener gets the
+  // first page at once when one is held, then each one whose revision or stale flag moved.
   follow(shelfId: string, listener: Listener, allowed?: () => boolean): () => void;
 }
 

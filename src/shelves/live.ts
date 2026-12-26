@@ -84,7 +84,7 @@ interface Live {
   fields?: string;
   stopFields?: () => void;
   result?: Result;
-  /** The run that gave `result`, and the limit its request carried. */
+  /** The generation `result` came from, and the limit its request carried. */
   from?: { readonly generation: number; readonly limit: number };
   generation: number;
   controller?: AbortController;

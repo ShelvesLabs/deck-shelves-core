@@ -54,8 +54,8 @@ function told() {
   };
 }
 
-/** Each resolution from now on, by its shelf's id: the live shelves call the activation's
- *  resolver, so counting its calls counts them. */
+// Each resolution from now on, by its shelf's id: the live shelves call the activation's
+// resolver, so counting its calls counts them.
 export function counted(core: Activation): string[] {
   const calls: string[] = [];
   const { resolveShelf, resolveSmartShelf } = core.shelves;
@@ -72,7 +72,7 @@ export function counted(core: Activation): string[] {
   return calls;
 }
 
-/** Games named so that their order by name is their order by id. */
+// Games named so that their order by name is their order by id.
 export const games = (count: number): LibraryApp[] =>
   Array.from({ length: count }, (_, i) => ({
     appId: i + 1,
@@ -113,13 +113,13 @@ export function shownWorld(extra: Doc = {}, world: World = {}) {
     core,
     library,
     calls,
-    /** The global's own API, which no mount owns. */
+    // The global's own API, which no mount owns.
     global: core.runtime.global.api,
     count: (id: string) => calls.filter((call) => call === id).length,
     settle: () => env.advance(0),
-    /** The timers set and the document's listeners now. */
+    // The timers set and the document's listeners now.
     costs: () => ({ timers: env.pending, document: documentTold.count() }),
-    /** Puts a shelf on show as a row does. */
+    // Puts a shelf on show as a row does.
     show: (id: string) => core.live.subscribe(id, () => {}),
     change(next: Doc) {
       doc = { ...doc, ...next };
@@ -133,7 +133,7 @@ export function shownWorld(extra: Doc = {}, world: World = {}) {
       account = next;
       accountTold.tell();
     },
-    /** Registers an integration and answers the handle its mount got, with its cancel. */
+    // Registers an integration and answers the handle its mount got, with its cancel.
     mount(name: string, onMount: (api: DeckShelvesPublicAPI) => void = () => {}) {
       let handle: DeckShelvesPublicAPI | undefined;
       const cancel = host.deckShelves?.register({

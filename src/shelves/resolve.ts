@@ -184,7 +184,7 @@ const keysOf = (sort: Sort | undefined): string[] =>
   sort ? (Array.isArray(sort.keys) ? [...sort.keys] : [sort.keys as string]) : [];
 const finite = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
 
-/** The limit a shelf's request carries: its own, else 20. */
+// The limit a shelf's request carries: its own, else 20.
 export const requestLimit = (shelf: Stored): number => (finite(shelf.limit) ? shelf.limit : 20);
 
 /**
