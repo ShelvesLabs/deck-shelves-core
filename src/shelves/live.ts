@@ -91,10 +91,13 @@ interface Live {
   controller?: AbortController;
   /** When it last resolved, within the window below. */
   runs: number[];
+  /** It was stopped once and came back after the window. */
+  retried?: boolean;
 }
 
 // A shelf that keeps resolving, from data that changes with every answer or a cost that grows,
-// stops following its changes past this many runs in this long, keeping its last result.
+// stops following its changes past this many runs in this long, keeping its last result. The first
+// stop lasts one window, so a burst of changes at the start does not hold it until a restart.
 const MAX_RUNS = 20;
 const RUNS_MS = 10_000;
 
@@ -160,6 +163,8 @@ function sourceListeners() {
 export function liveShelves(o: LiveShelvesOptions): LiveShelves {
   const lives = new Map<string, Live>();
   const pending = new Set<string>();
+  /** What cancels the return of each shelf stopped for the first time. */
+  const returns = new Map<string, () => void>();
   const sourceHeard = sourceListeners();
   const stops: (() => void)[] = [];
   let flushTimer: (() => void) | undefined;
@@ -279,6 +284,28 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
     o.fieldsInUse?.hide(live.id);
   }
 
+  function comeBack(shelfId: string) {
+    returns.delete(shelfId);
+    o.stopped?.resume(shelfId);
+    const live = lives.get(shelfId);
+    if (live) live.runs = [];
+    schedule(shelfId);
+  }
+
+  function retryLater(live: Live) {
+    live.retried = true;
+    returns.set(
+      live.id,
+      o.environment.timers.set(RUNS_MS, () => comeBack(live.id)),
+    );
+  }
+
+  // A refresh brings the shelf back itself, and a stop after it is not the one the return is for.
+  function cancelReturn(shelfId: string) {
+    returns.get(shelfId)?.();
+    returns.delete(shelfId);
+  }
+
   // Past the limit the shelf lets go of what it follows, as when no one shows it.
   function admitted(live: Live): boolean {
     const runs = countRun(live, o.environment.clock.now());
@@ -286,6 +313,7 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
     release(live);
     live.fields = undefined;
     o.stopped?.stop(live.id, "runs", { runs, seconds: RUNS_MS / 1000 });
+    if (!live.retried) retryLater(live);
     return false;
   }
 
@@ -348,6 +376,9 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
       );
     }),
   );
+  stops.push(() => {
+    for (const cancel of returns.values()) cancel();
+  });
   if (o.shelfChanges)
     stops.push(
       o.shelfChanges((id) => {
@@ -431,9 +462,10 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
       ),
     refresh(shelfId) {
       o.answers?.drop(shelfId);
+      cancelReturn(shelfId);
       o.stopped?.resume(shelfId);
       const live = lives.get(shelfId);
-      if (live) live.runs = [];
+      if (live) Object.assign(live, { runs: [], retried: false });
       schedule(shelfId);
     },
     refreshSource(kind, id) {
