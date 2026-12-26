@@ -8,6 +8,7 @@ import type { EnvironmentPort } from "../ports";
 import { clockOf } from "../providers/official";
 import type { Registry } from "../registry/registry";
 import { definitionsOf } from "../shelves/aliases";
+import type { CanonicalShelf } from "../shelves/canonical";
 import { DEVICE, type Judge, judge, type Windowed } from "./judge";
 
 export interface VisibilityOptions {
@@ -17,6 +18,18 @@ export interface VisibilityOptions {
 }
 
 export type SmartEntry = Windowed & { readonly mode?: unknown };
+
+/** What the rules judge of a shelf: its visibility tree, and a smart shelf's hours and days with
+ *  its recipe. A stored shelf is judged by the hours and days its own entry holds. */
+export function judgedEntry(shelf: CanonicalShelf): SmartEntry {
+  const { visibility } = shelf.fields;
+  if (shelf.stored === "shelf") {
+    const { visibleHours, visibleDaysOfWeek } = shelf.fields;
+    return { visibility, visibleHours, visibleDaysOfWeek };
+  }
+  const { visibleHours, visibleDaysOfWeek } = shelf;
+  return { visibility, visibleHours, visibleDaysOfWeek, mode: shelf.source?.mode };
+}
 
 export interface Visibility {
   /** Settles once the device's cells have been read the first time. */

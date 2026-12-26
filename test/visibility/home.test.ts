@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { SettingsDocument } from "../../src/settings/model";
+import { canonicalShelf } from "../../src/shelves/canonical";
 import { homeVisibility } from "../../src/visibility/home";
+import { judgedEntry } from "../../src/visibility/visibility";
 import { liveRules } from "../support/rules";
 import type { Doc } from "../../src/settings/values";
 
@@ -150,6 +152,22 @@ describe("the Home's order", () => {
     expect(h.told()).toBeGreaterThan(0);
   });
 
+  it("judges a plain shelf by the hours and days its own entry holds", async () => {
+    const evening = { id: "evening", enabled: true, visibleHours: [{ start: 16, end: 23 }] };
+    const h = await home({
+      shelves: [
+        evening,
+        { id: "sunday", enabled: true, visibleDaysOfWeek: [0] },
+        { id: "always", enabled: true, refreshIntervalMinutes: 5 },
+      ],
+    });
+    expect(h.view.order().map((r) => r.id)).toEqual(["always"]);
+    await h.env.advance(3_600_000);
+    expect(h.view.order().map((r) => r.id)).toEqual(["evening", "always"]);
+    h.save({ shelves: [{ ...evening, visibleHours: [{ start: 20, end: 23 }] }] });
+    expect(h.view.order()).toEqual([]);
+  });
+
   it("follows the unified order, skipping what it names and does not show, then the rest", async () => {
     const doc = {
       shelves,
@@ -172,5 +190,25 @@ describe("the Home's order", () => {
     expect(h.view.order()).toEqual(rows);
     const turns = (await home(doc)).view.order().length;
     expect([2, 3, 4]).toContain(turns);
+  });
+});
+
+describe("what the rules judge of a shelf", () => {
+  const office = [{ start: 9, end: 17 }];
+
+  it("is a smart shelf's tree, hours and days, with its recipe", () => {
+    const smart = { id: "m", mode: "quick_play", visibility: docked, visibleHours: office };
+    expect(judgedEntry(canonicalShelf({ ...smart, visibleDaysOfWeek: [1] }, "smart"))).toEqual({
+      visibility: docked,
+      visibleHours: office,
+      visibleDaysOfWeek: [1],
+      mode: "quick_play",
+    });
+  });
+
+  it("is a stored shelf's tree, with the hours and days of its own entry and no recipe", () => {
+    const source = { type: "smart", mode: "quick_play" };
+    const shelf = canonicalShelf({ id: "s", source, visibleHours: office }, "shelf");
+    expect(judgedEntry(shelf)).toEqual({ visibleHours: office });
   });
 });
