@@ -1,6 +1,7 @@
 // The full backup's questions: export all data, with the private notice and every account as a
 // separate choice; import a backup after its preview, replace asked a second time; and erase all
 // data, asked twice.
+import { BACKUP_EXTENSION, freeNames, writeFirstFree } from "../backups/free-name";
 import type { BackupPreview, Exported } from "../backups/full-backup";
 import { dateTimeOf, nowOf } from "./dates";
 import { confirmAction } from "./dialogs";
@@ -27,44 +28,66 @@ function told<T>(done: T): T {
   return done;
 }
 
+// The path errors the data library gives on a write or a read, each with its own text.
+const PATH_TEXTS: Readonly<Record<string, string>> = {
+  file_exists: "backup_error_file_exists",
+  file_is_link: "backup_error_file_is_link",
+  not_a_file: "backup_error_not_a_file",
+};
+
+const failedText = (t: Translate, error: string | undefined, otherwise: string) =>
+  t(PATH_TEXTS[error ?? ""] ?? otherwise);
+
 function exportedToast(screen: Screen, t: Translate, done: Exported, name: string) {
   if (done.ok) toast(screen, "export", t("backup_exported", { name }));
-  else toast(screen, "error", t("backup_export_failed"));
+  else toast(screen, "error", failedText(t, done.error, "backup_export_failed"));
+}
+
+/** The names the folder holds; none when it cannot be listed, so the day's name is tried. */
+async function takenIn(screen: Screen, folder: string): Promise<Set<string>> {
+  const listing = await screen.facade.folders.list(folder, {
+    extensions: [BACKUP_EXTENSION.slice(1)],
+  });
+  return new Set(listing?.entries.map((entry) => entry.name));
+}
+
+/** Writes the day's file, or the first free name after it, and toasts how it went. */
+async function exportFree(
+  screen: Screen,
+  folder: string,
+  choice: { everyAccount: boolean; partial?: boolean },
+): Promise<Exported> {
+  const t = screen.texts.current();
+  const base = backupName(nowOf(screen.facade), choice.partial);
+  const names = freeNames(base, await takenIn(screen, folder));
+  const account = screen.facade.accountKey();
+  const written = await writeFirstFree(names, (name) =>
+    screen.facade.backups.full.exportAll(joinPath(folder, name), { account, ...choice }),
+  );
+  const offered = !choice.partial && written.done.error === "backup_incomplete";
+  if (!offered) exportedToast(screen, t, written.done, written.name);
+  return written.done;
 }
 
 /** Writes the partial file, which names what it lacks, after the user agrees. */
 function offerPartial(screen: Screen, folder: string, everyAccount: boolean, done: Exported) {
   const t = screen.texts.current();
-  const name = `${backupName(nowOf(screen.facade), true)}.slvault`;
-  const account = screen.facade.accountKey();
   confirmAction(screen, {
     title: t("backup_incomplete"),
     body: t("backup_incomplete_desc", { missing: (done.missing ?? []).join(", ") }),
     okText: t("backup_save_partial"),
     cancelText: t("cancel"),
-    onConfirm: () => {
-      const choice = { account, everyAccount, partial: true };
-      void screen.facade.backups.full
-        .exportAll(joinPath(folder, name), choice)
-        .then((partial) => exportedToast(screen, t, partial, name));
-    },
+    onConfirm: () => void exportFree(screen, folder, { everyAccount, partial: true }),
   });
 }
 
 async function exportTo(screen: Screen, folder: string, everyAccount: boolean) {
-  const t = screen.texts.current();
-  const name = `${backupName(nowOf(screen.facade))}.slvault`;
-  const account = screen.facade.accountKey();
-  const done = await screen.facade.backups.full.exportAll(joinPath(folder, name), {
-    account,
-    everyAccount,
-  });
+  const done = await exportFree(screen, folder, { everyAccount });
   if (done.error === "backup_incomplete") offerPartial(screen, folder, everyAccount, done);
-  else exportedToast(screen, t, done, name);
 }
 
-/** Writes `deck-shelves-<YYYY-MM-DD>.slvault` to the default folder, the signed-in account's
- *  unless the user picks every account. */
+/** Writes `deck-shelves-<YYYY-MM-DD>.slvault` to the default folder, or the first free name after
+ *  it, the signed-in account's unless the user picks every account. */
 export function openExportAll(screen: Screen): void {
   const t = screen.texts.current();
   inFolder(screen, (folder) =>
@@ -141,7 +164,8 @@ export function openImportBackup(screen: Screen): void {
     const path = await pickFile(screen, { start, extensions: ["slvault"] });
     if (!path) return;
     const preview = await facade.backups.full.inspect(path);
-    if ("error" in preview) toast(screen, "error", t("backup_unreadable"));
+    if ("error" in preview)
+      toast(screen, "error", failedText(t, preview.error, "backup_unreadable"));
     else askImport(screen, path, preview);
   });
 }
