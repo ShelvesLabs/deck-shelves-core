@@ -1,0 +1,6300 @@
+[
+ {
+  "variant": "as stored",
+  "at": "2026-10-15T15:00:00Z",
+  "docked": false,
+  "order": [
+   {
+    "id": "m-every",
+    "smart": true
+   },
+   {
+    "id": "m-deck",
+    "smart": true
+   },
+   {
+    "id": "twin",
+    "smart": true
+   },
+   {
+    "id": "m-absent",
+    "smart": true
+   },
+   {
+    "id": "m-plugin",
+    "smart": true
+   },
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "s-played",
+    "smart": false
+   },
+   {
+    "id": "s-quick",
+    "smart": false
+   },
+   {
+    "id": "twin",
+    "smart": false
+   },
+   {
+    "id": "s-mixed",
+    "smart": false
+   },
+   {
+    "id": "s-plugin",
+    "smart": false
+   }
+  ],
+  "shown": [
+   "m-every",
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin"
+  ],
+  "pinned": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "collapsed": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "turns": [
+   {
+    "at": "2026-10-15T18:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-15T19:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-15T22:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-15T23:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T00:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T06:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T09:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T12:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T14:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   }
+  ]
+ },
+ {
+  "variant": "as stored",
+  "at": "2026-10-15T15:00:00Z",
+  "docked": true,
+  "order": [
+   {
+    "id": "m-every",
+    "smart": true
+   },
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "m-deck",
+    "smart": true
+   },
+   {
+    "id": "twin",
+    "smart": true
+   },
+   {
+    "id": "m-absent",
+    "smart": true
+   },
+   {
+    "id": "m-plugin",
+    "smart": true
+   },
+   {
+    "id": "s-played",
+    "smart": false
+   },
+   {
+    "id": "s-quick",
+    "smart": false
+   },
+   {
+    "id": "twin",
+    "smart": false
+   },
+   {
+    "id": "s-mixed",
+    "smart": false
+   },
+   {
+    "id": "s-plugin",
+    "smart": false
+   }
+  ],
+  "shown": [
+   "m-every",
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin"
+  ],
+  "pinned": {
+   "shelves": [
+    "s-couch"
+   ],
+   "smartShelves": [
+    "m-every"
+   ]
+  },
+  "collapsed": {
+   "shelves": [
+    "s-played"
+   ],
+   "smartShelves": [
+    "m-every"
+   ]
+  },
+  "turns": [
+   {
+    "at": "2026-10-15T18:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-15T19:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-15T22:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-15T23:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T00:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T06:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T09:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T12:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T14:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   }
+  ]
+ },
+ {
+  "variant": "as stored",
+  "at": "2026-10-15T20:00:00Z",
+  "docked": false,
+  "order": [
+   {
+    "id": "m-every",
+    "smart": true
+   },
+   {
+    "id": "m-deck",
+    "smart": true
+   },
+   {
+    "id": "twin",
+    "smart": true
+   },
+   {
+    "id": "m-absent",
+    "smart": true
+   },
+   {
+    "id": "m-plugin",
+    "smart": true
+   },
+   {
+    "id": "m-evening",
+    "smart": true
+   },
+   {
+    "id": "m-spare",
+    "smart": true
+   },
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "s-played",
+    "smart": false
+   },
+   {
+    "id": "s-quick",
+    "smart": false
+   },
+   {
+    "id": "twin",
+    "smart": false
+   },
+   {
+    "id": "s-mixed",
+    "smart": false
+   },
+   {
+    "id": "s-plugin",
+    "smart": false
+   }
+  ],
+  "shown": [
+   "m-every",
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin",
+   "m-evening",
+   "m-spare"
+  ],
+  "pinned": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "collapsed": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "turns": [
+   {
+    "at": "2026-10-15T22:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-15T23:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T00:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T06:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T09:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T12:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T14:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T18:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T19:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   }
+  ]
+ },
+ {
+  "variant": "as stored",
+  "at": "2026-10-15T20:00:00Z",
+  "docked": true,
+  "order": [
+   {
+    "id": "m-every",
+    "smart": true
+   },
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "m-deck",
+    "smart": true
+   },
+   {
+    "id": "twin",
+    "smart": true
+   },
+   {
+    "id": "m-absent",
+    "smart": true
+   },
+   {
+    "id": "m-plugin",
+    "smart": true
+   },
+   {
+    "id": "m-evening",
+    "smart": true
+   },
+   {
+    "id": "m-spare",
+    "smart": true
+   },
+   {
+    "id": "s-played",
+    "smart": false
+   },
+   {
+    "id": "s-quick",
+    "smart": false
+   },
+   {
+    "id": "twin",
+    "smart": false
+   },
+   {
+    "id": "s-mixed",
+    "smart": false
+   },
+   {
+    "id": "s-plugin",
+    "smart": false
+   }
+  ],
+  "shown": [
+   "m-every",
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin",
+   "m-evening",
+   "m-spare"
+  ],
+  "pinned": {
+   "shelves": [
+    "s-couch"
+   ],
+   "smartShelves": [
+    "m-every"
+   ]
+  },
+  "collapsed": {
+   "shelves": [
+    "s-played"
+   ],
+   "smartShelves": [
+    "m-every"
+   ]
+  },
+  "turns": [
+   {
+    "at": "2026-10-15T22:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-15T23:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T00:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T06:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T09:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T12:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T14:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T18:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T19:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   }
+  ]
+ },
+ {
+  "variant": "as stored",
+  "at": "2026-10-17T23:30:00Z",
+  "docked": false,
+  "order": [
+   {
+    "id": "m-deck",
+    "smart": true
+   },
+   {
+    "id": "twin",
+    "smart": true
+   },
+   {
+    "id": "m-absent",
+    "smart": true
+   },
+   {
+    "id": "m-plugin",
+    "smart": true
+   },
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "s-played",
+    "smart": false
+   },
+   {
+    "id": "s-quick",
+    "smart": false
+   },
+   {
+    "id": "twin",
+    "smart": false
+   },
+   {
+    "id": "s-mixed",
+    "smart": false
+   }
+  ],
+  "shown": [
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin"
+  ],
+  "pinned": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "collapsed": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "turns": [
+   {
+    "at": "2026-10-18T00:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T06:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T09:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T12:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T14:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T18:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T19:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T22:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T23:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   }
+  ]
+ },
+ {
+  "variant": "as stored",
+  "at": "2026-10-17T23:30:00Z",
+  "docked": true,
+  "order": [
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "m-deck",
+    "smart": true
+   },
+   {
+    "id": "twin",
+    "smart": true
+   },
+   {
+    "id": "m-absent",
+    "smart": true
+   },
+   {
+    "id": "m-plugin",
+    "smart": true
+   },
+   {
+    "id": "s-played",
+    "smart": false
+   },
+   {
+    "id": "s-quick",
+    "smart": false
+   },
+   {
+    "id": "twin",
+    "smart": false
+   },
+   {
+    "id": "s-mixed",
+    "smart": false
+   }
+  ],
+  "shown": [
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin"
+  ],
+  "pinned": {
+   "shelves": [
+    "s-couch"
+   ],
+   "smartShelves": [
+    "m-every"
+   ]
+  },
+  "collapsed": {
+   "shelves": [
+    "s-played"
+   ],
+   "smartShelves": [
+    "m-every"
+   ]
+  },
+  "turns": [
+   {
+    "at": "2026-10-18T00:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T06:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T09:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T12:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T14:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T18:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T19:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T22:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T23:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   }
+  ]
+ },
+ {
+  "variant": "as stored",
+  "at": "2026-10-18T07:00:00Z",
+  "docked": false,
+  "order": [
+   {
+    "id": "m-deck",
+    "smart": true
+   },
+   {
+    "id": "twin",
+    "smart": true
+   },
+   {
+    "id": "m-absent",
+    "smart": true
+   },
+   {
+    "id": "m-plugin",
+    "smart": true
+   },
+   {
+    "id": "m-spare",
+    "smart": true
+   },
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "s-played",
+    "smart": false
+   },
+   {
+    "id": "s-quick",
+    "smart": false
+   },
+   {
+    "id": "twin",
+    "smart": false
+   },
+   {
+    "id": "s-mixed",
+    "smart": false
+   }
+  ],
+  "shown": [
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin",
+   "m-spare"
+  ],
+  "pinned": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "collapsed": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "turns": [
+   {
+    "at": "2026-10-18T09:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T12:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T14:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T18:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T19:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T22:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T23:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-19T06:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   }
+  ]
+ },
+ {
+  "variant": "as stored",
+  "at": "2026-10-18T07:00:00Z",
+  "docked": true,
+  "order": [
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "m-deck",
+    "smart": true
+   },
+   {
+    "id": "twin",
+    "smart": true
+   },
+   {
+    "id": "m-absent",
+    "smart": true
+   },
+   {
+    "id": "m-plugin",
+    "smart": true
+   },
+   {
+    "id": "m-spare",
+    "smart": true
+   },
+   {
+    "id": "s-played",
+    "smart": false
+   },
+   {
+    "id": "s-quick",
+    "smart": false
+   },
+   {
+    "id": "twin",
+    "smart": false
+   },
+   {
+    "id": "s-mixed",
+    "smart": false
+   }
+  ],
+  "shown": [
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin",
+   "m-spare"
+  ],
+  "pinned": {
+   "shelves": [
+    "s-couch"
+   ],
+   "smartShelves": [
+    "m-every"
+   ]
+  },
+  "collapsed": {
+   "shelves": [
+    "s-played"
+   ],
+   "smartShelves": [
+    "m-every"
+   ]
+  },
+  "turns": [
+   {
+    "at": "2026-10-18T09:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T12:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T14:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T18:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T19:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T22:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T23:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-19T06:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   }
+  ]
+ },
+ {
+  "variant": "one list",
+  "at": "2026-10-15T15:00:00Z",
+  "docked": false,
+  "order": [
+   {
+    "id": "m-deck",
+    "smart": true
+   },
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "twin",
+    "smart": true
+   },
+   {
+    "id": "s-played",
+    "smart": false
+   },
+   {
+    "id": "m-every",
+    "smart": true
+   },
+   {
+    "id": "s-plugin",
+    "smart": false
+   },
+   {
+    "id": "s-quick",
+    "smart": false
+   },
+   {
+    "id": "s-mixed",
+    "smart": false
+   },
+   {
+    "id": "m-absent",
+    "smart": true
+   },
+   {
+    "id": "m-plugin",
+    "smart": true
+   }
+  ],
+  "shown": [
+   "m-every",
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin"
+  ],
+  "pinned": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "collapsed": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "turns": [
+   {
+    "at": "2026-10-15T18:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-15T19:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-15T22:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-15T23:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T00:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T06:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T09:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T12:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T14:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   }
+  ]
+ },
+ {
+  "variant": "one list",
+  "at": "2026-10-15T15:00:00Z",
+  "docked": true,
+  "order": [
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "m-every",
+    "smart": true
+   },
+   {
+    "id": "m-deck",
+    "smart": true
+   },
+   {
+    "id": "twin",
+    "smart": true
+   },
+   {
+    "id": "s-played",
+    "smart": false
+   },
+   {
+    "id": "s-plugin",
+    "smart": false
+   },
+   {
+    "id": "s-quick",
+    "smart": false
+   },
+   {
+    "id": "s-mixed",
+    "smart": false
+   },
+   {
+    "id": "m-absent",
+    "smart": true
+   },
+   {
+    "id": "m-plugin",
+    "smart": true
+   }
+  ],
+  "shown": [
+   "m-every",
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin"
+  ],
+  "pinned": {
+   "shelves": [
+    "s-couch"
+   ],
+   "smartShelves": [
+    "m-every"
+   ]
+  },
+  "collapsed": {
+   "shelves": [
+    "s-played"
+   ],
+   "smartShelves": [
+    "m-every"
+   ]
+  },
+  "turns": [
+   {
+    "at": "2026-10-15T18:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-15T19:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-15T22:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-15T23:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T00:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T06:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T09:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T12:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T14:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   }
+  ]
+ },
+ {
+  "variant": "one list",
+  "at": "2026-10-15T20:00:00Z",
+  "docked": false,
+  "order": [
+   {
+    "id": "m-deck",
+    "smart": true
+   },
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "twin",
+    "smart": true
+   },
+   {
+    "id": "s-played",
+    "smart": false
+   },
+   {
+    "id": "m-every",
+    "smart": true
+   },
+   {
+    "id": "s-plugin",
+    "smart": false
+   },
+   {
+    "id": "s-quick",
+    "smart": false
+   },
+   {
+    "id": "s-mixed",
+    "smart": false
+   },
+   {
+    "id": "m-absent",
+    "smart": true
+   },
+   {
+    "id": "m-plugin",
+    "smart": true
+   },
+   {
+    "id": "m-evening",
+    "smart": true
+   },
+   {
+    "id": "m-spare",
+    "smart": true
+   }
+  ],
+  "shown": [
+   "m-every",
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin",
+   "m-evening",
+   "m-spare"
+  ],
+  "pinned": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "collapsed": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "turns": [
+   {
+    "at": "2026-10-15T22:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-15T23:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T00:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T06:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T09:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T12:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T14:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T18:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T19:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   }
+  ]
+ },
+ {
+  "variant": "one list",
+  "at": "2026-10-15T20:00:00Z",
+  "docked": true,
+  "order": [
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "m-every",
+    "smart": true
+   },
+   {
+    "id": "m-deck",
+    "smart": true
+   },
+   {
+    "id": "twin",
+    "smart": true
+   },
+   {
+    "id": "s-played",
+    "smart": false
+   },
+   {
+    "id": "s-plugin",
+    "smart": false
+   },
+   {
+    "id": "s-quick",
+    "smart": false
+   },
+   {
+    "id": "s-mixed",
+    "smart": false
+   },
+   {
+    "id": "m-absent",
+    "smart": true
+   },
+   {
+    "id": "m-plugin",
+    "smart": true
+   },
+   {
+    "id": "m-evening",
+    "smart": true
+   },
+   {
+    "id": "m-spare",
+    "smart": true
+   }
+  ],
+  "shown": [
+   "m-every",
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin",
+   "m-evening",
+   "m-spare"
+  ],
+  "pinned": {
+   "shelves": [
+    "s-couch"
+   ],
+   "smartShelves": [
+    "m-every"
+   ]
+  },
+  "collapsed": {
+   "shelves": [
+    "s-played"
+   ],
+   "smartShelves": [
+    "m-every"
+   ]
+  },
+  "turns": [
+   {
+    "at": "2026-10-15T22:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-15T23:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T00:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T06:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T09:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T12:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T14:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T18:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T19:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   }
+  ]
+ },
+ {
+  "variant": "one list",
+  "at": "2026-10-17T23:30:00Z",
+  "docked": false,
+  "order": [
+   {
+    "id": "m-deck",
+    "smart": true
+   },
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "twin",
+    "smart": true
+   },
+   {
+    "id": "s-played",
+    "smart": false
+   },
+   {
+    "id": "s-quick",
+    "smart": false
+   },
+   {
+    "id": "s-mixed",
+    "smart": false
+   },
+   {
+    "id": "m-absent",
+    "smart": true
+   },
+   {
+    "id": "m-plugin",
+    "smart": true
+   }
+  ],
+  "shown": [
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin"
+  ],
+  "pinned": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "collapsed": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "turns": [
+   {
+    "at": "2026-10-18T00:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T06:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T09:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T12:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T14:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T18:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T19:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T22:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T23:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   }
+  ]
+ },
+ {
+  "variant": "one list",
+  "at": "2026-10-17T23:30:00Z",
+  "docked": true,
+  "order": [
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "m-deck",
+    "smart": true
+   },
+   {
+    "id": "twin",
+    "smart": true
+   },
+   {
+    "id": "s-played",
+    "smart": false
+   },
+   {
+    "id": "s-quick",
+    "smart": false
+   },
+   {
+    "id": "s-mixed",
+    "smart": false
+   },
+   {
+    "id": "m-absent",
+    "smart": true
+   },
+   {
+    "id": "m-plugin",
+    "smart": true
+   }
+  ],
+  "shown": [
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin"
+  ],
+  "pinned": {
+   "shelves": [
+    "s-couch"
+   ],
+   "smartShelves": [
+    "m-every"
+   ]
+  },
+  "collapsed": {
+   "shelves": [
+    "s-played"
+   ],
+   "smartShelves": [
+    "m-every"
+   ]
+  },
+  "turns": [
+   {
+    "at": "2026-10-18T00:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T06:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T09:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T12:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T14:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T18:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T19:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T22:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T23:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   }
+  ]
+ },
+ {
+  "variant": "one list",
+  "at": "2026-10-18T07:00:00Z",
+  "docked": false,
+  "order": [
+   {
+    "id": "m-deck",
+    "smart": true
+   },
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "twin",
+    "smart": true
+   },
+   {
+    "id": "s-played",
+    "smart": false
+   },
+   {
+    "id": "s-quick",
+    "smart": false
+   },
+   {
+    "id": "s-mixed",
+    "smart": false
+   },
+   {
+    "id": "m-absent",
+    "smart": true
+   },
+   {
+    "id": "m-plugin",
+    "smart": true
+   },
+   {
+    "id": "m-spare",
+    "smart": true
+   }
+  ],
+  "shown": [
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin",
+   "m-spare"
+  ],
+  "pinned": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "collapsed": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "turns": [
+   {
+    "at": "2026-10-18T09:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T12:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T14:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T18:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T19:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T22:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T23:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-19T06:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   }
+  ]
+ },
+ {
+  "variant": "one list",
+  "at": "2026-10-18T07:00:00Z",
+  "docked": true,
+  "order": [
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "m-deck",
+    "smart": true
+   },
+   {
+    "id": "twin",
+    "smart": true
+   },
+   {
+    "id": "s-played",
+    "smart": false
+   },
+   {
+    "id": "s-quick",
+    "smart": false
+   },
+   {
+    "id": "s-mixed",
+    "smart": false
+   },
+   {
+    "id": "m-absent",
+    "smart": true
+   },
+   {
+    "id": "m-plugin",
+    "smart": true
+   },
+   {
+    "id": "m-spare",
+    "smart": true
+   }
+  ],
+  "shown": [
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin",
+   "m-spare"
+  ],
+  "pinned": {
+   "shelves": [
+    "s-couch"
+   ],
+   "smartShelves": [
+    "m-every"
+   ]
+  },
+  "collapsed": {
+   "shelves": [
+    "s-played"
+   ],
+   "smartShelves": [
+    "m-every"
+   ]
+  },
+  "turns": [
+   {
+    "at": "2026-10-18T09:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T12:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T14:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T18:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T19:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T22:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T23:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-19T06:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   }
+  ]
+ },
+ {
+  "variant": "smart shelves last",
+  "at": "2026-10-15T15:00:00Z",
+  "docked": false,
+  "order": [
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "s-played",
+    "smart": false
+   },
+   {
+    "id": "s-quick",
+    "smart": false
+   },
+   {
+    "id": "twin",
+    "smart": false
+   },
+   {
+    "id": "s-mixed",
+    "smart": false
+   },
+   {
+    "id": "s-plugin",
+    "smart": false
+   },
+   {
+    "id": "m-every",
+    "smart": true
+   },
+   {
+    "id": "m-deck",
+    "smart": true
+   },
+   {
+    "id": "twin",
+    "smart": true
+   },
+   {
+    "id": "m-absent",
+    "smart": true
+   },
+   {
+    "id": "m-plugin",
+    "smart": true
+   }
+  ],
+  "shown": [
+   "m-every",
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin"
+  ],
+  "pinned": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "collapsed": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "turns": [
+   {
+    "at": "2026-10-15T18:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-15T19:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-15T22:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-15T23:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T00:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T06:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T09:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T12:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T14:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   }
+  ]
+ },
+ {
+  "variant": "smart shelves last",
+  "at": "2026-10-15T15:00:00Z",
+  "docked": true,
+  "order": [
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "m-every",
+    "smart": true
+   },
+   {
+    "id": "s-played",
+    "smart": false
+   },
+   {
+    "id": "s-quick",
+    "smart": false
+   },
+   {
+    "id": "twin",
+    "smart": false
+   },
+   {
+    "id": "s-mixed",
+    "smart": false
+   },
+   {
+    "id": "s-plugin",
+    "smart": false
+   },
+   {
+    "id": "m-deck",
+    "smart": true
+   },
+   {
+    "id": "twin",
+    "smart": true
+   },
+   {
+    "id": "m-absent",
+    "smart": true
+   },
+   {
+    "id": "m-plugin",
+    "smart": true
+   }
+  ],
+  "shown": [
+   "m-every",
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin"
+  ],
+  "pinned": {
+   "shelves": [
+    "s-couch"
+   ],
+   "smartShelves": [
+    "m-every"
+   ]
+  },
+  "collapsed": {
+   "shelves": [
+    "s-played"
+   ],
+   "smartShelves": [
+    "m-every"
+   ]
+  },
+  "turns": [
+   {
+    "at": "2026-10-15T18:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-15T19:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-15T22:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-15T23:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T00:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T06:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T09:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T12:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T14:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   }
+  ]
+ },
+ {
+  "variant": "smart shelves last",
+  "at": "2026-10-15T20:00:00Z",
+  "docked": false,
+  "order": [
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "s-played",
+    "smart": false
+   },
+   {
+    "id": "s-quick",
+    "smart": false
+   },
+   {
+    "id": "twin",
+    "smart": false
+   },
+   {
+    "id": "s-mixed",
+    "smart": false
+   },
+   {
+    "id": "s-plugin",
+    "smart": false
+   },
+   {
+    "id": "m-every",
+    "smart": true
+   },
+   {
+    "id": "m-deck",
+    "smart": true
+   },
+   {
+    "id": "twin",
+    "smart": true
+   },
+   {
+    "id": "m-absent",
+    "smart": true
+   },
+   {
+    "id": "m-plugin",
+    "smart": true
+   },
+   {
+    "id": "m-evening",
+    "smart": true
+   },
+   {
+    "id": "m-spare",
+    "smart": true
+   }
+  ],
+  "shown": [
+   "m-every",
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin",
+   "m-evening",
+   "m-spare"
+  ],
+  "pinned": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "collapsed": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "turns": [
+   {
+    "at": "2026-10-15T22:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-15T23:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T00:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T06:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T09:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T12:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T14:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T18:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T19:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   }
+  ]
+ },
+ {
+  "variant": "smart shelves last",
+  "at": "2026-10-15T20:00:00Z",
+  "docked": true,
+  "order": [
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "m-every",
+    "smart": true
+   },
+   {
+    "id": "s-played",
+    "smart": false
+   },
+   {
+    "id": "s-quick",
+    "smart": false
+   },
+   {
+    "id": "twin",
+    "smart": false
+   },
+   {
+    "id": "s-mixed",
+    "smart": false
+   },
+   {
+    "id": "s-plugin",
+    "smart": false
+   },
+   {
+    "id": "m-deck",
+    "smart": true
+   },
+   {
+    "id": "twin",
+    "smart": true
+   },
+   {
+    "id": "m-absent",
+    "smart": true
+   },
+   {
+    "id": "m-plugin",
+    "smart": true
+   },
+   {
+    "id": "m-evening",
+    "smart": true
+   },
+   {
+    "id": "m-spare",
+    "smart": true
+   }
+  ],
+  "shown": [
+   "m-every",
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin",
+   "m-evening",
+   "m-spare"
+  ],
+  "pinned": {
+   "shelves": [
+    "s-couch"
+   ],
+   "smartShelves": [
+    "m-every"
+   ]
+  },
+  "collapsed": {
+   "shelves": [
+    "s-played"
+   ],
+   "smartShelves": [
+    "m-every"
+   ]
+  },
+  "turns": [
+   {
+    "at": "2026-10-15T22:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-15T23:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T00:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T06:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T09:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T12:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T14:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T18:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T19:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   }
+  ]
+ },
+ {
+  "variant": "smart shelves last",
+  "at": "2026-10-17T23:30:00Z",
+  "docked": false,
+  "order": [
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "s-played",
+    "smart": false
+   },
+   {
+    "id": "s-quick",
+    "smart": false
+   },
+   {
+    "id": "twin",
+    "smart": false
+   },
+   {
+    "id": "s-mixed",
+    "smart": false
+   },
+   {
+    "id": "m-deck",
+    "smart": true
+   },
+   {
+    "id": "twin",
+    "smart": true
+   },
+   {
+    "id": "m-absent",
+    "smart": true
+   },
+   {
+    "id": "m-plugin",
+    "smart": true
+   }
+  ],
+  "shown": [
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin"
+  ],
+  "pinned": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "collapsed": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "turns": [
+   {
+    "at": "2026-10-18T00:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T06:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T09:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T12:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T14:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T18:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T19:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T22:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T23:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   }
+  ]
+ },
+ {
+  "variant": "smart shelves last",
+  "at": "2026-10-17T23:30:00Z",
+  "docked": true,
+  "order": [
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "s-played",
+    "smart": false
+   },
+   {
+    "id": "s-quick",
+    "smart": false
+   },
+   {
+    "id": "twin",
+    "smart": false
+   },
+   {
+    "id": "s-mixed",
+    "smart": false
+   },
+   {
+    "id": "m-deck",
+    "smart": true
+   },
+   {
+    "id": "twin",
+    "smart": true
+   },
+   {
+    "id": "m-absent",
+    "smart": true
+   },
+   {
+    "id": "m-plugin",
+    "smart": true
+   }
+  ],
+  "shown": [
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin"
+  ],
+  "pinned": {
+   "shelves": [
+    "s-couch"
+   ],
+   "smartShelves": [
+    "m-every"
+   ]
+  },
+  "collapsed": {
+   "shelves": [
+    "s-played"
+   ],
+   "smartShelves": [
+    "m-every"
+   ]
+  },
+  "turns": [
+   {
+    "at": "2026-10-18T00:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T06:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T09:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T12:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T14:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T18:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T19:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T22:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T23:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   }
+  ]
+ },
+ {
+  "variant": "smart shelves last",
+  "at": "2026-10-18T07:00:00Z",
+  "docked": false,
+  "order": [
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "s-played",
+    "smart": false
+   },
+   {
+    "id": "s-quick",
+    "smart": false
+   },
+   {
+    "id": "twin",
+    "smart": false
+   },
+   {
+    "id": "s-mixed",
+    "smart": false
+   },
+   {
+    "id": "m-deck",
+    "smart": true
+   },
+   {
+    "id": "twin",
+    "smart": true
+   },
+   {
+    "id": "m-absent",
+    "smart": true
+   },
+   {
+    "id": "m-plugin",
+    "smart": true
+   },
+   {
+    "id": "m-spare",
+    "smart": true
+   }
+  ],
+  "shown": [
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin",
+   "m-spare"
+  ],
+  "pinned": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "collapsed": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "turns": [
+   {
+    "at": "2026-10-18T09:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T12:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T14:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T18:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T19:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T22:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T23:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-19T06:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   }
+  ]
+ },
+ {
+  "variant": "smart shelves last",
+  "at": "2026-10-18T07:00:00Z",
+  "docked": true,
+  "order": [
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "s-played",
+    "smart": false
+   },
+   {
+    "id": "s-quick",
+    "smart": false
+   },
+   {
+    "id": "twin",
+    "smart": false
+   },
+   {
+    "id": "s-mixed",
+    "smart": false
+   },
+   {
+    "id": "m-deck",
+    "smart": true
+   },
+   {
+    "id": "twin",
+    "smart": true
+   },
+   {
+    "id": "m-absent",
+    "smart": true
+   },
+   {
+    "id": "m-plugin",
+    "smart": true
+   },
+   {
+    "id": "m-spare",
+    "smart": true
+   }
+  ],
+  "shown": [
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin",
+   "m-spare"
+  ],
+  "pinned": {
+   "shelves": [
+    "s-couch"
+   ],
+   "smartShelves": [
+    "m-every"
+   ]
+  },
+  "collapsed": {
+   "shelves": [
+    "s-played"
+   ],
+   "smartShelves": [
+    "m-every"
+   ]
+  },
+  "turns": [
+   {
+    "at": "2026-10-18T09:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T12:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T14:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T18:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T19:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T22:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T23:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-19T06:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   }
+  ]
+ },
+ {
+  "variant": "surprise me",
+  "at": "2026-10-15T15:00:00Z",
+  "docked": false,
+  "order": [
+   {
+    "id": "surprise_on_deck",
+    "smart": true,
+    "mode": "on_deck"
+   },
+   {
+    "id": "surprise_interrupted",
+    "smart": true,
+    "mode": "interrupted"
+   },
+   {
+    "id": "surprise_not_started",
+    "smart": true,
+    "mode": "not_started"
+   },
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "s-played",
+    "smart": false
+   },
+   {
+    "id": "s-quick",
+    "smart": false
+   },
+   {
+    "id": "twin",
+    "smart": false
+   },
+   {
+    "id": "s-mixed",
+    "smart": false
+   },
+   {
+    "id": "s-plugin",
+    "smart": false
+   }
+  ],
+  "shown": [
+   "m-every",
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin"
+  ],
+  "pinned": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "collapsed": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "turns": [
+   {
+    "at": "2026-10-15T18:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-15T19:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-15T22:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-15T23:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T00:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T06:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T09:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T12:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T14:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   }
+  ]
+ },
+ {
+  "variant": "surprise me",
+  "at": "2026-10-15T15:00:00Z",
+  "docked": true,
+  "order": [
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "surprise_on_deck",
+    "smart": true,
+    "mode": "on_deck"
+   },
+   {
+    "id": "surprise_interrupted",
+    "smart": true,
+    "mode": "interrupted"
+   },
+   {
+    "id": "surprise_not_started",
+    "smart": true,
+    "mode": "not_started"
+   },
+   {
+    "id": "s-played",
+    "smart": false
+   },
+   {
+    "id": "s-quick",
+    "smart": false
+   },
+   {
+    "id": "twin",
+    "smart": false
+   },
+   {
+    "id": "s-mixed",
+    "smart": false
+   },
+   {
+    "id": "s-plugin",
+    "smart": false
+   }
+  ],
+  "shown": [
+   "m-every",
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin"
+  ],
+  "pinned": {
+   "shelves": [
+    "s-couch"
+   ],
+   "smartShelves": [
+    "m-every"
+   ]
+  },
+  "collapsed": {
+   "shelves": [
+    "s-played"
+   ],
+   "smartShelves": [
+    "m-every"
+   ]
+  },
+  "turns": [
+   {
+    "at": "2026-10-15T18:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-15T19:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-15T22:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-15T23:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T00:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T06:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T09:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T12:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T14:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   }
+  ]
+ },
+ {
+  "variant": "surprise me",
+  "at": "2026-10-15T20:00:00Z",
+  "docked": false,
+  "order": [
+   {
+    "id": "surprise_on_deck",
+    "smart": true,
+    "mode": "on_deck"
+   },
+   {
+    "id": "surprise_interrupted",
+    "smart": true,
+    "mode": "interrupted"
+   },
+   {
+    "id": "surprise_not_started",
+    "smart": true,
+    "mode": "not_started"
+   },
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "s-played",
+    "smart": false
+   },
+   {
+    "id": "s-quick",
+    "smart": false
+   },
+   {
+    "id": "twin",
+    "smart": false
+   },
+   {
+    "id": "s-mixed",
+    "smart": false
+   },
+   {
+    "id": "s-plugin",
+    "smart": false
+   }
+  ],
+  "shown": [
+   "m-every",
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin",
+   "m-evening",
+   "m-spare"
+  ],
+  "pinned": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "collapsed": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "turns": [
+   {
+    "at": "2026-10-15T22:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-15T23:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T00:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T06:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T09:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T12:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T14:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T18:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T19:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   }
+  ]
+ },
+ {
+  "variant": "surprise me",
+  "at": "2026-10-15T20:00:00Z",
+  "docked": true,
+  "order": [
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "surprise_on_deck",
+    "smart": true,
+    "mode": "on_deck"
+   },
+   {
+    "id": "surprise_interrupted",
+    "smart": true,
+    "mode": "interrupted"
+   },
+   {
+    "id": "surprise_not_started",
+    "smart": true,
+    "mode": "not_started"
+   },
+   {
+    "id": "s-played",
+    "smart": false
+   },
+   {
+    "id": "s-quick",
+    "smart": false
+   },
+   {
+    "id": "twin",
+    "smart": false
+   },
+   {
+    "id": "s-mixed",
+    "smart": false
+   },
+   {
+    "id": "s-plugin",
+    "smart": false
+   }
+  ],
+  "shown": [
+   "m-every",
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin",
+   "m-evening",
+   "m-spare"
+  ],
+  "pinned": {
+   "shelves": [
+    "s-couch"
+   ],
+   "smartShelves": [
+    "m-every"
+   ]
+  },
+  "collapsed": {
+   "shelves": [
+    "s-played"
+   ],
+   "smartShelves": [
+    "m-every"
+   ]
+  },
+  "turns": [
+   {
+    "at": "2026-10-15T22:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-15T23:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T00:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T06:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T09:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T12:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T14:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T18:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T19:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   }
+  ]
+ },
+ {
+  "variant": "surprise me",
+  "at": "2026-10-17T23:30:00Z",
+  "docked": false,
+  "order": [
+   {
+    "id": "surprise_daily_pick",
+    "smart": true,
+    "mode": "daily_pick"
+   },
+   {
+    "id": "surprise_non_steam",
+    "smart": true,
+    "mode": "non_steam"
+   },
+   {
+    "id": "surprise_rediscover",
+    "smart": true,
+    "mode": "rediscover"
+   },
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "s-played",
+    "smart": false
+   },
+   {
+    "id": "s-quick",
+    "smart": false
+   },
+   {
+    "id": "twin",
+    "smart": false
+   },
+   {
+    "id": "s-mixed",
+    "smart": false
+   }
+  ],
+  "shown": [
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin"
+  ],
+  "pinned": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "collapsed": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "turns": [
+   {
+    "at": "2026-10-18T00:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T06:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T09:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T12:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T14:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T18:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T19:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T22:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T23:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   }
+  ]
+ },
+ {
+  "variant": "surprise me",
+  "at": "2026-10-17T23:30:00Z",
+  "docked": true,
+  "order": [
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "surprise_daily_pick",
+    "smart": true,
+    "mode": "daily_pick"
+   },
+   {
+    "id": "surprise_non_steam",
+    "smart": true,
+    "mode": "non_steam"
+   },
+   {
+    "id": "surprise_rediscover",
+    "smart": true,
+    "mode": "rediscover"
+   },
+   {
+    "id": "s-played",
+    "smart": false
+   },
+   {
+    "id": "s-quick",
+    "smart": false
+   },
+   {
+    "id": "twin",
+    "smart": false
+   },
+   {
+    "id": "s-mixed",
+    "smart": false
+   }
+  ],
+  "shown": [
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin"
+  ],
+  "pinned": {
+   "shelves": [
+    "s-couch"
+   ],
+   "smartShelves": [
+    "m-every"
+   ]
+  },
+  "collapsed": {
+   "shelves": [
+    "s-played"
+   ],
+   "smartShelves": [
+    "m-every"
+   ]
+  },
+  "turns": [
+   {
+    "at": "2026-10-18T00:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T06:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T09:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T12:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T14:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T18:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T19:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T22:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T23:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   }
+  ]
+ },
+ {
+  "variant": "surprise me",
+  "at": "2026-10-18T07:00:00Z",
+  "docked": false,
+  "order": [
+   {
+    "id": "surprise_rediscover",
+    "smart": true,
+    "mode": "rediscover"
+   },
+   {
+    "id": "surprise_recently_played",
+    "smart": true,
+    "mode": "recently_played"
+   },
+   {
+    "id": "surprise_random_pick",
+    "smart": true,
+    "mode": "random_pick"
+   },
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "s-played",
+    "smart": false
+   },
+   {
+    "id": "s-quick",
+    "smart": false
+   },
+   {
+    "id": "twin",
+    "smart": false
+   },
+   {
+    "id": "s-mixed",
+    "smart": false
+   }
+  ],
+  "shown": [
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin",
+   "m-spare"
+  ],
+  "pinned": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "collapsed": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "turns": [
+   {
+    "at": "2026-10-18T09:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T12:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T14:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T18:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T19:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T22:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T23:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-19T06:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   }
+  ]
+ },
+ {
+  "variant": "surprise me",
+  "at": "2026-10-18T07:00:00Z",
+  "docked": true,
+  "order": [
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "surprise_rediscover",
+    "smart": true,
+    "mode": "rediscover"
+   },
+   {
+    "id": "surprise_recently_played",
+    "smart": true,
+    "mode": "recently_played"
+   },
+   {
+    "id": "surprise_random_pick",
+    "smart": true,
+    "mode": "random_pick"
+   },
+   {
+    "id": "s-played",
+    "smart": false
+   },
+   {
+    "id": "s-quick",
+    "smart": false
+   },
+   {
+    "id": "twin",
+    "smart": false
+   },
+   {
+    "id": "s-mixed",
+    "smart": false
+   }
+  ],
+  "shown": [
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin",
+   "m-spare"
+  ],
+  "pinned": {
+   "shelves": [
+    "s-couch"
+   ],
+   "smartShelves": [
+    "m-every"
+   ]
+  },
+  "collapsed": {
+   "shelves": [
+    "s-played"
+   ],
+   "smartShelves": [
+    "m-every"
+   ]
+  },
+  "turns": [
+   {
+    "at": "2026-10-18T09:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T12:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T14:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T18:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T19:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T22:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T23:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-19T06:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   }
+  ]
+ },
+ {
+  "variant": "smart shelves off",
+  "at": "2026-10-15T15:00:00Z",
+  "docked": false,
+  "order": [
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "s-played",
+    "smart": false
+   },
+   {
+    "id": "s-quick",
+    "smart": false
+   },
+   {
+    "id": "twin",
+    "smart": false
+   },
+   {
+    "id": "s-mixed",
+    "smart": false
+   },
+   {
+    "id": "s-plugin",
+    "smart": false
+   }
+  ],
+  "shown": [
+   "m-every",
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin"
+  ],
+  "pinned": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "collapsed": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "turns": []
+ },
+ {
+  "variant": "smart shelves off",
+  "at": "2026-10-15T15:00:00Z",
+  "docked": true,
+  "order": [
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "s-played",
+    "smart": false
+   },
+   {
+    "id": "s-quick",
+    "smart": false
+   },
+   {
+    "id": "twin",
+    "smart": false
+   },
+   {
+    "id": "s-mixed",
+    "smart": false
+   },
+   {
+    "id": "s-plugin",
+    "smart": false
+   }
+  ],
+  "shown": [
+   "m-every",
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin"
+  ],
+  "pinned": {
+   "shelves": [
+    "s-couch"
+   ],
+   "smartShelves": [
+    "m-every"
+   ]
+  },
+  "collapsed": {
+   "shelves": [
+    "s-played"
+   ],
+   "smartShelves": [
+    "m-every"
+   ]
+  },
+  "turns": []
+ },
+ {
+  "variant": "smart shelves off",
+  "at": "2026-10-15T20:00:00Z",
+  "docked": false,
+  "order": [
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "s-played",
+    "smart": false
+   },
+   {
+    "id": "s-quick",
+    "smart": false
+   },
+   {
+    "id": "twin",
+    "smart": false
+   },
+   {
+    "id": "s-mixed",
+    "smart": false
+   },
+   {
+    "id": "s-plugin",
+    "smart": false
+   }
+  ],
+  "shown": [
+   "m-every",
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin",
+   "m-evening",
+   "m-spare"
+  ],
+  "pinned": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "collapsed": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "turns": []
+ },
+ {
+  "variant": "smart shelves off",
+  "at": "2026-10-15T20:00:00Z",
+  "docked": true,
+  "order": [
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "s-played",
+    "smart": false
+   },
+   {
+    "id": "s-quick",
+    "smart": false
+   },
+   {
+    "id": "twin",
+    "smart": false
+   },
+   {
+    "id": "s-mixed",
+    "smart": false
+   },
+   {
+    "id": "s-plugin",
+    "smart": false
+   }
+  ],
+  "shown": [
+   "m-every",
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin",
+   "m-evening",
+   "m-spare"
+  ],
+  "pinned": {
+   "shelves": [
+    "s-couch"
+   ],
+   "smartShelves": [
+    "m-every"
+   ]
+  },
+  "collapsed": {
+   "shelves": [
+    "s-played"
+   ],
+   "smartShelves": [
+    "m-every"
+   ]
+  },
+  "turns": []
+ },
+ {
+  "variant": "smart shelves off",
+  "at": "2026-10-17T23:30:00Z",
+  "docked": false,
+  "order": [
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "s-played",
+    "smart": false
+   },
+   {
+    "id": "s-quick",
+    "smart": false
+   },
+   {
+    "id": "twin",
+    "smart": false
+   },
+   {
+    "id": "s-mixed",
+    "smart": false
+   }
+  ],
+  "shown": [
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin"
+  ],
+  "pinned": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "collapsed": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "turns": []
+ },
+ {
+  "variant": "smart shelves off",
+  "at": "2026-10-17T23:30:00Z",
+  "docked": true,
+  "order": [
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "s-played",
+    "smart": false
+   },
+   {
+    "id": "s-quick",
+    "smart": false
+   },
+   {
+    "id": "twin",
+    "smart": false
+   },
+   {
+    "id": "s-mixed",
+    "smart": false
+   }
+  ],
+  "shown": [
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin"
+  ],
+  "pinned": {
+   "shelves": [
+    "s-couch"
+   ],
+   "smartShelves": [
+    "m-every"
+   ]
+  },
+  "collapsed": {
+   "shelves": [
+    "s-played"
+   ],
+   "smartShelves": [
+    "m-every"
+   ]
+  },
+  "turns": []
+ },
+ {
+  "variant": "smart shelves off",
+  "at": "2026-10-18T07:00:00Z",
+  "docked": false,
+  "order": [
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "s-played",
+    "smart": false
+   },
+   {
+    "id": "s-quick",
+    "smart": false
+   },
+   {
+    "id": "twin",
+    "smart": false
+   },
+   {
+    "id": "s-mixed",
+    "smart": false
+   }
+  ],
+  "shown": [
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin",
+   "m-spare"
+  ],
+  "pinned": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "collapsed": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "turns": []
+ },
+ {
+  "variant": "smart shelves off",
+  "at": "2026-10-18T07:00:00Z",
+  "docked": true,
+  "order": [
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "s-played",
+    "smart": false
+   },
+   {
+    "id": "s-quick",
+    "smart": false
+   },
+   {
+    "id": "twin",
+    "smart": false
+   },
+   {
+    "id": "s-mixed",
+    "smart": false
+   }
+  ],
+  "shown": [
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin",
+   "m-spare"
+  ],
+  "pinned": {
+   "shelves": [
+    "s-couch"
+   ],
+   "smartShelves": [
+    "m-every"
+   ]
+  },
+  "collapsed": {
+   "shelves": [
+    "s-played"
+   ],
+   "smartShelves": [
+    "m-every"
+   ]
+  },
+  "turns": []
+ },
+ {
+  "variant": "collapse rules off",
+  "at": "2026-10-15T15:00:00Z",
+  "docked": false,
+  "order": [
+   {
+    "id": "m-every",
+    "smart": true
+   },
+   {
+    "id": "m-deck",
+    "smart": true
+   },
+   {
+    "id": "twin",
+    "smart": true
+   },
+   {
+    "id": "m-absent",
+    "smart": true
+   },
+   {
+    "id": "m-plugin",
+    "smart": true
+   },
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "s-played",
+    "smart": false
+   },
+   {
+    "id": "s-quick",
+    "smart": false
+   },
+   {
+    "id": "twin",
+    "smart": false
+   },
+   {
+    "id": "s-mixed",
+    "smart": false
+   },
+   {
+    "id": "s-plugin",
+    "smart": false
+   }
+  ],
+  "shown": [
+   "m-every",
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin"
+  ],
+  "pinned": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "collapsed": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "turns": [
+   {
+    "at": "2026-10-15T18:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-15T19:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-15T22:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-15T23:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T00:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T06:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T09:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T12:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T14:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   }
+  ]
+ },
+ {
+  "variant": "collapse rules off",
+  "at": "2026-10-15T15:00:00Z",
+  "docked": true,
+  "order": [
+   {
+    "id": "m-every",
+    "smart": true
+   },
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "m-deck",
+    "smart": true
+   },
+   {
+    "id": "twin",
+    "smart": true
+   },
+   {
+    "id": "m-absent",
+    "smart": true
+   },
+   {
+    "id": "m-plugin",
+    "smart": true
+   },
+   {
+    "id": "s-played",
+    "smart": false
+   },
+   {
+    "id": "s-quick",
+    "smart": false
+   },
+   {
+    "id": "twin",
+    "smart": false
+   },
+   {
+    "id": "s-mixed",
+    "smart": false
+   },
+   {
+    "id": "s-plugin",
+    "smart": false
+   }
+  ],
+  "shown": [
+   "m-every",
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin"
+  ],
+  "pinned": {
+   "shelves": [
+    "s-couch"
+   ],
+   "smartShelves": [
+    "m-every"
+   ]
+  },
+  "collapsed": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "turns": [
+   {
+    "at": "2026-10-15T18:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-15T19:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-15T22:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-15T23:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T00:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T06:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T09:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T12:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T14:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   }
+  ]
+ },
+ {
+  "variant": "collapse rules off",
+  "at": "2026-10-15T20:00:00Z",
+  "docked": false,
+  "order": [
+   {
+    "id": "m-every",
+    "smart": true
+   },
+   {
+    "id": "m-deck",
+    "smart": true
+   },
+   {
+    "id": "twin",
+    "smart": true
+   },
+   {
+    "id": "m-absent",
+    "smart": true
+   },
+   {
+    "id": "m-plugin",
+    "smart": true
+   },
+   {
+    "id": "m-evening",
+    "smart": true
+   },
+   {
+    "id": "m-spare",
+    "smart": true
+   },
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "s-played",
+    "smart": false
+   },
+   {
+    "id": "s-quick",
+    "smart": false
+   },
+   {
+    "id": "twin",
+    "smart": false
+   },
+   {
+    "id": "s-mixed",
+    "smart": false
+   },
+   {
+    "id": "s-plugin",
+    "smart": false
+   }
+  ],
+  "shown": [
+   "m-every",
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin",
+   "m-evening",
+   "m-spare"
+  ],
+  "pinned": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "collapsed": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "turns": [
+   {
+    "at": "2026-10-15T22:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-15T23:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T00:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T06:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T09:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T12:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T14:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T18:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T19:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   }
+  ]
+ },
+ {
+  "variant": "collapse rules off",
+  "at": "2026-10-15T20:00:00Z",
+  "docked": true,
+  "order": [
+   {
+    "id": "m-every",
+    "smart": true
+   },
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "m-deck",
+    "smart": true
+   },
+   {
+    "id": "twin",
+    "smart": true
+   },
+   {
+    "id": "m-absent",
+    "smart": true
+   },
+   {
+    "id": "m-plugin",
+    "smart": true
+   },
+   {
+    "id": "m-evening",
+    "smart": true
+   },
+   {
+    "id": "m-spare",
+    "smart": true
+   },
+   {
+    "id": "s-played",
+    "smart": false
+   },
+   {
+    "id": "s-quick",
+    "smart": false
+   },
+   {
+    "id": "twin",
+    "smart": false
+   },
+   {
+    "id": "s-mixed",
+    "smart": false
+   },
+   {
+    "id": "s-plugin",
+    "smart": false
+   }
+  ],
+  "shown": [
+   "m-every",
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin",
+   "m-evening",
+   "m-spare"
+  ],
+  "pinned": {
+   "shelves": [
+    "s-couch"
+   ],
+   "smartShelves": [
+    "m-every"
+   ]
+  },
+  "collapsed": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "turns": [
+   {
+    "at": "2026-10-15T22:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-15T23:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T00:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T06:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T09:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T12:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T14:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T18:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-16T19:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   }
+  ]
+ },
+ {
+  "variant": "collapse rules off",
+  "at": "2026-10-17T23:30:00Z",
+  "docked": false,
+  "order": [
+   {
+    "id": "m-deck",
+    "smart": true
+   },
+   {
+    "id": "twin",
+    "smart": true
+   },
+   {
+    "id": "m-absent",
+    "smart": true
+   },
+   {
+    "id": "m-plugin",
+    "smart": true
+   },
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "s-played",
+    "smart": false
+   },
+   {
+    "id": "s-quick",
+    "smart": false
+   },
+   {
+    "id": "twin",
+    "smart": false
+   },
+   {
+    "id": "s-mixed",
+    "smart": false
+   }
+  ],
+  "shown": [
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin"
+  ],
+  "pinned": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "collapsed": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "turns": [
+   {
+    "at": "2026-10-18T00:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T06:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T09:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T12:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T14:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T18:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T19:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T22:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T23:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   }
+  ]
+ },
+ {
+  "variant": "collapse rules off",
+  "at": "2026-10-17T23:30:00Z",
+  "docked": true,
+  "order": [
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "m-deck",
+    "smart": true
+   },
+   {
+    "id": "twin",
+    "smart": true
+   },
+   {
+    "id": "m-absent",
+    "smart": true
+   },
+   {
+    "id": "m-plugin",
+    "smart": true
+   },
+   {
+    "id": "s-played",
+    "smart": false
+   },
+   {
+    "id": "s-quick",
+    "smart": false
+   },
+   {
+    "id": "twin",
+    "smart": false
+   },
+   {
+    "id": "s-mixed",
+    "smart": false
+   }
+  ],
+  "shown": [
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin"
+  ],
+  "pinned": {
+   "shelves": [
+    "s-couch"
+   ],
+   "smartShelves": [
+    "m-every"
+   ]
+  },
+  "collapsed": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "turns": [
+   {
+    "at": "2026-10-18T00:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T06:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T09:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T12:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T14:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T18:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T19:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T22:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T23:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   }
+  ]
+ },
+ {
+  "variant": "collapse rules off",
+  "at": "2026-10-18T07:00:00Z",
+  "docked": false,
+  "order": [
+   {
+    "id": "m-deck",
+    "smart": true
+   },
+   {
+    "id": "twin",
+    "smart": true
+   },
+   {
+    "id": "m-absent",
+    "smart": true
+   },
+   {
+    "id": "m-plugin",
+    "smart": true
+   },
+   {
+    "id": "m-spare",
+    "smart": true
+   },
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "s-played",
+    "smart": false
+   },
+   {
+    "id": "s-quick",
+    "smart": false
+   },
+   {
+    "id": "twin",
+    "smart": false
+   },
+   {
+    "id": "s-mixed",
+    "smart": false
+   }
+  ],
+  "shown": [
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin",
+   "m-spare"
+  ],
+  "pinned": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "collapsed": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "turns": [
+   {
+    "at": "2026-10-18T09:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T12:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T14:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T18:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T19:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T22:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T23:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-19T06:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   }
+  ]
+ },
+ {
+  "variant": "collapse rules off",
+  "at": "2026-10-18T07:00:00Z",
+  "docked": true,
+  "order": [
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "m-deck",
+    "smart": true
+   },
+   {
+    "id": "twin",
+    "smart": true
+   },
+   {
+    "id": "m-absent",
+    "smart": true
+   },
+   {
+    "id": "m-plugin",
+    "smart": true
+   },
+   {
+    "id": "m-spare",
+    "smart": true
+   },
+   {
+    "id": "s-played",
+    "smart": false
+   },
+   {
+    "id": "s-quick",
+    "smart": false
+   },
+   {
+    "id": "twin",
+    "smart": false
+   },
+   {
+    "id": "s-mixed",
+    "smart": false
+   }
+  ],
+  "shown": [
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin",
+   "m-spare"
+  ],
+  "pinned": {
+   "shelves": [
+    "s-couch"
+   ],
+   "smartShelves": [
+    "m-every"
+   ]
+  },
+  "collapsed": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "turns": [
+   {
+    "at": "2026-10-18T09:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T12:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T14:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T18:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T19:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T22:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-18T23:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   },
+   {
+    "at": "2026-10-19T06:00:00.000Z",
+    "shelves": [
+     "m-every",
+     "m-evening",
+     "m-spare",
+     "m-off"
+    ]
+   }
+  ]
+ }
+]
