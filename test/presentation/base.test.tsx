@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
+import { VARIANT_BASES } from "../../src/languages";
 import type { Presentation } from "../../src/presentation/facade";
 import { CheckIcon, GearIcon } from "../../src/presentation/icons";
 import { type Screen, screenOf, Surface, useScreen } from "../../src/presentation/screen";
@@ -192,6 +193,15 @@ describe("the screens' texts", () => {
       const texts = catalog(language);
       const missing = download.filter((key) => !texts[`update_${key}`]);
       expect([language, missing]).toEqual([language, []]);
+    }
+  });
+
+  it("keeps in every regional variant every key of the catalog it builds on, and no other", () => {
+    for (const [variant, base] of Object.entries(VARIANT_BASES)) {
+      expect([variant, Object.keys(catalog(variant)).sort()]).toEqual([
+        variant,
+        Object.keys(catalog(base)).sort(),
+      ]);
     }
   });
 
