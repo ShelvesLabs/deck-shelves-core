@@ -14,6 +14,7 @@ export type Reads = Pick<
   | "subscribeSmartShelves"
   | "refreshShelf"
   | "refreshShelfSource"
+  | "getShelfResult"
   | "getSavedFilters"
   | "getSavedSmartFilters"
   | "subscribeSavedFilters"
@@ -108,6 +109,7 @@ const once = (run: () => void) => {
 const INERT_READS: Readonly<Record<string, unknown>> = {
   getFocusedCard: null,
   getActiveProfile: null,
+  getShelfResult: null,
   refreshShelf: undefined,
   refreshShelfSource: undefined,
   registerTranslations: undefined,

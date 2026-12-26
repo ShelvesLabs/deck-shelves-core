@@ -70,11 +70,26 @@ function counted(core: Activation): string[] {
   return calls;
 }
 
-export function shownWorld(extra: Doc = {}, more: Partial<ActivationOptions> = {}) {
+/** Games named so that their order by name is their order by id. */
+export const games = (count: number): LibraryApp[] =>
+  Array.from({ length: count }, (_, i) => ({
+    appId: i + 1,
+    name: `Game ${String(i + 1).padStart(3, "0")}`,
+    playtimeMinutes: 0,
+  }));
+
+export const listed = (id: string, appIds: number[]): LibraryList => ({ id, name: id, appIds });
+
+interface World extends Partial<ActivationOptions> {
+  readonly apps?: LibraryApp[];
+  readonly collections?: LibraryList[];
+}
+
+export function shownWorld(extra: Doc = {}, world: World = {}) {
+  const { apps = APPS, collections = [listed("c1", [1, 2])], ...more } = world;
   const env = manualEnvironment(Date.parse("2026-10-15T15:00:00Z"));
   const host = fakeHost();
-  const collections: LibraryList[] = [{ id: "c1", name: "Weekend", appIds: [1, 2] }];
-  const library = fakeLibrary(APPS, { collections });
+  const library = fakeLibrary(apps, { collections });
   const documentTold = told();
   const accountTold = told();
   let doc = { ...migrate(defaultSettings()), ...extra } as Doc;
@@ -107,7 +122,7 @@ export function shownWorld(extra: Doc = {}, more: Partial<ActivationOptions> = {
       documentTold.tell();
     },
     collect(appIds: number[]) {
-      collections[0] = { id: "c1", name: "Weekend", appIds };
+      collections[0] = listed("c1", appIds);
       library.change(appIds);
     },
     switchAccount(next: string) {

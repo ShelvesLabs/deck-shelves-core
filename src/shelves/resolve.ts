@@ -184,6 +184,9 @@ const keysOf = (sort: Sort | undefined): string[] =>
   sort ? (Array.isArray(sort.keys) ? [...sort.keys] : [sort.keys as string]) : [];
 const finite = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
 
+/** The limit a shelf's request carries: its own, else 20. */
+export const requestLimit = (shelf: Stored): number => (finite(shelf.limit) ? shelf.limit : 20);
+
 /**
  * The sorts a stored shelf asks the Engine for: the shelf is manual when its sort or a filter's own
  * sort is; a manual shelf stands on its base with the base's reverse (by name unless set, and a
@@ -523,7 +526,7 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
   }
 
   function passOf(shelf: Stored, o: ResolveOptions): Pass {
-    const limit = finite(shelf.limit) ? shelf.limit : 20;
+    const limit = requestLimit(shelf);
     return {
       shelfId: String(shelf.id ?? ""),
       signal: o.signal,

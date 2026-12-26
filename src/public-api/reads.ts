@@ -199,6 +199,8 @@ export interface DocumentReadsOptions {
   readonly environment: () => EnvironmentInfo;
   /** Resolves a shelf again now. */
   readonly refreshShelf?: (id: string) => void;
+  /** The results of the shelves on show. */
+  readonly results: Pick<Reads, "getShelfResult">;
   readonly focusedCard: FocusedCard;
   readonly art: ArtBook;
   readonly texts: PluginTexts;
@@ -243,6 +245,7 @@ export function documentReads(o: DocumentReadsOptions): Reads {
     refreshShelf: (id) => o.refreshShelf?.(id),
     // Only a mount refreshes a source, through its own reads.
     refreshShelfSource: () => {},
+    ...o.results,
     getSavedFilters: savedFilters,
     getSavedSmartFilters: () => list(doc(), "savedSmartFilters").map(savedSmartOf),
     subscribeSavedFilters: subscribeTo(savedFilters),

@@ -31,6 +31,7 @@ import {
   environmentOf,
   integrationOn,
 } from "./public-api/reads";
+import { shelfResults } from "./public-api/results";
 import { type PluginTexts, pluginTexts } from "./public-api/translations";
 import { type HistoryAnswers, historyProvider } from "./history/provider";
 import { registerStatistics } from "./usage/providers";
@@ -358,6 +359,7 @@ export function activate(options: ActivationOptions): Activation {
       o.refreshShelf?.(id);
       live.refresh(id);
     },
+    results: shelfResults({ document, held: live.held }),
     environment: () =>
       environmentOf(o.environment, {
         pluginVersion: o.shownVersion?.() ?? o.pluginVersion,

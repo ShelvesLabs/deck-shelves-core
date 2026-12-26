@@ -12,7 +12,7 @@ import type { RecipeAnswers } from "./answers";
 import type { FieldsInUse } from "./fields-in-use";
 import { type Found, type SourceKind, shelfNames, shelfOf } from "./named-source";
 import { readsOf, requestKey, type ShelfReads } from "./reads";
-import { type ShelfResolver, shelfDependencies } from "./resolve";
+import { requestLimit, type ShelfResolver, shelfDependencies } from "./resolve";
 import { schemaOf } from "./schema";
 import type { StoppedShelves } from "./stopped";
 import type { Stored } from "../settings/values";
@@ -40,11 +40,23 @@ export interface LiveShelvesOptions {
   readonly log?: Logger;
 }
 
+/** What is held of a shelf on show. */
+export interface Held {
+  /** Its last result for the current account. */
+  readonly result: Result;
+  /** The limit the request of that result carried. */
+  readonly limit: number;
+  /** Whether the shelf started resolving again since. */
+  readonly stale: boolean;
+}
+
 export interface LiveShelves {
   /** Hears each new result of a shelf or smart shelf, by its id, while subscribed. */
   subscribe(shelfId: string, listener: (result: Result) => void): () => void;
   /** The last result of a subscribed shelf for the current account. */
   current(shelfId: string): Result | undefined;
+  /** What is held of a subscribed shelf; none before its first result. */
+  held(shelfId: string): Held | undefined;
   /** Drops the shelf's kept recipe answers and resolves it again. */
   refresh(shelfId: string): void;
   /** Resolves again each shelf on show that names the registered source, as when data it reads
@@ -68,6 +80,8 @@ interface Live {
   fields?: string;
   stopFields?: () => void;
   result?: Result;
+  /** The run that gave `result`, and the limit its request carried. */
+  from?: { readonly generation: number; readonly limit: number };
   generation: number;
   controller?: AbortController;
   /** When it last resolved, within the window below. */
@@ -89,8 +103,9 @@ function countRun(live: Live, now: number): number {
   return live.runs.length;
 }
 
-function deliver(live: Live, result: Result): void {
+function deliver(live: Live, result: Result, limit: number): void {
   live.controller = undefined;
+  live.from = { generation: live.generation, limit };
   if (result.revision === live.result?.revision) return;
   live.result = result;
   for (const listener of [...live.listeners]) {
@@ -100,6 +115,12 @@ function deliver(live: Live, result: Result): void {
       // A listener that throws stops only itself.
     }
   }
+}
+
+function heldOf(live: Live | undefined): Held | undefined {
+  if (!live?.result || !live.from) return undefined;
+  const { generation, limit } = live.from;
+  return { result: live.result, limit, stale: generation !== live.generation };
 }
 
 function smartSource(smart: Stored): Stored {
@@ -256,7 +277,7 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
       state: result.state,
       ms: o.environment.clock.now() - started,
     });
-    deliver(live, result);
+    deliver(live, result, requestLimit(found.shelf));
   }
 
   function release(live: Live) {
@@ -382,6 +403,7 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
       };
     },
     current: (shelfId) => lives.get(shelfId)?.result,
+    held: (shelfId) => heldOf(lives.get(shelfId)),
     refresh(shelfId) {
       o.answers?.drop(shelfId);
       o.stopped?.resume(shelfId);
