@@ -266,6 +266,10 @@ function oldest(cache: ReadonlyMap<string, Stored>, count: number, free: (key: s
   }
   return gone;
 }
+const foreign = (descriptor: DataProviderDescriptor, change: DataChange) => {
+  const own = new Set(descriptor.fields.map((f) => f.id));
+  return change.fields?.some((f) => !own.has(f)) === true;
+};
 const isEnvelope = (value: unknown): value is DataEnvelope =>
   typeof value === "object" &&
   value !== null &&
@@ -281,6 +285,8 @@ export function createBroker(options: BrokerOptions): Broker {
   const providers = new Map<string, ProviderState>();
   const fields = new Map<string, CatalogField>();
   const cache = new Map<string, Stored>();
+  // How many cells the cache keeps of each provider.
+  const kept = new Map<string, number>();
   const held = new Set<string>();
   // Kept past a provider leaving, so registering again starts a new revision.
   const revisions = new Map<string, number>();
@@ -332,10 +338,20 @@ export function createBroker(options: BrokerOptions): Broker {
     for (const sub of [...subscriptions]) tell(sub, all);
   }
 
+  function count(key: string, by: number) {
+    const id = key.slice(0, key.indexOf("\u0000"));
+    kept.set(id, (kept.get(id) ?? 0) + by);
+  }
+
+  function forget(key: string) {
+    if (cache.delete(key)) count(key, -1);
+  }
+
   function store(key: string, field: string, entity: string, next: Stored) {
     const earlier = cache.get(key);
     cache.delete(key);
     cache.set(key, next);
+    if (!earlier) count(key, 1);
     if (!sameStored(earlier, next)) markChanged(field, entity);
   }
 
@@ -351,7 +367,7 @@ export function createBroker(options: BrokerOptions): Broker {
     const over = cache.size - cacheSize;
     if (over <= 0) return;
     const free = unread(readers(), [...providers.values()].flatMap(keysOf));
-    for (const key of oldest(cache, over, free)) cache.delete(key);
+    for (const key of oldest(cache, over, free)) forget(key);
   }
 
   // A call asking again a cell the cache answers leaves it as it was until its answer.
@@ -397,6 +413,7 @@ export function createBroker(options: BrokerOptions): Broker {
     release(call);
     notify();
     trim();
+    followNotices(state);
   }
 
   // A cell still loading in a consumer's snapshot holds the consumer until the call asking it
@@ -658,7 +675,7 @@ export function createBroker(options: BrokerOptions): Broker {
     for (const key of [...cache.keys()]) {
       if (key.startsWith(`${id}\u0000`)) {
         const [, , entity, field] = key.split("\u0000");
-        cache.delete(key);
+        forget(key);
         markChanged(field as string, entity as string);
       }
     }
@@ -684,27 +701,39 @@ export function createBroker(options: BrokerOptions): Broker {
     }
     followNotices(state);
   }
-  // A provider's change notices are heard while a consumer subscribes to one of its fields.
-  function followNotices(state: ProviderState) {
+
+  // A provider's change notices are heard while a consumer subscribes to one of its fields, and
+  // while the cache keeps cells of it, so no kept cell outlives a change it was not told of.
+  const wants = (id: string) =>
+    [...subscriptions].some((s) => s.query.fields.some((f) => providerOf(f) === id)) ||
+    (kept.get(id) ?? 0) > 0;
+
+  function note(id: string, change: DataChange) {
+    notices.set(id, [...(notices.get(id) ?? []), change]);
+    scheduleNotices();
+  }
+
+  // A notice that names a field of another provider is counted and dropped.
+  function noticed(state: ProviderState, change: DataChange) {
     const id = state.descriptor.id;
-    const wanted = [...subscriptions].some((s) => s.query.fields.some((f) => providerOf(f) === id));
-    if (wanted && !state.notices && state.descriptor.subscribe) {
-      try {
-        state.notices = state.descriptor.subscribe((change) => {
-          if (providers.get(id) !== state) return;
-          const own = new Set(state.descriptor.fields.map((f) => f.id));
-          if (change?.fields?.some((f) => !own.has(f))) {
-            state.stats.ignoredNotices += 1;
-            return;
-          }
-          notices.set(id, [...(notices.get(id) ?? []), change ?? {}]);
-          scheduleNotices();
-        });
-      } catch {
-        state.stats.ignoredNotices += 1;
-      }
-    } else if (!wanted && state.notices) {
-      state.notices();
+    if (providers.get(id) !== state) return;
+    if (foreign(state.descriptor, change)) state.stats.ignoredNotices += 1;
+    else note(id, change);
+  }
+
+  function hear(state: ProviderState) {
+    if (state.notices) return;
+    try {
+      state.notices = state.descriptor.subscribe?.((change) => noticed(state, change ?? {}));
+    } catch {
+      state.stats.ignoredNotices += 1;
+    }
+  }
+
+  function followNotices(state: ProviderState) {
+    if (wants(state.descriptor.id)) hear(state);
+    else {
+      state.notices?.();
       state.notices = undefined;
     }
   }
@@ -752,7 +781,7 @@ export function createBroker(options: BrokerOptions): Broker {
     for (const key of [...cache.keys()]) {
       const [, owner, entity, field] = key.split("\u0000") as [string, string, string, string];
       if (owner !== "") {
-        cache.delete(key);
+        forget(key);
         markChanged(field, entity);
       }
     }
@@ -823,9 +852,7 @@ export function createBroker(options: BrokerOptions): Broker {
       scheduleNotices();
     },
     invalidate(provider, change = {}) {
-      if (!providers.has(provider)) return;
-      notices.set(provider, [...(notices.get(provider) ?? []), change]);
-      scheduleNotices();
+      if (providers.has(provider)) note(provider, change);
     },
     suspend() {
       suspended = true;
@@ -888,6 +915,7 @@ export function createBroker(options: BrokerOptions): Broker {
       for (const w of pending.splice(0)) w.settle();
       subscriptions.clear();
       cache.clear();
+      kept.clear();
     },
   };
 }

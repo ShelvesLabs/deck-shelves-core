@@ -589,6 +589,68 @@ describe("the data broker", () => {
     expect(a.subscriptions).toBe(0);
   });
 
+  it("hears a provider's notices while it keeps its cells", async () => {
+    let value = 1;
+    const a = recording("a", [field("a.x")], (q) => each(q, () => value));
+    const { env, broker } = brokerWith([a.descriptor]);
+    const query = { scope: "game" as const, entities: ["1"], fields: ["a.x"] };
+    const ask = async () => (await settled(env, broker.snapshot(query))).cells.get("a.x")?.get("1");
+    const stop = broker.subscribe(query, () => {});
+    await ask();
+    stop();
+    expect(a.subscriptions).toBe(1);
+    value = 2;
+    a.notify({ entities: ["1"] });
+    await env.advance(0);
+    expect(await ask()).toMatchObject({ state: "known", value: 2 });
+    await ask();
+    expect(a.calls).toHaveLength(2);
+  });
+
+  it("stops hearing a provider once the cache keeps none of its cells", async () => {
+    const a = recording("a", [field("a.x")], (q) => each(q, () => 1));
+    const b = recording("b", [field("b.x")], (q) => each(q, () => 1));
+    const { env, broker, registry, unsubs } = brokerWith(
+      [a.descriptor, b.descriptor],
+      undefined,
+      2,
+    );
+    const read = (name: string, entities: string[]) =>
+      settled(env, broker.snapshot({ scope: "game", entities, fields: [name] }));
+    const recheck = () =>
+      broker.subscribe({ scope: "game", entities: ["9"], fields: ["b.x"] }, () => {})();
+    await read("a.x", ["1"]);
+    expect(a.subscriptions).toBe(1);
+    await read("b.x", ["1", "2", "3"]);
+    recheck();
+    expect([a.subscriptions, b.subscriptions]).toEqual([0, 1]);
+    unsubs[1]?.();
+    registry.register("dataProvider", "owner-b", b.descriptor);
+    expect(b.subscriptions).toBe(0);
+  });
+
+  it("stops hearing a provider whose cells left with the account", async () => {
+    let current = "acct-1";
+    const listeners = new Set<() => void>();
+    const account: AccountPort = {
+      current: () => current,
+      subscribe: (l) => {
+        listeners.add(l);
+        return () => listeners.delete(l);
+      },
+    };
+    const a = recording("a", [field("a.mine", { dependsOnAccount: true })], (q) =>
+      each(q, () => 1),
+    );
+    const { env, broker } = brokerWith([a.descriptor], account);
+    await settled(env, broker.snapshot({ scope: "game", entities: ["1"], fields: ["a.mine"] }));
+    expect(a.subscriptions).toBe(1);
+    current = "acct-2";
+    for (const l of listeners) l();
+    broker.subscribe({ scope: "game", entities: [], fields: [] }, () => {})();
+    expect(a.subscriptions).toBe(0);
+  });
+
   it("keeps no game name, app id, account or value in its diagnostics", async () => {
     const account: AccountPort = { current: () => "76561190000000001", subscribe: () => () => {} };
     const a = recording("a", [field("a.title", { type: "string", dependsOnAccount: true })], (q) =>
