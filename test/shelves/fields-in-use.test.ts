@@ -8,6 +8,7 @@ import type { DocumentSource } from "../../src/public-api/reads";
 import { recipeReads } from "../../src/providers/recipes";
 import { defaultSettings, migrate } from "../../src/settings/model";
 import type { Doc } from "../../src/settings/values";
+import { canonicalShelf } from "../../src/shelves/canonical";
 import { manualEnvironment } from "../support/fakes";
 import { fakeHost } from "../support/host";
 import { fakeLibrary } from "../support/library";
@@ -128,9 +129,10 @@ describe("the fields in use", () => {
 
   it("counts an open preview as a shelf on show", async () => {
     const { core, told } = start();
-    core.fieldsInUse.show("studio-preview", DEVELOPER, false);
+    core.fieldsInUse.show("studio-preview", canonicalShelf(DEVELOPER, "shelf"));
     expect(told.at(-1)).toContain("game.developers");
-    core.fieldsInUse.show("studio-preview", { ...DEVELOPER, source: { type: "filter" } }, false);
+    const emptied = { ...DEVELOPER, source: { type: "filter" } };
+    core.fieldsInUse.show("studio-preview", canonicalShelf(emptied, "shelf"));
     expect(told.at(-1)).not.toContain("game.developers");
     core.fieldsInUse.hide("studio-preview");
     expect(told.at(-1)).toEqual([]);

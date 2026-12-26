@@ -2,7 +2,7 @@
 import type { PublicShelfResult, PublicShelfResultPage } from "@deck-shelves/api";
 import type { Stored } from "../settings/values";
 import type { Held } from "../shelves/live";
-import { shelfOf } from "../shelves/named-source";
+import { shelfOf } from "../shelves/canonical";
 import { type DocumentSource, tell } from "./reads";
 
 // A page holds from 1 to this many games, and this many when the read gives no size.

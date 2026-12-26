@@ -7,14 +7,15 @@ import type { EnvironmentPort, LibraryPort } from "../ports";
 import { recipeDeviceReads, recipeReads } from "../providers/recipes";
 import type { Stored } from "../settings/values";
 import type { AllDefinitions } from "./aliases";
+import { type CanonicalShelf, requestParts } from "./canonical";
 import { recipeModes } from "./reads";
 import { shelfDependencies } from "./resolve";
 
 export interface FieldsInUse {
   /** The official game fields a shelf reads. */
-  readBy(shelf: Stored, smart: boolean): string[];
+  readBy(shelf: CanonicalShelf): string[];
   /** What the shelf on show under `key` reads, in place of what it read before. */
-  show(key: string, shelf: Stored, smart: boolean): void;
+  show(key: string, shelf: CanonicalShelf): void;
   /** The shelf under `key` is no longer on show. */
   hide(key: string): void;
   /** The judged rules may have changed: what they read is told again when it differs. */
@@ -35,17 +36,6 @@ export interface FieldsInUseOptions {
 
 const MAX_DEPTH = 8;
 
-const sourceOf = (shelf: Stored, smart: boolean): Stored | undefined =>
-  smart
-    ? {
-        type: "smart",
-        mode: shelf.mode,
-        compositeModes: shelf.compositeModes,
-        condition: shelf.condition,
-        sort: shelf.sort,
-      }
-    : shelf.source;
-
 // The recipes a source names, a composite's children included.
 function modesIn(source: Stored | undefined, depth = 0): string[] {
   if (!source || depth > MAX_DEPTH) return [];
@@ -54,8 +44,8 @@ function modesIn(source: Stored | undefined, depth = 0): string[] {
   return [...own, ...children.flatMap((child) => modesIn(child, depth + 1))];
 }
 
-function readAll(shelf: Stored, smart: boolean, o: FieldsInUseOptions): Set<string> {
-  const source = sourceOf(shelf, smart);
+function readAll(canonical: CanonicalShelf, o: FieldsInUseOptions): Set<string> {
+  const { shelf, source } = requestParts(canonical);
   const fields = new Set(shelfDependencies(shelf, source, o.definitions(), o.schema()).fields);
   for (const mode of modesIn(source))
     for (const field of [...recipeReads(mode), ...recipeDeviceReads(mode)]) fields.add(field);
@@ -94,9 +84,9 @@ export function fieldsInUse(o: FieldsInUseOptions): FieldsInUse {
     toDevice([...scoped(all, "device"), ...ruled]);
   };
   return {
-    readBy: (shelf, smart) => scoped(readAll(shelf, smart, o), "game"),
-    show(key, shelf, smart) {
-      shown.set(key, [...readAll(shelf, smart, o)]);
+    readBy: (shelf) => scoped(readAll(shelf, o), "game"),
+    show(key, shelf) {
+      shown.set(key, [...readAll(shelf, o)]);
       tell();
     },
     hide(key) {

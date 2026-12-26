@@ -6,6 +6,8 @@ import {
   type CanonicalShelf,
   canonicalShelf,
   canonicalShelves,
+  requestParts,
+  shelfOf,
   storedEntry,
   storedLists,
 } from "../../src/shelves/canonical";
@@ -195,5 +197,54 @@ describe("the way back to the two lists", () => {
       fields: { limit: 20, enabled: true },
     });
     expect(storedEntry(canonicalShelf(row, "smart"))).toEqual(row);
+  });
+});
+
+describe("the shelf an id means", () => {
+  it("is the shelf before a smart shelf of the same id", () => {
+    const doc = bothKinds();
+    expect(shelfOf(doc, "twin")).toEqual(byId(canonicalShelves(doc), "twin")[0]);
+    expect(shelfOf(doc, "twin")?.stored).toBe("shelf");
+    expect(shelfOf({ smartShelves: doc.smartShelves }, "twin")?.stored).toBe("smart");
+    expect(shelfOf(doc, "m-deck")).toEqual(byId(canonicalShelves(doc), "m-deck")[0]);
+  });
+
+  it("is none for an id the document lacks, or a document without shelves", () => {
+    expect(shelfOf(bothKinds(), "missing")).toBeUndefined();
+    expect(shelfOf({}, "twin")).toBeUndefined();
+  });
+});
+
+describe("what a request is made from", () => {
+  it("is a shelf's fields under its id, and its own source", () => {
+    const doc = bothKinds();
+    const stored = (doc.shelves ?? [])[1] as Stored;
+    const { shelf, source } = requestParts(shelfOf(doc, "s-played") as CanonicalShelf);
+    expect(source).toBe(stored.source);
+    expect({ ...shelf, source }).toEqual(stored);
+  });
+
+  it("gives a smart shelf's source its sort and its interval", () => {
+    const { shelf, source } = requestParts(shelfOf(bothKinds(), "m-every") as CanonicalShelf);
+    expect(source).toMatchObject({
+      type: "smart",
+      mode: "recently_played",
+      compositeModes: ["not_started"],
+      sort: ["alphabetical"],
+      refreshIntervalMinutes: 30,
+    });
+    expect(shelf).toMatchObject({ id: "m-every", limit: 10, sort: ["alphabetical"] });
+    expect(shelf).not.toHaveProperty("mode");
+  });
+
+  it("leaves a shelf's smart source as stored, whatever the shelf's own entry says", () => {
+    const entry = {
+      id: "s",
+      sort: ["playtime"],
+      refreshIntervalMinutes: 5,
+      source: { type: "smart", mode: "quick_play" },
+    };
+    const { source } = requestParts(canonicalShelf(entry, "shelf"));
+    expect(source).toEqual({ type: "smart", mode: "quick_play" });
   });
 });

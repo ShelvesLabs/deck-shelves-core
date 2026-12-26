@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Stored } from "../../src/settings/values";
-import { namesSource, type SourceKind, shelfNames, shelfOf } from "../../src/shelves/named-source";
+import { canonicalShelves } from "../../src/shelves/canonical";
+import { namesSource, type SourceKind } from "../../src/shelves/named-source";
 
 const external = (sourceId: string) => ({ type: "external", sourceId });
 const recipe = (mode: string) => ({ type: "smart", mode });
@@ -25,13 +26,10 @@ const DOC: Stored = {
   ],
 };
 
-function naming(kind: SourceKind, id: string): string[] {
-  const all = [
-    ...(DOC.shelves ?? []).map((shelf) => ({ shelf, smart: false })),
-    ...(DOC.smartShelves ?? []).map((shelf) => ({ shelf, smart: true })),
-  ];
-  return all.filter((found) => shelfNames(found, kind, id)).map((found) => String(found.shelf.id));
-}
+const naming = (kind: SourceKind, id: string): string[] =>
+  canonicalShelves(DOC)
+    .filter((shelf) => namesSource(shelf.source, kind, id))
+    .map((shelf) => shelf.id);
 
 describe("the shelves that name a source", () => {
   it("are those on it as an external source, alone or inside a composite", () => {
@@ -72,17 +70,5 @@ describe("the shelves that name a source", () => {
   it("name nothing through a source that is not one", () => {
     for (const stored of [undefined, null, "acme.picks", 7, {}, { type: "composite" }])
       expect(namesSource(stored, "source", "acme.picks")).toBe(false);
-  });
-});
-
-describe("the shelf an id means", () => {
-  it("is the shelf before a smart shelf of the same id", () => {
-    expect(shelfOf(DOC, "twice")).toEqual({ shelf: DOC.shelves?.[6], smart: false });
-    expect(shelfOf(DOC, "quick")).toEqual({ shelf: DOC.smartShelves?.[0], smart: true });
-  });
-
-  it("is none for an id the document lacks, or a document without shelves", () => {
-    expect(shelfOf(DOC, "missing")).toBeUndefined();
-    expect(shelfOf({}, "picks")).toBeUndefined();
   });
 });

@@ -28,7 +28,8 @@ import { CORE } from "../registry/official";
 import type { Descriptor, Entry, Kind } from "../registry/registry";
 import type { SettingsDocument } from "../settings/model";
 import type { ArtBook } from "../shelves/art";
-import { shelfNames } from "../shelves/named-source";
+import { canonicalShelf } from "../shelves/canonical";
+import { namesSource } from "../shelves/named-source";
 import type { ShelfCommands } from "../shelves/commands";
 import type {
   CoreBindings,
@@ -65,6 +66,9 @@ import { type LocalImages, localImages } from "./images";
 import type { Discounted } from "./shelf/badge";
 
 type Doc = Record<string, unknown>;
+
+// An editor's draft as the shelf its list would store.
+const drafted = (draft: Doc, smart: boolean) => canonicalShelf(draft, smart ? "smart" : "shelf");
 
 /** A value the screens read now and hear change. */
 export interface Reading<T> {
@@ -109,7 +113,8 @@ export interface Presentation {
   ): Promise<Result>;
   /** An open preview counts as a shelf on show for the fields the place loads, and hears a
    *  change of the data its draft reads and a refresh of a source it names. */
-  readonly previewing: Pick<FieldsInUse, "show" | "hide"> & {
+  readonly previewing: Pick<FieldsInUse, "hide"> & {
+    show(key: string, draft: Doc, smart: boolean): void;
     follow(draft: Doc, smart: boolean, listener: () => void): () => void;
   };
   /** The Home's rows in order, and what the rules say of each shelf. */
@@ -397,13 +402,14 @@ export function presentation(start: CoreStart, ports: CoreBindings): Presentatio
     }),
     refreshShelf: (id) => features.refreshShelf(id),
     previewing: {
-      show: activation.fieldsInUse.show,
+      show: (key, draft, smart) => activation.fieldsInUse.show(key, drafted(draft, smart)),
       hide: activation.fieldsInUse.hide,
       follow(draft, smart, listener) {
+        const shelf = drafted(draft, smart);
         const refreshed = live.sourceRefreshed((kind, id) => {
-          if (shelfNames({ shelf: draft, smart }, kind, id)) listener();
+          if (namesSource(shelf.source, kind, id)) listener();
         });
-        const fields = activation.fieldsInUse.readBy(draft, smart);
+        const fields = activation.fieldsInUse.readBy(shelf);
         if (fields.length === 0) return refreshed;
         const entities = (ports.library?.apps() ?? []).map((a) => String(a.appId));
         const changed = broker.subscribe({ scope: "game", entities, fields }, () => listener());

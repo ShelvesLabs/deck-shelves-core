@@ -8,9 +8,10 @@ import type { DocumentSource } from "../public-api/reads";
 import type { Registry } from "../registry/registry";
 import { SURPRISE_MODES, SURPRISE_PREFIX } from "../visibility/home";
 import { definitionsOf } from "./aliases";
+import { type CanonicalShelf, canonicalShelf, requestParts, shelfOf } from "./canonical";
 import type { RecipeAnswers } from "./answers";
 import type { FieldsInUse } from "./fields-in-use";
-import { type Found, type SourceKind, shelfNames, shelfOf } from "./named-source";
+import { namesSource, type SourceKind } from "./named-source";
 import { readsOf, requestKey, type ShelfReads } from "./reads";
 import { requestLimit, type ShelfResolver, shelfDependencies } from "./resolve";
 import { schemaOf } from "./schema";
@@ -133,23 +134,11 @@ function heldOf(live: Live | undefined, pending: boolean): Held | undefined {
   return { result: live.result, limit, stale: pending || generation !== live.generation };
 }
 
-function smartSource(smart: Stored): Stored {
-  return {
-    type: "smart",
-    mode: smart.mode,
-    smartParams: smart.smartParams,
-    condition: smart.condition,
-    compositeModes: smart.compositeModes,
-    compositeCombine: smart.compositeCombine,
-    sort: smart.sort,
-  };
-}
-
-// A Surprise Me row: its recipe with the recipe's defaults.
-function surpriseRow(id: string): Found | undefined {
+// A Surprise Me row: its recipe with the recipe's defaults, as a smart shelf stores one.
+function surpriseRow(id: string): CanonicalShelf | undefined {
   const mode = id.startsWith(SURPRISE_PREFIX) ? id.slice(SURPRISE_PREFIX.length) : "";
   if (!SURPRISE_MODES.includes(mode)) return undefined;
-  return { shelf: { id, mode, limit: 20, enabled: true }, smart: true };
+  return canonicalShelf({ id, mode, limit: 20, enabled: true }, "smart");
 }
 
 type SourceRefreshed = (kind: SourceKind, id: string) => void;
@@ -185,16 +174,13 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
   const find = (id: string) => shelfOf(o.document.current() as Stored, id) ?? surpriseRow(id);
   // The shelves on show that name a registered source.
   const naming = (kind: SourceKind, id: string) =>
-    [...lives.values()].filter((live) => {
-      const found = find(live.id);
-      return found !== undefined && shelfNames(found, kind, id);
-    });
+    [...lives.values()].filter((live) => namesSource(find(live.id)?.source, kind, id));
 
   function keyOf(id: string): string | undefined {
     const found = find(id);
     if (!found) return undefined;
     const doc = o.document.current() as Stored;
-    return requestKey(found.shelf, doc.globalDedupeByName === true, accountOf());
+    return requestKey(found, doc.globalDedupeByName === true, accountOf());
   }
 
   function listsOf(reads: ShelfReads): string {
@@ -241,29 +227,26 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
 
   // What the shelf reads now, and the notices it hears for it; true when the shelves share their
   // names.
-  function track(live: Live, found: Found, account: string): boolean {
+  function track(live: Live, found: CanonicalShelf, account: string): boolean {
     const doc = o.document.current() as Stored;
     const dedupe = doc.globalDedupeByName === true;
-    live.key = requestKey(found.shelf, dedupe, account);
-    const source = found.smart ? smartSource(found.shelf) : found.shelf.source;
+    live.key = requestKey(found, dedupe, account);
+    const { shelf, source } = requestParts(found);
     const definitions = definitionsOf(o.registry);
-    const read = shelfDependencies(found.shelf, source, definitions, schemaOf(o.registry), dedupe);
-    live.reads = readsOf(found.shelf, source, read);
+    const read = shelfDependencies(shelf, source, definitions, schemaOf(o.registry), dedupe);
+    live.reads = readsOf(shelf, source, read);
     live.lists = listsOf(live.reads);
-    o.fieldsInUse?.show(live.id, found.shelf, found.smart);
+    o.fieldsInUse?.show(live.id, found);
     followFields(live);
     armDay();
     return dedupe;
   }
 
-  function resolve(live: Live, found: Found, globalDedupe: boolean): Promise<Result> {
+  function resolve(live: Live, found: CanonicalShelf, globalDedupe: boolean): Promise<Result> {
     live.controller?.abort();
     const controller = new AbortController();
     live.controller = controller;
-    const options = { signal: controller.signal, globalDedupe };
-    return found.smart
-      ? o.resolver.resolveSmartShelf(found.shelf, options)
-      : o.resolver.resolveShelf(found.shelf, options);
+    return o.resolver.resolve(found, { signal: controller.signal, globalDedupe });
   }
 
   // A result for an earlier request, another account or an earlier activation is dropped.
@@ -287,7 +270,7 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
       state: result.state,
       ms: o.environment.clock.now() - started,
     });
-    deliver(live, result, requestLimit(found.shelf));
+    deliver(live, result, requestLimit(found.fields));
   }
 
   function release(live: Live) {

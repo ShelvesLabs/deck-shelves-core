@@ -5,6 +5,7 @@ import { type Activation, type ActivationOptions, activate } from "../../src/act
 import type { LibraryApp, LibraryList } from "../../src/ports";
 import { defaultSettings, migrate } from "../../src/settings/model";
 import type { Doc, Stored } from "../../src/settings/values";
+import type { CanonicalShelf } from "../../src/shelves/canonical";
 import { manualEnvironment, memoryStorage } from "./fakes";
 import { fakeHost } from "./host";
 import { fakeLibrary } from "./library";
@@ -58,15 +59,11 @@ function told() {
 // resolver, so counting its calls counts them.
 export function counted(core: Activation): string[] {
   const calls: string[] = [];
-  const { resolveShelf, resolveSmartShelf } = core.shelves;
+  const { resolve } = core.shelves;
   Object.assign(core.shelves, {
-    resolveShelf(stored: Stored, o: object) {
-      calls.push(String(stored.id));
-      return resolveShelf(stored, o);
-    },
-    resolveSmartShelf(stored: Stored, o: object) {
-      calls.push(String(stored.id));
-      return resolveSmartShelf(stored, o);
+    resolve(shelf: CanonicalShelf, o: object) {
+      calls.push(shelf.id);
+      return resolve(shelf, o);
     },
   });
   return calls;

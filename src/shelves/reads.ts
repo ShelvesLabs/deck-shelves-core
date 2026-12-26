@@ -4,6 +4,7 @@ import type { Dependencies } from "@santojon/resolver";
 import { recipeReads } from "../providers/recipes";
 import { OFFICIAL_LISTS } from "../registry/official";
 import type { Stored } from "../settings/values";
+import type { CanonicalShelf } from "./canonical";
 
 export interface ShelfReads {
   /** Data no declaration names, so any change may move it. */
@@ -141,8 +142,8 @@ export function readsOf(shelf: Stored, source: Stored | undefined, read: Depende
   return r;
 }
 
-const REQUEST_KEYS = [
-  "source",
+// The fields of its own a shelf's request reads, beside its source.
+const REQUEST_FIELDS = [
   "limit",
   "sort",
   "sortReverse",
@@ -151,12 +152,6 @@ const REQUEST_KEYS = [
   "manualBaseSortReverse",
   "hiddenAppIds",
   "dedupeByExactName",
-  "mode",
-  "smartParams",
-  "condition",
-  "compositeModes",
-  "compositeCombine",
-  "refreshIntervalMinutes",
   "randomHoldHours",
 ] as const;
 
@@ -172,7 +167,9 @@ function canonical(value: unknown): unknown {
 }
 
 /** Equal for two requests only when every input of the result is equal. */
-export function requestKey(shelf: Stored, globalDedupe: boolean, account: string): string {
-  const inputs = Object.fromEntries(REQUEST_KEYS.map((k) => [k, shelf[k]]));
-  return JSON.stringify(canonical({ ...inputs, id: shelf.id, globalDedupe, account }));
+export function requestKey(shelf: CanonicalShelf, globalDedupe: boolean, account: string): string {
+  const { id, stored, source, refreshIntervalMinutes } = shelf;
+  const fields = Object.fromEntries(REQUEST_FIELDS.map((k) => [k, shelf.fields[k]]));
+  const inputs = { id, stored, source, refreshIntervalMinutes, fields, globalDedupe, account };
+  return JSON.stringify(canonical(inputs));
 }

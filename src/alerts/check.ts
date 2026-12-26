@@ -6,6 +6,7 @@ import type { Broker, CellChange } from "../broker/broker";
 import type { LibraryPort } from "../ports";
 import type { Registry } from "../registry/registry";
 import { definitionsOf } from "../shelves/aliases";
+import { canonicalShelf } from "../shelves/canonical";
 import type { FieldsInUse } from "../shelves/fields-in-use";
 import { readsOf, type ShelfReads } from "../shelves/reads";
 import { type ShelfResolver, shelfDependencies } from "../shelves/resolve";
@@ -51,8 +52,9 @@ const NO_CONDITIONS: Doc = { id: "alert-conditions", source: { type: "filter", f
 
 // The fields a request's conditions read, without those every shelf loads.
 function conditionFields(fieldsInUse: FieldsInUse, request: AlertRequest): string[] {
-  const base = new Set(fieldsInUse.readBy(NO_CONDITIONS, false));
-  return fieldsInUse.readBy(conditionsShelf(request), false).filter((f) => !base.has(f));
+  const base = new Set(fieldsInUse.readBy(canonicalShelf(NO_CONDITIONS, "shelf")));
+  const conditions = canonicalShelf(conditionsShelf(request), "shelf");
+  return fieldsInUse.readBy(conditions).filter((f) => !base.has(f));
 }
 
 /** Resolves a check's request and reads which of its games, and of the baseline's, are undecided. */

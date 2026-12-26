@@ -14,10 +14,11 @@ import { showsMore } from "../../src/presentation/shelf/look";
 import type { DocumentSource } from "../../src/public-api/reads";
 import { defaultSettings, migrate } from "../../src/settings/model";
 import { ANSWERS_KEY, recipeAnswers } from "../../src/shelves/answers";
+import type { CanonicalShelf } from "../../src/shelves/canonical";
 import { manualEnvironment, memoryStorage } from "../support/fakes";
 import { fakeHost } from "../support/host";
 import { fakeLibrary } from "../support/library";
-import type { Doc, Stored } from "../../src/settings/values";
+import type { Doc } from "../../src/settings/values";
 
 const APPS: LibraryApp[] = [
   { appId: 1, name: "Amber Coast", playtimeMinutes: 30, lastPlayed: 1_000 },
@@ -100,16 +101,12 @@ function start(extra: Doc = {}, storage = memoryStorage()) {
     },
   });
   const calls: string[] = [];
-  const { resolveShelf, resolveSmartShelf } = core.shelves;
+  const { resolve } = core.shelves;
   // The live shelves call the activation's resolver, so counting its calls counts resolutions.
   Object.assign(core.shelves, {
-    resolveShelf: (s: Stored, o: object) => {
-      calls.push(s.id as string);
-      return resolveShelf(s, o);
-    },
-    resolveSmartShelf: (s: Stored, o: object) => {
-      calls.push(s.id as string);
-      return resolveSmartShelf(s, o);
+    resolve: (shelf: CanonicalShelf, o: object) => {
+      calls.push(shelf.id);
+      return resolve(shelf, o);
     },
   });
   const live = core.live;
@@ -198,6 +195,34 @@ describe("live shelves", () => {
     t.switchAccount("b");
     await t.settle();
     expect(t.count("s1")).toBe(changes.length + 2);
+  });
+
+  it("resolves a smart shelf again for its recipes and its interval, never for its hours", async () => {
+    const base = { id: "m1", enabled: true, mode: "acme.short" };
+    const t = start({ smartShelves: [base] });
+    const { api } = t.core.runtime.global;
+    api.registerSmartShelfSource({ id: "acme.short", resolve: () => [3] });
+    api.registerSmartShelfSource({ id: "acme.long", resolve: () => [2] });
+    t.show("m1");
+    await t.settle();
+    const changes: Doc[] = [
+      { ...base, smartParams: { days: 3 } },
+      { ...base, compositeModes: ["acme.long"] },
+      { ...base, compositeModes: ["acme.long"], compositeCombine: "intersection" },
+      { ...base, condition: { filter: "installed" } },
+      { ...base, refreshIntervalMinutes: 5 },
+      { ...base, mode: "acme.long" },
+    ];
+    const kept: Doc[] = [
+      { ...base, mode: "acme.long", title: "Renamed" },
+      { ...base, mode: "acme.long", visibleHours: [{ start: 9, end: 12 }] },
+      { ...base, mode: "acme.long", visibleDaysOfWeek: [1] },
+    ];
+    for (const smart of [...changes, ...kept]) {
+      t.document.set({ smartShelves: [smart] });
+      await t.settle();
+    }
+    expect(t.count("m1")).toBe(changes.length + 1);
   });
 
   it("resolves only the shelves that read what changed", async () => {

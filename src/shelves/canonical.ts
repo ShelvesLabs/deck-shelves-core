@@ -68,9 +68,26 @@ export function storedEntry(shelf: CanonicalShelf): Stored {
 
 const entriesOf = (list: unknown): Stored[] => (Array.isArray(list) ? list.filter(isRecord) : []);
 
+// The document's lists in the order the shelves are read, with the kind each stores.
+const LISTS = [
+  ["shelves", "shelf"],
+  ["smartShelves", "smart"],
+] as const;
+
 /** The document's two lists as one: its shelves in their order, then its smart shelves in theirs. */
 export function canonicalShelves(doc: Stored): CanonicalShelf[] {
-  return [...entriesOf(doc.shelves).map(ofShelf), ...entriesOf(doc.smartShelves).map(ofSmart)];
+  return LISTS.flatMap(([list, stored]) =>
+    entriesOf(doc[list]).map((entry) => canonicalShelf(entry, stored)),
+  );
+}
+
+/** The first of them with that id: a shelf before a smart shelf of the same id. */
+export function shelfOf(doc: Stored, id: string): CanonicalShelf | undefined {
+  for (const [list, stored] of LISTS) {
+    const entry = entriesOf(doc[list]).find((s) => s.id === id);
+    if (entry) return canonicalShelf(entry, stored);
+  }
+  return undefined;
 }
 
 /** The way back: the two lists, entry for entry in the same order. */
@@ -81,4 +98,15 @@ export function storedLists(shelves: readonly CanonicalShelf[]): {
   const listOf = (stored: StoredKind) =>
     shelves.filter((s) => s.stored === stored).map(storedEntry);
   return { shelves: listOf("shelf"), smartShelves: listOf("smart") };
+}
+
+/** What a request is made from: the shelf's fields under its id, and its source. A stored smart
+ *  shelf's recipes are asked by its sort and keep an answer for its interval, which a smart source
+ *  a shelf stores carries itself. */
+export function requestParts(shelf: CanonicalShelf): { shelf: Stored; source?: Stored } {
+  const fields = { ...shelf.fields, id: shelf.id };
+  if (shelf.stored === "shelf") return { shelf: fields, source: shelf.source };
+  const { refreshIntervalMinutes } = shelf;
+  const source = { ...shelf.source, sort: shelf.fields.sort, refreshIntervalMinutes };
+  return { shelf: fields, source };
 }

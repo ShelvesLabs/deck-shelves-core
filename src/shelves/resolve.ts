@@ -39,6 +39,7 @@ import { clockOf } from "../providers/official";
 import type { Registry } from "../registry/registry";
 import { RETIRED_MODES } from "../settings/retired";
 import { type AllDefinitions, definitionsOf } from "./aliases";
+import { type CanonicalShelf, canonicalShelf, requestParts } from "./canonical";
 import { schemaOf } from "./schema";
 import type { AnswerKey, RecipeAnswers } from "./answers";
 import { type DrawAsk, holdOf, keptOrder, type RandomDraws } from "./draws";
@@ -94,9 +95,10 @@ export interface ResolveOptions {
 }
 
 export interface ShelfResolver {
-  /** A shelf of the document's `shelves`. */
+  resolve(shelf: CanonicalShelf, options?: ResolveOptions): Promise<Result>;
+  /** An entry of the document's `shelves`, or a draft of one. */
   resolveShelf(shelf: Stored, options?: ResolveOptions): Promise<Result>;
-  /** A smart shelf of the document's `smartShelves`. */
+  /** An entry of the document's `smartShelves`, or a draft of one. */
   resolveSmartShelf(smart: Stored, options?: ResolveOptions): Promise<Result>;
 }
 
@@ -804,22 +806,13 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
     return resolve(await drawn(request, asked, keys), sorted);
   }
 
+  const resolveCanonical: ShelfResolver["resolve"] = (canonical, o) => {
+    const { shelf, source } = requestParts(canonical);
+    return run(shelf, source, o);
+  };
   return {
-    resolveShelf: (shelf, o) => run(shelf, shelf.source, o),
-    resolveSmartShelf: (smart, o) =>
-      run(
-        smart,
-        {
-          type: "smart",
-          mode: smart.mode,
-          smartParams: smart.smartParams,
-          condition: smart.condition,
-          compositeModes: smart.compositeModes,
-          compositeCombine: smart.compositeCombine,
-          sort: smart.sort,
-          refreshIntervalMinutes: smart.refreshIntervalMinutes,
-        },
-        o,
-      ),
+    resolve: resolveCanonical,
+    resolveShelf: (shelf, o) => resolveCanonical(canonicalShelf(shelf, "shelf"), o),
+    resolveSmartShelf: (smart, o) => resolveCanonical(canonicalShelf(smart, "smart"), o),
   };
 }
