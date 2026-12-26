@@ -5,6 +5,7 @@ import {
   type HistoryProviderDescriptor,
   type HistoryResult,
   type PeriodQuery,
+  type PublicShelfResult,
   register,
 } from "@deck-shelves/api";
 
@@ -47,10 +48,16 @@ const PLAY_LOG: HistoryProviderDescriptor = {
 export interface ConsumerB {
   api?: DeckShelvesPublicAPI;
   cancel: () => void;
+  /** Each result of the shelf it follows. */
+  readonly followed: PublicShelfResult[];
+  /** The page of that shelf's second and third games, as read at the last result. */
+  page?: PublicShelfResult | null;
+  /** What a shelf nothing shows read then. */
+  unshown?: PublicShelfResult | null;
 }
 
 export function startConsumerB(): ConsumerB {
-  const seen: Partial<ConsumerB> = {};
+  const seen: Partial<ConsumerB> & Pick<ConsumerB, "followed"> = { followed: [] };
   seen.cancel = register({
     name: "reference-b",
     onMount(api) {
@@ -99,6 +106,12 @@ export function startConsumerB(): ConsumerB {
       api.registerWidgetProvider({ id: "refb.badge", displayName: "Badge", render: () => null });
       api.getShelves();
       api.refreshShelf("s-scored");
+      // A core of an earlier contract has no shelf results, so the plugin looks for them first.
+      api.subscribeShelfResult?.("s-weekend", (result) => {
+        seen.followed.push(result);
+        seen.page = api.getShelfResult("s-weekend", { offset: 1, size: 2 });
+        seen.unshown = api.getShelfResult("s-picks");
+      });
     },
   });
   return seen as ConsumerB;

@@ -23,10 +23,21 @@ export interface ConsumerA {
   smartShelves: readonly PublicSmartShelf[];
   api?: DeckShelvesPublicAPI;
   stop?: () => void;
+  /** Says its picks moved, then that a source it never registered did. */
+  sourcesMoved(): void;
 }
 
 export function startConsumerA(window: Window): ConsumerA {
-  const seen: ConsumerA = { heard: [], shelves: [], smartShelves: [] };
+  const seen: ConsumerA = {
+    heard: [],
+    shelves: [],
+    smartShelves: [],
+    // A core of an earlier contract has no source refresh, so the plugin looks for it first.
+    sourcesMoved() {
+      seen.api?.refreshShelfSource?.("refa.picks");
+      seen.api?.refreshShelfSource?.("refb.trending");
+    },
+  };
   // Registered once: the runtime keeps the registration across its own restarts.
   const join = () => {
     if (!seen.stop && window.deckShelves) seen.stop = window.deckShelves.register(integration);

@@ -54,8 +54,9 @@ function told() {
   };
 }
 
-// The live shelves call the activation's resolver, so counting its calls counts resolutions.
-function counted(core: Activation): string[] {
+/** Each resolution from now on, by its shelf's id: the live shelves call the activation's
+ *  resolver, so counting its calls counts them. */
+export function counted(core: Activation): string[] {
   const calls: string[] = [];
   const { resolveShelf, resolveSmartShelf } = core.shelves;
   Object.assign(core.shelves, {
