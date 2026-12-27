@@ -9,7 +9,7 @@ type Cards = Record<string, readonly number[]>;
 function waiting(cards: Cards, drawn: Cards) {
   const env = manualEnvironment();
   const root = document.createElement("div");
-  const focusApp = vi.fn();
+  const focusApp = vi.fn<(row: string, appId: number) => unknown>();
   const reveal = vi.fn((_: number) => true);
   const lists = new Map(Object.entries(cards));
   const f = cardFocus({
@@ -202,5 +202,60 @@ describe("a move towards a row whose games change while it waits", () => {
     put("b", [6, 4, 5]);
     await env.advance(100);
     expect(focusApp.mock.calls).toEqual([["b", 5]]);
+  });
+});
+
+describe("a place that answers whether the card took the focus", () => {
+  const draw = () => waiting({ a: [1], b: [4, 5] }, { a: [1], b: [4, 5] });
+
+  it.each([undefined, true, null])("is asked once when it answers %s", async (answer) => {
+    const { f, env, focusApp } = draw();
+    focusApp.mockReturnValue(answer);
+    f.step("a", true);
+    f.focus("b", 5);
+    await env.advance(5_000);
+    expect(focusApp.mock.calls).toEqual([
+      ["b", 4],
+      ["b", 5],
+    ]);
+    expect(env.pending).toBe(0);
+  });
+
+  it("is asked again after a no, until the card takes it", async () => {
+    const { f, env, focusApp } = draw();
+    focusApp.mockReturnValueOnce(false).mockReturnValueOnce(false).mockReturnValue(true);
+    f.step("a", true);
+    await env.advance(5_000);
+    expect(focusApp.mock.calls).toEqual([
+      ["b", 4],
+      ["b", 4],
+      ["b", 4],
+    ]);
+  });
+
+  it("is left alone three seconds later, after a move or a request", async () => {
+    const { f, env, focusApp } = draw();
+    focusApp.mockReturnValue(false);
+    f.step("a", true);
+    await env.advance(2_900);
+    const asked = focusApp.mock.calls.length;
+    await env.advance(5_000);
+    expect(focusApp.mock.calls.length).toBe(asked);
+    f.focus("b", 5);
+    await env.advance(2_900);
+    expect(focusApp.mock.calls.length).toBe(asked * 2);
+    expect(env.pending).toBe(0);
+  });
+
+  it("is not asked again for a card another request replaced", async () => {
+    const { f, env, focusApp } = draw();
+    focusApp.mockReturnValueOnce(false);
+    f.step("a", true);
+    f.focus("b", 5);
+    await env.advance(5_000);
+    expect(focusApp.mock.calls).toEqual([
+      ["b", 4],
+      ["b", 5],
+    ]);
   });
 });

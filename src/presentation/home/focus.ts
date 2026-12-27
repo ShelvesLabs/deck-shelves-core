@@ -1,8 +1,9 @@
 // Moving the focus to one of the area's cards. The row brings the card into its window first, and
 // the focus is asked once the card is on the page: a row drawn again, or an area the place has not
-// put back yet, draws it a moment later. Up and down go to the card the next row last
-// had the focus on, or to its first game, and stay where they are when that card never shows. The
-// row's games can change while the move waits, and it goes to the card they leave to go to.
+// put back yet, draws it a moment later. A place that says the card did not take the focus is
+// asked again within the same wait. Up and down go to the card the next row last had the focus on,
+// or to its first game, picked again if the row's games change meanwhile; the focus stays where it
+// is when that card never shows.
 import type { EnvironmentPort, NavigationPort } from "../../ports";
 
 const WAIT_MS = 100;
@@ -63,10 +64,8 @@ export function cardFocus(o: CardFocusOptions) {
     return last.appId === 0 ? undefined : backTo(ids, last);
   }
 
-  function ask(w: Wanted) {
-    wanted = undefined;
-    o.navigation?.focusApp(w.shelfId, w.appId);
-  }
+  // A place that does not say where the focus went has done its part.
+  const landed = (w: Wanted) => o.navigation?.focusApp(w.shelfId, w.appId) !== false;
 
   const ready = (w: Wanted, last: boolean) => !o.timers || (last && !w.step) || onPage(o.root(), w);
 
@@ -88,8 +87,7 @@ export function cardFocus(o: CardFocusOptions) {
     if (wanted !== w) return;
     pick(w);
     reveal(w);
-    if (ready(w, tries === 0)) ask(w);
-    else again(w, tries);
+    if (!ready(w, tries === 0) || !landed(w)) again(w, tries);
   }
 
   function again(w: Wanted, tries: number) {

@@ -1061,8 +1061,10 @@ export interface RecentsPort {
 export interface NavigationPort {
   /** Moves the focus to a Home row, or to an app's card inside it. */
   focusRow(rowId: string): void;
-  /** Moves the focus to an app's card inside a Home row. */
-  focusApp(rowId: string, appId: number): void;
+  /** Moves the focus to an app's card inside a Home row. An answer of `false` says the card did not
+   *  take it, and the core may ask again; any other answer, none included, that there is no more
+   *  to ask. */
+  focusApp(rowId: string, appId: number): unknown;
   /** Puts the focus back where it was before a navigation or a reload. */
   restore(): void;
   /** Closes the client's open menus. */

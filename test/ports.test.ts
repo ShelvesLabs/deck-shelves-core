@@ -175,9 +175,9 @@ describe("the port kit", () => {
     expect(kitPassed(results)).toBe(true);
   });
 
-  it("is at 2.9.0 and passes bindings that state 2.8.0", async () => {
-    expect(PORTS_VERSION).toBe("2.9.0");
-    const results = await runPortKit(bindings(), { statedVersion: "2.8.0", again: bindings });
+  it("is at 2.10.0 and passes bindings that state 2.9.0", async () => {
+    expect(PORTS_VERSION).toBe("2.10.0");
+    const results = await runPortKit(bindings(), { statedVersion: "2.9.0", again: bindings });
     expect(kitPassed(results)).toBe(true);
   });
 
