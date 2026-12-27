@@ -4,7 +4,7 @@
 import { act } from "react";
 import { describe, expect, it } from "vitest";
 import english from "../../i18n/en-US.json";
-import { historyLine, toastBody } from "../../src/presentation/alerts/words";
+import { historyLine, stateText, toastBody } from "../../src/presentation/alerts/words";
 import { alertTargets } from "../../src/presentation/pages/targets";
 import type { Doc } from "../../src/settings/values";
 import { fakeLibrary } from "../support/library";
@@ -234,6 +234,21 @@ describe("the alerts' words", () => {
     expect(line).toBe(
       t("alert_toast_left", { names: `A ${t("alert_toast_more_games", { count: 29 })}` }),
     );
+  });
+
+  it("say what stopped them, each reason with its own words", () => {
+    const words = {
+      switch: "alerts are off",
+      plugin: "the plugin is off",
+      safe_mode: "safe mode is on",
+      account: "the account is not known yet",
+      copy: "another copy of the plugin runs them",
+      storage: "this device cannot keep their records",
+    } as const;
+    for (const [reason, said] of Object.entries(words)) {
+      const state = { kind: "stopped", reason: reason as keyof typeof words } as const;
+      expect(stateText(t, state, () => "")).toBe(`Stopped: ${said}`);
+    }
   });
 
   it("make each named alert a target of the settings search", () => {
