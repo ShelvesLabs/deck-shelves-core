@@ -13,8 +13,8 @@ interface Window {
   addEventListener?(type: string, listener: () => void): void;
 }
 
-/** Game lengths in hours and co-op support, by app id. */
-export const LENGTHS: Readonly<Record<string, number>> = { 1: 4, 2: 12, 3: 30, 4: 8 };
+/** Places in a game club and co-op support, by app id. */
+export const PLACES: Readonly<Record<string, number>> = { 1: 4, 2: 2, 3: 1, 4: 3 };
 export const COOP = new Set(["2", "4"]);
 
 export interface ConsumerA {
@@ -55,12 +55,12 @@ export function startConsumerA(window: Window): ConsumerA {
       seen.api = api;
       api.registerShelfSource({ id: "refa.picks", displayName: "Picks", resolve: () => [3, 1] });
       api.registerSmartShelfSource({
-        id: "refa.short",
-        displayName: "Short games",
-        defaultParams: { maxHours: 10 },
+        id: "refa.clubRest",
+        displayName: "The rest of the club",
+        defaultParams: { from: 2 },
         resolve: (limit, params) =>
-          Object.entries(LENGTHS)
-            .filter(([, hours]) => hours <= (params?.maxHours ?? 10))
+          Object.entries(PLACES)
+            .filter(([, place]) => place >= (params?.from ?? 2))
             .map(([id]) => Number(id))
             .slice(0, limit),
       });
@@ -71,33 +71,32 @@ export function startConsumerA(window: Window): ConsumerA {
           context?.focusedAppid ? [context.focusedAppid, 4] : [4],
       });
       api.registerDataProvider({
-        id: "refalen",
-        displayName: "Lengths",
+        id: "club",
+        displayName: "Game club",
         fields: [
           {
-            id: "refalen.hours",
+            id: "club.place",
             scope: "game",
-            type: "duration",
-            unit: "hours",
-            displayName: "Length",
+            type: "number",
+            displayName: "Club place",
             uses: ["filter", "sort"],
             dependsOnAccount: false,
           },
         ],
         aliases: [
           {
-            filterType: "refa.longGames",
-            displayName: "Long games",
+            filterType: "refa.clubTop",
+            displayName: "Top of the club",
             condition: {
-              field: "refalen.hours",
-              operator: "greaterThanOrEqual",
-              value: { option: "hours" },
+              field: "club.place",
+              operator: "lessThanOrEqual",
+              value: { option: "places" },
             },
           },
           {
-            sortKey: "refa.longestFirst",
-            displayName: "Longest first",
-            parts: [{ field: "refalen.hours", descending: true, unknownAs: 0 }],
+            sortKey: "refa.lastPlaceFirst",
+            displayName: "Last place first",
+            parts: [{ field: "club.place", descending: true, unknownAs: 0 }],
           },
         ],
         async resolve(query) {
@@ -105,9 +104,9 @@ export function startConsumerA(window: Window): ConsumerA {
             query.entities.map((e) => [
               e,
               {
-                "refalen.hours":
-                  e in LENGTHS
-                    ? { known: true as const, value: LENGTHS[e] as number }
+                "club.place":
+                  e in PLACES
+                    ? { known: true as const, value: PLACES[e] as number }
                     : { known: false as const },
               },
             ]),
@@ -145,9 +144,9 @@ export function startConsumerA(window: Window): ConsumerA {
         },
       });
       api.registerOrderProvider({
-        id: "refa.byLength",
-        displayName: "By length",
-        order: async (ids) => [...ids].sort((a, b) => (LENGTHS[b] ?? 0) - (LENGTHS[a] ?? 0)),
+        id: "refa.clubOrder",
+        displayName: "Club order",
+        order: async (ids) => [...ids].sort((a, b) => (PLACES[a] ?? 99) - (PLACES[b] ?? 99)),
       });
       seen.shelves = api.getShelves();
       seen.smartShelves = api.getSmartShelves();

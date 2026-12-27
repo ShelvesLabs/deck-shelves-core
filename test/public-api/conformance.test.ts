@@ -53,13 +53,9 @@ function documentOf(): SettingsDocument {
       { id: "s-picks", title: "Picks", source: { type: "external", sourceId: "refa.picks" } },
       { id: "s-near", title: "Near", source: { type: "external", sourceId: "refa.near" } },
       // Stored by the plugin's earlier release, on its filter types.
-      filter("s-long", { filter: "refa.longGames", options: { hours: 10 } }),
+      filter("s-top", { filter: "refa.clubTop", options: { places: 2 } }),
       filter("s-coop", { filter: "refa.coopOnly", negate: true }),
-      filter(
-        "s-ordered",
-        { field: "refalen.hours", operator: "isKnown" },
-        { sort: "refa.byLength" },
-      ),
+      filter("s-ordered", { field: "club.place", operator: "isKnown" }, { sort: "refa.clubOrder" }),
       filter(
         "s-scored",
         { field: "refbmeta.score", operator: "greaterThanOrEqual", value: 80 },
@@ -77,7 +73,7 @@ function documentOf(): SettingsDocument {
       filter("s-club-top", { filter: "club.top", options: { places: 3 } }, { sort: "club.order" }),
     ],
     smartShelves: [
-      { id: "m-short", title: "Short", mode: "refa.short", smartParams: { maxHours: 8 } },
+      { id: "m-rest", title: "Rest", mode: "refa.clubRest", smartParams: { from: 3 } },
     ],
   }).document;
 }
@@ -126,7 +122,7 @@ const nonOfficial = (core: ReturnType<typeof activate>) =>
   )
     .flatMap((kind) => core.registry.list(kind))
     .map((d) => d.id)
-    .filter((id) => id.startsWith("ref"));
+    .filter((id) => id === "club" || id.startsWith("ref"));
 
 describe("reference consumer A, on the global", () => {
   it("shows its sources, reads stored earlier conditions through its aliases, orders by its provider and comes back after a restart", async () => {
@@ -138,16 +134,16 @@ describe("reference consumer A, on the global", () => {
       settled(w.env, core.shelves.resolveShelf(w.shelf(id), { focusedAppid }));
     expect((await resolve("s-picks")).ids).toEqual([3, 1]);
     expect((await resolve("s-near", 2)).ids).toEqual([2, 4]);
-    expect((await resolve("s-long")).ids).toEqual([2, 3]);
+    expect((await resolve("s-top")).ids).toEqual([2, 3]);
     expect((await resolve("s-coop")).ids).toEqual([1, 3, 5, 6]);
     expect((await resolve("s-ordered")).ids).toEqual([3, 2, 4, 1]);
     const smart = w.document.smartShelves?.[0] as unknown as Stored;
     expect((await settled(w.env, core.shelves.resolveSmartShelf(smart))).ids).toEqual([1, 4]);
-    expect(a.shelves.map((s) => s.id)).toContain("s-long");
-    expect(a.smartShelves.map((s) => s.id)).toEqual(["m-short"]);
+    expect(a.shelves.map((s) => s.id)).toContain("s-top");
+    expect(a.smartShelves.map((s) => s.id)).toEqual(["m-rest"]);
     expect(w.refreshed).toEqual(["s-picks"]);
-    expect(w.document.shelves?.find((s) => s.id === "s-long")).toMatchObject({
-      source: { filter: { condition: { filter: "refa.longGames", options: { hours: 10 } } } },
+    expect(w.document.shelves?.find((s) => s.id === "s-top")).toMatchObject({
+      source: { filter: { condition: { filter: "refa.clubTop", options: { places: 2 } } } },
     });
 
     const down = core.teardown();
@@ -159,7 +155,7 @@ describe("reference consumer A, on the global", () => {
     await w.env.advance(0);
     expect(a.heard).toEqual(["ready", "teardown", "ready"]);
     expect(nonOfficial(core)).toContain("refa.picks");
-    expect((await resolve("s-long")).ids).toEqual([2, 3]);
+    expect((await resolve("s-top")).ids).toEqual([2, 3]);
     await core.teardown();
   });
 });
@@ -191,11 +187,11 @@ describe("an alias's label", () => {
     await w.env.advance(0);
     const choices = editorChoices(core.registry);
     expect(choices.pluginFilters()).toEqual([
-      { id: "refa.longGames", label: { name: "Long games" } },
+      { id: "refa.clubTop", label: { name: "Top of the club" } },
       { id: "refa.coopOnly", label: { name: "refa.coopOnly" } },
     ]);
     const sorts = pluginSortOptions((key) => key, choices.pluginSorts(), "en-US");
-    expect(sorts).toContainEqual({ id: "refa.longestFirst", label: "Longest first" });
+    expect(sorts).toContainEqual({ id: "refa.lastPlaceFirst", label: "Last place first" });
     await core.teardown();
   });
 });
