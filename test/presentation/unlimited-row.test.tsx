@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // The Home's row of an unlimited shelf: a place for every game, the window's cards mounted, and
 // View more kept as its way to the library or the store.
+import { act } from "react";
 import { describe, expect, it } from "vitest";
 import type { Doc } from "../../src/settings/values";
 import { byName, drawHome, focusProps, games } from "../support/rows";
@@ -43,6 +44,58 @@ describe("the row of an unlimited shelf", () => {
     expect(ends(h, "c")).toEqual([]);
     await h.press(h.shelfOf("a").querySelector(".ds-card--end") as HTMLElement, "OK");
     expect(h.calls).toContain("source A");
+  });
+
+  it("mounts only the window's cards of 1,500 games, wherever the row is scrolled", async () => {
+    const h = await drawHome(home([byName("a", ON)]), { apps: games(1500) });
+    const row = h.shelfOf("a").querySelector(".ds-row-scroll") as HTMLElement;
+    Object.defineProperty(row, "clientWidth", { value: 1280, configurable: true });
+    expect(places(h, "a")).toHaveLength(1501);
+    expect(h.cards("a").length).toBeLessThan(30);
+    await act(async () => {
+      row.scrollLeft = 1490 * 146;
+      row.dispatchEvent(new Event("scroll"));
+      await new Promise((done) => setTimeout(done, 50));
+    });
+    expect(h.cards("a").length).toBeLessThan(30);
+    expect(h.cards("a").at(-1)?.dataset.appid).toBe(places(h, "a").at(-2));
+    expect(places(h, "a")).toHaveLength(1501);
+  });
+
+  it("draws every game outside the library of a wishlist and of the store", async () => {
+    const outside = Array.from({ length: 60 }, (_, i) => 5000 + i);
+    const items = outside.map((id) => ({ id, name: `Sale ${id}` }));
+    const world = { wishlist: outside, searches: { [SEARCHES[0]]: items } };
+    const online = (id: string, more: Doc) => ({ id, title: id, enabled: true, ...more });
+    const h = await drawHome(
+      home(
+        [
+          online("w", { source: { type: "wishlist" }, ...ON }),
+          online("s", { source: { type: "store" }, ...ON }),
+          online("l", { source: { type: "store" }, limit: 20 }),
+        ],
+        { onlineFeaturesEnabled: true },
+      ),
+      { ports: { network: fakeStore(world) } },
+    );
+    await h.flush(8);
+    const drawn = (id: string) => places(h, id).filter((key) => /^\d+$/.test(key)).length;
+    expect([drawn("w"), drawn("s"), drawn("l")]).toEqual([60, 60, 20]);
+  });
+
+  it("keeps the decoration cards in their places as the games change", async () => {
+    const syntheticCards = [
+      { position: 1, text: "Hi", size: "normal" },
+      { position: 999, text: "Bye", size: "normal" },
+    ];
+    const manual = { ...ON, sort: "manual", manualOrder: [130, 101], syntheticCards };
+    const h = await drawHome(home([byName("a", manual)]), { apps: games(40) });
+    const decorations = () => places(h, "a").filter((key) => key.includes("__decoration__"));
+    expect(places(h, "a").slice(0, 3)).toEqual(["130", "a__decoration__1__41", "101"]);
+    expect(decorations()).toEqual(["a__decoration__1__41", "a__decoration__42__42"]);
+    await act(async () => h.library.replace(games(41)));
+    await h.flush();
+    expect(decorations()).toEqual(["a__decoration__1__42", "a__decoration__43__43"]);
   });
 
   it("leads an online one to its store, and one of both nowhere", async () => {
