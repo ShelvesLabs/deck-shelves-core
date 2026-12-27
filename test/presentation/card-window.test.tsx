@@ -9,15 +9,18 @@ import {
   useCardWindow,
 } from "../../src/presentation/shelf/card-window";
 
+import { type ManualEnvironment, manualEnvironment } from "../support/fakes";
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const keys = (count: number, from = 0) => Array.from({ length: count }, (_, i) => `k${from + i}`);
 const FIFTY: RowCards = { keys: keys(50), gap: 12, slotWidth: 146, overscan: 6 };
 
 let cards: ShownCards;
+let environment: ManualEnvironment | undefined;
 function Row({ of, drawn = true }: { of: RowCards; drawn?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
-  cards = useCardWindow(box, of, [drawn]);
+  cards = useCardWindow(box, of, [drawn], environment);
   return drawn ? <div ref={box} /> : null;
 }
 
@@ -27,6 +30,7 @@ let container: HTMLElement;
 let root: Root;
 
 beforeEach(() => {
+  environment = undefined;
   frames = [];
   dropped = 0;
   vi.stubGlobal("requestAnimationFrame", (heard: () => void) => frames.push(heard));
@@ -166,6 +170,34 @@ describe("a row's card window", () => {
     cards.hold("focus", "k2");
     await act(async () => cards.bring(39));
     expect(cards.shown).toEqual({ start: 29, end: 50, anchored: [{ start: 1, end: 4 }] });
+  });
+
+  it("takes the cards of a fast focus over the cards the row has by then", async () => {
+    environment = manualEnvironment();
+    await draw(FIFTY);
+    await act(async () => {
+      for (const key of ["k5", "k6", "k7", "k8"]) cards.focused(key);
+    });
+    expect(cards.shown).toEqual({ start: 0, end: 28 });
+    await draw({ ...FIFTY, keys: keys(20) });
+    await act(async () => void (await environment?.advance(1_000)));
+    expect(cards.shown).toEqual({ start: 0, end: 16 });
+    expect(environment.pending).toBe(0);
+  });
+
+  it("drops the wait for the focus to stay with the row", async () => {
+    environment = manualEnvironment();
+    await draw(FIFTY);
+    await act(async () => {
+      cards.focused("k5");
+      cards.focused("k6");
+    });
+    expect(environment.pending).toBe(0);
+    await act(async () => cards.focused("k7"));
+    expect(environment.pending).toBe(1);
+    await act(async () => root.unmount());
+    expect(environment.pending).toBe(0);
+    root = createRoot(container);
   });
 
   it("hears the box of each draw", async () => {

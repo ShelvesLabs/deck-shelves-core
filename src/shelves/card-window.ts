@@ -22,6 +22,8 @@ export interface CardWindowInput {
   readonly count: number;
   /** Cards mounted on each side of the view. */
   readonly overscan: number;
+  /** More cards on the side the focus goes to: after the view, or before it when below zero. */
+  readonly ahead?: number;
   /** The cards that stay mounted wherever the row is scrolled, such as the one with the focus. */
   readonly anchors?: readonly number[];
   readonly wideSlotWidth?: number;
@@ -79,14 +81,22 @@ function anchoredSpans(
     .reduce(joined, []);
 }
 
+// The cards in view and those mounted on each side of them.
+function nearSpan(p: CardWindowInput, { first, past }: Span): CardSpan {
+  const ahead = p.ahead ?? 0;
+  return {
+    start: Math.max(0, first - p.overscan + Math.min(0, ahead)),
+    end: Math.min(p.count, past + p.overscan + Math.max(0, ahead)),
+  };
+}
+
 export function cardWindow(p: CardWindowInput): CardWindow {
   const count = Math.max(0, Math.trunc(p.count));
   if (count === 0) return { start: 0, end: 0 };
   const slot = Math.max(1, p.slotWidth);
   const input = { ...p, count };
-  const { first, past } =
-    p.isWide && p.wideSlotWidth ? walkedSpan(input, slot) : evenSpan(input, slot);
-  const near = { start: Math.max(0, first - p.overscan), end: Math.min(count, past + p.overscan) };
+  const inView = p.isWide && p.wideSlotWidth ? walkedSpan(input, slot) : evenSpan(input, slot);
+  const near = nearSpan(input, inView);
   const anchored = anchoredSpans(p.anchors ?? [], near, count);
   return anchored.length > 0 ? { ...near, anchored } : near;
 }

@@ -193,6 +193,9 @@ const wideCard = (followsFocus: boolean, shelf: Doc) =>
   Array.isArray(shelf.syntheticCards) &&
   shelf.syntheticCards.some((card: Doc) => card.size === "featured");
 
+const timingOf = (followsFocus: boolean, environment: EnvironmentPort | undefined) =>
+  followsFocus ? environment : undefined;
+
 const homeOnly = (rows: HomeRows | undefined, preview: boolean) => (preview ? undefined : rows);
 
 // Whether the row's cards are on the page: open, held open, or collapsed without a title to show.
@@ -520,7 +523,7 @@ export function ShelfRow({
     scroller,
     cards,
     [near, result, collapsedByUser],
-    followsFocus,
+    timingOf(followsFocus, environment),
   );
   useMenuHold(stepRows, id, hold);
   useEffect(() => hold("grab", grabbed?.toString()), [hold, grabbed]);

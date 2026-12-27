@@ -102,6 +102,55 @@ describe("a row whose window follows the focus", () => {
     }
   });
 
+  // The focus on each place in turn, the time given apart.
+  async function walk(h: Home, places: readonly number[], apart: number) {
+    const seen: [number, number][] = [];
+    for (const at of places) {
+      await act(async () => void (await h.env.advance(apart)));
+      await focus(h, at);
+      seen.push(ends(h));
+    }
+    return seen;
+  }
+  const FEATURED = { highlightedAppIds: [102, 110, 125, 200] };
+
+  it("holds more cards ahead of a fast focus, and the base again once it stays", async () => {
+    const h = await draw(FEATURED, true);
+    await focus(h, 9);
+    await focus(h, 18);
+    await act(async () => void (await h.env.advance(1_000)));
+    const places = [31, 32, 33, 34, 35, 36, 37, 38];
+    const seen = await walk(h, places, 100);
+    const around = (at: number, before: number, after: number) => [at - 4 - before, at + 5 + after];
+    expect(seen).toEqual(
+      places.map((at, i) => around(at, 9, [9, 18, 27, 27, 27, 27, 27, 27][i] as number)),
+    );
+    await act(async () => void (await h.env.advance(999)));
+    expect(ends(h)).toEqual(around(38, 9, 27));
+    await act(async () => void (await h.env.advance(1)));
+    expect(ends(h)).toEqual(around(38, 9, 9));
+    expect(await walk(h, [37, 36], 100)).toEqual([around(37, 9, 9), around(36, 18, 9)]);
+    expect(frames).toHaveLength(0);
+  });
+
+  it("mounts six cards a side, nine with featured ones, moved by the scroll alone without the option", async () => {
+    for (const [shelf, base] of [
+      [{}, 6],
+      [FEATURED, 9],
+    ] as const) {
+      const h = await draw(shelf);
+      const first = ends(h);
+      const walked = await walk(h, [9, 10, 11, 12], 100);
+      expect(new Set(walked.map(String))).toEqual(new Set([String(first)]));
+      await focus(h, first[1]);
+      await nextFrame(h);
+      await walk(h, [first[1] + 1, first[1] + 2], 100);
+      await nextFrame(h);
+      const at = first[1] + 2;
+      expect(ends(h)).toEqual([at - 4 - base, at + 5 + base]);
+    }
+  });
+
   it("leaves the window to the scroll without the option", async () => {
     const h = await draw({});
     await focus(h, 15);
