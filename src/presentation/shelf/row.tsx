@@ -78,7 +78,9 @@ export interface HomeRows {
   heard(button: ShPressButton): void;
   readonly reveals: Map<string, (appId: number) => boolean>;
   readonly cards: Map<string, readonly number[]>;
-  step(shelfId: string, appId: number, down: boolean): boolean;
+  /** A card of the row took the focus; without an app, one that is not a game's. */
+  entered(shelfId: string, appId?: number): void;
+  step(shelfId: string, down: boolean): boolean;
 }
 
 export const HomeRowsContext = createContext<HomeRows | undefined>(undefined);
@@ -175,7 +177,7 @@ const cardsShown = (locked: boolean, look: RowLook, byUser: boolean, byRule: () 
   locked || look.hideShelfTitle || !(byUser || byRule());
 
 const stepIn = (rows: HomeRows | undefined, id: string) =>
-  rows ? (appId: number, down: boolean) => rows.step(id, appId, down) : undefined;
+  rows ? (down: boolean) => rows.step(id, down) : undefined;
 
 const heights = new Map<string, number>();
 
@@ -701,6 +703,8 @@ export function ShelfRow({
     if (!el || !box || !el.contains(box)) return;
     setFocusedItem(box.dataset.dsItem);
     hold(box.dataset.dsItem);
+    const game = items.find((item) => isCard(item) && item.key === box.dataset.dsItem);
+    stepRows?.entered(id, game && cardId(game));
     const left = box.offsetLeft - (el.clientWidth - box.offsetWidth) / 2;
     const max = Math.max(0, el.scrollWidth - el.clientWidth);
     jumpTo(el, Math.round(Math.max(0, Math.min(max, left))));

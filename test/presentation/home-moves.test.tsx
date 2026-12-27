@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // The controller across the Home's rows: far rows draw as the focus comes down, up and down land on
-// the card in the same place, and coming back to the Home finds the card the focus left from.
+// the card their row was left from, and coming back to the Home finds the card the focus left from.
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Doc } from "../../src/settings/values";
@@ -77,15 +77,22 @@ async function drawLong(...shelves: Doc[]) {
 const drawn = (h: Home, id: string, appId: number) =>
   h.shelfOf(id).querySelector(`.ds-card[data-appid="${appId}"]`) !== null;
 
-// A press on the row's 31st card, with the row scrolled to it as moving along it does.
-async function directionFar(h: Home, id: string, button: "DIR_UP" | "DIR_DOWN") {
+async function scrollTo(h: Home, id: string, index: number) {
   const box = h.shelfOf(id).querySelector(".ds-row-scroll") as HTMLElement;
   await act(async () => {
-    box.scrollLeft = 30 * 146;
+    box.scrollLeft = index * 146;
     box.dispatchEvent(new Event("scroll"));
     await new Promise((done) => setTimeout(done, 50));
   });
-  return direction(h, h.card(id, 131), button);
+}
+
+// The row left from its 31st card, then scrolled back to its start.
+async function leftFar(h: Home, id: string, appId: number) {
+  await scrollTo(h, id, 30);
+  const card = h.card(id, appId);
+  await focusIn(h, card);
+  await act(async () => card.dispatchEvent(new FocusEvent("focusout", { bubbles: true })));
+  await scrollTo(h, id, 0);
 }
 
 describe("the Home's rows under the controller", () => {
@@ -101,14 +108,28 @@ describe("the Home's rows under the controller", () => {
     expect(h.cards("d").length).toBeGreaterThan(0);
   });
 
-  it("go down to the last card of a shorter row, and up to the same place", async () => {
-    const h = await draw(home(byName("a"), byName("b", { limit: 1 }), byName("c")));
+  it("go to the first game of a row, and back to the card it was left from", async () => {
+    const h = await draw(home(byName("a"), byName("b"), byName("c")));
+    await focusIn(h, h.card("a", 103));
     expect(await direction(h, h.card("a", 103), "DIR_DOWN")).toBe(true);
     expect(h.calls.at(-1)).toBe("focus b 101");
-    expect(await direction(h, h.card("c", 104), "DIR_UP")).toBe(true);
-    expect(h.calls.at(-1)).toBe("focus b 101");
-    expect(await direction(h, h.card("b", 101), "DIR_DOWN")).toBe(true);
+    await focusIn(h, h.card("b", 104));
+    expect(await direction(h, h.card("b", 104), "DIR_UP")).toBe(true);
+    expect(h.calls.at(-1)).toBe("focus a 103");
+    expect(await direction(h, h.card("a", 103), "DIR_DOWN")).toBe(true);
+    expect(h.calls.at(-1)).toBe("focus b 104");
+    expect(await direction(h, h.card("b", 104), "DIR_DOWN")).toBe(true);
     expect(h.calls.at(-1)).toBe("focus c 101");
+  });
+
+  it("leave the move to the place towards a row left from its View more card", async () => {
+    const h = await draw(home(byName("a"), byName("b", { limit: 3 })));
+    const more = h.shelfOf("b").querySelector('[data-ds-card="more"]') as Element;
+    await focusIn(h, more);
+    expect(await direction(h, h.card("a", 102), "DIR_DOWN")).toBe(false);
+    await focusIn(h, h.card("b", 102));
+    expect(await direction(h, h.card("a", 102), "DIR_DOWN")).toBe(true);
+    expect(h.calls.at(-1)).toBe("focus b 102");
   });
 
   it.each([
@@ -118,8 +139,9 @@ describe("the Home's rows under the controller", () => {
     "go %s to a far card of a row with games outside the library",
     async (_, button, rows) => {
       const h = await drawLong(...rows);
+      await leftFar(h, "sale", 531);
       expect(drawn(h, "sale", 531)).toBe(false);
-      expect(await directionFar(h, "a", button)).toBe(true);
+      expect(await direction(h, h.card("a", 101), button)).toBe(true);
       expect(h.calls).toEqual(["focus sale 531"]);
       expect(drawn(h, "sale", 531)).toBe(true);
     },
@@ -127,9 +149,11 @@ describe("the Home's rows under the controller", () => {
 
   it("go up and down to a far card of a library row", async () => {
     const h = await drawLong(long("a"), long("b"), long("c"));
+    await leftFar(h, "a", 131);
+    await leftFar(h, "c", 131);
     expect(drawn(h, "a", 131)).toBe(false);
-    expect(await directionFar(h, "b", "DIR_UP")).toBe(true);
-    expect(await directionFar(h, "b", "DIR_DOWN")).toBe(true);
+    expect(await direction(h, h.card("b", 101), "DIR_UP")).toBe(true);
+    expect(await direction(h, h.card("b", 101), "DIR_DOWN")).toBe(true);
     expect(h.calls).toEqual(["focus a 131", "focus c 131"]);
   });
 
