@@ -76,6 +76,8 @@ export interface ScreenEdition {
   readonly diagnosticLines?: () => readonly string[] | Promise<readonly string[]>;
   /** Offers "Infinite shelf" in the editor of a shelf and of a smart shelf; off without it. */
   readonly unlimitedShelves?: boolean;
+  /** Lets a row's mounted cards follow the focus as well as the row's scroll; off without it. */
+  readonly adaptiveWindow?: boolean;
   /** The places a development build draws to fail, to show their guards. */
   readonly failing?: readonly FailingPlace[];
 }

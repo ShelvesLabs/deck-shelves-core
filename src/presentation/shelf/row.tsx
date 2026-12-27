@@ -186,6 +186,13 @@ function useMenuHold(rows: HomeRows | undefined, id: string, hold: ShownCards["h
   }, [rows, id, hold]);
 }
 
+// A featured decoration makes the row one of wide and plain cards where the window follows the
+// focus, so the window stands around the focused card however many of them come before it.
+const wideCard = (followsFocus: boolean, shelf: Doc) =>
+  followsFocus &&
+  Array.isArray(shelf.syntheticCards) &&
+  shelf.syntheticCards.some((card: Doc) => card.size === "featured");
+
 const homeOnly = (rows: HomeRows | undefined, preview: boolean) => (preview ? undefined : rows);
 
 // Whether the row's cards are on the page: open, held open, or collapsed without a title to show.
@@ -426,7 +433,7 @@ export function ShelfRow({
   place = "plain",
   layer,
 }: ShelfRowProps) {
-  const { facade } = useScreen();
+  const { facade, edition } = useScreen();
   const t = useTexts();
   const stored = (useReading(facade.document) ?? {}) as Doc;
   // The preview draws the shelf's own look, as the editor holds it, without the global fields.
@@ -490,7 +497,9 @@ export function ShelfRow({
           (look.highlightAll || (look.highlightFirst && index === 0) || featured.has(cardId(item))),
     [look.highlightAll, look.highlightFirst, featured],
   );
-  const anyWide = look.highlightAll || look.highlightFirst || featured.size > 0;
+  const followsFocus = edition.adaptiveWindow === true;
+  const anyWide =
+    look.highlightAll || look.highlightFirst || featured.size > 0 || wideCard(followsFocus, shelf);
 
   const cards = useMemo(
     (): RowCards => ({
@@ -507,7 +516,12 @@ export function ShelfRow({
     }),
     [items, measures.width, measures.gap, measures.featuredWidth, anyWide, wide],
   );
-  const { shown, bring, hold } = useCardWindow(scroller, cards, [near, result, collapsedByUser]);
+  const { shown, bring, hold, focused } = useCardWindow(
+    scroller,
+    cards,
+    [near, result, collapsedByUser],
+    followsFocus,
+  );
   useMenuHold(stepRows, id, hold);
   useEffect(() => hold("grab", grabbed?.toString()), [hold, grabbed]);
 
@@ -733,12 +747,12 @@ export function ShelfRow({
     const box = card?.closest<HTMLElement>(".ds-card-box");
     if (!el || !box || !el.contains(box)) return;
     setFocusedItem(box.dataset.dsItem);
-    hold("focus", box.dataset.dsItem);
     const game = items.find((item) => isCard(item) && item.key === box.dataset.dsItem);
     stepRows?.entered(id, game && cardId(game));
     const left = box.offsetLeft - (el.clientWidth - box.offsetWidth) / 2;
     const max = Math.max(0, el.scrollWidth - el.clientWidth);
     jumpTo(el, Math.round(Math.max(0, Math.min(max, left))));
+    focused(box.dataset.dsItem);
   };
   // The card that holds the focus stays mounted however the row is scrolled, until the focus goes
   // out of the row's cards.
