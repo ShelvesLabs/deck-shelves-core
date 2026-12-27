@@ -1,7 +1,8 @@
 // Moving the focus to one of the area's cards. The row brings the card into its window first, and
 // the focus is asked once the card is on the page: a row drawn again, or an area the place has not
 // put back yet, draws it a moment later. Up and down go to the card the next row last
-// had the focus on, or to its first game, and stay where they are when that card never shows.
+// had the focus on, or to its first game, and stay where they are when that card never shows. The
+// row's games can change while the move waits, and it goes to the card they leave to go to.
 import type { EnvironmentPort, NavigationPort } from "../../ports";
 
 const WAIT_MS = 100;
@@ -9,7 +10,9 @@ const TRIES = 30;
 
 interface Wanted {
   readonly shelfId: string;
-  readonly appId: number;
+  appId: number;
+  /** The row's games when the card was picked. */
+  ids: readonly number[] | undefined;
   /** A move from one row to the next, which is given up when its card never shows. */
   readonly step: boolean;
   revealed: boolean;
@@ -67,6 +70,15 @@ export function cardFocus(o: CardFocusOptions) {
 
   const ready = (w: Wanted, last: boolean) => !o.timers || (last && !w.step) || onPage(o.root(), w);
 
+  // Picks the card anew once the row's games changed, and has it brought into the window again.
+  function pick(w: Wanted) {
+    const ids = o.cards.get(w.shelfId);
+    if (!w.step || !ids || ids === w.ids) return;
+    w.ids = ids;
+    w.appId = cardIn(w.shelfId) ?? w.appId;
+    w.revealed = false;
+  }
+
   const reveal = (w: Wanted) => {
     w.revealed ||= o.reveals.get(w.shelfId)?.(w.appId) === true;
   };
@@ -74,6 +86,7 @@ export function cardFocus(o: CardFocusOptions) {
 
   function attempt(w: Wanted, tries: number) {
     if (wanted !== w) return;
+    pick(w);
     reveal(w);
     if (ready(w, tries === 0)) ask(w);
     else again(w, tries);
@@ -84,7 +97,7 @@ export function cardFocus(o: CardFocusOptions) {
   }
 
   function want(shelfId: string, appId: number, step: boolean) {
-    const w = { shelfId, appId, step, revealed: false };
+    const w = { shelfId, appId, ids: o.cards.get(shelfId), step, revealed: false };
     wanted = w;
     attempt(w, TRIES);
   }

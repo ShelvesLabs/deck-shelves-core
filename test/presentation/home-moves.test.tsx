@@ -79,12 +79,16 @@ const drawn = (h: Home, id: string, appId: number) =>
 
 async function scrollTo(h: Home, id: string, index: number) {
   const box = h.shelfOf(id).querySelector(".ds-row-scroll") as HTMLElement;
-  await act(async () => {
-    box.scrollLeft = index * 146;
+  box.scrollLeft = index * 146;
+  await scrolled(box);
+}
+
+// The row's scroll as the page tells it, a frame after the box moved.
+const scrolled = (box: HTMLElement) =>
+  act(async () => {
     box.dispatchEvent(new Event("scroll"));
     await new Promise((done) => setTimeout(done, 50));
   });
-}
 
 // The row left from its 31st card, then scrolled back to its start.
 async function leftFar(h: Home, id: string, appId: number) {
@@ -155,6 +159,36 @@ describe("the Home's rows under the controller", () => {
     expect(await direction(h, h.card("b", 101), "DIR_UP")).toBe(true);
     expect(await direction(h, h.card("b", 101), "DIR_DOWN")).toBe(true);
     expect(h.calls).toEqual(["focus a 131", "focus c 131"]);
+  });
+
+  it("go to a far card of a row of featured cards, still drawn once the row's scroll is heard", async () => {
+    const h = await drawLong(long("a"), byName("b", { limit: 40, highlightAll: true }));
+    await scrollTo(h, "b", 90);
+    await focusIn(h, h.card("b", 131));
+    await act(async () =>
+      h.card("b", 131).dispatchEvent(new FocusEvent("focusout", { bubbles: true })),
+    );
+    await scrollTo(h, "b", 0);
+    expect(drawn(h, "b", 131)).toBe(false);
+    expect(await direction(h, h.card("a", 101), "DIR_DOWN")).toBe(true);
+    await scrolled(h.shelfOf("b").querySelector(".ds-row-scroll") as HTMLElement);
+    expect(h.calls).toEqual(["focus b 131"]);
+    expect(drawn(h, "b", 131)).toBe(true);
+  });
+
+  it("go to the game now in the card's place when it leaves the row as the move waits", async () => {
+    const h = await drawLong(long("a"), long("b"));
+    await leftFar(h, "b", 131);
+    const move = focusProps(h.card("a", 101)).onGamepadDirection as (e: unknown) => boolean;
+    await act(async () => {
+      move({ detail: { button: CODES.DIR_DOWN }, preventDefault() {}, stopPropagation() {} });
+      h.library.replace(games(40).filter((app) => app.appId !== 131));
+      await new Promise((done) => setTimeout(done));
+    });
+    expect(h.calls).toEqual([]);
+    await h.flush();
+    expect(h.calls).toEqual(["focus b 132"]);
+    expect(drawn(h, "b", 132)).toBe(true);
   });
 
   it("leave the move to the place past the first and the last row", async () => {

@@ -147,3 +147,60 @@ describe("a move whose card is not on the page yet", () => {
     expect(focusApp.mock.calls).toEqual([["c", 7]]);
   });
 });
+
+describe("a move towards a row whose games change while it waits", () => {
+  const cards = { a: [1], b: [4, 5, 6] };
+
+  it("goes to the first game the row has by then", async () => {
+    const { f, env, focusApp, reveal, lists, put } = waiting(cards, { a: [1] });
+    f.step("a", true);
+    lists.set("b", [6, 4, 5]);
+    await env.advance(0);
+    expect(reveal.mock.calls).toEqual([[4], [6]]);
+    put("b", [6, 4, 5]);
+    await env.advance(100);
+    expect(focusApp.mock.calls).toEqual([["b", 6]]);
+  });
+
+  it("follows the game it was left from, brought to its new place", async () => {
+    const { f, env, focusApp, reveal, lists, put } = waiting(cards, { a: [1] });
+    f.entered("b", 5);
+    f.step("a", true);
+    lists.set("b", [4, 6, 7, 5]);
+    await env.advance(0);
+    expect(reveal.mock.calls).toEqual([[5], [5]]);
+    put("b", [7, 5]);
+    await env.advance(100);
+    expect(focusApp.mock.calls).toEqual([["b", 5]]);
+  });
+
+  it("goes to the game in its place once it left the row", async () => {
+    const { f, env, focusApp, lists, put } = waiting(cards, { a: [1] });
+    f.entered("b", 5);
+    f.step("a", true);
+    lists.set("b", [4, 6]);
+    put("b", [4, 6]);
+    await env.advance(100);
+    expect(focusApp.mock.calls).toEqual([["b", 6]]);
+  });
+
+  it("keeps the card while the row has no games to pick from", async () => {
+    const { f, env, focusApp, lists, put } = waiting(cards, { a: [1] });
+    f.step("a", true);
+    lists.set("b", []);
+    await env.advance(1_000);
+    lists.set("b", [4, 5]);
+    put("b", [4, 5]);
+    await env.advance(100);
+    expect(focusApp.mock.calls).toEqual([["b", 4]]);
+  });
+
+  it("leaves a request for one card on that card", async () => {
+    const { f, env, focusApp, lists, put } = waiting(cards, { a: [1] });
+    f.focus("b", 5);
+    lists.set("b", [6, 4, 5]);
+    put("b", [6, 4, 5]);
+    await env.advance(100);
+    expect(focusApp.mock.calls).toEqual([["b", 5]]);
+  });
+});
