@@ -6,6 +6,8 @@ as data. The tests in `test/recorded/` compare what they get with these files, t
 | File | What it holds |
 |---|---|
 | `inputs/both-kinds.json` | A document with shelves and smart shelves over the reference world: every kind of source, a smart shelf with every field, an id both lists hold, saved filters, a profile and an alert on each kind of target |
+| `inputs/unlimited.json` | A shelf and a smart shelf with the `unlimited` flag on beside their limits |
+| `unlimited-0.2.4.json` | That document through release 0.2.4, which has no such flag: how many games each row shows, both lists as its store saves them after a rename and as its backend keeps them |
 | `sources.json` | Each source case of the reference resolved from its entry: what it asks the Engine, the state and the ids |
 | `shown.json` | The same cases shown from a document that stores the entry, up to the first result |
 | `online.json` | The online cases of the reference: what each asks the Engine, the state and the ids |
@@ -21,7 +23,8 @@ as data. The tests in `test/recorded/` compare what they get with these files, t
 
 The rules and the profile triggers of the reference have their results in `../reference/results/`.
 
-To write the files again from what the core gives now:
+To write the files again from what the core gives now, all but `unlimited-0.2.4.json`, which only that
+release gives:
 
 ```sh
 pnpm exec vitest run test/recorded -u

@@ -375,6 +375,13 @@ describe("the public API's reads", () => {
       },
       { id: "a", title: "", mode: "on_deck", enabled: true, hidden: false },
     ]);
+    h.document.set({
+      shelves: [{ ...shelf, unlimited: true }],
+      smartShelves: [{ ...smart, unlimited: false }],
+    });
+    expect(h.api.getShelves()[0]).toMatchObject({ limit: 5, unlimited: true });
+    expect(h.api.getSmartShelves()[0].unlimited).toBe(false);
+    h.document.set({ shelves: [shelf], smartShelves: [smart, twin] });
     const told = { shelves: 0, smart: 0 };
     h.api.subscribeShelves(() => told.shelves++);
     h.api.subscribeSmartShelves(() => told.smart++);

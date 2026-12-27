@@ -88,6 +88,7 @@ function commonFields(rules: Rules): Record<string, Read> {
     enabled: readFlag,
     hidden: readFlag,
     limit: whole(rules.limit),
+    unlimited: readFlag,
     randomHoldHours: whole(rules.randomHoldHours),
     sort: (value, at, issues) => readSortKeys(value, at, issues),
     sortReverse: readReverse,

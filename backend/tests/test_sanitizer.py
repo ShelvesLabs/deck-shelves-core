@@ -175,6 +175,17 @@ class Sanitizer(unittest.TestCase):
         self.assertEqual(read, [(m, m) for m in modes] + [(None, None)])
         self.assertEqual(out["smartShelves"][0]["discountBadgeMode"], "half")
 
+    def test_both_kinds_keep_the_unlimited_flag_beside_the_limit(self):
+        given = [True, False, 1, 0, "yes", 2, None]
+        for name, make in (("shelves", shelf), ("smartShelves", smart)):
+            rows = [make("unset", limit=30)]
+            rows += [make(f"e{i}", limit=30, unlimited=v) for i, v in enumerate(given)]
+            out = sanitize({name: rows})[name]
+            flags = [row.get("unlimited") for row in out]
+            self.assertEqual(flags, [None, True, False, True, False, None, None, None])
+            self.assertEqual([row["limit"] for row in out], [30] * len(rows))
+            self.assertNotIn("unlimited", out[0])
+
     def test_the_recap_s_shelf_keeps_its_type_and_year(self):
         shelves = [
             shelf("year", kind="rewind", year=2026),

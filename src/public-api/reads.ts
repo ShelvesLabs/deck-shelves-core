@@ -46,6 +46,7 @@ const shelfOf = ({ id, source, fields }: CanonicalShelf): PublicShelf => ({
   hidden: flag(fields.hidden),
   source: source as PublicShelf["source"],
   ...optional("limit", fields.limit),
+  ...optional("unlimited", fields.unlimited),
   ...optional("sort", fields.sort),
   ...optional("sortReverse", fields.sortReverse),
 });
@@ -58,6 +59,7 @@ const smartOf = ({ id, source, fields }: CanonicalShelf): PublicSmartShelf => ({
   enabled: fields.enabled !== false,
   hidden: flag(fields.hidden),
   ...optional("limit", fields.limit),
+  ...optional("unlimited", fields.unlimited),
   ...optional("sort", fields.sort),
   ...optional("sortReverse", fields.sortReverse),
   ...optional("smartParams", source?.smartParams),

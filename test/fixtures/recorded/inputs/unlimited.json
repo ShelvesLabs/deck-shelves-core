@@ -1,0 +1,30 @@
+{
+  "about": "A shelf and a smart shelf with the unlimited flag on beside their limits, over a library of 40 installed games all in the collection.",
+  "document": {
+    "enabled": true,
+    "smartShelvesEnabled": true,
+    "shelves": [
+      {
+        "id": "wall",
+        "title": "The wall",
+        "enabled": true,
+        "limit": 12,
+        "unlimited": true,
+        "source": { "type": "collection", "collectionId": "all" },
+        "updatedAt": 1791990000000
+      }
+    ],
+    "smartShelves": [
+      {
+        "id": "mix",
+        "title": "The mix",
+        "mode": "random_pick",
+        "enabled": true,
+        "limit": 15,
+        "unlimited": true,
+        "refreshIntervalMinutes": 10,
+        "updatedAt": 1791990000000
+      }
+    ]
+  }
+}
