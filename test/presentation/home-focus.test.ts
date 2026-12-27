@@ -1,7 +1,39 @@
+// @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import { cardFocus } from "../../src/presentation/home/focus";
+import { manualEnvironment } from "../support/fakes";
 
-function focuser(cards: Record<string, readonly number[]>, rows: string[]) {
+type Cards = Record<string, readonly number[]>;
+
+// A Home whose rows have the cards given, with only some of them on the page.
+function waiting(cards: Cards, drawn: Cards) {
+  const env = manualEnvironment();
+  const root = document.createElement("div");
+  const focusApp = vi.fn();
+  const reveal = vi.fn((_: number) => true);
+  const lists = new Map(Object.entries(cards));
+  const f = cardFocus({
+    navigation: { focusApp } as never,
+    timers: env.timers,
+    reveals: new Map(Object.keys(cards).map((row) => [row, reveal])),
+    cards: lists,
+    root: () => root,
+    rows: () => Object.keys(cards),
+  });
+  const put = (row: string, ids: readonly number[]) => {
+    const card = (id: number) => `<div class="ds-card" data-appid="${id}"></div>`;
+    root.querySelector(`[data-shelfid="${row}"]`)?.remove();
+    root.insertAdjacentHTML(
+      "beforeend",
+      `<div class="ds-shelf" data-shelfid="${row}">${ids.map(card).join("")}</div>`,
+    );
+  };
+  for (const [row, ids] of Object.entries(drawn)) put(row, ids);
+  document.body.replaceChildren(root);
+  return { f, env, focusApp, reveal, lists, put };
+}
+
+function focuser(cards: Cards, rows: string[]) {
   const focusApp = vi.fn();
   const navigation = { focusApp } as never;
   const lists = new Map(Object.entries(cards));
@@ -76,5 +108,42 @@ describe("up and down towards a row with cards", () => {
     f.entered("b");
     expect(f.step("a", true)).toBe(false);
     expect(focusApp).not.toHaveBeenCalled();
+  });
+});
+
+describe("a move whose card is not on the page yet", () => {
+  it("asks for the card once it shows", async () => {
+    const { f, env, focusApp, put } = waiting({ a: [1], b: [4, 5] }, { a: [1] });
+    expect(f.step("a", true)).toBe(true);
+    await env.advance(500);
+    expect(focusApp).not.toHaveBeenCalled();
+    put("b", [4, 5]);
+    await env.advance(100);
+    expect(focusApp.mock.calls).toEqual([["b", 4]]);
+  });
+
+  it("leaves the focus where it is when the card never shows", async () => {
+    const { f, env, focusApp } = waiting({ a: [1], b: [4, 5] }, { a: [1] });
+    expect(f.step("a", true)).toBe(true);
+    await env.advance(5_000);
+    expect(focusApp).not.toHaveBeenCalled();
+  });
+
+  it("asks all the same, three seconds later, when the focus has nowhere to stay", async () => {
+    const { f, env, focusApp } = waiting({ a: [1], b: [4, 5] }, { a: [1] });
+    f.focus("b", 5);
+    await env.advance(2_800);
+    expect(focusApp).not.toHaveBeenCalled();
+    await env.advance(200);
+    expect(focusApp.mock.calls).toEqual([["b", 5]]);
+  });
+
+  it("ends the one before it", async () => {
+    const { f, env, focusApp, put } = waiting({ a: [1], b: [4], c: [7] }, { a: [1], c: [7] });
+    f.step("a", true);
+    f.step("b", true);
+    put("b", [4]);
+    await env.advance(5_000);
+    expect(focusApp.mock.calls).toEqual([["c", 7]]);
   });
 });

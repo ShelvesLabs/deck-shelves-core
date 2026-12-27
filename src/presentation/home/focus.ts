@@ -1,7 +1,7 @@
 // Moving the focus to one of the area's cards. The row brings the card into its window first, and
 // the focus is asked once the card is on the page: a row drawn again, or an area the place has not
 // put back yet, draws it a moment later. Up and down go to the card the next row last
-// had the focus on, or to its first game.
+// had the focus on, or to its first game, and stay where they are when that card never shows.
 import type { EnvironmentPort, NavigationPort } from "../../ports";
 
 const WAIT_MS = 100;
@@ -10,6 +10,8 @@ const TRIES = 30;
 interface Wanted {
   readonly shelfId: string;
   readonly appId: number;
+  /** A move from one row to the next, which is given up when its card never shows. */
+  readonly step: boolean;
   revealed: boolean;
 }
 
@@ -63,7 +65,7 @@ export function cardFocus(o: CardFocusOptions) {
     o.navigation?.focusApp(w.shelfId, w.appId);
   }
 
-  const ready = (w: Wanted, tries: number) => tries === 0 || !o.timers || onPage(o.root(), w);
+  const ready = (w: Wanted, last: boolean) => !o.timers || (last && !w.step) || onPage(o.root(), w);
 
   const reveal = (w: Wanted) => {
     w.revealed ||= o.reveals.get(w.shelfId)?.(w.appId) === true;
@@ -73,18 +75,22 @@ export function cardFocus(o: CardFocusOptions) {
   function attempt(w: Wanted, tries: number) {
     if (wanted !== w) return;
     reveal(w);
-    if (ready(w, tries)) return ask(w);
-    o.timers?.set(waitOf(tries), () => attempt(w, tries - 1));
+    if (ready(w, tries === 0)) ask(w);
+    else again(w, tries);
   }
 
-  function focus(shelfId: string, appId: number) {
-    const w = { shelfId, appId, revealed: false };
+  function again(w: Wanted, tries: number) {
+    if (tries > 0) o.timers?.set(waitOf(tries), () => attempt(w, tries - 1));
+  }
+
+  function want(shelfId: string, appId: number, step: boolean) {
+    const w = { shelfId, appId, step, revealed: false };
     wanted = w;
     attempt(w, TRIES);
   }
 
   return {
-    focus,
+    focus: (shelfId: string, appId: number) => want(shelfId, appId, false),
     /** A card of the row took the focus; without an app, one that is not a game's. */
     entered(shelfId: string, appId = 0): void {
       const at = (o.cards.get(shelfId) ?? []).indexOf(appId);
@@ -95,7 +101,7 @@ export function cardFocus(o: CardFocusOptions) {
       const next = neighbour([...o.rows()], shelfId, down);
       const target = next === undefined ? undefined : cardIn(next);
       if (next === undefined || target === undefined) return false;
-      focus(next, target);
+      want(next, target, true);
       return true;
     },
   };
