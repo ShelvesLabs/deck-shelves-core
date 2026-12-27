@@ -118,6 +118,8 @@
   "playtime_position_label": "遊戲時間列位置",
   "plugin_name": "Deck Shelves",
   "preview_count": "找到 {{count}} 款遊戲",
+  "preview_count_loaded": "已載入 {{count}} 款",
+  "preview_count_more": "找到 {{count}}+ 款遊戲",
   "preview_empty": "沒有符合此設定的遊戲",
   "preview_loading": "檢查中…",
   "preview_missing_data": "部分遊戲在取得商店資料前會先被排除。",

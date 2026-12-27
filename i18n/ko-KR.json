@@ -118,6 +118,8 @@
   "playtime_position_label": "플레이 시간 위치",
   "plugin_name": "Deck Shelves",
   "preview_count": "{{count}}개의 게임을 찾았습니다",
+  "preview_count_loaded": "{{count}}개 불러옴",
+  "preview_count_more": "{{count}}개 이상의 게임을 찾았습니다",
   "preview_empty": "이 설정에 맞는 게임이 없습니다",
   "preview_loading": "확인 중…",
   "preview_missing_data": "스토어 데이터를 사용할 수 있을 때까지 일부 게임은 표시되지 않습니다.",

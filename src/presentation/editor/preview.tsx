@@ -5,6 +5,8 @@ import {
   addedGames,
   cappedGames,
   effectiveOrder,
+  type FoundLine,
+  foundLine,
   lacksStoreData,
   moved,
   orderingShelf,
@@ -23,8 +25,10 @@ import { useScreen, useTexts } from "../screen";
 type Doc = Record<string, unknown>;
 
 export interface DraftResult {
-  /** The games found, unset while the draft resolves. */
+  /** The games read, unset while the draft resolves. */
   readonly count: number | null;
+  /** What the count line says of them, unset while the draft resolves. */
+  readonly line: FoundLine | null;
   /** The games the preview shows, in the resolver's order. */
   readonly resolved: readonly number[];
   /** Some games wait for store data that is not there. */
@@ -63,10 +67,13 @@ function useKept(asked: DraftAsked, shelf: Doc) {
   };
 }
 
+const NOTHING_FOUND: FoundLine = { key: "preview_empty", count: 0 };
+
 /** The draft's result, resolved 500 ms after the last change, an earlier resolve cancelled. */
 export function useDraftResult(asked: DraftAsked): DraftResult {
   const { facade } = useScreen();
   const [count, setCount] = useState<number | null>(null);
+  const [line, setLine] = useState<FoundLine | null>(null);
   const [resolved, setResolved] = useState<readonly number[]>([]);
   const [missingData, setMissingData] = useState(false);
   const [draw, setDraw] = useState(0);
@@ -91,9 +98,11 @@ export function useDraftResult(asked: DraftAsked): DraftResult {
       keep: number;
     };
     setCount(null);
+    setLine(null);
     if (empty) {
       setMissingData(false);
       setCount(0);
+      setLine(NOTHING_FOUND);
       setResolved([]);
       return;
     }
@@ -105,12 +114,14 @@ export function useDraftResult(asked: DraftAsked): DraftResult {
           if (controller.signal.aborted) return;
           setMissingData(lacksStoreData(result, shelf.source));
           setCount(result.ids.length);
+          setLine(foundLine(result, shelf.source));
           setResolved(result.ids.slice(0, keep));
         },
         () => {
           if (controller.signal.aborted) return;
           setMissingData(false);
           setCount(0);
+          setLine(NOTHING_FOUND);
           setResolved([]);
         },
       );
@@ -123,6 +134,7 @@ export function useDraftResult(asked: DraftAsked): DraftResult {
   usePreviewReads(id, asked, () => setDraw((n) => n + 1));
   return {
     count,
+    line,
     resolved,
     missingData,
     kept,
@@ -329,6 +341,7 @@ export function SourceOrderPreview(p: {
     : t("composite_source_ordering", { source });
   const result: DraftResult = {
     count: p.ids.length,
+    line: null,
     resolved: p.ids,
     missingData: false,
     kept: true,

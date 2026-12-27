@@ -118,6 +118,8 @@
   "playtime_position_label": "Spielzeit-Position",
   "plugin_name": "Deck Shelves",
   "preview_count": "{{count}} Spiele gefunden",
+  "preview_count_loaded": "{{count}} geladen",
+  "preview_count_more": "{{count}}+ Spiele gefunden",
   "preview_empty": "Keine Spiele entsprechen dieser Konfiguration",
   "preview_loading": "Wird überprüft…",
   "preview_missing_data": "Einige Spiele fehlen, bis ihre Shop-Daten verfügbar sind.",

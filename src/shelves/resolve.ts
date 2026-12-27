@@ -100,8 +100,8 @@ export interface ResolveOptions {
 }
 
 export interface ShelfResult extends Result {
-  /** Set when games may be missing: an online source gave what an outdated record held, or had
-   *  none. */
+  /** Set when games may be missing: a source or a recipe gave as many as it was asked for, or an
+   *  online source gave what an outdated record held, or had none. */
   readonly partial?: true;
 }
 
@@ -560,6 +560,15 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
     };
   }
 
+  // An online source gives every id it has, whatever it is asked for.
+  const boundOf = (id: string, asked: number) =>
+    ONLINE.has(id) ? Number.POSITIVE_INFINITY : asked;
+
+  // An answer of the size asked for may be cut there; a longer one was not cut.
+  function noteBound(pass: Pass, asked: number, answers: readonly Answer[]) {
+    if (answers.some((a) => a.items?.length === asked)) pass.partial = true;
+  }
+
   async function keptAnswer(kind: string, params: Stored | undefined, pass: Pass) {
     const found = await options.keptOnline?.(kind as OnlineSource, params);
     if (found?.outdated) pass.partial = true;
@@ -586,6 +595,7 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
         // which the Engine reads as a source nothing holds.
         const current = registry.find("source", id) === entry;
         pass.answers.set(stored, current ? answer : {});
+        noteBound(pass, boundOf(id, pass.fetch), [answer]);
       }),
     );
   }
@@ -656,6 +666,7 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
     pass.asking.push(
       Promise.all(asked).then((answers) => {
         pass.answers.set(smart, combined(smart, answers));
+        noteBound(pass, limit, answers);
       }),
     );
   }

@@ -25,6 +25,30 @@ export function previewShelf(saved: Doc, limit: number, hiddenPickerOpen: boolea
 export const shownCount = (limit: number, manual: boolean, manualOrder: readonly number[]) =>
   manual ? limit + manualOrder.length : limit;
 
+/** The count line's text key and its number. */
+export interface FoundLine {
+  readonly key: "preview_count" | "preview_count_loaded" | "preview_count_more" | "preview_empty";
+  readonly count: number;
+}
+
+const ofSeveral = (source: unknown) => (source as Doc | undefined)?.type === "composite";
+
+// One source or recipe that gave every game the preview asked for has at least those.
+const filled = (result: ShelfResult, source: unknown) =>
+  result.ids.length >= PREVIEW_COUNT && !ofSeveral(source) && !isOnlineSource(source);
+
+/** What the preview knows of how many games the draft matches. */
+export function foundLine(result: ShelfResult, source: unknown): FoundLine {
+  const read = result.ids.length;
+  if (result.partial && !filled(result, source))
+    return { key: "preview_count_loaded", count: read };
+  if (read === 0) return { key: "preview_empty", count: 0 };
+  if (result.total !== undefined) return { key: "preview_count", count: result.total };
+  return read < PREVIEW_COUNT
+    ? { key: "preview_count", count: read }
+    : { key: "preview_count_more", count: PREVIEW_COUNT };
+}
+
 /** Whether the draft lacks store data: the store was not reached, or an online source without games
  *  answered from an outdated record or from none. */
 export const lacksStoreData = (result: ShelfResult, source: unknown) =>

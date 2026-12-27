@@ -174,7 +174,6 @@ function AlertDialog(p: { alert?: Alert; target?: AlertTarget; close: () => void
       title={draft.name}
       onTitle={(name) => set({ name })}
       titleLabel={t("alert_name")}
-      count={count}
       countLine={<MatchLine count={count} />}
       tabs={alertTabs(t, doc, draft, set)}
       active={tab}

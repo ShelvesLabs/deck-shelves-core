@@ -168,7 +168,7 @@ export function KindEditor<D extends EditedDraft, X>(p: Opened & { kind: Kind<D,
       heading={kind.heading(e)}
       title={e.draft.title}
       onTitle={(title) => e.update((d) => ({ ...d, title }))}
-      count={e.result.count}
+      line={e.result.line}
       tabs={shownTabs(kind, e)}
       active={e.tab}
       onTab={e.setTab}

@@ -9,6 +9,7 @@ import {
   ShTextField,
 } from "@shelveslabs/ui";
 import { type ReactNode, useId } from "react";
+import type { FoundLine } from "../../editor/preview";
 import { useTexts } from "../screen";
 
 export interface EditorTab {
@@ -18,15 +19,13 @@ export interface EditorTab {
   readonly content: ReactNode;
 }
 
-function CountLine({ count }: { count: number | null }) {
+function CountLine({ line }: { line: FoundLine | null }) {
   const t = useTexts();
+  const empty = line?.key === "preview_empty";
+  const text = line ? t(line.key, { count: line.count }) : t("preview_loading");
   return (
-    <div className="ds-editor-count" data-ds-empty={count === 0 ? "true" : undefined}>
-      {count === null
-        ? t("preview_loading")
-        : count === 0
-          ? `⚠️ ${t("preview_empty")}`
-          : t("preview_count", { count })}
+    <div className="ds-editor-count" data-ds-empty={empty ? "true" : undefined}>
+      {empty ? `⚠️ ${text}` : text}
     </div>
   );
 }
@@ -35,7 +34,8 @@ export function EditorFrame(p: {
   heading: string;
   title: string;
   onTitle: (title: string) => void;
-  count: number | null;
+  /** What was found, for the count line; unset while the draft resolves. */
+  line?: FoundLine | null;
   tabs: readonly EditorTab[];
   active: string;
   onTab: (id: string) => void;
@@ -86,7 +86,7 @@ export function EditorFrame(p: {
           onChange={p.onTitle}
           autoFocus
         />
-        {p.countLine ?? <CountLine count={p.count} />}
+        {p.countLine ?? <CountLine line={p.line ?? null} />}
       </div>
       <ShPillTabs tabs={strip} active={current?.id ?? ""} onChange={p.onTab} bumperMarks />
       <div role="tabpanel">{current?.content}</div>

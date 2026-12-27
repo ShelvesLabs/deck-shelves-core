@@ -118,6 +118,8 @@
   "playtime_position_label": "Speeltijdpositie",
   "plugin_name": "Deck Shelves",
   "preview_count": "{{count}} spellen gevonden",
+  "preview_count_loaded": "{{count}} geladen",
+  "preview_count_more": "{{count}}+ spellen gevonden",
   "preview_empty": "Geen spellen komen overeen met deze configuratie",
   "preview_loading": "Controleren…",
   "preview_missing_data": "Sommige spellen ontbreken tot hun winkelgegevens beschikbaar zijn.",

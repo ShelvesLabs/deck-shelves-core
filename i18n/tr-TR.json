@@ -118,6 +118,8 @@
   "playtime_position_label": "Süre konumu",
   "plugin_name": "Deck Shelves",
   "preview_count": "{{count}} oyun bulundu",
+  "preview_count_loaded": "{{count}} yüklendi",
+  "preview_count_more": "{{count}}+ oyun bulundu",
   "preview_empty": "Bu yapılandırmayla eşleşen oyun yok",
   "preview_loading": "Kontrol ediliyor…",
   "preview_missing_data": "Bazı oyunlar, mağaza verileri kullanılabilir olana kadar gösterilmez.",
