@@ -1,12 +1,13 @@
 // The wishlist and store sources and the online fields, through an activation.
-import type { DataProviderDescriptor, DataQuery } from "@deck-shelves/api";
+import type { DataProviderDescriptor, DataQuery, FilterAlias } from "@deck-shelves/api";
 import { describe, expect, it } from "vitest";
 import { activate } from "../../src/activation";
-import { createOnline } from "../../src/online/online";
+import { createOnline, OUTSIDE_FIELDS } from "../../src/online/online";
 import { hideOf, withoutOwned } from "../../src/online/sources";
 import type { LibraryApp } from "../../src/ports";
 import { defaultSettings, migrate } from "../../src/settings/model";
 import type { Doc } from "../../src/settings/values";
+import { speaksOfOutside } from "../../src/shelves/outside";
 import { manualEnvironment, memoryStorage, recordingLog } from "../support/fakes";
 import { fakeHost } from "../support/host";
 import { fakeLibrary } from "../support/library";
@@ -228,6 +229,97 @@ describe("a composite with games outside the library", () => {
     const childFilter = { match: "all", conditions: [{ filter: "installed" }] };
     const source = composite("union", [wishlist, library], { childFilter });
     expect(await idsOf(source)).toEqual([1]);
+  });
+});
+
+describe("a grouped filter over the wishlist", () => {
+  const discount = { filter: "discount", options: { minDiscount: 40 } };
+  const puzzle = { filter: "genres", options: { genres: ["puzzle"] } };
+  const installed = { filter: "installed" };
+  const idsBy = async (filter: string, options: Doc, negate = false) => {
+    const childFilter = { match: "all", conditions: [{ filter, options, negate }] };
+    return (await start(ON, MIXED).resolve({ type: "wishlist", childFilter })).ids;
+  };
+
+  it("judges an outside game when every condition in it reads what the store gives", async () => {
+    const conditions = [discount, puzzle];
+    const weighted = (threshold: number) => ({ threshold, weights: [2, 1], conditions });
+    expect(await idsBy("weightedFilter", weighted(2))).toEqual([40, 1]);
+    expect(await idsBy("weightedFilter", weighted(3))).toEqual([40]);
+    expect(await idsBy("priorityFilter", { conditions })).toEqual([40, 1]);
+    expect(await idsBy("exclusionGroup", { conditions })).toEqual([41, 900, 901]);
+  });
+
+  it("judges by the groups within it, as deep as they go", async () => {
+    const inner = { filter: "priorityFilter", options: { conditions: [puzzle] } };
+    expect(await idsBy("priorityFilter", { conditions: [inner] })).toEqual([40]);
+  });
+
+  it("says nothing with a condition on the library's data, or with none", async () => {
+    expect(await idsBy("priorityFilter", { conditions: [discount, installed] })).toEqual([
+      40, 1, 41,
+    ]);
+    expect(await idsBy("exclusionGroup", { conditions: [] })).toEqual([40, 1, 41, 900, 901]);
+    expect(await idsBy("exclusionGroup", {})).toEqual([40, 1, 41, 900, 901]);
+  });
+
+  const club = (alias: FilterAlias): DataProviderDescriptor => ({
+    id: "club",
+    displayName: "Club",
+    fields: [
+      {
+        id: "club.place",
+        scope: "game",
+        type: "number",
+        displayName: "Place",
+        uses: ["filter"],
+        dependsOnAccount: false,
+      },
+    ],
+    aliases: [alias],
+    resolve: async ({ entities }) => ({
+      cells: Object.fromEntries(
+        entities.map((id) => [id, { "club.place": { known: true, value: Number(id) } }]),
+      ),
+      complete: true,
+    }),
+  });
+  const idsWith = async (alias: FilterAlias, options: Doc) => {
+    const p = start(ON, MIXED);
+    p.core.runtime.global.api.registerDataProvider(club(alias));
+    const childFilter = { match: "all", conditions: [{ filter: alias.filterType, options }] };
+    return (await p.resolve({ type: "wishlist", childFilter })).ids;
+  };
+
+  it("reads a plugin's filter over a list of values by the field it tests", async () => {
+    const listed = (field: string): FilterAlias => ({
+      filterType: "club.listed",
+      condition: {
+        match: "any",
+        conditions: { option: "values", each: { field, operator: "equals" } },
+      },
+    });
+    expect(await idsWith(listed("club.place"), { values: [1, 2] })).toEqual([40, 1, 41]);
+    expect(await idsWith(listed("club.place"), { values: ["2"] })).toEqual([40, 41]);
+
+    const speaks = (field: string) =>
+      speaksOfOutside(
+        { filter: "club.listed", options: { values: [50] } },
+        { filters: { "club.listed": listed(field) }, sorts: {} },
+        OUTSIDE_FIELDS,
+      );
+    expect(speaks("game.discount")).toBe(true);
+    expect(speaks("club.place")).toBe(false);
+  });
+
+  it("says nothing with a member that is no condition in a plugin's group", async () => {
+    const some: FilterAlias = {
+      filterType: "club.some",
+      condition: { match: "any", conditions: { option: "conditions" } },
+    };
+    expect(await idsWith(some, { conditions: [discount] })).toEqual([40, 1]);
+    for (const stray of ["gold", 7, null])
+      expect(await idsWith(some, { conditions: [discount, stray] })).toEqual([40, 1, 41]);
   });
 });
 
