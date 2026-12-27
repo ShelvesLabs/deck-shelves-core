@@ -157,11 +157,19 @@ export const REFRESHABLE_MODES: readonly string[] = [
 
 const firstSort = (sort: unknown) => (Array.isArray(sort) ? sort[0] : sort);
 
+// The recipe whose end cards a row has: a smart source's, or an unlimited smart shelf's own.
+function recipeOf(shelf: Doc): unknown {
+  const source = (shelf.source ?? {}) as Doc;
+  if (source.type === "smart") return source.mode;
+  return isUnlimited(shelf) && !source.type ? shelf.mode : undefined;
+}
+
 /** Whether the shelf ends with a Refresh card. */
 export function showsRefresh(shelf: Doc, doc: Doc): boolean {
   if (doc.globalHideRefreshCard === true || shelf.hideRefreshCard === true) return false;
   const source = (shelf.source ?? {}) as Doc;
-  if (source.type === "smart") return REFRESHABLE_MODES.includes(source.mode as string);
+  const recipe = recipeOf(shelf);
+  if (recipe !== undefined) return REFRESHABLE_MODES.includes(recipe as string);
   if (isOnlineSource(source)) return true;
   const filterSort =
     source.type === "filter" ? (source.filter as Doc | undefined)?.sort : undefined;
@@ -176,7 +184,7 @@ const hidesMore = (shelf: Doc, doc: Doc) =>
  *  keeps it as its way to the library. A shelf of one store always leads there; one of two has no
  *  single page to open. */
 export function showsMore(shelf: Doc, doc: Doc, total: number | undefined): boolean {
-  if (hidesMore(shelf, doc) || (shelf.source as Doc | undefined)?.type === "smart") return false;
+  if (hidesMore(shelf, doc) || recipeOf(shelf) !== undefined) return false;
   const store = storeOf(shelf.source);
   if (store) return store !== "mixed";
   return isUnlimited(shelf) || total === undefined || total > limitOf(shelf);

@@ -275,7 +275,7 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
       state: result.state,
       ms: o.environment.clock.now() - started,
     });
-    deliver(live, result, requestLimit(found.fields, found.source));
+    deliver(live, result, requestLimit(found.fields));
   }
 
   function release(live: Live) {

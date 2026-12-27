@@ -68,6 +68,19 @@ describe("the row of an unlimited shelf", () => {
     expect(opened).toEqual(["specials"]);
   });
 
+  it("ends a smart one with its recipe's Refresh alone, which keeps every game", async () => {
+    const smart = { id: "m", title: "M", enabled: true, mode: "random_pick", ...ON };
+    const h = await drawHome(
+      home([byName("a")], { smartShelvesEnabled: true, smartShelves: [smart] }),
+      { apps: games(60) },
+    );
+    expect(places(h, "m")).toHaveLength(61);
+    expect(ends(h, "m")).toEqual(["m__refresh"]);
+    h.start.features?.refreshShelf("m");
+    await h.flush(8);
+    expect(places(h, "m")).toHaveLength(61);
+  });
+
   it("marks no game its whole source holds as added by hand", async () => {
     const h = await drawHome(
       home([byName("a", { ...ON, sort: "manual", manualOrder: [390, 101] })]),

@@ -83,6 +83,19 @@ describe("the end cards", () => {
     );
   });
 
+  it("ends an unlimited smart shelf with its recipe's cards, never with View more", () => {
+    const smart = (mode: string) => ({ mode, limit: 20, unlimited: true });
+    expect(showsRefresh(smart("random_pick"), {})).toBe(true);
+    expect(showsRefresh(smart("on_deck"), {})).toBe(false);
+    expect(showsMore(smart("on_deck"), {}, undefined)).toBe(false);
+  });
+
+  it("keeps View more on an unlimited shelf once every match shows, unless hidden", () => {
+    const shelf = { source: filter, limit: 20, unlimited: true };
+    expect(showsMore(shelf, {}, 3)).toBe(true);
+    expect(showsMore({ ...shelf, hideSeeMore: true }, {}, 3)).toBe(false);
+  });
+
   it("ends with View more on a shelf that is not smart, unless every match shows or it is hidden", () => {
     expect(showsMore({ source: filter, limit: 20 }, {}, 30)).toBe(true);
     expect(showsMore({ source: filter, limit: 20 }, {}, 20)).toBe(false);

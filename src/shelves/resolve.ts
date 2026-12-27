@@ -123,6 +123,10 @@ const MAX_CELLS = 400_000;
 // The fewest and the most games a source is asked for.
 const LEAST_ASKED = 200;
 const MOST_ASKED = 600;
+// What an unlimited shelf asks each recipe for.
+const RECIPE_ASKED = 500;
+// The recipe that gives the library as it is, for the shelf's condition to choose from.
+const WHOLE_LIBRARY = "custom";
 const NOTHING_GATHERED: Snapshot = { items: [], fields: {}, cells: new Map() };
 
 /** Same-name removal compares a game with no known name as `App <id>`, as the 3.x line did. */
@@ -201,12 +205,10 @@ const keysOf = (sort: Sort | undefined): string[] =>
   sort ? (Array.isArray(sort.keys) ? [...sort.keys] : [sort.keys as string]) : [];
 const finite = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
 
-// The limit a shelf stores, else 20.
 const limitOf = (shelf: Stored): number => (finite(shelf.limit) ? shelf.limit : 20);
-
-// The limit a shelf's request carries to cut by: none on an unlimited shelf, but a smart one.
-export const requestLimit = (shelf: Stored, source: Stored | undefined): number | undefined =>
-  isUnlimited(shelf) && source?.type !== "smart" ? undefined : limitOf(shelf);
+// The limit a shelf's request carries to cut by, its own or else 20; none on an unlimited shelf.
+export const requestLimit = (shelf: Stored): number | undefined =>
+  isUnlimited(shelf) ? undefined : limitOf(shelf);
 
 /**
  * The sorts a stored shelf asks the Engine for: the shelf is manual when its sort or a filter's own
@@ -467,8 +469,15 @@ async function answerOf(call: () => unknown): Promise<Answer> {
 
 type Recipe = { d: SmartShelfSourceDescriptor; params?: Stored };
 
+// How many apps each recipe is asked for: the shelf's limit, or room for a condition or a sort to
+// choose from; the same number either way without a limit.
+function askedOfRecipes(limit: number | undefined, wants: boolean): number {
+  if (limit === undefined) return RECIPE_ASKED;
+  return wants ? Math.max(limit * 4, LEAST_ASKED) : limit;
+}
+
 // What a smart shelf asks its recipes: the modes, how many apps, and how long an answer holds.
-function recipeRequest(smart: Stored, limitOf: number) {
+function recipeRequest(smart: Stored, limit: number | undefined) {
   const modes = [...new Set([smart.mode, ...(smart.compositeModes ?? [])])]
     .filter((m): m is string => typeof m === "string")
     .slice(0, MAX_MODES);
@@ -476,7 +485,7 @@ function recipeRequest(smart: Stored, limitOf: number) {
   const interval = finite(smart.refreshIntervalMinutes) ? smart.refreshIntervalMinutes : 60;
   return {
     modes,
-    limit: wants ? Math.max(limitOf * 4, 200) : limitOf,
+    limit: askedOfRecipes(limit, wants),
     maxAge: interval * MINUTE,
     stored: (smart.smartParams ?? {}) as Stored,
   };
@@ -543,7 +552,6 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
     readonly fetch: number;
     /** Where the result is cut; an unlimited shelf's is not. */
     readonly limit?: number;
-    readonly limitOf: number;
     /** Each provider's answer, by the stored source object that asked it. */
     readonly answers: Map<object, Answer>;
     readonly asking: Promise<void>[];
@@ -557,8 +565,8 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
   const fetchOf = (limit: number | undefined) =>
     limit === undefined ? MOST_ASKED : Math.min(Math.max(limit * 4, LEAST_ASKED), MOST_ASKED);
 
-  function passOf(shelf: Stored, source: Stored, o: ResolveOptions): Pass {
-    const limit = requestLimit(shelf, source);
+  function passOf(shelf: Stored, o: ResolveOptions): Pass {
+    const limit = requestLimit(shelf);
     const kept = o.kept === true;
     return {
       shelfId: String(shelf.id ?? ""),
@@ -566,7 +574,6 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
       focusedAppid: o.focusedAppid ?? null,
       fetch: fetchOf(limit),
       limit,
-      limitOf: limitOf(shelf),
       answers: new Map(),
       asking: [],
       kept,
@@ -580,8 +587,8 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
     ONLINE.has(id) ? Number.POSITIVE_INFINITY : asked;
 
   // An answer of the size asked for may be cut there; a longer one was not cut.
-  function noteBound(pass: Pass, asked: number, answers: readonly Answer[]) {
-    if (answers.some((a) => a.items?.length === asked)) pass.partial = true;
+  function noteBound(pass: Pass, asked: number, answer: Answer) {
+    if (answer.items?.length === asked) pass.partial = true;
   }
 
   async function keptAnswer(kind: string, params: Stored | undefined, pass: Pass) {
@@ -610,7 +617,7 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
         // which the Engine reads as a source nothing holds.
         const current = registry.find("source", id) === entry;
         pass.answers.set(stored, current ? answer : {});
-        noteBound(pass, boundOf(id, pass.fetch), [answer]);
+        noteBound(pass, boundOf(id, pass.fetch), answer);
       }),
     );
   }
@@ -660,8 +667,12 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
     return answer;
   }
 
+  // An unlimited shelf asks for the library past its end, so the answer never looks cut.
+  const recipeLimit = (mode: string, limit: number, pass: Pass) =>
+    mode === WHOLE_LIBRARY && pass.limit === undefined ? library.apps().length + 1 : limit;
+
   function askSmart(smart: Stored, pass: Pass) {
-    const { modes, limit, maxAge, stored } = recipeRequest(smart, pass.limitOf);
+    const { modes, limit, maxAge, stored } = recipeRequest(smart, pass.limit);
     const recipes = modes.map(recipeFor);
     if (recipes.some((r) => !r)) return;
     const account = options.account?.() ?? "";
@@ -672,16 +683,18 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
         account,
         shelfId,
         mode: modes[i] as string,
-        limit,
+        limit: recipeLimit(modes[i] as string, limit, pass),
         params: paramsOf(recipe, stored),
       };
       const context = { focusedAppid: pass.focusedAppid, shelfId };
-      return askRecipe({ recipe, key, maxAge, context, pass });
+      return askRecipe({ recipe, key, maxAge, context, pass }).then((answer) => {
+        noteBound(pass, key.limit, answer);
+        return answer;
+      });
     });
     pass.asking.push(
       Promise.all(asked).then((answers) => {
         pass.answers.set(smart, combined(smart, answers));
-        noteBound(pass, limit, answers);
       }),
     );
   }
@@ -822,7 +835,7 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
   ): Promise<ShelfResult> {
     const order = shelfOrder({ ...shelf, source: stored });
     const { source } = order;
-    const pass = passOf(shelf, source, o);
+    const pass = passOf(shelf, o);
     const dedupe = o.globalDedupe === true;
     ask(source, pass);
     await Promise.all(pass.asking);
