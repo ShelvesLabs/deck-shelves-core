@@ -2,6 +2,7 @@
 // text goes, which cards are featured, which end cards follow, and what each card button does.
 import type { CardMeasures, LibraryApp } from "../../ports";
 import type { ShPressButton } from "@shelveslabs/ui";
+import { isUnlimited } from "../../settings/shelves";
 import { isOnlineSource, storeOf } from "../../settings/sources";
 
 type Doc = Record<string, unknown>;
@@ -167,16 +168,18 @@ export function showsRefresh(shelf: Doc, doc: Doc): boolean {
   return firstSort(shelf.sort) === "random" || firstSort(filterSort) === "random";
 }
 
+const limitOf = (shelf: Doc) => (typeof shelf.limit === "number" ? shelf.limit : 0);
 const hidesMore = (shelf: Doc, doc: Doc) =>
   doc.globalHideSeeMore === true || shelf.hideSeeMore === true;
 
-/** Whether the shelf ends with a View more card, given how many games matched. A shelf of one store
- *  always leads there; one of two has no single page to open. */
+/** Whether the shelf ends with a View more card, given how many games matched. An unlimited shelf
+ *  keeps it as its way to the library. A shelf of one store always leads there; one of two has no
+ *  single page to open. */
 export function showsMore(shelf: Doc, doc: Doc, total: number | undefined): boolean {
   if (hidesMore(shelf, doc) || (shelf.source as Doc | undefined)?.type === "smart") return false;
   const store = storeOf(shelf.source);
   if (store) return store !== "mixed";
-  return total === undefined || typeof shelf.limit !== "number" || total > shelf.limit;
+  return isUnlimited(shelf) || total === undefined || total > limitOf(shelf);
 }
 
 const NEW_WINDOW_MS = 14 * 86_400_000;

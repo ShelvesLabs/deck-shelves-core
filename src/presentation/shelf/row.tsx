@@ -19,6 +19,7 @@ import type { CardAppearance, EnvironmentPort, LibraryApp, LibraryPort } from ".
 import { inWindow } from "../../shelves/card-window";
 import { searchable } from "../../home/search";
 import { shelfYear } from "../../rewind/shelf";
+import { isUnlimited } from "../../settings/shelves";
 import { isOnlineSource, storeOf } from "../../settings/sources";
 import { useReading, useScreen, useTexts } from "../screen";
 import {
@@ -312,6 +313,11 @@ function endCards(shelf: Doc, doc: Doc, total: number | undefined, id: string): 
   return ends;
 }
 
+function rowLimit(shelf: Doc): number {
+  if (isUnlimited(shelf)) return Number.POSITIVE_INFINITY;
+  return typeof shelf.limit === "number" ? shelf.limit : SMART_LIMIT;
+}
+
 function itemsOf(
   shelf: Doc,
   doc: Doc,
@@ -421,7 +427,7 @@ export function ShelfRow({
   const apps = useApps(library);
   const appearance = useAppearance();
   const id = String(shelf.id);
-  const limit = typeof shelf.limit === "number" ? shelf.limit : SMART_LIMIT;
+  const limit = rowLimit(shelf);
   const look = rowLook(shelf, doc);
   const measures = preview
     ? PREVIEW_MEASURES

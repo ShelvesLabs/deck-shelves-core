@@ -10,13 +10,15 @@ type Doc = Record<string, unknown>;
 export const PREVIEW_COUNT = 500;
 export const PREVIEW_DELAY_MS = 500;
 
-/** The draft to resolve: the saved fields over the shelf, the manual order and, unless the hidden
- *  games picker is open, the hidden games left to the resolver. */
+/** The draft to resolve, up to the count even on an unlimited shelf: the saved fields over the
+ *  shelf, the manual order and, unless the hidden games picker is open, the hidden games left to
+ *  the resolver. */
 export function previewShelf(saved: Doc, limit: number, hiddenPickerOpen: boolean): Doc {
   return {
     ...saved,
     manualOrder: [],
     limit: Math.max(limit, PREVIEW_COUNT),
+    unlimited: undefined,
     hiddenAppIds: hiddenPickerOpen ? undefined : saved.hiddenAppIds,
   };
 }

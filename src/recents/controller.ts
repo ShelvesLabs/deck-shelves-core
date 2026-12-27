@@ -77,7 +77,7 @@ const primary = (sort: unknown) => (Array.isArray(sort) ? sort[0] : sort);
 
 /** The row's own request: a manual shelf keeps its order and its hidden games, with room for the
  *  placed games past the limit; another keeps neither, and no shelf option removes same-name
- *  games. */
+ *  games. An unlimited shelf fills the row up to its limit too. */
 export function rowRequest(shelf: Stored): Stored {
   const manual = primary(shelf.sort) === "manual";
   const limit = typeof shelf.limit === "number" ? shelf.limit : 20;
@@ -85,6 +85,7 @@ export function rowRequest(shelf: Stored): Stored {
   return {
     ...shelf,
     limit: manual ? limit + order : limit,
+    unlimited: undefined,
     hiddenAppIds: manual ? shelf.hiddenAppIds : undefined,
     dedupeByExactName: false,
   };

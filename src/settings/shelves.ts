@@ -23,6 +23,9 @@ import {
 } from "./values";
 import { readTree } from "./visibility";
 
+/** Whether a stored shelf or smart shelf shows every game of its result, whatever its limit. */
+export const isUnlimited = (shelf: Doc) => shelf.unlimited === true;
+
 const LOOK_FLAGS = [
   "matchNativeSize",
   "highlightFirst",

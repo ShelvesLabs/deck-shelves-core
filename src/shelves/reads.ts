@@ -3,6 +3,7 @@
 import type { Dependencies } from "@santojon/resolver";
 import { recipeReads } from "../providers/recipes";
 import { OFFICIAL_LISTS } from "../registry/official";
+import { isUnlimited } from "../settings/shelves";
 import type { Stored } from "../settings/values";
 import type { CanonicalShelf } from "./canonical";
 
@@ -169,7 +170,9 @@ function canonical(value: unknown): unknown {
 /** Equal for two requests only when every input of the result is equal. */
 export function requestKey(shelf: CanonicalShelf, globalDedupe: boolean, account: string): string {
   const { id, stored, source, refreshIntervalMinutes } = shelf;
-  const fields = Object.fromEntries(REQUEST_FIELDS.map((k) => [k, shelf.fields[k]]));
+  const own = Object.fromEntries(REQUEST_FIELDS.map((k) => [k, shelf.fields[k]]));
+  // Off is the same request as unset.
+  const fields = { ...own, unlimited: isUnlimited(shelf.fields) || undefined };
   const inputs = { id, stored, source, refreshIntervalMinutes, fields, globalDedupe, account };
   return JSON.stringify(canonical(inputs));
 }

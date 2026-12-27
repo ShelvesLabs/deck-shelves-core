@@ -39,6 +39,7 @@ import { NAME_SORT } from "../providers/definitions";
 import { clockOf } from "../providers/official";
 import type { Registry } from "../registry/registry";
 import { RETIRED_MODES } from "../settings/retired";
+import { isUnlimited } from "../settings/shelves";
 import { type AllDefinitions, definitionsOf } from "./aliases";
 import { type CanonicalShelf, canonicalShelf, requestParts } from "./canonical";
 import { schemaOf } from "./schema";
@@ -119,6 +120,9 @@ const MINUTE = 60_000;
 const NEVER_KEPT = new Set(["friends_playing"]);
 // A snapshot is read in one go: past this many cells, reading it would hold the client for seconds.
 const MAX_CELLS = 400_000;
+// The fewest and the most games a source is asked for.
+const LEAST_ASKED = 200;
+const MOST_ASKED = 600;
 const NOTHING_GATHERED: Snapshot = { items: [], fields: {}, cells: new Map() };
 
 /** Same-name removal compares a game with no known name as `App <id>`, as the 3.x line did. */
@@ -197,8 +201,12 @@ const keysOf = (sort: Sort | undefined): string[] =>
   sort ? (Array.isArray(sort.keys) ? [...sort.keys] : [sort.keys as string]) : [];
 const finite = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
 
-// The limit a shelf's request carries: its own, else 20.
-export const requestLimit = (shelf: Stored): number => (finite(shelf.limit) ? shelf.limit : 20);
+// The limit a shelf stores, else 20.
+const limitOf = (shelf: Stored): number => (finite(shelf.limit) ? shelf.limit : 20);
+
+// The limit a shelf's request carries to cut by: none on an unlimited shelf, but a smart one.
+export const requestLimit = (shelf: Stored, source: Stored | undefined): number | undefined =>
+  isUnlimited(shelf) && source?.type !== "smart" ? undefined : limitOf(shelf);
 
 /**
  * The sorts a stored shelf asks the Engine for: the shelf is manual when its sort or a filter's own
@@ -531,7 +539,10 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
     readonly shelfId: string;
     readonly signal?: AbortSignal;
     readonly focusedAppid: number | null;
+    /** How many games each source is asked for. */
     readonly fetch: number;
+    /** Where the result is cut; an unlimited shelf's is not. */
+    readonly limit?: number;
     readonly limitOf: number;
     /** Each provider's answer, by the stored source object that asked it. */
     readonly answers: Map<object, Answer>;
@@ -543,15 +554,19 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
     partial: boolean;
   }
 
-  function passOf(shelf: Stored, o: ResolveOptions): Pass {
-    const limit = requestLimit(shelf);
+  const fetchOf = (limit: number | undefined) =>
+    limit === undefined ? MOST_ASKED : Math.min(Math.max(limit * 4, LEAST_ASKED), MOST_ASKED);
+
+  function passOf(shelf: Stored, source: Stored, o: ResolveOptions): Pass {
+    const limit = requestLimit(shelf, source);
     const kept = o.kept === true;
     return {
       shelfId: String(shelf.id ?? ""),
       signal: o.signal,
       focusedAppid: o.focusedAppid ?? null,
-      fetch: Math.min(Math.max(limit * 4, 200), 600),
-      limitOf: limit,
+      fetch: fetchOf(limit),
+      limit,
+      limitOf: limitOf(shelf),
       answers: new Map(),
       asking: [],
       kept,
@@ -761,6 +776,9 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
     return came ? (await options.gather(candidates, signal, gathering)).snapshot : gathered;
   }
 
+  // An uncut result holds at most every candidate.
+  const cutAt = (pass: Pass, candidates: readonly ItemId[]) => pass.limit ?? candidates.length;
+
   // The shelf fails as a source that failed, and is stopped until its refresh.
   function tooLarge(shelfId: string, limit: number, cells: number): Result {
     options.stopped?.stop(shelfId, "size", { cells, most: MAX_CELLS });
@@ -804,8 +822,7 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
   ): Promise<ShelfResult> {
     const order = shelfOrder({ ...shelf, source: stored });
     const { source } = order;
-    const pass = passOf(shelf, o);
-    const limit = pass.limitOf;
+    const pass = passOf(shelf, source, o);
     const dedupe = o.globalDedupe === true;
     ask(source, pass);
     await Promise.all(pass.asking);
@@ -816,6 +833,7 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
     const schema = schemaOf(registry);
     const reads = shelfDependencies(shelf, source, definitions, schema, dedupe);
     const fields = gatheredFields(reads, source, sortReads([NAME_SORT.keys], definitions, schema));
+    const limit = cutAt(pass, candidates);
     const cells = candidates.length * fields.size;
     if (cells > MAX_CELLS) return tooLarge(pass.shelfId, limit, cells);
     await pass.store.prefetch?.(new Set(reads.fields), provided, libraryApps);

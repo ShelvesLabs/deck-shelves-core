@@ -14,6 +14,14 @@ function within(asked: unknown, low: number, high: number, unset: number): numbe
   return Math.min(Math.max(Math.trunc(asked), low), high);
 }
 
+// Whether the view holds every game the shelf matches: by the total, else by the limit it was cut
+// at; without either, unless a source may have more to give.
+function isComplete({ result, limit }: Held): boolean {
+  const count = result.ids.length;
+  if (result.total !== undefined) return result.total <= count;
+  return limit === undefined ? !result.partial : count < limit;
+}
+
 // One page of a held result, as a copy: changing it changes nothing that is held.
 export function shelfResult(
   shelfId: string,
@@ -34,8 +42,8 @@ export function shelfResult(
     offset,
     count,
     ...(result.total === undefined ? {} : { total: result.total }),
-    limit,
-    complete: result.total === undefined ? count < limit : result.total <= count,
+    ...(limit === undefined ? {} : { limit }),
+    complete: isComplete(held),
   };
 }
 

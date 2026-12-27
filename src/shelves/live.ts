@@ -13,7 +13,7 @@ import type { RecipeAnswers } from "./answers";
 import type { FieldsInUse } from "./fields-in-use";
 import { namesSource, type SourceKind } from "./named-source";
 import { readsOf, requestKey, type ShelfReads } from "./reads";
-import { requestLimit, type ShelfResolver, shelfDependencies } from "./resolve";
+import { requestLimit, type ShelfResolver, type ShelfResult, shelfDependencies } from "./resolve";
 import { schemaOf } from "./schema";
 import type { StoppedShelves } from "./stopped";
 import type { Stored } from "../settings/values";
@@ -44,9 +44,9 @@ export interface LiveShelvesOptions {
 /** What is held of a shelf on show. */
 export interface Held {
   /** Its last result for the current account. */
-  readonly result: Result;
-  /** The limit the request of that result carried. */
-  readonly limit: number;
+  readonly result: ShelfResult;
+  /** The limit the request of that result carried, none on an unlimited shelf. */
+  readonly limit?: number;
   /** Whether the shelf is to resolve again, or already is. */
   readonly stale: boolean;
 }
@@ -84,9 +84,9 @@ interface Live {
   lists?: string;
   fields?: string;
   stopFields?: () => void;
-  result?: Result;
+  result?: ShelfResult;
   /** The generation `result` came from, and the limit its request carried. */
-  from?: { readonly generation: number; readonly limit: number };
+  from?: { readonly generation: number; readonly limit?: number };
   generation: number;
   controller?: AbortController;
   /** When it last resolved, within the window below. */
@@ -121,7 +121,7 @@ function tell<A extends unknown[]>(listeners: Iterable<(...args: A) => void>, ..
   }
 }
 
-function deliver(live: Live, result: Result, limit: number): void {
+function deliver(live: Live, result: ShelfResult, limit: number | undefined): void {
   live.controller = undefined;
   live.from = { generation: live.generation, limit };
   if (result.revision !== live.result?.revision) {
@@ -247,7 +247,7 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
     return dedupe;
   }
 
-  function resolve(live: Live, found: CanonicalShelf, globalDedupe: boolean): Promise<Result> {
+  function resolve(live: Live, found: CanonicalShelf, globalDedupe: boolean): Promise<ShelfResult> {
     live.controller?.abort();
     const controller = new AbortController();
     live.controller = controller;
@@ -275,7 +275,7 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
       state: result.state,
       ms: o.environment.clock.now() - started,
     });
-    deliver(live, result, requestLimit(found.fields));
+    deliver(live, result, requestLimit(found.fields, found.source));
   }
 
   function release(live: Live) {

@@ -71,10 +71,10 @@ function narrowed(source: Doc, condition: Doc | undefined): Doc {
   return { ...source, filter: { ...filter, condition: joined(filter.condition, condition) } };
 }
 
-// A check reads its target without the manual order, up to the alerts' own limit; the clock of the
-// entity is no part of what it asks.
+// A check reads its target without the manual order, up to the alerts' own limit, an unlimited shelf
+// too; the clock of the entity is no part of what it asks.
 function checked(shelf: CanonicalShelf, source: Doc | undefined): AlertRequest {
-  const { manualOrder: _, updatedAt: _clock, ...fields } = shelf.fields;
+  const { manualOrder: _, unlimited: _all, updatedAt: _clock, ...fields } = shelf.fields;
   return { ...shelf, source, fields: { ...fields, limit: ALERT_LIMIT } };
 }
 
