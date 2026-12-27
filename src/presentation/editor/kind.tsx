@@ -153,6 +153,7 @@ function useEditing<D extends EditedDraft, X>(kind: Kind<D, X>, p: Opened): Edit
     manualOrder: draft.manualOrder,
     hiddenPickerOpen: pickers.hidden.open,
     empty: kind.empty(draft),
+    kept: true,
   });
   return { ...base, own, patch, result };
 }

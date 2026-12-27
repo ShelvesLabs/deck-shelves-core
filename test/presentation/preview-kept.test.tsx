@@ -1,0 +1,88 @@
+// @vitest-environment jsdom
+// The editor's preview of an online draft: the games its records hold, and the store asked only at
+// the preview's Refresh.
+import { describe, expect, it } from "vitest";
+import type { Doc } from "../../src/settings/values";
+import { type Edited, editShelf, text } from "../support/editor";
+import { fakeLibrary } from "../support/library";
+import { games } from "../support/rows";
+import { SEARCHES } from "../support/store";
+
+const WORLD = {
+  wishlist: [40, 101, 41],
+  searches: { [SEARCHES[0]]: [{ id: 50, name: "Sale A", final: 1500, original: 3000 }] },
+  apps: { 40: { name: "Wished", final: 1500, initial: 3000, discount: 50 } },
+};
+
+const edit = (source: Doc, records: Edited["records"], fields: Doc = {}, doc: Doc = {}) =>
+  editShelf(
+    { id: "o", title: "O", enabled: false, limit: 20, source, ...fields },
+    { library: fakeLibrary(games(3)), world: WORLD, records, fields: doc },
+  );
+
+const searches = (sent: readonly string[]) => sent.filter((a) => a.includes("/search/")).length;
+
+describe("the preview of an online draft", () => {
+  it("draws the outdated record's games and asks only at its Refresh, once", async () => {
+    const p = await edit({ type: "wishlist" }, { "online-wishlist-v1": [72, [41, 101]] });
+    expect(p.cards()).toEqual([41, 101]);
+    await p.type("Renamed");
+    await p.resolve();
+    expect(p.cards()).toEqual([41, 101]);
+    expect(p.asked()).toBe(0);
+    await p.refresh();
+    expect(p.cards()).toEqual([40, 101, 41]);
+    expect(p.network.wishlistCalls).toBe(1);
+    expect(p.network.sent.length).toBeGreaterThan(0);
+    const asked = p.asked();
+    await p.type("Again");
+    await p.resolve();
+    expect(p.asked()).toBe(asked);
+    await p.close();
+  });
+
+  it("asks nothing for what a filter or a sort reads, and dates no old price anew", async () => {
+    const conditions = [
+      { filter: "discount", options: { minDiscount: 10 } },
+      { filter: "genre", options: { genres: ["RPG"] } },
+    ];
+    const p = await edit(
+      { type: "store", childFilter: { match: "all", conditions } },
+      { "online-store-v1": [7, { ids: [50], hints: [{ id: 50, original: 2, final: 1 }] }] },
+      { sort: "metacritic" },
+      { advancedModeEnabled: true, onlineMetadataEnabled: true },
+    );
+    expect(p.asked()).toBe(0);
+    expect(p.start.features?.online.prices.entry(50)).toBeUndefined();
+    await p.close();
+  });
+
+  it("keeps the Refresh card and the note without a record, then draws the games", async () => {
+    const p = await edit({ type: "store" }, {});
+    expect(p.cards()).toEqual([]);
+    expect(p.asked()).toBe(0);
+    expect(p.dialog().textContent).toContain(text("preview_missing_data"));
+    await p.refresh();
+    expect(p.cards()).toEqual([50]);
+    expect(searches(p.network.sent)).toBe(7);
+    expect(p.dialog().textContent).not.toContain(text("preview_missing_data"));
+    await p.close();
+  });
+
+  it("orders one source of a composite by hand without asking", async () => {
+    const source = {
+      type: "composite",
+      combine: "union",
+      sources: [
+        { type: "tab", tab: "all" },
+        { type: "wishlist", sort: "manual" },
+      ],
+    };
+    const p = await edit(source, { "online-wishlist-v1": [72, [41]] });
+    await p.click(p.button(text("composite_source_order_games"), p.dialog()));
+    await p.resolve();
+    expect(p.cards()).toEqual([41]);
+    expect(p.asked()).toBe(0);
+    await p.close();
+  });
+});

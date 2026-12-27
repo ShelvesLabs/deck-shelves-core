@@ -273,16 +273,17 @@ function gameItem(
 const cardId = (item: Item) => (item.kind === "game" ? item.app.appId : Number(item.key));
 const isCard = (item: Item) => item.kind === "game" || item.kind === "outside";
 
-/** Asks the names and prices of the outside games the row draws, and draws again as they come. */
-function useOutsideGames(facade: Presentation, items: readonly Item[]): void {
+/** Asks the names and prices of the outside games the row draws, unless it keeps to the records,
+ *  and draws again as they come. */
+function useOutsideGames(facade: Presentation, items: readonly Item[], kept: boolean): void {
   useSyncExternalStore(facade.online.subscribe, facade.online.version, facade.online.version);
   const outside = useMemo(
     () => items.flatMap((item) => (item.kind === "outside" ? [item.appId] : [])),
     [items],
   );
   useEffect(() => {
-    if (outside.length) facade.online.show(outside);
-  }, [facade, outside]);
+    if (outside.length && !kept) facade.online.show(outside);
+  }, [facade, outside, kept]);
 }
 
 /** Where the row draws the discount badge on every card: the preview of an online shelf. */
@@ -344,6 +345,12 @@ function itemsOf(
   return items;
 }
 
+// An online draft without games keeps the Refresh card alone, as its way to ask the store.
+const orRefresh = (items: Item[], shelf: Doc, preview: boolean): Item[] =>
+  items.length === 0 && preview && isOnlineSource(shelf.source)
+    ? [{ kind: "refresh", key: `${String(shelf.id)}__refresh` }]
+    : items;
+
 // The recap's card closes the row, after its decorations; a row with no game has none.
 const withRewind = (items: Item[], id: string, year: number | undefined): Item[] =>
   year === undefined || items.length === 0
@@ -366,6 +373,8 @@ export interface ShelfRowProps {
   readonly locked?: boolean;
   /** The editor's preview: smaller cards, and no button but A, which toggles the selection mark. */
   readonly preview?: boolean;
+  /** Draws the games outside the library from what is kept, asking the store nothing. */
+  readonly kept?: boolean;
   readonly selections?: ReadonlyMap<number, SelectionMark>;
   readonly onToggleSelection?: (appId: number) => void;
   /** The preview's Refresh card, which draws the draft again. */
@@ -385,6 +394,7 @@ export function ShelfRow({
   eager = true,
   locked = false,
   preview = false,
+  kept: fromKept = false,
   selections,
   onToggleSelection,
   onRefresh,
@@ -431,11 +441,11 @@ export function ShelfRow({
   const outer = useRef<HTMLDivElement>(null);
 
   const rewindYear = useRewindYear(shelf);
-  const items = useMemo(
-    () => withRewind(result ? itemsOf(shelf, doc, result, apps, limit) : [], id, rewindYear),
-    [shelf, doc, result, apps, limit, id, rewindYear],
-  );
-  useOutsideGames(facade, items);
+  const items = useMemo(() => {
+    const drawn = result ? orRefresh(itemsOf(shelf, doc, result, apps, limit), shelf, preview) : [];
+    return withRewind(drawn, id, rewindYear);
+  }, [shelf, doc, result, apps, limit, id, rewindYear, preview]);
+  useOutsideGames(facade, items, fromKept);
   const stepRows = homeOnly(homeRows, preview);
   useStepTargets(
     stepRows,

@@ -15,7 +15,7 @@ import { type Catalog, catalog } from "./catalog";
 import { type Details, platformOf, type StoreDetails, storeDetails } from "./details";
 import { nameAsker } from "./names";
 import { type Prices, prices } from "./prices";
-import { keptNames, type PerGame, whole } from "./records";
+import { type KeptIds, keptNames, type PerGame, whole } from "./records";
 import { storeScreenshots } from "./screenshots";
 import { decodeSearched, type StoreSearch, storeSearch } from "./search";
 import { decodeEntities, storeApi } from "./store-api";
@@ -116,6 +116,10 @@ async function idsOf(kind: OnlineSource, s: Sources) {
   throw new Error(`the ${kind} gave no games`);
 }
 
+function addAll(to: Set<number>, ids: readonly number[]) {
+  for (const id of ids) to.add(id);
+}
+
 const outsideOf = (ids: readonly number[], library: readonly number[]) => {
   const listed = new Set(library);
   return ids.filter((id) => !listed.has(id));
@@ -211,6 +215,7 @@ export function createOnline(o: OnlineOptions) {
     search: storeSearch({ api, record: searched, prices: priceBook, names, now, country }),
     wishlist: wishlistReader({ network: o.network, record: wished, ...o }),
   };
+  const readers = { wishlist: sources.wishlist, store: sources.search };
   const askNames = nameAsker(api, names, now);
   const notes = notifier();
   const tell = (fields: readonly string[], ids?: readonly number[]) => {
@@ -221,7 +226,7 @@ export function createOnline(o: OnlineOptions) {
   // The games a source gave, and the prices its hints wrote: only those, so a shelf that reads
   // prices does not resolve again for nothing.
   const keep = (found: { ids: readonly number[]; priced?: readonly number[] }) => {
-    for (const id of found.ids) given.add(id);
+    addAll(given, found.ids);
     tell(PRICED, found.priced ?? []);
   };
   const groupOf = (records: Sized[]): CacheGroup => ({
@@ -245,6 +250,14 @@ export function createOnline(o: OnlineOptions) {
       const found = await idsOf(kind, sources);
       keep(found);
       return found.ids;
+    },
+    /** What a source has kept, without asking the store; nothing while it is off. */
+    async kept(kind: OnlineSource): Promise<KeptIds> {
+      if (!sourceOn(kind, o.document())) return { ids: [], outdated: false };
+      await Promise.all([priceBook.record.ready(), names.ready()]);
+      const found = await readers[kind].kept();
+      addAll(given, found.ids);
+      return found;
     },
     /** Whether an online source gave the game. */
     gave: (id: number) => given.has(id),

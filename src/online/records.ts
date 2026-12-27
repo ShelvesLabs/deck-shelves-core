@@ -59,6 +59,25 @@ export function whole<T>(
   };
 }
 
+/** What a source has kept: its ids, none without a record, and whether they may be out of date. */
+export interface KeptIds {
+  readonly ids: readonly number[];
+  /** The record is past its age, or there is none. */
+  readonly outdated: boolean;
+}
+
+/** The ids of a whole record of any age. */
+export async function keptIds<T>(
+  record: Whole<T>,
+  now: number,
+  age: number,
+  idsOf: (data: T) => readonly number[],
+): Promise<KeptIds> {
+  const fresh = await record.read(now, age);
+  const kept = fresh ?? (await record.read(now));
+  return { ids: kept === undefined ? [] : idsOf(kept), outdated: fresh === undefined };
+}
+
 /** One entry per game, by its id or another key, each with its own time; entries past twice the
  *  age leave on a write. */
 export interface PerGame<T, K extends number | string = number> {

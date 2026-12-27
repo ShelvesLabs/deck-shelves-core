@@ -27,10 +27,12 @@ import type { SavedFilters } from "../shelves/saved-filters";
 import { CORE } from "../registry/official";
 import type { Descriptor, Entry, Kind } from "../registry/registry";
 import type { SettingsDocument } from "../settings/model";
+import { isOnlineSource } from "../settings/sources";
 import type { ArtBook } from "../shelves/art";
 import { canonicalShelf } from "../shelves/canonical";
 import { namesSource } from "../shelves/named-source";
 import type { ShelfCommands } from "../shelves/commands";
+import type { ShelfResult } from "../shelves/resolve";
 import type {
   CoreBindings,
   CoreDiagnostics,
@@ -109,13 +111,20 @@ export interface Presentation {
   /** A draft shelf or smart shelf, resolved once, as an editor previews it. */
   preview(
     draft: Doc,
-    options?: { readonly smart?: boolean; readonly signal?: AbortSignal },
-  ): Promise<Result>;
+    options?: {
+      readonly smart?: boolean;
+      readonly signal?: AbortSignal;
+      /** Asks the store nothing: online sources give what their records hold. */
+      readonly kept?: boolean;
+    },
+  ): Promise<ShelfResult>;
   /** An open preview counts as a shelf on show for the fields the place loads, and hears a
-   *  change of the data its draft reads and a refresh of a source it names. */
+   *  change of the data its draft reads and a refresh of a source it names. Its refresh draws a
+   *  random order again and, on an online draft, drops the online records, then says `again`. */
   readonly previewing: Pick<FieldsInUse, "hide"> & {
     show(key: string, draft: Doc, smart: boolean): void;
     follow(draft: Doc, smart: boolean, listener: () => void): () => void;
+    refresh(key: string, draft: Doc, smart: boolean, again: () => void): void;
   };
   /** The Home's rows in order, and what the rules say of each shelf. */
   readonly home: Reading<readonly HomeRow[]> &
@@ -418,10 +427,16 @@ export function presentation(start: CoreStart, ports: CoreBindings): Presentatio
           changed();
         };
       },
+      refresh(key, draft, smart, again) {
+        features.refreshShelf(key);
+        if (isOnlineSource(drafted(draft, smart).source))
+          void features.online.refresh().then(again);
+        else again();
+      },
     },
     preview(draft, options = {}) {
       const globalDedupe = (store.current() as Doc | undefined)?.globalDedupeByName === true;
-      const asked = { signal: options.signal, globalDedupe, draft: true };
+      const asked = { signal: options.signal, kept: options.kept, globalDedupe, draft: true };
       return options.smart
         ? shelves.resolveSmartShelf(draft, asked)
         : shelves.resolveShelf(draft, asked);

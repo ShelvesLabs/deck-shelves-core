@@ -69,6 +69,41 @@ function start(doc: Doc = ON, world: StoreWorld = WORLD, withNetwork = true) {
   return { env, network, storage, log, online, core, resolve, set };
 }
 
+describe("a draft that asks the store nothing", () => {
+  const WISHES = { type: "wishlist" };
+  const STORE = { type: "store" };
+  const write = (p: ReturnType<typeof start>, key: string, hours: number, data: unknown) =>
+    p.storage.entries.set(key, { at: p.env.clock.now() - hours * HOUR, data });
+  const keptIn = (p: ReturnType<typeof start>, source: Doc) =>
+    settled(
+      p.env,
+      p.core.shelves.resolveShelf({ id: "d", title: "D", limit: 20, source }, { kept: true }),
+    );
+
+  it("reads each record whatever its age, and tells the outdated one", async () => {
+    const p = start();
+    write(p, "online-wishlist-v1", 72, [41, 1]);
+    write(p, "online-store-v1", 7, { ids: [52], hints: [] });
+    expect(await keptIn(p, WISHES)).toMatchObject({ ids: [41, 1], partial: true });
+    expect(await keptIn(p, STORE)).toMatchObject({ ids: [52], partial: true });
+    write(p, "online-store-v1", 1, { ids: [52], hints: [] });
+    expect((await keptIn(p, STORE)).partial).toBeUndefined();
+    const own = { ...WISHES, excludeOwned: true };
+    expect((await keptIn(p, own)).ids).toEqual([41]);
+    expect([p.network.sent.length, p.network.wishlistCalls]).toEqual([0, 0]);
+    expect((await p.resolve(WISHES)).ids).toEqual([40, 1, 41, 900, 901]);
+    expect(p.network.wishlistCalls).toBe(1);
+  });
+
+  it("gives no game without a record, and none to tell while the source is off", async () => {
+    const p = start();
+    expect(await keptIn(p, WISHES)).toMatchObject({ ids: [], state: "empty", partial: true });
+    p.set({ onlineWishlistEnabled: false });
+    expect((await keptIn(p, WISHES)).partial).toBeUndefined();
+    expect(p.network.wishlistCalls).toBe(0);
+  });
+});
+
 describe("the online sources", () => {
   it("give nothing and send nothing while the switches are off", async () => {
     for (const doc of [{}, { ...ON, offlineModeEnabled: true }]) {

@@ -20,7 +20,7 @@ import { type FilterSearch, filterSearch } from "./home/filter-search";
 import { type ShelfSearch, shelfSearch } from "./home/search";
 import { gameOnline } from "./online/fields";
 import { type Online, SCORE_FIELDS } from "./online/online";
-import { type OwnedOptions, registerOnlineSources } from "./online/sources";
+import { keptSources, type OwnedOptions, registerOnlineSources } from "./online/sources";
 import { deviceSession } from "./providers/device";
 import { type OfficialSources, registerOfficial } from "./providers/official";
 import { ownedApi } from "./public-api/api";
@@ -300,6 +300,13 @@ export function activate(options: ActivationOptions): Activation {
   const answers = recipeAnswers({ storage: o.storage, environment: o.environment });
   const draws = randomDraws({ storage: o.storage, environment: o.environment, seed: o.seed });
   const stopped = stoppedShelves(o.log);
+  const contractVersion = o.contractVersion ?? CONTRACT_VERSION;
+  const document = o.document ?? fixedDocument(migrate(defaultSettings()));
+  const online = {
+    online: o.onlineData,
+    library: o.library,
+    document: () => document.current() as OwnedOptions | undefined,
+  };
   const shelves = shelfResolver({
     registry,
     library: o.library,
@@ -312,10 +319,9 @@ export function activate(options: ActivationOptions): Activation {
     account: () => o.account?.current() ?? "",
     prefetch: o.onlineData?.prefetch,
     beforeSort: sortData(o.onlineData, broker),
+    keptOnline: keptSources(online),
     stopped,
   });
-  const contractVersion = o.contractVersion ?? CONTRACT_VERSION;
-  const document = o.document ?? fixedDocument(migrate(defaultSettings()));
   const inUse = fieldsInUse({
     library: o.library,
     device: o.environment.device,
@@ -382,11 +388,7 @@ export function activate(options: ActivationOptions): Activation {
   const official = ownedApi(CORE, registry, reads);
   const now = () => o.environment.clock.now();
   registerOfficial(official.api, { ...o, ...gameOnline(o.onlineData, now), gather, seed, session });
-  registerOnlineSources(official.api, {
-    online: o.onlineData,
-    library: o.library,
-    document: () => document.current() as OwnedOptions | undefined,
-  });
+  registerOnlineSources(official.api, online);
   registerStatistics(official.api, { ...o, document });
   official.api.registerHistoryProvider(historyProvider(o.history, now));
   const search = shelfSearch({

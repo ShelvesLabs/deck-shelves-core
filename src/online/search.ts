@@ -1,7 +1,7 @@
 // The store search: seven searches of the store's results, which give the store source's games,
 // their names and price hints.
 import type { PriceHint, Prices } from "./prices";
-import { AGES, type PerGame, type Whole } from "./records";
+import { AGES, keptIds, type PerGame, type Whole } from "./records";
 import {
   at,
   countryParam,
@@ -100,6 +100,8 @@ export function decodeSearched(raw: unknown): Searched | undefined {
 export function storeSearch(o: SearchParts) {
   let running: Promise<SearchAnswer> | undefined;
   return {
+    /** What the record of any age holds, without a search. */
+    kept: () => keptIds(o.record, o.now(), AGES.search, (found) => found.ids),
     async ids(): Promise<SearchAnswer> {
       const kept = await o.record.read(o.now(), AGES.search);
       if (kept) return { ids: kept.ids, priced: await o.prices.hints(kept.hints, true) };

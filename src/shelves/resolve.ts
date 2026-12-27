@@ -26,7 +26,8 @@ import {
   sortIds,
 } from "@santojon/resolver";
 import { earlierOrder } from "../earlier-line/draws";
-import { OUTSIDE_FIELDS } from "../online/online";
+import { OUTSIDE_FIELDS, type OnlineSource } from "../online/online";
+import type { KeptIds } from "../online/records";
 import {
   type EarlierRecordsPort,
   type EnvironmentPort,
@@ -77,6 +78,8 @@ export interface ShelfResolverOptions {
     fields: ReadonlySet<string>,
     passing: () => readonly ItemId[],
   ) => Promise<boolean>;
+  /** Reads what an online source has kept, for a draft that asks the store nothing. */
+  readonly keptOnline?: (kind: OnlineSource, params?: Stored) => Promise<KeptIds>;
   /** Where a shelf whose snapshot would be too large is stopped instead of gathered. */
   readonly stopped?: StoppedShelves;
   /** The shelves' kept draws; every random order takes the activation's seed without them. */
@@ -92,14 +95,22 @@ export interface ResolveOptions {
   readonly globalDedupe?: boolean;
   /** A draft the editor previews, whose random draw is never kept. */
   readonly draft?: boolean;
+  /** Asks the store nothing: the online sources give what their records hold, of any age. */
+  readonly kept?: boolean;
+}
+
+export interface ShelfResult extends Result {
+  /** Set when games may be missing: an online source gave what an outdated record held, or had
+   *  none. */
+  readonly partial?: true;
 }
 
 export interface ShelfResolver {
-  resolve(shelf: CanonicalShelf, options?: ResolveOptions): Promise<Result>;
+  resolve(shelf: CanonicalShelf, options?: ResolveOptions): Promise<ShelfResult>;
   /** An entry of the document's `shelves`, or a draft of one. */
-  resolveShelf(shelf: Stored, options?: ResolveOptions): Promise<Result>;
+  resolveShelf(shelf: Stored, options?: ResolveOptions): Promise<ShelfResult>;
   /** An entry of the document's `smartShelves`, or a draft of one. */
-  resolveSmartShelf(smart: Stored, options?: ResolveOptions): Promise<Result>;
+  resolveSmartShelf(smart: Stored, options?: ResolveOptions): Promise<ShelfResult>;
 }
 
 const MAX_MODES = 5;
@@ -525,10 +536,16 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
     /** Each provider's answer, by the stored source object that asked it. */
     readonly answers: Map<object, Answer>;
     readonly asking: Promise<void>[];
+    /** Whether the online sources give only what they have kept. */
+    readonly kept: boolean;
+    /** What asks the store for the data the shelf reads. */
+    readonly store: Pick<ShelfResolverOptions, "prefetch" | "beforeSort">;
+    partial: boolean;
   }
 
   function passOf(shelf: Stored, o: ResolveOptions): Pass {
     const limit = requestLimit(shelf);
+    const kept = o.kept === true;
     return {
       shelfId: String(shelf.id ?? ""),
       signal: o.signal,
@@ -537,7 +554,16 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
       limitOf: limit,
       answers: new Map(),
       asking: [],
+      kept,
+      store: kept ? {} : options,
+      partial: false,
     };
+  }
+
+  async function keptAnswer(kind: string, params: Stored | undefined, pass: Pass) {
+    const found = await options.keptOnline?.(kind as OnlineSource, params);
+    if (found?.outdated) pass.partial = true;
+    return { items: found?.ids ?? [] };
   }
 
   function askSource(stored: Stored, pass: Pass) {
@@ -546,12 +572,16 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
     if (!entry) return;
     const d = entry.descriptor;
     const context = { focusedAppid: pass.focusedAppid, shelfId: pass.shelfId };
+    const answering: Promise<Answer> =
+      pass.kept && ONLINE.has(id)
+        ? keptAnswer(id, params, pass)
+        : answerOf(() =>
+            entry.kind === "contextSource"
+              ? d.resolve(pass.fetch, params, context, pass.signal)
+              : d.resolve(pass.fetch),
+          );
     pass.asking.push(
-      answerOf(() =>
-        entry.kind === "contextSource"
-          ? d.resolve(pass.fetch, params, context, pass.signal)
-          : d.resolve(pass.fetch),
-      ).then((answer) => {
+      answering.then((answer) => {
         // An answer that settles after its provider left counts as none: no apps and no state,
         // which the Engine reads as a source nothing holds.
         const current = registry.find("source", id) === entry;
@@ -702,6 +732,7 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
   // The snapshot the sort reads: read again when the data its fields need came for the apps that
   // pass, taken in the library's order.
   async function sortReady(
+    beforeSort: ShelfResolverOptions["beforeSort"],
     request: Request,
     gathered: Snapshot,
     fields: ReadonlySet<string>,
@@ -709,13 +740,13 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
     signal: AbortSignal | undefined,
     gathering: ReadonlySet<string>,
   ): Promise<Snapshot> {
-    if (!options.beforeSort) return gathered;
+    if (!beforeSort) return gathered;
     const passing = () => {
       const all = { ...request, sort: undefined, limit: candidates.length };
       const ids = new Set(resolve(all, gathered).ids);
       return candidates.filter((id) => ids.has(id));
     };
-    const came = await options.beforeSort(fields, passing);
+    const came = await beforeSort(fields, passing);
     return came ? (await options.gather(candidates, signal, gathering)).snapshot : gathered;
   }
 
@@ -759,7 +790,7 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
     shelf: Stored,
     stored: Stored | undefined,
     o: ResolveOptions = {},
-  ): Promise<Result> {
+  ): Promise<ShelfResult> {
     const order = shelfOrder({ ...shelf, source: stored });
     const { source } = order;
     const pass = passOf(shelf, o);
@@ -776,7 +807,7 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
     const fields = gatheredFields(reads, source, sortReads([NAME_SORT.keys], definitions, schema));
     const cells = candidates.length * fields.size;
     if (cells > MAX_CELLS) return tooLarge(pass.shelfId, limit, cells);
-    await options.prefetch?.(new Set(reads.fields), provided, libraryApps);
+    await pass.store.prefetch?.(new Set(reads.fields), provided, libraryApps);
     const { snapshot } = await options.gather(candidates, o.signal, fields);
     const ready = prepared(definitions);
     const engineSource = toSource(source, building(pass, snapshot, ready));
@@ -800,10 +831,20 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
     };
     const keys = sortKeysOf(shelf, source);
     const sortFields = sortReads(keys, definitions, schema);
-    const sorted = await sortReady(request, snapshot, sortFields, candidates, o.signal, fields);
+    const { beforeSort } = pass.store;
+    const sorted = await sortReady(
+      beforeSort,
+      request,
+      snapshot,
+      sortFields,
+      candidates,
+      o.signal,
+      fields,
+    );
     const alone = randomAlone(order.sort, source);
     const asked = drawAsk(shelf, request, sorted, alone, o.draft === true);
-    return resolve(await drawn(request, asked, keys), sorted);
+    const result = resolve(await drawn(request, asked, keys), sorted);
+    return pass.partial ? { ...result, partial: true } : result;
   }
 
   const resolveCanonical: ShelfResolver["resolve"] = (canonical, o) => {

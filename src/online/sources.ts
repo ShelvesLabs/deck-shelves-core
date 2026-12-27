@@ -2,7 +2,8 @@
 // the online feature's ids less the games the user owns, when the shelf or the settings ask.
 import type { DeckShelvesPublicAPI } from "@deck-shelves/api";
 import type { LibraryApp, LibraryPort } from "../ports";
-import { ONLINE_SOURCES, type Online } from "./online";
+import { ONLINE_SOURCES, type Online, type OnlineSource } from "./online";
+import type { KeptIds } from "./records";
 
 /** The owned-games options: the settings' and the source's own. */
 export interface OwnedOptions {
@@ -52,14 +53,28 @@ export function withoutOwned(
 
 const NAMES: Readonly<Record<string, string>> = { wishlist: "Wishlist", store: "Store" };
 
-export function registerOnlineSources(
-  api: DeckShelvesPublicAPI,
-  s: {
-    readonly online: Online | undefined;
-    readonly library: LibraryPort;
-    readonly document: () => OwnedOptions | undefined;
-  },
-): void {
+interface OnlineParts {
+  readonly online: Online | undefined;
+  readonly library: LibraryPort;
+  readonly document: () => OwnedOptions | undefined;
+}
+
+type Params = Readonly<Record<string, unknown>>;
+
+const shownOf = (ids: readonly number[], s: OnlineParts, params?: Params) =>
+  withoutOwned(ids, s.library.apps(), hideOf(s.document(), params));
+
+/** Reads what a source has kept, less the owned games its options hide. */
+export function keptSources(s: OnlineParts) {
+  const { online } = s;
+  if (!online) return undefined;
+  return async (kind: OnlineSource, params?: Params): Promise<KeptIds> => {
+    const found = await online.kept(kind);
+    return { ...found, ids: shownOf(found.ids, s, params) };
+  };
+}
+
+export function registerOnlineSources(api: DeckShelvesPublicAPI, s: OnlineParts): void {
   const online = s.online;
   if (!online) return;
   for (const id of ONLINE_SOURCES) {
@@ -68,8 +83,7 @@ export function registerOnlineSources(
       displayName: NAMES[id],
       // Every id, past the limit: the shelf's child filter and sort apply to all of them first.
       async resolve(_limit, params) {
-        const ids = await online.source(id);
-        return [...withoutOwned(ids, s.library.apps(), hideOf(s.document(), params))];
+        return [...shownOf(await online.source(id), s, params)];
       },
     });
   }

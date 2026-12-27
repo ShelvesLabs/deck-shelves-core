@@ -1,6 +1,8 @@
 // What an editor's preview resolves and shows: the draft as a save writes it, resolved without its
 // manual order and with room to count, then the games in the order the shelf would show them.
 import { placeManually } from "@santojon/resolver";
+import { isOnlineSource } from "../settings/sources";
+import type { ShelfResult } from "../shelves/resolve";
 
 type Doc = Record<string, unknown>;
 
@@ -22,6 +24,12 @@ export function previewShelf(saved: Doc, limit: number, hiddenPickerOpen: boolea
 /** How many of the resolved games the preview keeps: the placed ones count past the limit. */
 export const shownCount = (limit: number, manual: boolean, manualOrder: readonly number[]) =>
   manual ? limit + manualOrder.length : limit;
+
+/** Whether the draft lacks store data: the store was not reached, or an online source without games
+ *  answered from an outdated record or from none. */
+export const lacksStoreData = (result: ShelfResult, source: unknown) =>
+  result.state === "offline" ||
+  (result.partial === true && result.ids.length === 0 && isOnlineSource(source));
 
 /** Decoration cards ride in the manual order as negative ids: -(index + 1). */
 export const decorationId = (index: number) => -(index + 1);
