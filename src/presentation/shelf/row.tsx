@@ -55,7 +55,7 @@ import {
   showsMore,
   showsRefresh,
 } from "./look";
-import { jumpTo, type RowCards, useCardWindow } from "./card-window";
+import { jumpTo, type RowCards, type ShownCards, useCardWindow } from "./card-window";
 import { useCentering } from "./centering";
 import { collapsedRows } from "./collapsed";
 import { observeNear } from "./near";
@@ -74,10 +74,13 @@ export interface RowMenus {
 export const RowMenusContext = createContext<RowMenus | undefined>(undefined);
 
 /** What the Home's rows share with the overlays: their cards' presses, the way each row brings a
- *  game's card into its window, each row's cards in order, and the move to the row above or below. */
+ *  game's card into its window and holds the one whose menu is open, each row's cards in order, and
+ *  the move to the row above or below. */
 export interface HomeRows {
   heard(button: ShPressButton): void;
   readonly reveals: Map<string, (appId: number) => boolean>;
+  /** Keeps a game's card mounted while its menu is open; none lets it go. */
+  readonly holds: Map<string, (appId?: number) => void>;
   readonly cards: Map<string, readonly number[]>;
   /** A card of the row took the focus; without an app, one that is not a game's. */
   entered(shelfId: string, appId?: number): void;
@@ -169,6 +172,18 @@ function useStepTargets(
       if (rows.cards.get(id) === ids) rows.cards.delete(id);
     };
   }, [rows, id, items, open]);
+}
+
+// The row keeps the card whose menu is open.
+function useMenuHold(rows: HomeRows | undefined, id: string, hold: ShownCards["hold"]) {
+  useEffect(() => {
+    if (!rows) return;
+    const keep = (appId?: number) => hold("menu", appId === undefined ? undefined : String(appId));
+    rows.holds.set(id, keep);
+    return () => {
+      if (rows.holds.get(id) === keep) rows.holds.delete(id);
+    };
+  }, [rows, id, hold]);
 }
 
 const homeOnly = (rows: HomeRows | undefined, preview: boolean) => (preview ? undefined : rows);
@@ -385,6 +400,8 @@ export interface ShelfRowProps {
   readonly onToggleSelection?: (appId: number) => void;
   /** The preview's Refresh card, which draws the draft again. */
   readonly onRefresh?: () => void;
+  /** The card the user is moving, kept mounted wherever the row is scrolled. */
+  readonly grabbed?: number;
   /** Moves a grabbed card one place; true when it took the press. */
   readonly onMove?: (appId: number, step: -1 | 1) => boolean;
   /** The first visible row under plain hiding, or the row right after it. */
@@ -404,6 +421,7 @@ export function ShelfRow({
   selections,
   onToggleSelection,
   onRefresh,
+  grabbed,
   onMove,
   place = "plain",
   layer,
@@ -490,6 +508,8 @@ export function ShelfRow({
     [items, measures.width, measures.gap, measures.featuredWidth, anyWide, wide],
   );
   const { shown, bring, hold } = useCardWindow(scroller, cards, [near, result, collapsedByUser]);
+  useMenuHold(stepRows, id, hold);
+  useEffect(() => hold("grab", grabbed?.toString()), [hold, grabbed]);
 
   // The search finds the games the row draws, and lands on them through the row.
   const title = typeof shelf.title === "string" ? shelf.title : "";
@@ -713,7 +733,7 @@ export function ShelfRow({
     const box = card?.closest<HTMLElement>(".ds-card-box");
     if (!el || !box || !el.contains(box)) return;
     setFocusedItem(box.dataset.dsItem);
-    hold(box.dataset.dsItem);
+    hold("focus", box.dataset.dsItem);
     const game = items.find((item) => isCard(item) && item.key === box.dataset.dsItem);
     stepRows?.entered(id, game && cardId(game));
     const left = box.offsetLeft - (el.clientWidth - box.offsetWidth) / 2;
@@ -723,7 +743,7 @@ export function ShelfRow({
   // The card that holds the focus stays mounted however the row is scrolled, until the focus goes
   // out of the row's cards.
   const release = (e: FocusEvent) => {
-    if (!scroller.current?.contains(e.relatedTarget as Node | null)) hold(undefined);
+    if (!scroller.current?.contains(e.relatedTarget as Node | null)) hold("focus", undefined);
   };
 
   const showsHero = !preview && heroShows(hero);

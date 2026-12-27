@@ -278,6 +278,7 @@ export function EditorPreview(p: {
         selections={selections}
         onToggleSelection={toggle}
         onRefresh={p.result.refresh}
+        grabbed={grabbed}
         onMove={p.sortingByHand && grabbed !== undefined ? move : undefined}
       />
       {p.result.missingData ? (

@@ -414,7 +414,12 @@ function asActions(entries: readonly AppMenuEntry[], prefix = "", group?: string
   });
 }
 
-function OwnMenu(p: { title: string; entries: readonly AppMenuEntry[]; close: () => void }) {
+function OwnMenu(p: {
+  title: string;
+  entries: readonly AppMenuEntry[];
+  close: () => void;
+  closed?: () => void;
+}) {
   const t = useTexts();
   const shown = useRef(false);
   const actions = asActions(p.entries).map((a) => wrap(a, p.close));
@@ -426,6 +431,7 @@ function OwnMenu(p: { title: string; entries: readonly AppMenuEntry[]; close: ()
   });
   useEffect(() => {
     menu.open();
+    return p.closed;
   }, []);
   // Closed by B, a pick or its own closing item: the dialog goes with it.
   useEffect(() => {
@@ -448,11 +454,19 @@ function wrap(a: ShMenuAction, close: () => void): ShMenuAction {
   };
 }
 
-/** The core's own game menu, drawn where the place opens none for a card. */
-export function openOwnMenu(screen: Screen, title: string, entries: readonly AppMenuEntry[]): void {
-  if (entries.length === 0) return;
+/** The core's own game menu, drawn where the place opens none for a card; `closed` hears it go. */
+export function openOwnMenu(
+  screen: Screen,
+  title: string,
+  entries: readonly AppMenuEntry[],
+  closed?: () => void,
+): void {
+  if (entries.length === 0) {
+    closed?.();
+    return;
+  }
   screen.facade.ports.navigation?.closeMenus();
-  screen.open((close) => <OwnMenu title={title} entries={entries} close={close} />);
+  screen.open((close) => <OwnMenu title={title} entries={entries} close={close} closed={closed} />);
 }
 
 function TagsDialog(p: {

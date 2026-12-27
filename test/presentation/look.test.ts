@@ -198,10 +198,10 @@ describe("the card window", () => {
   });
 
   const fifty = { viewportWidth: 1280, slotWidth: 146, count: 50, overscan: 6, scrollLeft: 0 };
-  const far = cardWindow({ ...fifty, anchor: 40 });
+  const far = cardWindow({ ...fifty, anchors: [40] });
 
   it("keeps a far anchor with the card on each side, the cards between as slots", () => {
-    expect(far).toEqual({ start: 0, end: 16, anchored: { start: 39, end: 42 } });
+    expect(far).toEqual({ start: 0, end: 16, anchored: [{ start: 39, end: 42 }] });
     expect([0, 15, 16, 38, 39, 40, 41, 42].map((i) => inWindow(far, i))).toEqual([
       true,
       true,
@@ -212,26 +212,44 @@ describe("the card window", () => {
       true,
       false,
     ]);
-    const atEnd = cardWindow({ ...fifty, scrollLeft: 146 * 40, anchor: 2 });
-    expect(atEnd).toEqual({ start: 34, end: 50, anchored: { start: 1, end: 4 } });
+    const atEnd = cardWindow({ ...fifty, scrollLeft: 146 * 40, anchors: [2] });
+    expect(atEnd).toEqual({ start: 34, end: 50, anchored: [{ start: 1, end: 4 }] });
   });
 
   it("leaves the window as it is for an anchor in it or out of the row", () => {
     for (const anchor of [0, 10, 15, -1, 50])
-      expect(cardWindow({ ...fifty, anchor })).toEqual({ start: 0, end: 16 });
+      expect(cardWindow({ ...fifty, anchors: [anchor] })).toEqual({ start: 0, end: 16 });
   });
 
   it("stops an anchor's cards at the row's ends and at the cards near the view", () => {
-    expect(cardWindow({ ...fifty, anchor: 49 }).anchored).toEqual({ start: 48, end: 50 });
-    expect(cardWindow({ ...fifty, anchor: 16 }).anchored).toEqual({ start: 16, end: 18 });
+    expect(cardWindow({ ...fifty, anchors: [49] }).anchored).toEqual([{ start: 48, end: 50 }]);
+    expect(cardWindow({ ...fifty, anchors: [16] }).anchored).toEqual([{ start: 16, end: 18 }]);
     const atEnd = { ...fifty, scrollLeft: 146 * 40 };
-    expect(cardWindow({ ...atEnd, anchor: 0 }).anchored).toEqual({ start: 0, end: 2 });
-    expect(cardWindow({ ...atEnd, anchor: 33 }).anchored).toEqual({ start: 32, end: 34 });
+    expect(cardWindow({ ...atEnd, anchors: [0] }).anchored).toEqual([{ start: 0, end: 2 }]);
+    expect(cardWindow({ ...atEnd, anchors: [33] }).anchored).toEqual([{ start: 32, end: 34 }]);
+  });
+
+  it("keeps each of several anchors, one span for those that touch", () => {
+    const spans = (...anchors: number[]) =>
+      cardWindow({ ...fifty, count: 90, scrollLeft: 146 * 40, anchors }).anchored;
+    expect(cardWindow({ ...fifty, count: 90, scrollLeft: 146 * 40 })).toEqual({
+      start: 34,
+      end: 56,
+    });
+    expect(spans(80, 5, 20)).toEqual([
+      { start: 4, end: 7 },
+      { start: 19, end: 22 },
+      { start: 79, end: 82 },
+    ]);
+    expect(spans(5, 7, 8, 40)).toEqual([{ start: 4, end: 10 }]);
+    expect(spans(89, 88)).toEqual([{ start: 87, end: 90 }]);
+    expect(spans(5, 5)).toEqual([{ start: 4, end: 7 }]);
   });
 
   it("tells two windows apart by the anchor's cards too", () => {
-    expect(sameWindow(far, cardWindow({ ...fifty, anchor: 40 }))).toBe(true);
-    expect(sameWindow(far, cardWindow({ ...fifty, anchor: 41 }))).toBe(false);
+    expect(sameWindow(far, cardWindow({ ...fifty, anchors: [40] }))).toBe(true);
+    expect(sameWindow(far, cardWindow({ ...fifty, anchors: [41] }))).toBe(false);
+    expect(sameWindow(far, cardWindow({ ...fifty, anchors: [40, 30] }))).toBe(false);
     expect(sameWindow(far, cardWindow(fifty))).toBe(false);
     expect(sameWindow(cardWindow(fifty), far)).toBe(false);
     expect(sameWindow(undefined, far)).toBe(false);

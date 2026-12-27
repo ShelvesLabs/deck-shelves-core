@@ -116,11 +116,11 @@ describe("a row's card window", () => {
 
   it("keeps a held card and the card on each side when the box scrolls away", async () => {
     await draw(FIFTY);
-    cards.hold("k40");
+    cards.hold("focus", "k40");
     expect(cards.shown).toEqual({ start: 0, end: 16 });
     scrollTo(1);
     await nextFrame();
-    expect(cards.shown).toEqual({ start: 0, end: 17, anchored: { start: 39, end: 42 } });
+    expect(cards.shown).toEqual({ start: 0, end: 17, anchored: [{ start: 39, end: 42 }] });
     scrollTo(40);
     await nextFrame();
     expect(cards.shown).toEqual({ start: 34, end: 50 });
@@ -128,29 +128,44 @@ describe("a row's card window", () => {
 
   it("lets a held card go from the next window on", async () => {
     await draw(FIFTY);
-    cards.hold("k40");
+    cards.hold("focus", "k40");
     scrollTo(1);
     await nextFrame();
-    cards.hold(undefined);
+    cards.hold("focus", undefined);
     scrollTo(0);
     await nextFrame();
     expect(cards.shown).toEqual({ start: 0, end: 16 });
   });
 
+  it("holds one card for each holder, each let go by its own", async () => {
+    await draw(FIFTY);
+    cards.hold("focus", "k40");
+    cards.hold("grab", "k30");
+    cards.hold("menu", "k20");
+    scrollTo(1);
+    await nextFrame();
+    expect(cards.shown.anchored?.map((span) => span.start)).toEqual([19, 29, 39]);
+    cards.hold("menu", undefined);
+    cards.hold("focus", "k45");
+    scrollTo(0);
+    await nextFrame();
+    expect(cards.shown.anchored?.map((span) => span.start)).toEqual([29, 44]);
+  });
+
   it("holds the same card as the row's cards change, none once it is gone", async () => {
     await draw(FIFTY);
-    cards.hold("k40");
+    cards.hold("focus", "k40");
     await draw({ ...FIFTY, keys: keys(40, 10) });
-    expect(cards.shown).toEqual({ start: 0, end: 16, anchored: { start: 29, end: 32 } });
+    expect(cards.shown).toEqual({ start: 0, end: 16, anchored: [{ start: 29, end: 32 }] });
     await draw({ ...FIFTY, keys: keys(30) });
     expect(cards.shown).toEqual({ start: 0, end: 16 });
   });
 
   it("shows a place with the held card kept", async () => {
     await draw(FIFTY);
-    cards.hold("k2");
+    cards.hold("focus", "k2");
     await act(async () => cards.bring(39));
-    expect(cards.shown).toEqual({ start: 29, end: 50, anchored: { start: 1, end: 4 } });
+    expect(cards.shown).toEqual({ start: 29, end: 50, anchored: [{ start: 1, end: 4 }] });
   });
 
   it("hears the box of each draw", async () => {

@@ -14,19 +14,23 @@ const VIEW_WIDTH = 1280;
 
 /** A row's cards as its window counts them, apart from where the row is scrolled. */
 export interface RowCards
-  extends Omit<CardWindowInput, "scrollLeft" | "viewportWidth" | "count" | "anchor"> {
+  extends Omit<CardWindowInput, "scrollLeft" | "viewportWidth" | "count" | "anchors"> {
   /** Each card's key, in the row's order. */
   readonly keys: readonly string[];
   /** The space between two cards. */
   readonly gap: number;
 }
 
+/** What a card is held for: it has the focus, the user is moving it, or its menu is open. */
+export type Holder = "focus" | "grab" | "menu";
+
 export interface ShownCards {
   readonly shown: CardWindow;
   /** Brings a card to the middle of the box, and takes the window there, at once. */
   bring(index: number): void;
-  /** Holds the card of a key from the next window on, wherever the row scrolls; none lets go. */
-  hold(key: string | undefined): void;
+  /** Holds the card of a key from the next window on, wherever the row scrolls, one card for each
+   *  holder; none lets go. */
+  hold(holder: Holder, key: string | undefined): void;
 }
 
 // The row's moves, the focused card to the middle and a card brought back, are there at once, so
@@ -59,7 +63,7 @@ export function useCardWindow(
   cards: RowCards,
   drawn: readonly unknown[],
 ): ShownCards {
-  const held = useRef<string | undefined>(undefined);
+  const held = useRef(new Map<Holder, string>());
   // A held card is found by its key, so it stays the same card when the row's cards change.
   const places = useMemo(() => new Map(cards.keys.map((key, at) => [key, at])), [cards.keys]);
   const windowAt = useCallback(
@@ -69,7 +73,7 @@ export function useCardWindow(
         count: cards.keys.length,
         scrollLeft,
         viewportWidth: width || VIEW_WIDTH,
-        anchor: held.current === undefined ? undefined : places.get(held.current),
+        anchors: [...held.current.values()].map((key) => places.get(key) ?? -1),
       }),
     [cards, places],
   );
@@ -87,8 +91,9 @@ export function useCardWindow(
     },
     [scroller, cards, windowAt],
   );
-  const hold = useCallback((key: string | undefined) => {
-    held.current = key;
+  const hold = useCallback((holder: Holder, key: string | undefined) => {
+    if (key === undefined) held.current.delete(holder);
+    else held.current.set(holder, key);
   }, []);
   useEffect(() => {
     const box = scroller.current;
