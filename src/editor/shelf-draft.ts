@@ -1,6 +1,7 @@
 // A shelf as the editor holds it while open: read from the stored shelf, changed one field at a
 // time, and written back by `shelf-save`. Trees are conditions as the document stores them.
 import type { Condition } from "../conditions";
+import { isUnlimited } from "../settings/shelves";
 import { DEFAULT_HOLD_HOURS, holdOf } from "../shelves/draws";
 import { BUILT_IN_LISTS, type EditorChoices, type SourceType } from "./choices";
 import { asList } from "./conditions";
@@ -10,6 +11,9 @@ type Position = "left" | "center" | "right";
 
 export type Sort = string | string[];
 export type Reverse = boolean | boolean[];
+
+/** A flag as a save writes it: only while on. */
+export const onOrUnset = (on: boolean) => on || undefined;
 
 /** A source's own pick inside a composite. */
 export interface SourceOrder {
@@ -50,6 +54,8 @@ export interface ShelfDraft {
   /** How long a random order's draw holds, in hours; 0 is each start. */
   readonly randomHoldHours: number;
   readonly limit: number;
+  /** Whether the shelf shows every game, the limit kept beside it. */
+  readonly unlimited: boolean;
   readonly matchNativeSize: boolean;
   readonly highlightFirst: boolean;
   readonly highlightAll: boolean;
@@ -246,6 +252,7 @@ export function shelfDraft(shelf: Doc, ctx: DraftContext): ShelfDraft {
     manualBaseSortReverse: (shelf.manualBaseSortReverse as Reverse | undefined) ?? false,
     randomHoldHours: shownHold(shelf.randomHoldHours),
     limit: shelf.limit as number,
+    unlimited: isUnlimited(shelf),
     matchNativeSize: shelf.matchNativeSize === true,
     highlightFirst: shelf.highlightFirst === true,
     highlightAll: shelf.highlightAll === true,

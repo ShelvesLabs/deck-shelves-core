@@ -18,7 +18,6 @@ import {
   type EditorChoices,
   type ParamControl,
   REFRESH_MINUTES_MAX,
-  SHELF_LIMIT_MAX,
 } from "../../editor/choices";
 import { reordered } from "../../editor/preview";
 import { primarySortKey } from "../../editor/shelf-draft";
@@ -45,6 +44,7 @@ import { ConditionEditor } from "./conditions";
 import {
   Hint,
   HoldField,
+  LimitRows,
   nameOf,
   pluginSortsOf,
   SavedFilterBar,
@@ -347,14 +347,11 @@ function SmartSourceTab({ e }: { e: SmartEditing }) {
       <ShelfOnly when={shelf}>
         <CombinedModes e={e} />
       </ShelfOnly>
-      <ShSliderRow
-        label={t("limit")}
-        value={draft.limit}
-        min={1}
-        max={SHELF_LIMIT_MAX}
-        step={1}
+      <LimitRows
+        draft={draft}
         line="thick"
-        onChange={(v) => update((d) => ({ ...d, limit: v }))}
+        limitOnly={!shelf}
+        onChange={(next) => update((d) => ({ ...d, ...next }))}
       />
       <SortField
         label={t("smart_sort_override")}

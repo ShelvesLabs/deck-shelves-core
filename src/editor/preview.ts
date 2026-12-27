@@ -1,6 +1,7 @@
 // What an editor's preview resolves and shows: the draft as a save writes it, resolved without its
 // manual order and with room to count, then the games in the order the shelf would show them.
 import { placeManually } from "@santojon/resolver";
+import { isUnlimited } from "../settings/shelves";
 import { isOnlineSource } from "../settings/sources";
 import type { ShelfResult } from "../shelves/resolve";
 
@@ -12,16 +13,25 @@ export const PREVIEW_DELAY_MS = 500;
 
 /** The draft to resolve, up to the count even on an unlimited shelf: the saved fields over the
  *  shelf, the manual order and, unless the hidden games picker is open, the hidden games left to
- *  the resolver. */
-export function previewShelf(saved: Doc, limit: number, hiddenPickerOpen: boolean): Doc {
+ *  the resolver. An unlimited smart shelf stays so, to ask its recipes as its row does. */
+export function previewShelf(
+  saved: Doc,
+  limit: number,
+  hiddenPickerOpen: boolean,
+  smart = false,
+): Doc {
   return {
     ...saved,
     manualOrder: [],
     limit: Math.max(limit, PREVIEW_COUNT),
-    unlimited: undefined,
+    unlimited: (smart && isUnlimited(saved)) || undefined,
     hiddenAppIds: hiddenPickerOpen ? undefined : saved.hiddenAppIds,
   };
 }
+
+/** How many of the source's games the preview of a draft shows: its limit's, or every one read. */
+export const previewLimit = (draft: { readonly limit: number; readonly unlimited: boolean }) =>
+  draft.unlimited ? PREVIEW_COUNT : draft.limit;
 
 /** How many of the resolved games the preview keeps: the placed ones count past the limit. */
 export const shownCount = (limit: number, manual: boolean, manualOrder: readonly number[]) =>

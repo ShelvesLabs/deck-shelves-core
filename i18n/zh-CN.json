@@ -108,6 +108,7 @@
   "global_hero_enabled": "在所有书架上显示背景美术",
   "hero_enabled_label": "启用 hero 美术",
   "limit": "游戏数量上限",
+  "unlimited": "无限书架",
   "loading": "加载中…",
   "match_native_size": "匹配原生卡片大小",
   "move_down": "下移",

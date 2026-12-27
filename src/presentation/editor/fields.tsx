@@ -6,7 +6,9 @@ import {
   ShDropdownBox,
   ShDropdownRow,
   ShRow,
+  ShSliderRow,
   ShTextField,
+  ShToggleRow,
   type ShChoiceOption,
 } from "@shelveslabs/ui";
 import { type ReactNode, useId, useState } from "react";
@@ -14,6 +16,7 @@ import {
   FOLLOW_SHELF,
   type Named,
   type PluginChoice,
+  SHELF_LIMIT_MAX,
   SINGLE_KEYS,
   SORT_KEYS,
 } from "../../editor/choices";
@@ -99,6 +102,42 @@ export function Hint({ children, strong }: { children: ReactNode; strong?: boole
 
 const asList = <T,>(value: T | readonly T[]): T[] =>
   Array.isArray(value) ? [...value] : [value as T];
+
+/** The limit, and "Infinite shelf" where the edition offers it, which turns the limit off and keeps
+ *  its value. */
+export function LimitRows(p: {
+  draft: { readonly limit: number; readonly unlimited: boolean };
+  onChange: (next: { readonly limit?: number; readonly unlimited?: boolean }) => void;
+  line: "thick" | "none";
+  /** A saved filter keeps a limit alone. */
+  limitOnly?: boolean;
+}) {
+  const t = useTexts();
+  const offered = useScreen().edition.unlimitedShelves === true && !p.limitOnly;
+  const { limit, unlimited } = p.draft;
+  return (
+    <>
+      <ShSliderRow
+        label={t("limit")}
+        value={limit}
+        min={1}
+        max={SHELF_LIMIT_MAX}
+        step={1}
+        line={offered ? "thick" : p.line}
+        disabled={offered && unlimited}
+        onChange={(next) => p.onChange({ limit: next })}
+      />
+      {offered ? (
+        <ShToggleRow
+          label={t("unlimited")}
+          checked={unlimited}
+          line={p.line}
+          onChange={(next) => p.onChange({ unlimited: next })}
+        />
+      ) : null}
+    </>
+  );
+}
 
 /** "Order by" with its direction button and, when allowed, a chain of further keys. */
 export function SortField(p: {

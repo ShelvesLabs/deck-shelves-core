@@ -108,6 +108,7 @@
   "global_hero_enabled": "Tüm raflarda arka plan görseli",
   "hero_enabled_label": "Hero art'ı etkinleştir",
   "limit": "Oyun limiti",
+  "unlimited": "Sonsuz raf",
   "loading": "Yükleniyor…",
   "match_native_size": "Yerel kart boyutunu eşleştir",
   "move_down": "Aşağı taşı",

@@ -2,6 +2,7 @@
 // the preview resolved as a save would write it, the Visual, Display and Auto tabs, and the save
 // through the shelf commands. A kind gives its draft, its own tabs and what its save writes.
 import { type ReactNode, type RefObject, useMemo, useRef, useState } from "react";
+import { previewLimit } from "../../editor/preview";
 import type { Presentation } from "../facade";
 import { EyeIcon } from "../icons";
 import { type Screen, useReading, useScreen, useTexts } from "../screen";
@@ -31,6 +32,7 @@ export interface EditorOpening {
 export interface EditedDraft extends LookDraft, AutoFields {
   readonly title: string;
   readonly limit: number;
+  readonly unlimited: boolean;
   readonly manualOrder: readonly number[];
 }
 
@@ -148,7 +150,7 @@ function useEditing<D extends EditedDraft, X>(kind: Kind<D, X>, p: Opened): Edit
   const result = useDraftResult({
     saved: { ...base.shelf, ...patch },
     smart: kind.smart,
-    limit: draft.limit,
+    limit: previewLimit(draft),
     manual: kind.manual(draft),
     manualOrder: draft.manualOrder,
     hiddenPickerOpen: pickers.hidden.open,
@@ -217,7 +219,8 @@ export function useDrawn<D extends EditedDraft, X>(kind: Kind<D, X>, e: Editing<
     const look = Object.fromEntries(
       LOOK_FIELDS.map((field) => [field, (draft as unknown as Doc)[field]]),
     );
-    return { id, title, ...kind.drawn(draft, { source, sort }), limit: draft.limit, ...look };
+    const { limit, unlimited } = draft;
+    return { id, title, ...kind.drawn(draft, { source, sort }), limit, unlimited, ...look };
   }, [kind, draft, id, title, source, sort]);
 }
 
@@ -265,7 +268,7 @@ function DraftPreview<D extends EditedDraft, X>({
     <EditorPreview
       shelf={drawn}
       result={e.result}
-      limit={draft.limit}
+      limit={previewLimit(draft)}
       manual={manual}
       manualOrder={draft.manualOrder}
       hiddenAppIds={draft.hiddenAppIds}

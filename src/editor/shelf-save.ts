@@ -5,6 +5,7 @@ import {
   type DecorationDraft,
   hasConditions,
   isManualDraft,
+  onOrUnset,
   primarySortKey,
   type Reverse,
   savedHold,
@@ -228,6 +229,7 @@ export function shelfPatch(draft: ShelfDraft, ctx: SaveContext): Doc {
   return {
     title: draft.title.trim() || ctx.newShelf,
     limit: draft.limit,
+    unlimited: onOrUnset(draft.unlimited),
     matchNativeSize: draft.matchNativeSize,
     highlightFirst: draft.highlightFirst,
     highlightAll: draft.highlightAll,

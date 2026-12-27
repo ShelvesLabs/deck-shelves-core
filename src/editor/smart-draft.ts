@@ -1,8 +1,16 @@
 // A smart shelf as its editor holds it, what a save writes back, and the saved smart filter it
 // can save and apply.
 import type { Condition } from "../conditions";
+import { isUnlimited } from "../settings/shelves";
 import { DEFAULT_REFRESH_MINUTES, type EditorChoices } from "./choices";
-import { hasConditions, type Reverse, savedHold, shownHold, type Sort } from "./shelf-draft";
+import {
+  hasConditions,
+  onOrUnset,
+  type Reverse,
+  savedHold,
+  shownHold,
+  type Sort,
+} from "./shelf-draft";
 
 type Doc = Record<string, unknown>;
 type Position = "left" | "center" | "right";
@@ -18,6 +26,8 @@ export interface SmartDraft {
   readonly compositeModes: readonly string[];
   readonly compositeCombine: "union" | "intersection";
   readonly limit: number;
+  /** Whether the shelf shows every game, the limit kept beside it. */
+  readonly unlimited: boolean;
   readonly sort: Sort;
   readonly sortReverse: Reverse;
   /** How long a random order's draw holds, in hours; 0 is each start. */
@@ -123,6 +133,7 @@ export function smartDraft(shelf: Doc, choices: EditorChoices): SmartDraft {
     compositeModes: Array.isArray(shelf.compositeModes) ? (shelf.compositeModes as string[]) : [],
     compositeCombine: shelf.compositeCombine === "intersection" ? "intersection" : "union",
     limit: (shelf.limit as number | undefined) ?? 20,
+    unlimited: isUnlimited(shelf),
     sort: (shelf.sort as Sort | undefined) ?? choices.recipeSort(mode),
     sortReverse: (shelf.sortReverse as Reverse | undefined) ?? false,
     randomHoldHours: shownHold(shelf.randomHoldHours),
@@ -250,6 +261,7 @@ export function smartPatch(
   return {
     title: draft.title.trim() || shelf.title,
     limit: draft.limit,
+    unlimited: onOrUnset(draft.unlimited),
     sort: draft.sort || undefined,
     sortReverse: draft.sortReverse || undefined,
     randomHoldHours: savedHold(draft.sort, draft.randomHoldHours),

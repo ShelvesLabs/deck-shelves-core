@@ -108,6 +108,7 @@
   "global_hero_enabled": "所有遊戲架的背景圖",
   "hero_enabled_label": "啟用主視覺圖",
   "limit": "遊戲數量上限",
+  "unlimited": "無限遊戲架",
   "loading": "載入中…",
   "match_native_size": "符合原生卡片大小",
   "move_down": "下移",

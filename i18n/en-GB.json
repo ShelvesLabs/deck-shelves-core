@@ -108,6 +108,7 @@
   "global_hero_enabled": "Background art on all shelves",
   "hero_enabled_label": "Enable hero art",
   "limit": "Game limit",
+  "unlimited": "Infinite shelf",
   "loading": "Loading…",
   "match_native_size": "Match native card size",
   "move_down": "Move down",

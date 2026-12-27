@@ -78,7 +78,12 @@ export function useDraftResult(asked: DraftAsked): DraftResult {
   const [missingData, setMissingData] = useState(false);
   const [draw, setDraw] = useState(0);
   const id = `${String(asked.saved.id ?? "")}-preview`;
-  const draft = previewShelf({ ...asked.saved, id }, asked.limit, asked.hiddenPickerOpen);
+  const draft = previewShelf(
+    { ...asked.saved, id },
+    asked.limit,
+    asked.hiddenPickerOpen,
+    asked.smart,
+  );
   const { kept, ask } = useKept(asked, draft);
   // As text, so only a change to what resolves resolves again.
   const request = JSON.stringify({

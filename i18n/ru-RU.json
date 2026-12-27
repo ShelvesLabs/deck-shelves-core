@@ -108,6 +108,7 @@
   "global_hero_enabled": "Фоновое изображение на всех полках",
   "hero_enabled_label": "Включить hero art",
   "limit": "Лимит игр",
+  "unlimited": "Бесконечная полка",
   "loading": "Загрузка…",
   "match_native_size": "Размер как у нативных карточек",
   "move_down": "Переместить вниз",

@@ -50,6 +50,7 @@ import type { Translate } from "../texts";
 import {
   Hint,
   HoldField,
+  LimitRows,
   nameOf,
   onlineMark,
   pluginSortsOf,
@@ -692,14 +693,10 @@ export function SourceTab({ e }: { e: ShelfEditing }) {
         onChange={(hours) => e.update((d) => ({ ...d, randomHoldHours: hours }))}
       />
       <BaseSort e={e} />
-      <ShSliderRow
-        label={t("limit")}
-        value={draft.limit}
-        min={1}
-        max={SHELF_LIMIT_MAX}
-        step={1}
+      <LimitRows
+        draft={draft}
         line="none"
-        onChange={(v) => e.update((d) => ({ ...d, limit: v }))}
+        onChange={(next) => e.update((d) => ({ ...d, ...next }))}
       />
     </>
   );

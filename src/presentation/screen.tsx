@@ -74,6 +74,8 @@ export interface ScreenEdition {
   readonly caches?: Partial<Record<EditionCacheId, CacheGroup>>;
   /** Lines the edition adds to the copied diagnostics and the report. */
   readonly diagnosticLines?: () => readonly string[] | Promise<readonly string[]>;
+  /** Offers "Infinite shelf" in the editor of a shelf and of a smart shelf; off without it. */
+  readonly unlimitedShelves?: boolean;
   /** The places a development build draws to fail, to show their guards. */
   readonly failing?: readonly FailingPlace[];
 }
