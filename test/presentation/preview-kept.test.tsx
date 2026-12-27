@@ -14,10 +14,16 @@ const WORLD = {
   apps: { 40: { name: "Wished", final: 1500, initial: 3000, discount: 50 } },
 };
 
-const edit = (source: Doc, records: Edited["records"], fields: Doc = {}, doc: Doc = {}) =>
+const edit = (
+  source: Doc,
+  records: Edited["records"],
+  fields: Doc = {},
+  doc: Doc = {},
+  world: Edited["world"] = WORLD,
+) =>
   editShelf(
     { id: "o", title: "O", enabled: false, limit: 20, source, ...fields },
-    { library: fakeLibrary(games(3)), world: WORLD, records, fields: doc },
+    { library: fakeLibrary(games(3)), world, records, fields: doc },
   );
 
 const searches = (sent: readonly string[]) => sent.filter((a) => a.includes("/search/")).length;
@@ -66,6 +72,36 @@ describe("the preview of an online draft", () => {
     expect(p.cards()).toEqual([50]);
     expect(searches(p.network.sent)).toBe(7);
     expect(p.dialog().textContent).not.toContain(text("preview_missing_data"));
+    await p.close();
+  });
+
+  it.each([
+    ["wishlist", "offline"],
+    ["wishlist", "failed"],
+    ["store", "offline"],
+    ["store", 500],
+  ] as const)(
+    "says the data is missing, not that nothing matches, when a Refresh of the %s gets no answer (%s)",
+    async (type, outcome) => {
+      const world = { ...WORLD, wishlist: typeof outcome === "string" ? outcome : [] };
+      const p = await edit({ type }, {}, {}, {}, world);
+      p.network.fail("/search/", outcome);
+      await p.refresh();
+      expect(p.count()).toBe(text("preview_count_loaded", { count: 0 }));
+      expect(p.places()).toEqual(["o__refresh"]);
+      expect(p.dialog().textContent).toContain(text("preview_missing_data"));
+      await p.close();
+    },
+  );
+
+  it("still says nothing matches when the store answered", async () => {
+    const childFilter = {
+      match: "all",
+      conditions: [{ filter: "discount", options: { minDiscount: 90 } }],
+    };
+    const p = await edit({ type: "store", childFilter }, {});
+    await p.refresh();
+    expect(p.count()).toContain(text("preview_empty"));
     await p.close();
   });
 

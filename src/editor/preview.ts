@@ -49,11 +49,19 @@ const ofSeveral = (source: unknown) => (source as Doc | undefined)?.type === "co
 const filled = (result: ShelfResult, source: unknown) =>
   result.ids.length >= PREVIEW_COUNT && !ofSeveral(source) && !isOnlineSource(source);
 
+// The store gave nothing to match: it was not reached, or it failed an online source.
+const unanswered = (result: ShelfResult, source: unknown) =>
+  result.state === "offline" || (result.state === "error" && isOnlineSource(source));
+
+// Games may be missing from the count; without any, none is known not to match.
+const mayMiss = (result: ShelfResult, source: unknown) =>
+  (result.partial === true && !filled(result, source)) ||
+  (result.ids.length === 0 && unanswered(result, source));
+
 /** What the preview knows of how many games the draft matches. */
 export function foundLine(result: ShelfResult, source: unknown): FoundLine {
   const read = result.ids.length;
-  if (result.partial && !filled(result, source))
-    return { key: "preview_count_loaded", count: read };
+  if (mayMiss(result, source)) return { key: "preview_count_loaded", count: read };
   if (read === 0) return { key: "preview_empty", count: 0 };
   if (result.total !== undefined) return { key: "preview_count", count: result.total };
   return read < PREVIEW_COUNT
@@ -61,10 +69,10 @@ export function foundLine(result: ShelfResult, source: unknown): FoundLine {
     : { key: "preview_count_more", count: PREVIEW_COUNT };
 }
 
-/** Whether the draft lacks store data: the store was not reached, or an online source without games
+/** Whether the draft lacks store data: the store gave none, or an online source without games
  *  answered from an outdated record or from none. */
 export const lacksStoreData = (result: ShelfResult, source: unknown) =>
-  result.state === "offline" ||
+  unanswered(result, source) ||
   (result.partial === true && result.ids.length === 0 && isOnlineSource(source));
 
 /** Decoration cards ride in the manual order as negative ids: -(index + 1). */
