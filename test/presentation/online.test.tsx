@@ -5,6 +5,7 @@ import { act } from "react";
 import { describe, expect, it } from "vitest";
 import { presentation } from "../../src/presentation/facade";
 import { renderToStaticMarkup } from "react-dom/server";
+import english from "../../i18n/en-US.json";
 import portuguese from "../../i18n/pt-BR.json";
 import { badgeModes, cutText, DiscountBadge } from "../../src/presentation/shelf/badge";
 import { translator } from "../../src/presentation/texts";
@@ -66,6 +67,30 @@ describe("an online row", () => {
     if (more) await h.press(more, "OK");
     expect(h.opened).toEqual(more ? [50, "specials"] : [50]);
     await h.close();
+  });
+
+  const store = { type: "store" };
+  const wishlist = { type: "wishlist" };
+  const installed = { type: "filter", filter: { condition: { filter: "installed" } } };
+  const moreOf = async (...sources: Doc[]) => {
+    const shelf = { source: { type: "composite", sources }, limit: 2 };
+    const h = await drawStore({}, shelf);
+    const more = h.shelfOf("st").querySelector<HTMLElement>('[data-ds-card="more"]');
+    if (more) await h.press(more, "OK");
+    await h.close();
+    return [more?.getAttribute("aria-label"), h.opened];
+  };
+
+  it("leads to the store from a shelf of several store sources, as from one", async () => {
+    expect(await moreOf(store, store)).toEqual([english.view_more_store, ["specials"]]);
+  });
+
+  it("has no View more with both the store and the wishlist among its sources", async () => {
+    expect(await moreOf(store, wishlist)).toEqual([undefined, []]);
+  });
+
+  it("leads to the library with a library source among them", async () => {
+    expect(await moreOf(store, installed)).toEqual([english.view_more, []]);
   });
 
   it("puts the discount badge on an outside game, in the shelf's mode", async () => {
