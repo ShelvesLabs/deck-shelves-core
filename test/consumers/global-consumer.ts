@@ -6,6 +6,8 @@ import type {
   DeckShelvesPublicAPI,
   PublicShelf,
   PublicSmartShelf,
+  ShelfSourceParameter,
+  ShelfSourceParameterValue,
 } from "@deck-shelves/api";
 
 interface Window {
@@ -16,6 +18,32 @@ interface Window {
 /** Places in a game club and co-op support, by app id. */
 export const PLACES: Readonly<Record<string, number>> = { 1: 4, 2: 2, 3: 1, 4: 3 };
 export const COOP = new Set(["2", "4"]);
+
+const CLUB: readonly ShelfSourceParameter[] = [
+  { name: "coop", label: "Co-op only", type: "boolean", default: false },
+  { name: "last", label: "Down to place", type: "number", min: 1, max: 4, step: 1, default: 4 },
+  { name: "order", label: "Order", type: "enum", values: ["best", "worst"], default: "best" },
+  { name: "first", label: "Shown first, by app id", type: "string", maxLength: 10, default: "" },
+  {
+    name: "skipped",
+    label: "Places left out",
+    type: "set",
+    values: ["1", "2", "3", "4"],
+    default: [],
+  },
+];
+
+// A core of an earlier contract gives no values, which leaves each at its default.
+function clubGames(params: Readonly<Record<string, ShelfSourceParameterValue>> = {}): number[] {
+  const { coop = false, last = 4, order = "best", first = "", skipped = [] } = params;
+  const left = new Set(skipped as readonly string[]);
+  const games = Object.entries(PLACES)
+    .filter(([id, place]) => place <= Number(last) && (!coop || COOP.has(id)))
+    .filter(([, place]) => !left.has(String(place)))
+    .sort(([, a], [, b]) => (order === "best" ? a - b : b - a))
+    .map(([id]) => id);
+  return [...games.filter((id) => id === first), ...games.filter((id) => id !== first)].map(Number);
+}
 
 export interface ConsumerA {
   readonly heard: string[];
@@ -54,6 +82,12 @@ export function startConsumerA(window: Window): ConsumerA {
     onMount(api) {
       seen.api = api;
       api.registerShelfSource({ id: "refa.picks", displayName: "Picks", resolve: () => [3, 1] });
+      api.registerShelfSource({
+        id: "refa.club",
+        displayName: "The club's games",
+        parameters: CLUB,
+        resolve: (limit, params) => clubGames(params).slice(0, limit),
+      });
       api.registerSmartShelfSource({
         id: "refa.clubRest",
         displayName: "The rest of the club",

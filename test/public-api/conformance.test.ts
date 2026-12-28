@@ -4,10 +4,12 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { type ActivationOptions, activate } from "../../src/activation";
 import { editorChoices } from "../../src/editor/choices";
+import { shelfDraft } from "../../src/editor/shelf-draft";
+import { shelfPatch } from "../../src/editor/shelf-save";
 import { pluginSortOptions } from "../../src/presentation/editor/fields";
 import type { LibraryApp } from "../../src/ports";
 import { parseSettings, type SettingsDocument } from "../../src/settings/model";
-import type { Stored } from "../../src/settings/values";
+import type { Doc, Stored } from "../../src/settings/values";
 import { LOG_START, SESSIONS, startConsumerB } from "../consumers/client-consumer";
 import { startClub } from "../consumers/contract-5.0";
 import { earlierShape } from "../consumers/earlier-shape";
@@ -16,7 +18,7 @@ import { manualEnvironment } from "../support/fakes";
 import { fakeHost } from "../support/host";
 import { fakeLibrary } from "../support/library";
 import { settled } from "../support/settle";
-import { counted } from "../support/shown";
+import { counted, external, shelf, shownWorld } from "../support/shown";
 
 const QUEUE = Symbol.for("deck-shelves/pending");
 
@@ -175,6 +177,59 @@ describe("reference consumer A, at a change of its picks", () => {
     expect(resolved.sort()).toEqual(["s-mixed", "s-picks"]);
     expect(w.refreshed).toEqual(["s-picks"]);
     await core.teardown();
+  });
+});
+
+describe("a source with parameters", () => {
+  it("resolves with what the editor saved, which the plugin reads off its shelf", async () => {
+    const t = shownWorld({ shelves: [shelf("s", external("refa.club"))] });
+    startConsumerA(t.host);
+    await t.settle();
+    const [found] = editorChoices(t.core.registry)
+      .sources()
+      .filter((s) => s.id === "refa.club");
+    expect(found?.parameters?.map((p) => p.type)).toEqual([
+      "boolean",
+      "number",
+      "enum",
+      "string",
+      "set",
+    ]);
+    const ctx = { mode: "edit", collections: [], tabs: [], externalSources: [] } as const;
+    const saveWith = (externalParams: Doc) => {
+      const [stored] = t.global.getShelves() as unknown as Doc[];
+      const patch = shelfPatch(
+        { ...shelfDraft(stored as Doc, ctx), externalParams },
+        {
+          highlightPickerOpen: false,
+          hiddenPickerOpen: false,
+          newShelf: "",
+          parametersOf: () => found?.parameters,
+        },
+      );
+      const { shelves } = parseSettings({ shelves: [{ ...stored, ...patch }] }).document;
+      t.change({ shelves });
+    };
+    t.show("s");
+    await t.settle();
+    expect(t.core.live.current("s")?.ids).toEqual([3, 2, 4, 1]);
+    for (const [values, ids] of [
+      [{ coop: true }, [2, 4]],
+      [{ last: 3 }, [3, 2, 4]],
+      [{ order: "worst" }, [1, 4, 2, 3]],
+      [{ first: "4" }, [4, 3, 2, 1]],
+      [{ skipped: ["1", "4"] }, [2, 4]],
+      [{ last: 3, order: "worst", skipped: ["2"] }, [4, 3]],
+    ] as const) {
+      saveWith({ coop: false, ...values });
+      await t.settle();
+      expect(t.core.live.current("s")?.ids).toEqual(ids);
+      expect(t.global.getShelves()[0]?.source).toEqual({
+        ...external("refa.club"),
+        params: values,
+      });
+    }
+    await t.core.teardown();
   });
 });
 
