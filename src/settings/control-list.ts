@@ -142,10 +142,10 @@ export const CONTROLS: Readonly<Record<string, Control>> = {
     section: "additional",
   },
 
-  "section:navigation": { panel: "normal", column: "normal", label: "section_navigation" },
+  "section:navigation": { panel: "light", column: "light", label: "section_navigation" },
   contextSearchEnabled: {
-    panel: "normal",
-    column: "normal",
+    panel: "light",
+    column: "light",
     label: "context_search_toggle",
     section: "navigation",
   },

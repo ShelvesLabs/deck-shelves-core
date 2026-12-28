@@ -47,16 +47,16 @@ export interface OnlineSwitches {
   readonly onlineFeaturesEnabled?: unknown;
   readonly offlineModeEnabled?: unknown;
   readonly onlineWishlistEnabled?: unknown;
-  readonly advancedModeEnabled?: unknown;
   readonly onlineMetadataEnabled?: unknown;
 }
 
 export const onlineOn = (doc: OnlineSwitches | undefined) =>
   doc?.onlineFeaturesEnabled === true && doc.offlineModeEnabled !== true;
 
-/** The store details fill the sorts' values only with advanced mode and the metadata switch. */
+/** The store details fill the sorts' values with the metadata switch on, whatever the interface
+ *  level, so a shelf keeps its order as the level changes. */
 export const scoresOn = (doc: OnlineSwitches | undefined) =>
-  onlineOn(doc) && doc?.advancedModeEnabled === true && doc.onlineMetadataEnabled === true;
+  onlineOn(doc) && doc?.onlineMetadataEnabled === true;
 
 const sourceOn = (kind: OnlineSource, doc: OnlineSwitches | undefined) =>
   onlineOn(doc) && (kind === "store" || doc?.onlineWishlistEnabled !== false);

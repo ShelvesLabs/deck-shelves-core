@@ -224,11 +224,12 @@ describe("the panel", () => {
       "profile_section_title",
       "section_behavior",
       "section_additional_features",
+      "section_navigation",
       "section_online",
       "shelves_section",
       "section_visual_global",
     ];
-    const normal = ["section_navigation", "section_experimental", "saved_filters_section"];
+    const normal = ["section_experimental", "saved_filters_section"];
     const drawn = (p: Awaited<ReturnType<typeof drawPanel>>) => (key: string) =>
       p.text().includes(t(key));
     const light = await titles({ lightModeEnabled: true });

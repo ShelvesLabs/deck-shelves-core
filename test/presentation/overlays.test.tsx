@@ -231,12 +231,27 @@ describe("the search", () => {
     expect(input.value).toBe("dav");
   });
 
-  it("stays shut while a game runs, with the search off and in light mode", async () => {
-    for (const fields of [{ contextSearchEnabled: false }, { lightModeEnabled: true }]) {
+  it("opens at every interface level, where the shelf nav stays shut at Light", async () => {
+    const levels = [{ lightModeEnabled: true }, {}, { advancedModeEnabled: true }];
+    const opens = async (fields: Doc, second: "BUMPER_LEFT" | "BUMPER_RIGHT") => {
       const h = await draw(onHome(fields));
-      await pressBoth(h, focusCard(h, "a", 101), "BUMPER_LEFT", "BUMPER_RIGHT");
-      expect(h.overlays).toHaveLength(0);
-    }
+      await pressBoth(h, focusCard(h, "a", 101), "BUMPER_LEFT", second);
+      return h.overlays.length;
+    };
+    const opened = [];
+    for (const level of levels)
+      opened.push([await opens(level, "BUMPER_RIGHT"), await opens(level, "BUMPER_LEFT")]);
+    expect(opened).toEqual([
+      [1, 0],
+      [1, 1],
+      [1, 1],
+    ]);
+  });
+
+  it("stays shut while a game runs and with the search off", async () => {
+    const off = await draw(onHome({ contextSearchEnabled: false, lightModeEnabled: true }));
+    await pressBoth(off, focusCard(off, "a", 101), "BUMPER_LEFT", "BUMPER_RIGHT");
+    expect(off.overlays).toHaveLength(0);
     const h = await draw(onHome());
     await h.setReadings({ gameRunning: true });
     await pressBoth(h, focusCard(h, "a", 101), "BUMPER_LEFT", "BUMPER_RIGHT");

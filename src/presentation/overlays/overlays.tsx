@@ -160,7 +160,7 @@ export function homeOverlays(
     smart ? facade.rules.shows(shelf as never, false) : facade.rules.holds(shelf.visibility);
   const searchOn = () => {
     const d = doc();
-    return d.enabled === true && d.contextSearchEnabled === true && d.lightModeEnabled !== true;
+    return d.enabled === true && d.contextSearchEnabled === true;
   };
   const navOn = () => {
     const d = doc();

@@ -8,6 +8,7 @@ import { createOnline } from "../../src/online/online";
 import { storeScreenshots } from "../../src/online/screenshots";
 import { storeApi } from "../../src/online/store-api";
 import type { LibraryApp } from "../../src/ports";
+import { type InterfaceLevel, LEVELS, levelFields } from "../../src/settings/level";
 import { defaultSettings, migrate } from "../../src/settings/model";
 import type { Doc } from "../../src/settings/values";
 import { manualEnvironment, memoryStorage } from "../support/fakes";
@@ -18,7 +19,7 @@ import { type FakeStore, fakeStore, type StoreApp, type StoreWorld } from "../su
 
 const DAY = 86_400_000;
 const ON = { onlineFeaturesEnabled: true };
-const SCORES = { ...ON, advancedModeEnabled: true, onlineMetadataEnabled: true };
+const SCORES = { ...ON, onlineMetadataEnabled: true };
 
 function parts(world: StoreWorld = {}) {
   let now = 0;
@@ -224,9 +225,31 @@ describe("the values a sort reads", () => {
     expect(asked()).toHaveLength(42);
   });
 
-  it("asks nothing with advanced mode, the metadata switch or the online features off", async () => {
+  it("gives a shelf the same order at every interface level, the same games asked", async () => {
+    const at = async (level: InterfaceLevel) => {
+      const p = start({ apps, world, kept, doc: { ...SCORES, ...levelFields(level) } });
+      const shelf = { source: ALL, sort: "metacritic" };
+      const orders = [(await p.resolve(shelf)).ids, (await p.resolve(shelf)).ids];
+      return { orders, sent: p.network.sent };
+    };
+    const light = await at("light");
+    expect(light.orders[1]?.slice(0, 6)).toEqual([5, 4, 3, 2, 1, 50]);
+    expect(await at("normal")).toEqual(light);
+    expect(await at("advanced")).toEqual(light);
+  });
+
+  it("asks the store nothing at any level before the online features are accepted", async () => {
+    for (const level of LEVELS) {
+      const never = { onlineFeaturesEnabled: false, onlinePrivacyAccepted: false };
+      const p = start({ apps, world, doc: { ...SCORES, ...never, ...levelFields(level) } });
+      const { ids } = await p.resolve({ source: ALL, sort: "metacritic" });
+      expect(ids.slice(0, 5)).toEqual([5, 4, 3, 2, 1]);
+      expect(p.network.sent).toEqual([]);
+    }
+  });
+
+  it("asks nothing with the metadata switch or the online features off", async () => {
     for (const off of [
-      { advancedModeEnabled: false },
       { onlineMetadataEnabled: false },
       { onlineFeaturesEnabled: false },
       { offlineModeEnabled: true },
