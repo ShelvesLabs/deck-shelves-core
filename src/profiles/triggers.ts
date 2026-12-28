@@ -106,6 +106,8 @@ interface Stored {
   readonly name: string;
   readonly settings: Doc;
   readonly applied?: Doc | null;
+  /** The fields whose changes the last start laid over the profile. */
+  readonly edited?: readonly string[];
 }
 
 export function profileTriggers(options: TriggersOptions) {
@@ -114,7 +116,7 @@ export function profileTriggers(options: TriggersOptions) {
   let last: string | null | undefined;
   let baseline: Doc | undefined;
   let applied: Doc | undefined;
-  let carried: Doc | undefined;
+  let carried: Doc = {};
   let stored: Stored | undefined;
   let cancelFlip: (() => void) | undefined;
   let stops: (() => void)[] = [];
@@ -124,7 +126,12 @@ export function profileTriggers(options: TriggersOptions) {
     if (fixture) return;
     if (!baseline) void storage?.remove(BASELINE_KEY).catch(() => {});
     else {
-      stored = { name, settings: baseline, applied: applied ?? null };
+      stored = {
+        name,
+        settings: baseline,
+        applied: applied ?? null,
+        edited: Object.keys(carried),
+      };
       void storage?.write(BASELINE_KEY, stored).catch(() => {});
     }
   }
@@ -172,12 +179,6 @@ export function profileTriggers(options: TriggersOptions) {
     next.factoryProfileTrigger = from.factoryProfileTrigger;
   }
 
-  function takeCarried(): Doc {
-    const edits = carried ?? {};
-    carried = undefined;
-    return edits;
-  }
-
   function remember(name: string, next: Doc): void {
     applied = copy(next);
     keepState(name);
@@ -187,17 +188,29 @@ export function profileTriggers(options: TriggersOptions) {
     const live = store.current() as Doc | undefined;
     const edits: Doc = {};
     if (!since || !live) return edits;
-    for (const key of Object.keys(live)) {
+    // A field the user cleared is gone from the document, and that is a change too.
+    for (const key of Object.keys({ ...since, ...live })) {
       if (!NOT_EDITS.has(key) && stable(live[key], true) !== stable(since[key], true))
         edits[key] = live[key];
     }
     return edits;
   }
 
+  // What the user changed since the profile took over. The edits an earlier start laid over it are
+  // already in what it wrote, so they are known by name.
+  function editsOver(kept: Stored): Doc {
+    const live = store.current() as Doc;
+    const earlier = Array.isArray(kept.edited) ? kept.edited : [];
+    return {
+      ...editsSince(kept.applied),
+      ...Object.fromEntries(earlier.map((key: string) => [key, live[key]])),
+    };
+  }
+
   function applyFactory(): void {
     const live = store.current();
     if (!live) return;
-    const next = factoryDocument(live, FACTORY_PROFILE_NAME, true, takeCarried());
+    const next = factoryDocument(live, FACTORY_PROFILE_NAME, true, carried);
     keepTriggerFields(next, live);
     saveIfChanged(
       next,
@@ -216,7 +229,7 @@ export function profileTriggers(options: TriggersOptions) {
     const list: readonly Profile[] = Array.isArray(live?.profiles) ? (live?.profiles ?? []) : [];
     const target = list.find((p) => p?.name === name);
     if (!live || !target?.id || !target.snapshot) return;
-    const next = appliedDocument(live, target, takeCarried());
+    const next = appliedDocument(live, target, carried);
     keepTriggerFields(next, live);
     // Applying the profile already active, as at every start, is no switch worth telling.
     const switched = live.activeProfileName !== target.name;
@@ -237,8 +250,9 @@ export function profileTriggers(options: TriggersOptions) {
   function captureBaseline(name: string): void {
     const live = store.current();
     const kept = live?.activeProfileName === name ? storedFor(name) : undefined;
+    carried = {};
     if (kept) {
-      carried = editsSince(kept.applied);
+      carried = editsOver(kept);
       baseline = { ...kept.settings, ...carried };
     } else baseline = copy(live as Doc);
     keepState(name);
@@ -266,6 +280,7 @@ export function profileTriggers(options: TriggersOptions) {
       if (previous == null) captureBaseline(resolved);
       else {
         foldEdits();
+        carried = {};
         keepState(resolved);
       }
       // Always applied: a name synced from another device can arrive without its values.

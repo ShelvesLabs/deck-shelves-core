@@ -128,7 +128,10 @@ function harness(
       return () => listeners.delete(listener);
     },
     edit(fields: Doc) {
-      shown = { ...shown, ...fields };
+      store.replace({ ...shown, ...fields });
+    },
+    replace(next: Doc) {
+      shown = next;
       for (const listener of Array.from(listeners)) listener(shown);
     },
   };
@@ -166,6 +169,16 @@ const base = {
   shelves: [{ id: "s1", title: "One" }],
   profiles: [docked],
 };
+
+// A new start over the document and the stored copy the last one left.
+async function startedAgain(before: ReturnType<typeof harness>, readings: Record<string, boolean>) {
+  before.triggers.stop();
+  // The file keeps no field without a value.
+  const doc = JSON.parse(JSON.stringify(before.shown()));
+  const next = harness(doc, readings, before.storage.entries.get(BASELINE_KEY));
+  await next.triggers.start();
+  return next;
+}
 
 describe("the triggers at work", () => {
   it("keeps the settings from before, applies the profile and tells of the switch", async () => {
@@ -250,6 +263,107 @@ describe("the triggers at work", () => {
     expect(h.shown()).toMatchObject({ globalLogoSize: 180, hideRecents: false });
     h.set("externalDisplay", false);
     expect(h.shown()).toMatchObject({ globalLogoSize: 90, hideRecents: false });
+  });
+
+  it("keeps the user's edits over the held profile through every later start", async () => {
+    const linked = { ...docked, snapshot: { ...docked.snapshot, shelves: [] }, linkShelves: true };
+    const h = harness({ ...base, profiles: [linked] }, { externalDisplay: true });
+    await h.triggers.start();
+    const edits = { hideRecents: false, shelves: [{ id: "s2", title: "Two" }] };
+    h.store.edit(edits);
+    const first = await startedAgain(h, { externalDisplay: true });
+    const second = await startedAgain(first, { externalDisplay: true });
+    const third = await startedAgain(second, { externalDisplay: true });
+    expect(third.shown()).toMatchObject({ globalLogoSize: 180, ...edits });
+    expect([...first.saves, ...second.saves, ...third.saves]).toEqual([]);
+    third.set("externalDisplay", false);
+    expect(third.shown()).toMatchObject({ globalLogoSize: 100, ...edits });
+  });
+
+  it("keeps the edits over the Default profile through every later start", async () => {
+    const trigger = { mode: "any", rules: [{ kind: "charging" }] };
+    const h = harness({ ...base, factoryProfileTrigger: trigger }, { charging: true });
+    await h.triggers.start();
+    h.store.edit({ globalLogoSize: 130 });
+    const first = await startedAgain(h, { charging: true });
+    const second = await startedAgain(first, { charging: true });
+    expect(second.shown().globalLogoSize).toBe(130);
+  });
+
+  it("takes the last value of a field edited again between starts", async () => {
+    const h = harness({ ...base }, { externalDisplay: true });
+    await h.triggers.start();
+    h.store.edit({ hideRecents: false });
+    const first = await startedAgain(h, { externalDisplay: true });
+    first.store.edit({ hideRecents: true });
+    const second = await startedAgain(first, { externalDisplay: true });
+    expect(second.shown().hideRecents).toBe(true);
+    second.set("externalDisplay", false);
+    expect(second.shown().hideRecents).toBe(true);
+  });
+
+  describe("a field the profile holds and the user clears", () => {
+    const quiet = { notificationsDisabledAreas: ["sync"] };
+    const silent = { ...docked, snapshot: { ...docked.snapshot, ...quiet } };
+    const before = { ...base, profiles: [silent], notificationsDisabledAreas: ["updates"] };
+
+    it("stays cleared through every later start and when the trigger lets go", async () => {
+      const h = harness(before, { externalDisplay: true });
+      await h.triggers.start();
+      expect(h.shown()).toMatchObject(quiet);
+      h.store.edit({ notificationsDisabledAreas: undefined });
+      const first = await startedAgain(h, { externalDisplay: true });
+      expect(first.shown().notificationsDisabledAreas).toBeUndefined();
+      const second = await startedAgain(first, { externalDisplay: true });
+      expect(second.shown().notificationsDisabledAreas).toBeUndefined();
+      expect([...first.saves, ...second.saves]).toEqual([]);
+      second.set("externalDisplay", false);
+      expect(second.shown().notificationsDisabledAreas).toBeUndefined();
+    });
+
+    it("stays cleared when it was changed before, across a start", async () => {
+      const h = harness(before, { externalDisplay: true });
+      await h.triggers.start();
+      h.store.edit({ notificationsDisabledAreas: ["online"] });
+      const first = await startedAgain(h, { externalDisplay: true });
+      first.store.edit({ notificationsDisabledAreas: undefined });
+      const second = await startedAgain(first, { externalDisplay: true });
+      expect(second.shown().notificationsDisabledAreas).toBeUndefined();
+      second.set("externalDisplay", false);
+      expect(second.shown().notificationsDisabledAreas).toBeUndefined();
+    });
+
+    it("stays cleared when the trigger lets go without a start in between", async () => {
+      const h = harness(before, { externalDisplay: true });
+      await h.triggers.start();
+      const { notificationsDisabledAreas: _cleared, ...rest } = h.shown();
+      h.store.replace(rest);
+      h.set("externalDisplay", false);
+      expect(h.shown().globalLogoSize).toBe(100);
+      expect(h.shown().notificationsDisabledAreas).toBeUndefined();
+    });
+  });
+
+  it("applies the profile over a stored list that is no list", async () => {
+    const stored = { name: "Docked", settings: base, applied: base, edited: { 0: "hideRecents" } };
+    const live = { ...base, activeProfileName: "Docked" };
+    const h = harness(live, { externalDisplay: true }, stored);
+    await h.triggers.start();
+    expect(h.shown().globalLogoSize).toBe(180);
+  });
+
+  it("lays no edit made under one profile over the next one", async () => {
+    const rules = [{ kind: "charging" }];
+    const charging = profile("Charging", { hideRecents: true }, { mode: "any", rules });
+    const profiles = [docked, charging];
+    const h = harness({ ...base, profiles }, { externalDisplay: true, charging: true });
+    await h.triggers.start();
+    h.store.edit({ hideRecents: false });
+    const first = await startedAgain(h, { externalDisplay: true, charging: true });
+    first.set("externalDisplay", false);
+    expect(first.shown()).toMatchObject({ activeProfileName: "Charging", hideRecents: true });
+    const second = await startedAgain(first, { externalDisplay: false, charging: true });
+    expect(second.shown().hideRecents).toBe(true);
   });
 
   it("ignores a stored copy a fixture build left, and a fixture build stores nothing", async () => {
