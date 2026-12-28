@@ -102,6 +102,7 @@ import { isOnlineSource } from "./settings/sources";
 import type { Stored } from "./settings/values";
 import { type ShelfCommands, shelfCommands } from "./shelves/commands";
 import { type SavedFilters, savedFilters } from "./shelves/saved-filters";
+import { type RefusedSource, refusedSources } from "./shelves/source-parameters";
 import { type Recents, recentsController } from "./recents/controller";
 import { createRewind, type Rewind } from "./rewind/rewind";
 import { type CloudSync, cloudSync, type SyncNotice } from "./sync/sync";
@@ -191,6 +192,8 @@ export interface CoreDiagnostics {
   readonly unavailable: readonly string[];
   /** Every registration judged since the page loaded, in the order received. */
   readonly registrations: readonly RegistrationRecord[];
+  /** The plugins' sources refused for the parameters they declare. */
+  readonly refusedSources: readonly RefusedSource[];
   /** This copy's state and the other running copies'. */
   readonly copies: { readonly self: CopyState; readonly others: readonly CopyState[] };
 }
@@ -1122,6 +1125,7 @@ export function startCore(bindings: CoreBindings, options: StartOptions): CoreSt
         portsVersion: PORTS_VERSION,
         unavailable: missing,
         registrations: [],
+        refusedSources: [],
         copies: copiesRead(NOTHING_STARTED),
       }),
       teardown: async () => {},
@@ -1189,6 +1193,7 @@ export function startCore(bindings: CoreBindings, options: StartOptions): CoreSt
       activationId: lifecycle.activationId,
       unavailable: missing,
       registrations: activation?.runtime.diagnostics() ?? [],
+      refusedSources: activation ? refusedSources(activation.registry) : [],
       copies: copiesRead(copies),
     }),
     teardown() {

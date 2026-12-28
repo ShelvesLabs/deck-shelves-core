@@ -58,6 +58,7 @@ import { judgedTrees, ruleFields } from "./visibility/judged";
 import { type Gather, gatherer } from "./shelves/gather";
 import { type LiveShelves, liveShelves } from "./shelves/live";
 import { type ShelfResolver, shelfResolver } from "./shelves/resolve";
+import { sourceReason } from "./shelves/source-parameters";
 import { type StoppedShelves, stoppedShelves } from "./shelves/stopped";
 import { registerSharing, type Sharing } from "./sharing/register";
 import { type Visibility, visibility } from "./visibility/visibility";
@@ -277,7 +278,11 @@ function heardBy() {
  */
 export function activate(options: ActivationOptions): Activation {
   const o = withGameLists(options);
-  const registry = createRegistry({ dataProvider: dataProviderReason });
+  const registry = createRegistry({
+    dataProvider: dataProviderReason,
+    source: sourceReason,
+    contextSource: sourceReason,
+  });
   const broker = createBroker({
     registry,
     environment: o.environment,

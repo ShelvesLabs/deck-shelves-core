@@ -824,6 +824,43 @@ describe("the Backup and Advanced tabs", () => {
     Reflect.deleteProperty(navigator, "clipboard");
   });
 
+  it("list each source refused for its parameters until it registers", async () => {
+    const copied: string[] = [];
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async (text: string) => void copied.push(text) },
+    });
+    const p = await settingsPage({ ...SHELVES, advancedModeEnabled: true });
+    let register = (_: object[]) => {};
+    p.start.activation?.runtime.global.register({
+      name: "acme",
+      apiRange: ">=5.0.0-0 <6.0.0",
+      onMount(api) {
+        register = (parameters) =>
+          void api.registerShelfSource({
+            id: "acme.picks",
+            parameters,
+            resolve: () => [1],
+          } as never);
+      },
+    });
+    const refused = `acme.picks: ${t("diag_plugin_refused")} (parameter-type)`;
+    await p.tab(t("settings_card_advanced_title"));
+    await p.open(t("diagnostics_title"));
+    expect(p.pageText()).not.toContain("acme.picks");
+    register([{ name: "a", type: "date", default: 1 }]);
+    await p.press(t("diag_refresh"), p.page);
+    expect(p.pageText()).toContain(refused);
+    await p.press(t("diag_copy"), p.page);
+    await p.wait(10);
+    expect(copied[0]).toContain(refused);
+    register([{ name: "a", type: "boolean", default: true }]);
+    await p.press(t("diag_refresh"), p.page);
+    expect(p.pageText()).not.toContain("acme.picks");
+    await p.close();
+    Reflect.deleteProperty(navigator, "clipboard");
+  });
+
   it("list each other copy in the Diagnostics and in the report, in English", async () => {
     const registry = {};
     sharedCoexistence(registry).publish({
