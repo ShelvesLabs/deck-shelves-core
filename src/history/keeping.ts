@@ -2,7 +2,7 @@
 // years by month; the removals the user asks for; and, in the Storage port, months past 60 days
 // under a cap per account.
 import type { Clock, Data, Dataset } from "@shelveslabs/data";
-import { applyRetention, localDay, removeHistory } from "@shelveslabs/data/history";
+import { applyRetention, localDay, periodRange, removeHistory } from "@shelveslabs/data/history";
 import type { Logger } from "../ports";
 import { everyStep, idsOf } from "./reads";
 import {
@@ -170,16 +170,8 @@ async function trimOnce({ data, account, current, log }: Trim): Promise<boolean 
 async function removeOldestMonth(data: Data, account: string, current: string) {
   const oldest = (await idsOf(data, SEGMENTED[0] as Dataset, account))[0];
   if (!oldest || oldest >= current) return false;
-  const from = oldest.length === 4 ? `${oldest}-01-01` : `${oldest}-01`;
-  const to = nextPeriod(oldest);
-  for (const dataset of SEGMENTED)
-    await removeHistory(data, dataset, { account, range: { from, to } });
+  const range = periodRange(oldest);
+  for (const dataset of SEGMENTED) await removeHistory(data, dataset, { account, range });
   await data.transaction((t) => t.remove(SHELVES, { account, id: oldest }));
   return true;
-}
-
-function nextPeriod(id: string): string {
-  if (id.length === 4) return `${Number(id) + 1}-01-01`;
-  const [year, month] = id.split("-").map(Number) as [number, number];
-  return month === 12 ? `${year + 1}-01-01` : `${year}-${String(month + 1).padStart(2, "0")}-01`;
 }

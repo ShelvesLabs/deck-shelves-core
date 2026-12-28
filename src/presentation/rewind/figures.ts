@@ -1,6 +1,7 @@
 // What a card says, in the user's words: each metric as a number or a list, worded from the
 // catalogs with the locale's numbers and dates. The screen and the picture draw the same words.
 import type { AccountScope, DistributionBucket, RankEntry, SeriesPoint } from "@deck-shelves/api";
+import { daysBefore } from "../../local-time";
 import type { Card, DayRange, Edition, EditionMetric, Personality } from "../../rewind/edition";
 import { featureLabel } from "../feature-names";
 import type { Translate } from "../texts";
@@ -77,15 +78,11 @@ export const dayText = (locale: string, day: string) =>
     Date.parse(`${day}T00:00:00Z`),
   );
 
-const DAY_MS = 86_400_000;
-const dayBefore = (day: string) =>
-  new Date(Date.parse(`${day}T00:00:00Z`) - DAY_MS).toISOString().slice(0, 10);
-
 /** A period of local days, its last day shown rather than the day after it. */
 export const rangeText = (t: Translate, locale: string, period: DayRange) =>
   t("rewind_period", {
     from: dayText(locale, period.from),
-    to: dayText(locale, dayBefore(period.to)),
+    to: dayText(locale, daysBefore(period.to, 1)),
   });
 
 export const periodText = (w: Wording) => rangeText(w.t, w.locale, w.edition.period);

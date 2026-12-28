@@ -2,6 +2,7 @@
 // profile switch, pack or sync, and one snapshot of every shelf a day.
 import type { Clock, Data } from "@shelveslabs/data";
 import { localDay } from "@shelveslabs/data/history";
+import { daysBefore } from "../local-time";
 import type { Collector } from "./collector";
 import {
   SHELVES,
@@ -10,7 +11,7 @@ import {
   type ShelvesDay,
   type ShelvesMonth,
 } from "./datasets";
-import { daysBefore, monthsBetween } from "./reads";
+import { monthsBetween } from "./reads";
 
 type Doc = Record<string, unknown>;
 

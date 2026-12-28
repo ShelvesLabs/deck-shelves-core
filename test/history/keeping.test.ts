@@ -83,6 +83,27 @@ describe("the history's keeping", () => {
     expect(await ids(h, REWIND)).toEqual(["2024", "2025"]);
   });
 
+  it("takes only the oldest month out to fit the Storage port's cap", async () => {
+    const h = await kept();
+    for (const day of ["2026-10-20", "2026-11-05"]) {
+      const at = Date.parse(`${day}T12:00:00Z`);
+      const played = { metric: "playtime", kind: "last", value: 60, at } as const;
+      h.collector.record(USAGE, { metric: "feature", entity: day, kind: "count", value: 1, at });
+      for (let n = 0; n < 2000; n++)
+        h.collector.record(PLAYTIME_FIRST, { ...played, entity: `game-${n}` });
+    }
+    await h.collector.flush();
+    const months = async () => {
+      const read = (id: string) => h.data.readDocument(PLAYTIME_FIRST, { account: ACCOUNT, id });
+      const found = await Promise.all(["2026-10", "2026-11"].map(read));
+      return found.map((month) => (month.ok ? month.value?.value.records.length : undefined));
+    };
+    expect(await months()).toEqual([2000, 2000]);
+    expect(await h.keeping.compact(ACCOUNT)).toBe(true);
+    expect(await months()).toEqual([0, 2000]);
+    expect(await valuesOf(h.data, USAGE, "feature")).toEqual({ search: 1 });
+  });
+
   it("keeps the current month over the Storage port's cap, start after start", async () => {
     const h = await kept();
     const warn = vi.fn();

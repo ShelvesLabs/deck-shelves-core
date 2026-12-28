@@ -3,6 +3,7 @@
 // is observed until what the account holds is read: before that, every game would look new.
 import type { Clock, Data } from "@shelveslabs/data";
 import { localDay, queryRange } from "@shelveslabs/data/history";
+import { nextDay } from "../local-time";
 import type { LibraryApp, LibraryPort } from "../ports";
 import type { Collector } from "./collector";
 import {
@@ -14,7 +15,7 @@ import {
   PLAYTIME_FIRST,
   PLAYTIME_LATER,
 } from "./datasets";
-import { dayAfter, itemsOf, numbersOf, queryParts } from "./reads";
+import { itemsOf, numbersOf, queryParts } from "./reads";
 
 const SINCE = "2000-01-01";
 const COMPAT = ["verified", "playable", "unsupported"] as const;
@@ -90,9 +91,9 @@ export function libraryRecords(o: LibraryOptions) {
     loaded = false;
     const account = o.collector.account();
     if (!account) return;
-    const range = { from: SINCE, to: dayAfter(today()) };
+    const range = { from: SINCE, to: nextDay(today()) };
     const [time, library] = await Promise.all([
-      storedPlaytimes(o.data, account, dayAfter(today())),
+      storedPlaytimes(o.data, account, nextDay(today())),
       queryRange(o.data, LIBRARY, { account, range, metrics: [...LIBRARY_COUNTS] }),
     ]);
     if (!time || !library.ok) return;

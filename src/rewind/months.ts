@@ -10,16 +10,15 @@ import type {
   RankEntry,
 } from "@deck-shelves/api";
 import type { Clock } from "@shelveslabs/data";
-import { localDay } from "@shelveslabs/data/history";
+import { localDay, periodRange } from "@shelveslabs/data/history";
 import type { PeriodAnswer, PeriodAsk } from "../broker/periods";
 import { HISTORY_METRICS, HISTORY_PROVIDER } from "../history/metrics";
-import { dayStart } from "../local-time";
-import { dayAfter, monthsBetween } from "../history/reads";
+import { dayStart, daysBefore, nextDay } from "../local-time";
+import { monthsBetween } from "../history/reads";
 import type { Coverage, DayRange, EditionMetric, MonthInput, MonthResult } from "./edition";
 
 export type Ask = (ask: PeriodAsk) => Promise<PeriodAnswer>;
 
-const DAY_MS = 86_400_000;
 const own = (name: string) => `${HISTORY_PROVIDER}.${name}`;
 
 /** The figures every other DS figure is made from. */
@@ -76,7 +75,7 @@ function joinSpans(spans: readonly HistorySpan[]): HistorySpan[] {
 
 function daysIn(zone: Clock, span: HistorySpan): number {
   let days = 0;
-  for (let day = localDay(zone, span.from); dayStart(zone, day) < span.to; day = dayAfter(day))
+  for (let day = localDay(zone, span.from); dayStart(zone, day) < span.to; day = nextDay(day))
     days += 1;
   return days;
 }
@@ -108,18 +107,9 @@ export async function coveredSpans(ask: Ask, zone: Clock, year: DayRange): Promi
 
 /** The months of the period, each cut to it. */
 export function monthRanges(period: DayRange): DayRange[] {
-  return monthsBetween(period.from, daysBeforeEnd(period)).map((month) => ({
-    from: later(`${month}-01`, period.from),
-    to: earlier(firstOfNext(month), period.to),
-  }));
-}
-
-const daysBeforeEnd = (period: DayRange) =>
-  new Date(Date.parse(`${period.to}T00:00:00Z`) - DAY_MS).toISOString().slice(0, 10);
-
-function firstOfNext(month: string): string {
-  const [year, m] = month.split("-").map(Number) as [number, number];
-  return m === 12 ? `${year + 1}-01-01` : `${year}-${String(m + 1).padStart(2, "0")}-01`;
+  return monthsBetween(period.from, daysBefore(period.to, 1))
+    .map(periodRange)
+    .map(({ from, to }) => ({ from: later(from, period.from), to: earlier(to, period.to) }));
 }
 
 const later = (a: string, b: string) => (a > b ? a : b);

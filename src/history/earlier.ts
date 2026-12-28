@@ -9,6 +9,7 @@ import {
   type Segment,
 } from "@shelveslabs/data/history";
 import { HISTORY_KEY as PLAY_HISTORY_KEY } from "../game-lists/lists";
+import { nextDay } from "../local-time";
 import type { LibraryApp, StoragePort } from "../ports";
 import type { ShelfHistoryDay } from "../usage/statistics";
 import type { UsageRecord } from "../usage/usage";
@@ -21,7 +22,7 @@ import {
   type ShelvesMonth,
   USAGE,
 } from "./datasets";
-import { dayAfter, idsOf } from "./reads";
+import { idsOf } from "./reads";
 
 export const UNASSIGNED = "unassigned";
 export const MIGRATED_KEY = "history-migrated-v1";
@@ -105,7 +106,7 @@ function usageSegment(current: Segment | undefined, records: HistoryRecord[], or
     records: [...keep, ...records],
     coverage: [
       ...(current?.coverage ?? []).filter((c) => !sameOrigin(c.origin, origin)),
-      ...days.map((day) => ({ origin, range: { from: day, to: dayAfter(day) } })),
+      ...days.map((day) => ({ origin, range: { from: day, to: nextDay(day) } })),
     ],
     tombstones: current?.tombstones ?? [],
   };

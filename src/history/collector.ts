@@ -10,6 +10,7 @@ import {
   type Origin,
   recordWriter,
 } from "@shelveslabs/data/history";
+import { nextDay } from "../local-time";
 import type { EnvironmentPort, Logger } from "../ports";
 import { SEGMENTED } from "./datasets";
 
@@ -17,7 +18,6 @@ export const WRITE_MS = 4_000;
 /** The records that start a write at once; while writes fail, the most kept for the next, the
  *  oldest going first. */
 export const WAITING_MAX = 1_000;
-const DAY_MS = 86_400_000;
 
 /** The account the history is kept under: undefined while it is read, "" once it settled
  *  unknown. */
@@ -70,9 +70,6 @@ export interface Collector {
   /** Writes what waits and stops. */
   close(): Promise<void>;
 }
-
-const nextDay = (day: string) =>
-  new Date(Date.parse(`${day}T00:00:00Z`) + DAY_MS).toISOString().slice(0, 10);
 
 interface Part {
   readonly dataset: HistoryDataset;
