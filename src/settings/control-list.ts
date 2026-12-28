@@ -32,6 +32,8 @@ export interface Control extends Readonly<Partial<Record<Surface, ControlLevel>>
   readonly needs?: readonly Need[];
   /** The search leads to the switch it needs before the level it needs. */
   readonly switchFirst?: true;
+  /** While its field is on, every level draws it, so the user can turn it off from any. */
+  readonly everyLevelWhileOn?: true;
 }
 
 const ON: Need = ["enabled", true];
@@ -206,6 +208,7 @@ export const CONTROLS: Readonly<Record<string, Control>> = {
     under: "onlineFeaturesEnabled",
     needs: [ONLINE],
     switchFirst: true,
+    everyLevelWhileOn: true,
   },
   onlinePriceSortEnabled: {
     panel: "normal",

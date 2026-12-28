@@ -136,6 +136,25 @@ describe("the interface levels", () => {
     });
 });
 
+describe("the online details turned on", () => {
+  const label = (english as Record<string, string>).online_metadata;
+  const note = (english as Record<string, string>).online_metadata_desc;
+  const section = (english as Record<string, string>).section_online;
+  const theirs = (text: string) =>
+    text === `${section} › ${label}` || text === `${section} › ${note}`;
+
+  for (const level of Object.keys(LEVELS))
+    it(`draw their switch at ${level}, and nothing else more`, async () => {
+      const drawn = await drawnAt(level, { onlineMetadataEnabled: true });
+      expect(drawn.panel.filter(theirs)).toEqual([`${section} › ${label}`, `${section} › ${note}`]);
+      expect(drawn.column.filter(theirs)).toEqual([`${section} › ${label}`]);
+      for (const surface of ["panel", "column", "pages"] as const) {
+        const others = (texts: string[]) => texts.filter((text) => !theirs(text));
+        expect(others(drawn[surface]), surface).toEqual(others(listed(surface, level)));
+      }
+    });
+});
+
 const HOLDERS = /^(section|tab):/;
 const declared = { ...CONTROLS };
 

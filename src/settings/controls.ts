@@ -18,9 +18,13 @@ const NEEDS: Readonly<Record<ControlLevel, readonly Need[]>> = {
 
 const isMet = (doc: Doc, [field, on]: Need) => (doc[field] === true) === on;
 
+const drawnWhileOn = (doc: Doc, id: string) =>
+  CONTROLS[id]?.everyLevelWhileOn === true && doc[id] === true;
+
 /** The fields that keep a control from being drawn on a surface: none for one its level draws, or
  *  for one declared nowhere, as an edition's own row. */
 export function levelUnmet(doc: Doc, surface: Surface, id: string): readonly Need[] {
+  if (drawnWhileOn(doc, id)) return [];
   const level = CONTROLS[id]?.[surface];
   if (level === "normal-or-advanced" && isMet(doc, ADVANCED)) return [];
   return level ? NEEDS[level].filter((need) => !isMet(doc, need)) : [];

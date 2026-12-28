@@ -165,6 +165,21 @@ describe("the panel's search", () => {
     await p.close();
   });
 
+  it("finds the online details at Light while they are on, with the level kept", async () => {
+    const online = { onlineFeaturesEnabled: true, onlinePrivacyAccepted: true };
+    const on = { ...online, lightModeEnabled: true, onlineMetadataEnabled: true };
+    const p = await drawPanel({ ...BASE, schemaVersion: 3, ...on });
+    await search(p, t("online_metadata"));
+    const [metadata] = results(p);
+    expect(metadata?.textContent).not.toContain(t("search_available_in").split("{{")[0]);
+    await p.click(metadata as HTMLElement);
+    expect(focusedTarget()).toBe("row:onlineMetadataEnabled");
+    await p.click(p.row(t("online_metadata")));
+    expect(p.saved()).toMatchObject({ lightModeEnabled: true, onlineMetadataEnabled: false });
+    expect(() => p.row(t("online_metadata"))).toThrow();
+    await p.close();
+  });
+
   it("names the level of each row of a section, not the section's", async () => {
     const showcase = { ...BASE, schemaVersion: 3, showcaseModeEnabled: true };
     for (const [fields, key, row, level] of [
