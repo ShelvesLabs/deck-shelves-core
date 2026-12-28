@@ -197,6 +197,28 @@ describe("the panel's search", () => {
     await p.close();
   });
 
+  it("leads to the switch before the level for the rows that say so", async () => {
+    for (const [fields, key, lands, needed] of [
+      [{}, "online_metadata", "onlineFeaturesEnabled", "online_features"],
+      [
+        { lightModeEnabled: true },
+        "smart_surprise_me",
+        "smartShelvesEnabled",
+        "smart_shelves_enabled",
+      ],
+    ] as const) {
+      const off = { onlineFeaturesEnabled: false, smartShelvesEnabled: false };
+      const p = await drawPanel({ ...BASE, ...off, ...fields });
+      await search(p, t(key));
+      const [found] = results(p);
+      expect(found?.textContent).toContain(t("search_needs").replace("{{row}}", t(needed)));
+      await p.click(found as HTMLElement);
+      expect(p.written).toHaveLength(0);
+      expect(focusedTarget()).toBe(`row:${lands}`);
+      await p.close();
+    }
+  });
+
   it("finds the level's row by the old modes' names, and lands on the chosen level", async () => {
     const p = await drawPanel(BASE);
     await search(p, "light mode");

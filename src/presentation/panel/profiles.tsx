@@ -183,7 +183,7 @@ function ProfileLabel(p: { profile: Profile; active: boolean }) {
 
 export function Profiles() {
   const screen = useScreen();
-  const { facade, t, doc, isHidden, column } = usePanelView();
+  const { facade, t, doc, draws, column } = usePanelView();
   const profiles = (doc.profiles as Profile[] | undefined) ?? [];
   const active = typeof doc.activeProfileName === "string" ? doc.activeProfileName : undefined;
   const triggersOn = doc.profileTriggersEnabled === true;
@@ -204,14 +204,14 @@ export function Profiles() {
         label={t("settings_profile_triggers_label")}
         own
       />
-      {column || isHidden("profileTriggers") ? null : (
+      {column || !draws("profileTriggersEnabled", "profileTriggers") ? null : (
         <Note>{t("settings_profile_triggers_qam_hint")}</Note>
       )}
       {column ? (
         <Hideable hideKey="profileList">
           <div className="ds-list-label">{t("profile_list_label") || "Profiles list"}</div>
         </Hideable>
-      ) : isHidden("profileList") ? null : profiles.length === 0 ? (
+      ) : !draws("profileList") ? null : profiles.length === 0 ? (
         <Note>{t("settings_profiles_empty")}</Note>
       ) : (
         <ColumnFirst>

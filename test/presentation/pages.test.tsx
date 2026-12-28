@@ -1296,14 +1296,20 @@ describe("the Statistics and Suggestions tabs", () => {
     await p.close();
   });
 
-  it("ask no provider at Light, whose tab holds the recap alone", async () => {
+  it("ask no provider and read no usage at Light, whose tab holds the recap alone", async () => {
     const asked = vi.fn(() => []);
     const provider = { id: "plugin.stats", displayName: "Plugin", resolve: asked } as never;
+    let read: boolean[] = [];
     const groupsAt = async (fields: Doc) => {
       const p = await settingsPage({ ...SHELVES, ...fields });
       p.start.activation?.registry.register("statisticsProvider", "mount:1", provider);
+      const { usage } = p.start.features ?? {};
+      if (!usage) throw new Error("no usage");
+      const reads = [vi.spyOn(usage, "summary"), vi.spyOn(usage, "daily")];
+      usage.featureUsed("search");
       await p.tab(t("settings_card_statistics_title"));
       await p.wait(100);
+      read = reads.map((spy) => spy.mock.calls.length > 0);
       const marks = Array.from(p.page.querySelectorAll('[data-ds-target^="group:"]'));
       const groups = marks.map((mark) => mark.getAttribute("data-ds-target"));
       await p.close();
@@ -1311,8 +1317,10 @@ describe("the Statistics and Suggestions tabs", () => {
     };
     expect(await groupsAt({ lightModeEnabled: true })).toEqual(["group:stat-rewind"]);
     expect(asked).not.toHaveBeenCalled();
+    expect(read).toEqual([false, false]);
     expect(await groupsAt({})).toContain("group:stat-usage");
     expect(asked).toHaveBeenCalledOnce();
+    expect(read).toEqual([true, true]);
   });
 
   it("give the trends' figures a way across and each share bar a stop", async () => {

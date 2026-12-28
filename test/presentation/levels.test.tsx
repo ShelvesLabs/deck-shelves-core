@@ -3,10 +3,16 @@
 // `test/fixtures/levels.json` names each control with the levels it shows at.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import english from "../../i18n/en-US.json";
 import { controllingRow, levelFor, panelTargets } from "../../src/presentation/panel/targets";
 import { settingsTargets } from "../../src/presentation/pages/targets";
-import { type ControlLevel, CONTROLS, type Surface } from "../../src/settings/control-list";
+import {
+  type Control,
+  type ControlLevel,
+  CONTROLS,
+  type Surface,
+} from "../../src/settings/control-list";
 import type { PlaceRows } from "../../src/presentation";
 import type { Doc } from "../../src/settings/values";
 import expected from "../fixtures/levels.json";
@@ -104,8 +110,8 @@ async function onPages(p: Drawn) {
   return drawn;
 }
 
-async function drawnAt(level: string) {
-  const p = await drawPanel({ ...EVERYTHING, ...LEVELS[level] }, OPTIONS);
+async function drawnAt(level: string, fields: Doc = {}) {
+  const p = await drawPanel({ ...EVERYTHING, ...LEVELS[level], ...fields }, OPTIONS);
   await p.drawColumn();
   const drawn = {
     panel: await opened(p, p.container),
@@ -130,6 +136,63 @@ describe("the interface levels", () => {
     });
 });
 
+const HOLDERS = /^(section|tab):/;
+const declared = { ...CONTROLS };
+
+// Every control but the sections and the tabs that hold them, declared out of reach.
+function raiseAll() {
+  const raised = CONTROLS as Record<string, Control>;
+  for (const [id, control] of Object.entries(declared)) {
+    if (HOLDERS.test(id)) continue;
+    const surfaces = (["panel", "column", "pages"] as const).filter((s) => control[s]);
+    const levels = Object.fromEntries(surfaces.map((s) => [s, "developer"]));
+    raised[id] = { ...control, ...levels };
+  }
+}
+
+describe("a control declared at a higher level", () => {
+  afterEach(() => void Object.assign(CONTROLS, declared));
+
+  const t = (key = "") => (english as Record<string, string>)[key] ?? key;
+  const titles = [
+    "native_integrations_manage",
+    "profile_section_title",
+    "section_behavior",
+    "section_additional_features",
+    "section_navigation",
+    "section_online",
+    "section_experimental",
+    "smart_section_header",
+    "section_visual_global",
+    "saved_filters_section",
+    "saved_smart_filters_section",
+  ].map(t);
+
+  // What stays goes by its section or its tab: the titles, the shelves, the visual section's note.
+  it("leaves every surface that draws it, with its notes", async () => {
+    raiseAll();
+    const { panel, column, pages } = await drawnAt("advanced");
+    expect(column).toEqual(titles);
+    const visual = t("section_visual_global");
+    expect(panel.filter((text) => !titles.includes(text))).toEqual([
+      t("qam_sidecar_toggle"),
+      t("shelves_section"),
+      `${t("shelves_section")} › Installed`,
+      `${visual} › ${t("global_visual_override_hint")}`,
+    ]);
+    const onTabs = settingsTargets().filter(({ id }) => !HOLDERS.test(id));
+    const labels = new Set(onTabs.map(({ label }) => t(label)));
+    expect(pages.filter((text) => labels.has(text.split(" › ").at(-1) ?? ""))).toEqual([]);
+  });
+
+  it("takes the profiles' empty line with their list", async () => {
+    const empty = `${t("profile_section_title")} › ${t("settings_profiles_empty")}`;
+    expect((await drawnAt("light", { profiles: [] })).panel).toContain(empty);
+    raiseAll();
+    expect((await drawnAt("light", { profiles: [] })).panel).not.toContain(empty);
+  });
+});
+
 const RANK: Readonly<Record<ControlLevel, number>> = {
   light: 0,
   normal: 1,
@@ -141,6 +204,9 @@ const rank = (surface: Surface, id: string) => {
   const level = CONTROLS[id.replace(/^(row|pref):/, "")]?.[surface];
   return level ? RANK[level] : -1;
 };
+
+// A screen reads the level by its fields or through `levelOf`.
+const LEVEL_READ = /(light|advanced)ModeEnabled|\blevelOf\b/;
 
 describe("the declared controls", () => {
   it("hold every section, tab, group and row the searches find, none lower than what holds it", () => {
@@ -174,16 +240,17 @@ describe("the declared controls", () => {
     }
   });
 
-  it("leave no level condition in a screen, only in what the Home and the toast turn off", () => {
+  it("leave no level condition in a screen, only in its row, the Home and the toast", () => {
     const root = join(import.meta.dirname, "..", "..", "src", "presentation");
     const files = readdirSync(root, { recursive: true, encoding: "utf8" });
     const reading = files
       .filter((file) => /\.tsx?$/.test(file))
-      .filter((file) => /(light|advanced)ModeEnabled/.test(readFileSync(join(root, file), "utf8")));
+      .filter((file) => LEVEL_READ.test(readFileSync(join(root, file), "utf8")));
     expect(reading.sort()).toEqual([
       "home/area.tsx",
       "overlays/overlays.tsx",
       "pages/suggestions.tsx",
+      "panel/level.tsx",
       "shelf/hero.tsx",
       "shelf/look.ts",
     ]);
