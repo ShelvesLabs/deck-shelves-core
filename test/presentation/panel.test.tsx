@@ -118,6 +118,17 @@ const withScreensaver = {
 
 type Drawn = Awaited<ReturnType<typeof drawPanel>>;
 
+// The count a section shows once closed, empty without one, undefined with no section drawn.
+function closedCount(root: ParentNode, title: string) {
+  const section = Array.from(root.querySelectorAll<HTMLElement>(".sh-collapsible")).find(
+    (el) => el.querySelector(".sh-collapsible__title")?.textContent === title,
+  );
+  if (!section) return undefined;
+  const open = section.querySelector<HTMLElement>('[aria-expanded="true"]');
+  if (open) act(() => open.click());
+  return section.querySelector(".sh-count")?.textContent ?? "";
+}
+
 // The interface level's choice of three, under its row's label.
 const levelChoice = (p: Drawn) =>
   p.container.querySelector<HTMLElement>(
@@ -209,27 +220,54 @@ describe("the panel", () => {
   it("leaves out by the interface level what that level does not draw", async () => {
     const titles = (doc: Doc) =>
       drawPanel({ ...BASE, savedFilters: [{ id: "f", name: "Kept", group: {} }], ...doc });
-    const always = ["profile_section_title", "section_behavior", "shelves_section"];
-    const normal = [
+    const always = [
+      "profile_section_title",
+      "section_behavior",
       "section_additional_features",
-      "section_navigation",
       "section_online",
+      "shelves_section",
       "section_visual_global",
-      "saved_filters_section",
     ];
+    const normal = ["section_navigation", "section_experimental", "saved_filters_section"];
     const drawn = (p: Awaited<ReturnType<typeof drawPanel>>) => (key: string) =>
       p.text().includes(t(key));
     const light = await titles({ lightModeEnabled: true });
     expect(always.every(drawn(light))).toBe(true);
-    expect([...normal, "section_experimental"].some(drawn(light))).toBe(false);
+    expect(normal.some(drawn(light))).toBe(false);
     await light.close();
     const middle = await titles({});
     expect([...always, ...normal].every(drawn(middle))).toBe(true);
-    expect(drawn(middle)("section_experimental")).toBe(false);
     await middle.close();
     const advanced = await titles({ advancedModeEnabled: true });
-    expect([...always, ...normal, "section_experimental"].every(drawn(advanced))).toBe(true);
+    expect([...always, ...normal].every(drawn(advanced))).toBe(true);
     await advanced.close();
+  });
+
+  it("counts in a closed section only the options its level draws, and in the column every one", async () => {
+    const on = {
+      ...BASE,
+      schemaVersion: 3,
+      globalHighlightFirst: true,
+      globalEnableLogo: true,
+      globalDescriptionScale: 150,
+      betaChannelEnabled: true,
+      showcaseModeEnabled: true,
+      screensaverShelvesEnabled: true,
+    };
+    const titles = ["section_additional_features", "section_experimental", "section_visual_global"];
+    const counts = async (fields: Doc) => {
+      const p = await drawPanel({ ...on, ...fields }, { ports: withScreensaver, sidecar: true });
+      await p.drawColumn();
+      const found = [p.container, p.column].map((root) =>
+        titles.map((title) => closedCount(root, t(title))),
+      );
+      await p.close();
+      return found;
+    };
+    const all = ["1", "2", "3"];
+    expect(await counts({ lightModeEnabled: true })).toEqual([["", undefined, "1"], all]);
+    expect(await counts({})).toEqual([["1", "1", "3"], all]);
+    expect(await counts({ advancedModeEnabled: true })).toEqual([all, all]);
   });
 
   it("saves the field of each row, once, with the value pressed", async () => {

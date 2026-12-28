@@ -15,6 +15,7 @@ import { rowTarget } from "./targets";
 import {
   Note,
   PanelContext,
+  type PanelView,
   PositionRow,
   Section,
   Slider,
@@ -26,7 +27,9 @@ import {
 
 type Doc = Record<string, unknown>;
 
-const counted = (...flags: unknown[]) => flags.filter(Boolean).length;
+// How many of a section's options are on, of those its level draws.
+const countOn = (view: PanelView, options: Readonly<Record<string, boolean>>) =>
+  Object.entries(options).filter(([field, on]) => on && view.shows(field)).length;
 
 /** A button combination as the panel writes it: `L1 + R1`, and `L1 ×2` for one button twice. */
 export function comboText(combo: unknown): string {
@@ -50,7 +53,8 @@ export function Behavior({
   recentsBlocked: boolean;
   replaceFailed: boolean;
 }) {
-  const { t, doc, failed, draws } = usePanelView();
+  const view = usePanelView();
+  const { t, doc, failed, draws } = view;
   const on = doc.enabled === true;
   const hideRecents = doc.hideRecents === true;
   const notificationsOff = doc.notificationsDisabled === true;
@@ -61,13 +65,13 @@ export function Behavior({
       id="behavior"
       icon={<SlidersIcon />}
       title={t("section_behavior")}
-      count={counted(
-        doc.hideRecents === true,
-        doc.hideHomeTabs === true,
-        doc.shelfHeroBackground === true,
-        doc.recentsReplaceSource === true,
-        doc.gameContextMenuEnabled === false,
-      )}
+      count={countOn(view, {
+        hideRecents: doc.hideRecents === true,
+        hideHomeTabs: doc.hideHomeTabs === true,
+        shelfHeroBackground: doc.shelfHeroBackground === true,
+        recentsReplaceSource: doc.recentsReplaceSource === true,
+        gameContextMenuEnabled: doc.gameContextMenuEnabled === false,
+      })}
     >
       <Toggle
         field="gameContextMenuEnabled"
@@ -133,18 +137,19 @@ export function Behavior({
 }
 
 export function Additional() {
-  const { t, doc } = usePanelView();
+  const view = usePanelView();
+  const { t, doc } = view;
   const updatesOn = doc.updateNotifyEnabled !== false;
   return (
     <Section
       id="additional"
       icon={<PlusCircleIcon />}
       title={t("section_additional_features")}
-      count={counted(
-        !updatesOn,
-        updatesOn && doc.betaChannelEnabled === true,
-        doc.offlineModeEnabled === true,
-      )}
+      count={countOn(view, {
+        updateNotifyEnabled: !updatesOn,
+        betaChannelEnabled: updatesOn && doc.betaChannelEnabled === true,
+        offlineModeEnabled: doc.offlineModeEnabled === true,
+      })}
     >
       <Toggle field="updateNotifyEnabled" label={t("check_for_updates")} checked={updatesOn} />
       {updatesOn ? (
@@ -180,14 +185,18 @@ export function SearchLookRow(p: { indent?: number }) {
 }
 
 export function Navigation() {
-  const { t, doc, draws } = usePanelView();
+  const view = usePanelView();
+  const { t, doc, draws } = view;
   const search = doc.contextSearchEnabled === true;
   return (
     <Section
       id="navigation"
       icon={<SearchIcon />}
       title={t("section_navigation")}
-      count={counted(search, doc.sideNavEnabled === true)}
+      count={countOn(view, {
+        contextSearchEnabled: search,
+        sideNavEnabled: doc.sideNavEnabled === true,
+      })}
     >
       {draws("contextSearchEnabled") ? (
         <>
@@ -227,7 +236,8 @@ export function syncStatus(
 
 export function Online() {
   const screen = useScreen();
-  const { facade, t, doc, set, draws } = usePanelView();
+  const view = usePanelView();
+  const { facade, t, doc, set, draws } = view;
   const online = doc.onlineFeaturesEnabled === true;
   const sync = facade.ports.roamingStorage !== undefined;
   const syncOn = doc.cloudSyncEnabled === true;
@@ -245,7 +255,7 @@ export function Online() {
       id="online"
       icon={<OnlineIcon />}
       title={t("section_online")}
-      count={counted(online, sync && syncOn)}
+      count={countOn(view, { onlineFeaturesEnabled: online, cloudSyncEnabled: sync && syncOn })}
     >
       {draws("onlineFeaturesEnabled") ? (
         <>
@@ -516,7 +526,8 @@ function useOwnTabShown(): boolean {
 }
 
 export function Experimental() {
-  const { facade, t, doc, shows, draws } = usePanelView();
+  const view = usePanelView();
+  const { facade, t, doc, shows, draws } = view;
   const { places } = useContext(PanelContext);
   const rows = usePlaceRows();
   const ownTab = useOwnTabShown();
@@ -526,11 +537,11 @@ export function Experimental() {
       id="experimental"
       icon={<WandIcon />}
       title={t("section_experimental")}
-      count={counted(
-        ownTab && doc.ownQamTabEnabled === true,
-        doc.showcaseModeEnabled === true,
-        screensaver && doc.screensaverShelvesEnabled === true,
-      )}
+      count={countOn(view, {
+        ownQamTabEnabled: ownTab && doc.ownQamTabEnabled === true,
+        showcaseModeEnabled: doc.showcaseModeEnabled === true,
+        screensaverShelvesEnabled: screensaver && doc.screensaverShelvesEnabled === true,
+      })}
     >
       {shows("ownQamTabEnabled") ? places.experimental?.(facade, rows) : null}
       {draws("showcaseModeEnabled") ? (

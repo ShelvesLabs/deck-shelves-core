@@ -66,9 +66,11 @@ const COUNTED = [
   "globalDedupeByName",
 ];
 
-export function visualCount(doc: Doc): number {
+/** How many of the section's options are on, of those that `shows` lets count. */
+export function visualCount(doc: Doc, shows: (field: string) => boolean = () => true): number {
   const scaled = ((doc.globalDescriptionScale as number | undefined) ?? 100) > 100;
-  return COUNTED.filter((k) => Boolean(doc[k])).length + (scaled ? 1 : 0);
+  const on = COUNTED.filter((k) => Boolean(doc[k]));
+  return [...on, ...(scaled ? ["globalDescriptionScale"] : [])].filter(shows).length;
 }
 
 function DiscountBadgeRows() {
@@ -200,7 +202,7 @@ export function GlobalVisual() {
       id="visual_global"
       icon={<WandIcon />}
       title={t("section_visual_global")}
-      count={visualCount(doc)}
+      count={visualCount(doc, shows)}
     >
       <Note>{t("global_visual_override_hint")}</Note>
       <Toggle field="globalMatchNativeSize" label={t("match_native_size")} failedOff />

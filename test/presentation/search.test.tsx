@@ -7,6 +7,7 @@ import english from "../../i18n/en-US.json";
 import { panelTargets } from "../../src/presentation/panel/targets";
 import { themeCss } from "../../src/presentation/theme";
 import { BASE as FIRST_RUN, drawPanel as drawFirst } from "../support/screens";
+import { levelFields } from "../../src/settings/level";
 import type { Doc } from "../../src/settings/values";
 
 const t = (key: string) => (english as Record<string, string>)[key] ?? key;
@@ -164,17 +165,23 @@ describe("the panel's search", () => {
     await p.close();
   });
 
-  it("marks the rows of a section only Advanced draws, and a pick switches to it", async () => {
-    const p = await drawPanel(BASE);
-    await search(p, t("showcase_mode_enabled"));
-    const [showcase] = results(p);
-    expect(showcase?.textContent).toContain(
-      t("search_available_in").replace("{{level}}", t("interface_level_advanced")),
-    );
-    await p.click(showcase as HTMLElement);
-    expect(p.saved().advancedModeEnabled).toBe(true);
-    expect(focusedTarget()).toBe("row:showcaseModeEnabled");
-    await p.close();
+  it("names the level of each row of a section, not the section's", async () => {
+    const showcase = { ...BASE, schemaVersion: 3, showcaseModeEnabled: true };
+    for (const [fields, key, row, level] of [
+      [{ lightModeEnabled: true }, "showcase_mode_enabled", "showcaseModeEnabled", "normal"],
+      [{}, "showcase_pan_cards_label", "showcasePanCards", "advanced"],
+    ] as const) {
+      const p = await drawPanel({ ...showcase, ...fields });
+      await search(p, t(key));
+      const [found] = results(p);
+      expect(found?.textContent).toContain(
+        t("search_available_in").replace("{{level}}", t(`interface_level_${level}`)),
+      );
+      await p.click(found as HTMLElement);
+      expect(p.saved()).toMatchObject(levelFields(level));
+      expect(focusedTarget()).toBe(`row:${row}`);
+      await p.close();
+    }
   });
 
   it("takes a row the level and a switch both hold back to that switch once the level is on", async () => {

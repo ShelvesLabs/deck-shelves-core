@@ -130,9 +130,17 @@ describe("the interface levels", () => {
     });
 });
 
-const RANK: readonly ControlLevel[] = ["light", "normal", "advanced", "developer"];
-const rank = (surface: Surface, id: string) =>
-  RANK.indexOf(CONTROLS[id.replace(/^(row|pref):/, "")]?.[surface] as ControlLevel);
+const RANK: Readonly<Record<ControlLevel, number>> = {
+  light: 0,
+  normal: 1,
+  "normal-or-advanced": 1,
+  advanced: 2,
+  developer: 3,
+};
+const rank = (surface: Surface, id: string) => {
+  const level = CONTROLS[id.replace(/^(row|pref):/, "")]?.[surface];
+  return level ? RANK[level] : -1;
+};
 
 describe("the declared controls", () => {
   it("hold every section, tab, group and row the searches find, none lower than what holds it", () => {

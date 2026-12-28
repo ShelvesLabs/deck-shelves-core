@@ -106,16 +106,7 @@ describe("the pages", () => {
   });
 
   it("show the tabs each mode allows", () => {
-    expect(settingsTabs({}, false)).toEqual([
-      "shelves",
-      "profiles",
-      "alerts",
-      "bindings",
-      "backup",
-      "suggestions",
-      "statistics",
-    ]);
-    expect(settingsTabs({}, true)).toEqual([
+    expect(settingsTabs({})).toEqual([
       "shelves",
       "profiles",
       "alerts",
@@ -125,13 +116,13 @@ describe("the pages", () => {
       "suggestions",
       "statistics",
     ]);
-    expect(settingsTabs({ lightModeEnabled: true }, true)).toEqual([
+    expect(settingsTabs({ lightModeEnabled: true })).toEqual([
       "shelves",
       "profiles",
       "backup",
       "statistics",
     ]);
-    expect(settingsTabs({ advancedModeEnabled: true, devModeEnabled: true }, false)).toEqual([
+    expect(settingsTabs({ advancedModeEnabled: true, devModeEnabled: true })).toEqual([
       "shelves",
       "profiles",
       "alerts",

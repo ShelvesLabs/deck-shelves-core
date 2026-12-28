@@ -27,16 +27,9 @@ const PREFS = FOUND.filter(([, control]) => control.tab)
 const PREF_FIELDS = new Set(PREFS.map(([field]) => field));
 export const isPrefTarget = (field: string) => PREF_FIELDS.has(field);
 
-// With a plugin's entries to list, the Integrations tab shows from the level Alerts does.
-const listsPlugins = (doc: Doc, id: string, plugins: boolean) =>
-  plugins && id === "tab:integrations" && levelDraws(doc, "pages", "tab:alerts");
-
 /** The tabs a document's level shows, in their order. */
-export function settingsTabs(doc: Doc, plugins: boolean): string[] {
-  return TAB_ORDER.filter(
-    (id) => levelDraws(doc, "pages", id) || listsPlugins(doc, id, plugins),
-  ).map((id) => id.slice(TAB.length));
-}
+export const settingsTabs = (doc: Doc): string[] =>
+  TAB_ORDER.filter((id) => levelDraws(doc, "pages", id)).map((id) => id.slice(TAB.length));
 
 /** Each alert by its name, on the Alerts tab. */
 export function alertTargets(doc: Doc): Target[] {
@@ -84,8 +77,7 @@ const controlOf = (target: Target) =>
 
 /** The modes a target waits for on the settings page: those its level needs that are not as it
  *  needs. */
-export function hidingModes(doc: Doc, target: Target, plugins: boolean): readonly Need[] {
+export function hidingModes(doc: Doc, target: Target): readonly Need[] {
   const id = controlOf(target);
-  if (!id || listsPlugins(doc, id, plugins)) return [];
-  return levelUnmet(doc, "pages", id);
+  return id ? levelUnmet(doc, "pages", id) : [];
 }

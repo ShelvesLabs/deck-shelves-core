@@ -3,13 +3,15 @@ import { type ControlLevel, CONTROLS, type Need, type Surface } from "./control-
 
 type Doc = Record<string, unknown>;
 
+const NOT_LIGHT: Need = ["lightModeEnabled", false];
 const ADVANCED: Need = ["advancedModeEnabled", true];
 
 // Each field is read on its own, so a file with both levels' fields on still leaves out what
 // Light leaves out.
 const NEEDS: Readonly<Record<ControlLevel, readonly Need[]>> = {
   light: [],
-  normal: [["lightModeEnabled", false]],
+  normal: [NOT_LIGHT],
+  "normal-or-advanced": [NOT_LIGHT],
   advanced: [ADVANCED],
   developer: [ADVANCED, ["devModeEnabled", true]],
 };
@@ -20,6 +22,7 @@ const isMet = (doc: Doc, [field, on]: Need) => (doc[field] === true) === on;
  *  for one declared nowhere, as an edition's own row. */
 export function levelUnmet(doc: Doc, surface: Surface, id: string): readonly Need[] {
   const level = CONTROLS[id]?.[surface];
+  if (level === "normal-or-advanced" && isMet(doc, ADVANCED)) return [];
   return level ? NEEDS[level].filter((need) => !isMet(doc, need)) : [];
 }
 

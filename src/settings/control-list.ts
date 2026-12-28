@@ -5,8 +5,10 @@ import type { InterfaceLevel } from "./level";
 
 export type Surface = "panel" | "column" | "pages";
 
-/** An interface level, or developer mode, which is Advanced's own. */
-export type ControlLevel = InterfaceLevel | "developer";
+/** The lowest interface level that draws a control. `normal-or-advanced` is Normal for a file with
+ *  the fields of both Light and Advanced on too, which `normal` reads as Light; `developer` is
+ *  Advanced with developer mode on. */
+export type ControlLevel = InterfaceLevel | "normal-or-advanced" | "developer";
 
 /** A field a control waits for, on or off. */
 export type Need = readonly [field: string, on: boolean];
@@ -112,9 +114,9 @@ export const CONTROLS: Readonly<Record<string, Control>> = {
     hideKey: "notificationsDisabled",
   },
 
-  "section:additional": { panel: "normal", column: "light", label: "section_additional_features" },
+  "section:additional": { panel: "light", column: "light", label: "section_additional_features" },
   updateNotifyEnabled: {
-    panel: "normal",
+    panel: "light",
     column: "light",
     label: "check_for_updates",
     section: "additional",
@@ -134,7 +136,7 @@ export const CONTROLS: Readonly<Record<string, Control>> = {
     keywords: "search_keywords_interface_level",
   },
   offlineModeEnabled: {
-    panel: "normal",
+    panel: "light",
     column: "light",
     label: "offline_mode_enabled",
     section: "additional",
@@ -178,9 +180,9 @@ export const CONTROLS: Readonly<Record<string, Control>> = {
     section: "navigation",
   },
 
-  "section:online": { panel: "normal", column: "light", label: "section_online" },
+  "section:online": { panel: "light", column: "light", label: "section_online" },
   onlineFeaturesEnabled: {
-    panel: "normal",
+    panel: "light",
     column: "light",
     label: "online_features",
     description: "online_features_desc",
@@ -238,19 +240,27 @@ export const CONTROLS: Readonly<Record<string, Control>> = {
     needs: [ONLINE, HIDE_OWNED, ["onlineHideOwnedNonSteam", true]],
   },
 
-  "section:experimental": { panel: "advanced", column: "light", label: "section_experimental" },
+  "section:experimental": {
+    panel: "normal-or-advanced",
+    column: "light",
+    label: "section_experimental",
+  },
   ownQamTabEnabled: { panel: "advanced", column: "light", section: "experimental" },
   showcaseModeEnabled: {
-    panel: "advanced",
+    panel: "normal-or-advanced",
     column: "light",
     label: "showcase_mode_enabled",
     description: "showcase_mode_desc",
     section: "experimental",
   },
-  showcaseStartAfterSeconds: { panel: "advanced", column: "light", section: "experimental" },
-  showcaseDwellSeconds: { panel: "advanced", column: "light", section: "experimental" },
+  showcaseStartAfterSeconds: {
+    panel: "normal-or-advanced",
+    column: "light",
+    section: "experimental",
+  },
+  showcaseDwellSeconds: { panel: "normal-or-advanced", column: "light", section: "experimental" },
   showcaseRandomize: {
-    panel: "advanced",
+    panel: "normal-or-advanced",
     column: "light",
     label: "showcase_randomize_label",
     section: "experimental",
@@ -258,7 +268,7 @@ export const CONTROLS: Readonly<Record<string, Control>> = {
     needs: [SHOWCASE],
   },
   showcaseStopOnInteraction: {
-    panel: "advanced",
+    panel: "normal-or-advanced",
     column: "light",
     label: "showcase_stop_on_interaction_label",
     section: "experimental",
@@ -309,8 +319,8 @@ export const CONTROLS: Readonly<Record<string, Control>> = {
     section: "smart",
   },
   smartShelvesAtBottom: {
-    panel: "normal",
-    column: "normal",
+    panel: "light",
+    column: "light",
     label: "smart_shelves_at_bottom",
     section: "smart",
     under: "smartShelvesEnabled",
@@ -336,19 +346,19 @@ export const CONTROLS: Readonly<Record<string, Control>> = {
   },
 
   "section:visual_global": {
-    panel: "normal",
+    panel: "light",
     column: "light",
     label: "section_visual_global",
     needs: [ON],
   },
   globalMatchNativeSize: {
-    panel: "normal",
+    panel: "light",
     column: "light",
     label: "match_native_size",
     section: "visual_global",
   },
   globalHighlightFirst: {
-    panel: "normal",
+    panel: "light",
     column: "light",
     label: "highlight_first",
     section: "visual_global",
@@ -422,25 +432,25 @@ export const CONTROLS: Readonly<Record<string, Control>> = {
   globalGameNamePosition: { panel: "normal", column: "light", section: "visual_global" },
   globalPlaytimePosition: { panel: "normal", column: "light", section: "visual_global" },
   globalHideShelfTitle: {
-    panel: "normal",
+    panel: "light",
     column: "light",
     label: "hide_shelf_titles",
     section: "visual_global",
   },
   globalHideGameNames: {
-    panel: "normal",
+    panel: "light",
     column: "light",
     label: "hide_game_names",
     section: "visual_global",
   },
   globalHideStatusLine: {
-    panel: "normal",
+    panel: "light",
     column: "light",
     label: "hide_status_line",
     section: "visual_global",
   },
   globalHideInstallIndicator: {
-    panel: "normal",
+    panel: "light",
     column: "light",
     label: "hide_install_indicators",
     section: "visual_global",
@@ -536,7 +546,7 @@ export const CONTROLS: Readonly<Record<string, Control>> = {
     tab: "alerts",
   },
 
-  "tab:integrations": { pages: "advanced", label: "settings_card_integrations_title" },
+  "tab:integrations": { pages: "normal-or-advanced", label: "settings_card_integrations_title" },
 
   "tab:bindings": { pages: "normal", label: "settings_card_bindings_title" },
   "group:bindings-card": {

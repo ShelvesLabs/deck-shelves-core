@@ -1,5 +1,4 @@
-// The settings page: ten tabs, which the interface level, developer mode and the plugins'
-// registrations show or leave out.
+// The settings page: ten tabs, which the interface level and developer mode show or leave out.
 import {
   BookmarkIcon,
   GamepadIcon,
@@ -11,14 +10,14 @@ import {
   SparkleIcon,
   ToolsIcon,
 } from "../icons";
-import { useScreen, useTexts } from "../screen";
+import { useTexts } from "../screen";
 import { ShIcon } from "@shelveslabs/ui";
 import { AdvancedTab } from "./advanced";
 import { AlertsTab } from "./alerts";
 import { BackupTab } from "./backup";
 import { BindingsTab } from "./bindings";
 import { DeveloperTab } from "./developer";
-import { hasPluginRegistrations, IntegrationsTab, useRegistrations } from "./integrations";
+import { IntegrationsTab } from "./integrations";
 import { PageFrame, type PageTab, useDoc } from "./page";
 import { ProfilesTab } from "./profiles";
 import { ShelvesTab } from "./shelves";
@@ -30,12 +29,9 @@ import { settingsTabs } from "./targets";
 export { settingsTabs };
 
 export function SettingsPage({ initial }: { initial?: string }) {
-  const { facade } = useScreen();
   const t = useTexts();
   const doc = useDoc();
-  useRegistrations(facade);
-  const plugins = hasPluginRegistrations(facade);
-  const search = useSettingsSearch(t, doc ?? {}, plugins);
+  const search = useSettingsSearch(t, doc ?? {});
   if (!doc) return null;
   const all: Readonly<Record<string, Omit<PageTab, "id">>> = {
     shelves: {
@@ -89,7 +85,7 @@ export function SettingsPage({ initial }: { initial?: string }) {
       content: () => <DeveloperTab />,
     },
   };
-  const ids = settingsTabs(doc, plugins);
+  const ids = settingsTabs(doc);
   return (
     <PageFrame
       title={t("settings_page_title")}

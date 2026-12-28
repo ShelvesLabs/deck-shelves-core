@@ -143,30 +143,6 @@ export function integrationGroups(facade: Presentation, t: Translate): Integrati
     .map(([title, entries]) => ({ id: title, title: t(title), entries }));
 }
 
-const ALL_KINDS: readonly Kind[] = [
-  "source",
-  "contextSource",
-  "smartSource",
-  "orderProvider",
-  "dataProvider",
-  "importType",
-  "searchProvider",
-  "sideMenuProvider",
-  "contextProvider",
-  "widgetProvider",
-  "shelfRenderer",
-  "statisticsProvider",
-  "recommendationProvider",
-];
-
-/** Whether a plugin registered anything. */
-export function hasPluginRegistrations(facade: Presentation): boolean {
-  const { registrations } = facade;
-  return ALL_KINDS.some((kind) =>
-    registrations.list(kind).some((d) => registrations.find(kind, d.id)?.owner !== CORE),
-  );
-}
-
 /** Draws again as registrations come and go. */
 export function useRegistrations(facade: Presentation): number {
   return useSyncExternalStore(
