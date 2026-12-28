@@ -1,6 +1,7 @@
 // What a shelf editor's save writes: the shelf's fields with the defaults left out, and its
 // source, alone or as a composite of every source the editor holds.
 import type { Condition } from "../conditions";
+import { type ParametersOf, withChangedParams, withParams } from "./source-params";
 import {
   type DecorationDraft,
   hasConditions,
@@ -114,7 +115,7 @@ export function firstSource(draft: ShelfDraft): Doc {
       return withTree({ type: "tab", tab: draft.tab }, "childFilter", childFilter);
     case "external":
       return withTree(
-        { type: "external", sourceId: draft.externalSourceId },
+        withParams({ type: "external", sourceId: draft.externalSourceId }, draft.externalParams),
         "childFilter",
         childFilter,
       );
@@ -219,6 +220,8 @@ export interface SaveContext {
   readonly hiddenPickerOpen: boolean;
   /** "New shelf" in the user's language, for an empty title. */
   readonly newShelf: string;
+  /** The parameters a plugin's source declares; none while its plugin is away. */
+  readonly parametersOf?: ParametersOf;
 }
 
 /** Every field a save writes over the stored shelf; unset ones drop from it. */
@@ -276,7 +279,7 @@ export function shelfPatch(draft: ShelfDraft, ctx: SaveContext): Doc {
     autoPin: hasRules(draft.autoPin) ? draft.autoPin : undefined,
     autoCollapse: hasRules(draft.autoCollapse) ? draft.autoCollapse : undefined,
     autoCollapseWhenEmpty: draft.autoCollapseWhenEmpty ? true : undefined,
-    source: savedSource(draft),
+    source: withChangedParams(savedSource(draft), ctx.parametersOf),
     sort: shelfSort(draft),
     randomHoldHours: savedHold(shownSort(draft), draft.randomHoldHours),
   };

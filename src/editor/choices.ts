@@ -1,6 +1,7 @@
 // What the shelf editors offer to pick: the source types, the built-in lists, the sort keys and the
 // smart recipes with their parameters. The official ones are named by text key; a plugin's come
 // from its registration, by its own name.
+import type { ShelfSourceParameter } from "@deck-shelves/api";
 import type { Diagnostic } from "@santojon/resolver";
 import type { Condition } from "../conditions";
 import type { Descriptor, Entry, Kind } from "../registry/registry";
@@ -304,6 +305,7 @@ interface RecipeDescriptor extends NamedDescriptor {
 }
 
 interface SourceDescriptor extends NamedDescriptor {
+  readonly parameters?: readonly ShelfSourceParameter[];
   readonly context?: { readonly requiresFocusedApp?: boolean };
 }
 
@@ -394,9 +396,15 @@ export interface RecipeChoice extends Choice {
   readonly official: boolean;
 }
 
+export interface SourceChoice extends Choice {
+  readonly needsFocus: boolean;
+  /** What the user sets on each shelf over the source, in the order its rows show. */
+  readonly parameters?: readonly ShelfSourceParameter[];
+}
+
 export interface EditorChoices {
   /** The plugins' shelf sources, plain and context-aware. */
-  sources(): readonly (Choice & { readonly needsFocus: boolean })[];
+  sources(): readonly SourceChoice[];
   /** The official recipes the editors offer, then the plugins', in their order of registration. */
   recipes(): readonly RecipeChoice[];
   /** The plugins' sorts: their order providers, then their providers' sort keys and the fields
@@ -437,7 +445,12 @@ export function editorChoices(registrations: ChoiceRegistrations): EditorChoices
           d,
           needsFocus: d.context?.requiresFocusedApp === true,
         })),
-      ].map(({ d, needsFocus }) => ({ id: d.id, label: nameOf(d), needsFocus })),
+      ].map(({ d, needsFocus }) => ({
+        id: d.id,
+        label: nameOf(d),
+        needsFocus,
+        parameters: d.parameters,
+      })),
     recipes: () => [
       ...SMART_RECIPES.filter(isOfficialRecipe).map((id) => ({
         id,

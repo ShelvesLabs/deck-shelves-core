@@ -41,6 +41,8 @@ export interface ShelfDraft {
   readonly collectionId: string;
   readonly tab: string;
   readonly externalSourceId: string;
+  /** The values set for the parameters of a plugin's source, as stored. */
+  readonly externalParams?: Doc;
   readonly builtinSourceId: string;
   readonly smartMode: string;
   /** A filter source's sort, and the fields it keeps beside its condition. */
@@ -238,6 +240,7 @@ export function shelfDraft(shelf: Doc, ctx: DraftContext): ShelfDraft {
           : String(ctx.tabs[0]?.id ?? "all"),
     externalSourceId:
       first.type === "external" ? String(first.sourceId) : (ctx.externalSources[0]?.id ?? ""),
+    externalParams: first.params as Doc | undefined,
     builtinSourceId:
       first.type === "builtin"
         ? String(first.sourceId ?? BUILT_IN_LISTS[0]?.id)
@@ -340,6 +343,7 @@ export function withSourceType(draft: ShelfDraft, type: SourceType, c: TypeChoic
         sourceType: type,
         title: c.externals[0]?.title ?? c.newShelf,
         externalSourceId: c.externals[0]?.id ?? "",
+        externalParams: undefined,
       };
     case "wishlist":
       return { ...draft, sourceType: type, childFilter: undefined };
@@ -420,10 +424,19 @@ export function childValue(child: Doc, type: ChildType): string {
   return key ? String(child?.[key] ?? (type === "tab" ? "all" : "")) : "";
 }
 
+/** The extra source on another value; the values set for a plugin's source stay behind with it. */
 export function withChildValue(child: Doc, type: ChildType, value: string): Doc {
   const key = VALUE_KEY[type];
-  return key ? { ...child, [key]: value } : child;
+  if (!key || child[key] === value) return child;
+  const { params: _, ...rest } = child;
+  return { ...rest, [key]: value };
 }
+
+/** The draft on another plugin's source, its parameters at their defaults. */
+export const withExternal = (draft: ShelfDraft, id: string): ShelfDraft =>
+  id === draft.externalSourceId
+    ? draft
+    : { ...draft, externalSourceId: id, externalParams: undefined };
 
 interface Usage {
   readonly filters: number;

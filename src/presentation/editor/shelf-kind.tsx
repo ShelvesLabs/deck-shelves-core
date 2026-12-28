@@ -31,6 +31,7 @@ import {
 } from "./kind";
 import { SourceOrderPreview, useSourceOrdering } from "./preview";
 import { ChildFiltersTab, FiltersTab, filterSlots, showsChildFilters } from "./shelf-filters";
+import { parametersIn } from "./source-params";
 import { type ShelfEditing, type ShelfOwn, SourceTab, setOrderAt } from "./shelf-source";
 
 type Doc = Record<string, unknown>;
@@ -153,11 +154,12 @@ export const SHELF_KIND: Kind<ShelfDraft, ShelfOwn> = {
   tabs: SHELF_TABS,
   first: firstShelfDraft,
   useOwn: useShelfOwn,
-  patch: (b) =>
+  patch: (b, own) =>
     shelfPatch(b.draft, {
       highlightPickerOpen: b.pickers.highlight.open,
       hiddenPickerOpen: b.pickers.hidden.open,
       newShelf: b.t("new_shelf"),
+      parametersOf: (id) => parametersIn(own.lists.externals, id),
     }),
   manual: manualOf,
   empty: (d) => d.sourceType === "tab" && !d.tab.trim() && d.additionalSources.length === 0,

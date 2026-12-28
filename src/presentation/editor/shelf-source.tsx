@@ -38,10 +38,12 @@ import {
   sourceTypes,
   takesChildFilter,
   withChildValue,
+  withExternal,
   withoutSource,
   withSourceType,
 } from "../../editor/shelf-draft";
 import { patchSourceOrder } from "../../editor/shelf-save";
+import { withParam } from "../../editor/source-params";
 import { nativeTabText } from "../../editor/tabs";
 import type { LibraryList } from "../../ports";
 import { confirmAction } from "../dialogs";
@@ -59,6 +61,7 @@ import {
   withUnavailable,
 } from "./fields";
 import type { Editing } from "./kind";
+import { SourceParams } from "./source-params";
 
 type Doc = Record<string, unknown>;
 type Named = { readonly id: string; readonly name: string };
@@ -223,7 +226,7 @@ function ExternalPicker({ e }: { e: ShelfEditing }) {
       label="source_external"
       all={externals.map((x) => ({ value: x.id, label: nameOf(e.t, x.label, x.id) }))}
       current={e.draft.externalSourceId}
-      onChange={(id) => e.update((d) => ({ ...d, externalSourceId: id }))}
+      onChange={(id) => e.update((d) => withExternal(d, id))}
     />
   );
 }
@@ -265,10 +268,28 @@ function RecipePicker({ e }: { e: ShelfEditing }) {
   );
 }
 
+function ExternalFields({ e }: { e: ShelfEditing }) {
+  const { externalSourceId, externalParams } = e.draft;
+  return (
+    <>
+      <ExternalPicker e={e} />
+      <SourceParams
+        id={externalSourceId}
+        sources={e.own.lists.externals}
+        stored={externalParams}
+        line="thick"
+        onChange={(name, value) =>
+          e.update((d) => ({ ...d, externalParams: { ...d.externalParams, [name]: value } }))
+        }
+      />
+    </>
+  );
+}
+
 const FIRST_PICKERS: Partial<Record<SourceType, (e: ShelfEditing) => ReactNode>> = {
   collection: (e) => <CollectionPicker e={e} />,
   tab: (e) => <TabPicker e={e} />,
-  external: (e) => <ExternalPicker e={e} />,
+  external: (e) => <ExternalFields e={e} />,
   builtin: (e) => <BuiltinPicker e={e} />,
   smart: (e) => <RecipePicker e={e} />,
   wishlist: (e) => <Hint>{e.t("source_wishlist_hint")}</Hint>,
@@ -487,6 +508,15 @@ function ExtraSource({ e, child, row }: { e: ShelfEditing; child: Doc; row: numb
         }
       />
       <ExtraValue e={e} child={child} type={type} row={row} />
+      {type === "external" ? (
+        <SourceParams
+          id={String(child.sourceId)}
+          sources={e.own.lists.externals}
+          stored={child.params}
+          line="none"
+          onChange={(name, value) => e.update(atRow(row, (s) => withParam(s, name, value)))}
+        />
+      ) : null}
       <OrderFields e={e} type={type} order={child as SourceOrder} row={row} />
     </div>
   );
