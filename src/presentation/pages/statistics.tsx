@@ -34,7 +34,7 @@ import { useReading, useScreen, useTexts } from "../screen";
 import type { Translate } from "../texts";
 import { RewindRows } from "../rewind/entries";
 import { EarlierHistoryHint } from "./history";
-import { PageSection, PrefToggle, useDoc } from "./page";
+import { PageSection, PrefToggle, useDoc, usePageDraws } from "./page";
 
 type Doc = Record<string, unknown>;
 
@@ -701,7 +701,7 @@ function RewindSection({ open }: { open: boolean }) {
   );
 }
 
-// Drawn from Normal on, so Light neither asks the providers nor reads the usage.
+// Apart from the recap, so a level without them neither asks the providers nor reads the usage.
 function Figures() {
   const t = useTexts();
   const groups = useStatistics();
@@ -723,12 +723,12 @@ function Figures() {
 }
 
 export function StatisticsTab() {
-  const light = useDoc()?.lightModeEnabled === true;
+  const figures = usePageDraws("statisticsFigures");
   return (
     <>
       <RewindRows />
-      {light ? null : <Figures />}
-      <RewindSection open={light} />
+      {figures ? <Figures /> : null}
+      <RewindSection open={!figures} />
     </>
   );
 }

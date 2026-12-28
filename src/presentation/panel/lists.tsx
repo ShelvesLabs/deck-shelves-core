@@ -458,7 +458,7 @@ export function Shelves() {
 
 export function SmartShelves() {
   const screen = useScreen();
-  const { t, doc, light } = usePanelView();
+  const { t, doc, shows } = usePanelView();
   const enabled = doc.smartShelvesEnabled === true;
   const surprise = doc.smartSurpriseMe === true;
   const smart = rowsOf(doc, "smartShelves");
@@ -472,7 +472,7 @@ export function SmartShelves() {
       count={enabled ? smart.filter((s) => !s.hidden).length : 0}
     >
       <Toggle field="smartShelvesEnabled" label={t("smart_shelves_enabled")} failedOff />
-      {enabled && !light ? (
+      {enabled ? (
         <>
           <Toggle
             field="smartShelvesAtBottom"
@@ -483,7 +483,7 @@ export function SmartShelves() {
           <Toggle field="smartSurpriseMe" label={t("smart_surprise_me")} failedOff indent={1} />
         </>
       ) : null}
-      {enabled && surprise ? (
+      {enabled && surprise && shows("smartSurpriseMeCount") ? (
         <>
           <ShSliderRow
             label={t("smart_surprise_count")}

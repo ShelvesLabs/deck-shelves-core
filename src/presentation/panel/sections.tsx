@@ -50,7 +50,7 @@ export function Behavior({
   recentsBlocked: boolean;
   replaceFailed: boolean;
 }) {
-  const { t, doc, light, failed, isHidden } = usePanelView();
+  const { t, doc, failed, draws } = usePanelView();
   const on = doc.enabled === true;
   const hideRecents = doc.hideRecents === true;
   const notificationsOff = doc.notificationsDisabled === true;
@@ -87,7 +87,7 @@ export function Behavior({
             failedOff
             indent={1}
           />
-          {isHidden("recentsReplaceSource") ? null : (
+          {draws("recentsReplaceSource") ? (
             <>
               <Toggle
                 field="recentsReplaceSource"
@@ -99,14 +99,12 @@ export function Behavior({
               />
               <Note>{t("recents_replace_source_desc")}</Note>
             </>
-          )}
+          ) : null}
         </>
       ) : null}
       <Toggle field="hideHomeTabs" label={t("hide_home_tabs")} />
-      {light ? null : (
-        <Toggle field="autoCollapseEnabled" label={t("auto_collapse_enabled")} failedOff />
-      )}
-      {isHidden("notificationsDisabled") ? null : (
+      <Toggle field="autoCollapseEnabled" label={t("auto_collapse_enabled")} failedOff />
+      {draws("notificationsDisabled") ? (
         <>
           <Toggle
             field="notificationsDisabled"
@@ -129,7 +127,7 @@ export function Behavior({
               ))
             : null}
         </>
-      )}
+      ) : null}
     </Section>
   );
 }
@@ -159,9 +157,9 @@ export function Additional() {
 
 /** The look of the search over the Home: the client's own search field, or the plain one. */
 export function SearchLookRow(p: { indent?: number }) {
-  const { t, doc, set, column, isHidden } = usePanelView();
+  const { t, doc, set, draws } = usePanelView();
   const eye = useEye("contextSearchLook");
-  if (!column && isHidden("contextSearchLook")) return null;
+  if (!draws("contextSearchLook")) return null;
   const options = SEARCH_LOOKS.map((value) => ({
     value,
     label: t(`context_search_look_${value}`),
@@ -182,7 +180,7 @@ export function SearchLookRow(p: { indent?: number }) {
 }
 
 export function Navigation() {
-  const { t, doc, isHidden } = usePanelView();
+  const { t, doc, draws } = usePanelView();
   const search = doc.contextSearchEnabled === true;
   return (
     <Section
@@ -191,7 +189,7 @@ export function Navigation() {
       title={t("section_navigation")}
       count={counted(search, doc.sideNavEnabled === true)}
     >
-      {isHidden("contextSearchEnabled") ? null : (
+      {draws("contextSearchEnabled") ? (
         <>
           <Toggle field="contextSearchEnabled" label={t("context_search_toggle")} />
           <Note>{t("context_search_combo", { combo: comboText(binding(doc, "navSearch")) })}</Note>
@@ -207,13 +205,13 @@ export function Navigation() {
             </>
           ) : null}
         </>
-      )}
-      {isHidden("sideNavEnabled") ? null : (
+      ) : null}
+      {draws("sideNavEnabled") ? (
         <>
           <Toggle field="sideNavEnabled" label={t("side_nav_toggle")} />
           <Note>{t("side_nav_combo", { combo: comboText(binding(doc, "navSideNav")) })}</Note>
         </>
-      )}
+      ) : null}
     </Section>
   );
 }
@@ -229,7 +227,7 @@ export function syncStatus(
 
 export function Online() {
   const screen = useScreen();
-  const { facade, t, doc, advanced, set, isHidden } = usePanelView();
+  const { facade, t, doc, set, draws } = usePanelView();
   const online = doc.onlineFeaturesEnabled === true;
   const sync = facade.ports.roamingStorage !== undefined;
   const syncOn = doc.cloudSyncEnabled === true;
@@ -249,7 +247,7 @@ export function Online() {
       title={t("section_online")}
       count={counted(online, sync && syncOn)}
     >
-      {isHidden("onlineFeaturesEnabled") ? null : (
+      {draws("onlineFeaturesEnabled") ? (
         <>
           <Toggle
             field="onlineFeaturesEnabled"
@@ -258,8 +256,8 @@ export function Online() {
           />
           <Note icon={<OnlineIcon size={12} />}>{t("online_features_desc")}</Note>
         </>
-      )}
-      {sync && !isHidden("cloudSyncEnabled") ? (
+      ) : null}
+      {sync && draws("cloudSyncEnabled") ? (
         <>
           <Toggle field="cloudSyncEnabled" label={t("cloud_sync_enabled")} />
           <Note icon={<CloudIcon size={12} />}>{t("cloud_sync_desc")}</Note>
@@ -277,7 +275,7 @@ export function Online() {
             checked={doc.onlineWishlistEnabled !== false}
             indent={1}
           />
-          {advanced && !isHidden("onlineMetadataEnabled") ? (
+          {draws("onlineMetadataEnabled") ? (
             <>
               <Toggle field="onlineMetadataEnabled" label={t("online_metadata")} indent={1} />
               <Note>{t("online_metadata_desc")}</Note>
@@ -491,6 +489,17 @@ function Screensaver() {
   );
 }
 
+function ScreensaverSwitch() {
+  const { t, draws } = usePanelView();
+  if (!draws("screensaverShelvesEnabled")) return null;
+  return (
+    <>
+      <Toggle field="screensaverShelvesEnabled" label={t("screensaver_shelves_enabled")} />
+      <Screensaver />
+    </>
+  );
+}
+
 // The edition draws the own tab's row only while this copy holds the tab.
 function useOwnTabShown(): boolean {
   const { facade } = useScreen();
@@ -507,7 +516,7 @@ function useOwnTabShown(): boolean {
 }
 
 export function Experimental() {
-  const { facade, t, doc, isHidden } = usePanelView();
+  const { facade, t, doc, shows, draws } = usePanelView();
   const { places } = useContext(PanelContext);
   const rows = usePlaceRows();
   const ownTab = useOwnTabShown();
@@ -523,20 +532,15 @@ export function Experimental() {
         screensaver && doc.screensaverShelvesEnabled === true,
       )}
     >
-      {places.experimental?.(facade, rows)}
-      {isHidden("showcaseModeEnabled") ? null : (
+      {shows("ownQamTabEnabled") ? places.experimental?.(facade, rows) : null}
+      {draws("showcaseModeEnabled") ? (
         <>
           <Toggle field="showcaseModeEnabled" label={t("showcase_mode_enabled")} />
           <Note>{t("showcase_mode_desc")}</Note>
           <Showcase />
         </>
-      )}
-      {screensaver && !isHidden("screensaverShelvesEnabled") ? (
-        <>
-          <Toggle field="screensaverShelvesEnabled" label={t("screensaver_shelves_enabled")} />
-          <Screensaver />
-        </>
       ) : null}
+      {screensaver ? <ScreensaverSwitch /> : null}
     </Section>
   );
 }

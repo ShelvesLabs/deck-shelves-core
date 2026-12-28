@@ -20,9 +20,9 @@ const switchLevel = (facade: Presentation, level: InterfaceLevel) =>
 // All three levels stay in view, so switching needs no list to open. The strip spans the row under
 // its label (see `.ds-level-row` in the theme).
 export function LevelRow() {
-  const { facade, t, doc, column, isHidden } = usePanelView();
+  const { facade, t, doc, draws } = usePanelView();
   const eye = useEye(LEVEL_ROW);
-  if (!column && isHidden(LEVEL_ROW)) return null;
+  if (!draws(LEVEL_ROW)) return null;
   const options: ShSegmentedOption<InterfaceLevel>[] = LEVELS.map((level) => ({
     value: level,
     label: levelName(t, level),

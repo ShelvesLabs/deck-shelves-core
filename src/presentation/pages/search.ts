@@ -2,10 +2,10 @@
 // and the documentation's lines.
 import { useEffect, useMemo, useRef } from "react";
 import { type Hit, type SearchIndexOptions, searchIndex, type Target } from "../../search/search";
+import { developerMode } from "../../settings/controls";
 import { isLevelField, levelShowing } from "../../settings/level";
 import type { Presentation } from "../facade";
 import { levelFound } from "../panel/level";
-import { developerMode } from "../panel/targets";
 import { useScreen } from "../screen";
 import { englishTexts, type Found } from "../search-field";
 import type { Translate } from "../texts";

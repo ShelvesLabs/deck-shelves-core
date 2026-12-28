@@ -26,6 +26,7 @@ import {
   useSeekEnd,
 } from "../search-field";
 import type { Hit, SearchIndex } from "../../search/search";
+import { levelDraws } from "../../settings/controls";
 import { groupTarget, isPrefTarget, prefTarget, tabOf, tabTarget } from "./targets";
 
 type Doc = Record<string, unknown>;
@@ -89,6 +90,9 @@ export function useDoc(): Doc | undefined {
   const { facade } = useScreen();
   return useReading(facade.document) as Doc | undefined;
 }
+
+/** Whether the document's interface level draws a control of the pages. */
+export const usePageDraws = (id: string) => levelDraws(useDoc() ?? {}, "pages", id);
 
 export interface PageTab {
   readonly id: string;
@@ -245,8 +249,7 @@ export function PageFrame(p: {
   );
 }
 
-/** A section whose open state is kept by id with the panel's. */
-export function PageSection(p: {
+interface PageSectionProps {
   id: string;
   title: string;
   icon?: ReactNode;
@@ -254,7 +257,15 @@ export function PageSection(p: {
   initialOpen?: boolean;
   after?: ReactNode;
   children: ReactNode;
-}) {
+}
+
+/** A section whose open state is kept by id with the panel's, where its interface level draws
+ *  it. */
+export function PageSection(p: PageSectionProps) {
+  return usePageDraws(groupTarget(p.id)) ? <KeptSection {...p} /> : null;
+}
+
+function KeptSection(p: PageSectionProps) {
   const { sections } = useScreen();
   // Until the user chooses, the section opens as its count was when it was first drawn.
   const [byDefault] = useState(() => p.initialOpen ?? (p.count ?? 0) > 0);
@@ -292,6 +303,7 @@ export function PrefToggle(p: {
 }) {
   const { facade } = useScreen();
   const doc = useDoc() ?? {};
+  if (!levelDraws(doc, "pages", p.field)) return null;
   const value = doc[p.field];
   const row = (
     <ShToggleRow

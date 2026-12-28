@@ -2,18 +2,12 @@
 // and a pick that opens the way to the row and focuses it.
 import { useContext, useEffect, useMemo, useRef } from "react";
 import { type Hit, type SearchIndex, searchIndex, type Target } from "../../search/search";
+import { developerMode } from "../../settings/controls";
 import { hiddenRowKeys, levelFields } from "../../settings/level";
 import { englishTexts, type Found, SearchField, type Seek, seekTo } from "../search-field";
 import { hiddenWithParents, PanelContext, type PanelView, usePanelView } from "./rows";
 import { levelFound } from "./level";
-import {
-  controllingRow,
-  developerMode,
-  hideKeysOf,
-  levelFor,
-  panelEntities,
-  panelTargets,
-} from "./targets";
+import { controllingRow, hideKeysOf, levelFor, panelEntities, panelTargets } from "./targets";
 
 const MOST = 8;
 

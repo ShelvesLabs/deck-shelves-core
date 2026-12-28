@@ -1,0 +1,674 @@
+// Every control the panel, the column beside it and the settings pages draw, declared once: the
+// lowest interface level that draws it on each of them, where it sits, and what the searches read
+// of it. A row goes by the field it saves; a section, a tab and a group by their kind and id.
+import type { InterfaceLevel } from "./level";
+
+export type Surface = "panel" | "column" | "pages";
+
+/** An interface level, or developer mode, which is Advanced's own. */
+export type ControlLevel = InterfaceLevel | "developer";
+
+/** A field a control waits for, on or off. */
+export type Need = readonly [field: string, on: boolean];
+
+/** A control: a surface it names no level for does not draw it, and a search finds only one with a
+ *  label. */
+export interface Control extends Readonly<Partial<Record<Surface, ControlLevel>>> {
+  readonly label?: string;
+  readonly description?: string;
+  readonly keywords?: string;
+  /** The section it sits in, in the panel and the column. */
+  readonly section?: string;
+  /** The tab it sits in on the pages, and the group in it. */
+  readonly tab?: string;
+  readonly group?: string;
+  /** The row it sits under, one level in. */
+  readonly under?: string;
+  /** The key the panel hides it by, when it is not the field. */
+  readonly hideKey?: string;
+  /** What it needs on to be drawn besides its level. */
+  readonly needs?: readonly Need[];
+  /** The search leads to the switch it needs before the level it needs. */
+  readonly switchFirst?: true;
+}
+
+const ON: Need = ["enabled", true];
+const ONLINE: Need = ["onlineFeaturesEnabled", true];
+const HIDE_OWNED: Need = ["onlineHideOwnedGames", true];
+const RECENTS_HIDDEN: Need = ["hideRecents", true];
+const SEARCH: Need = ["contextSearchEnabled", true];
+const SHOWCASE: Need = ["showcaseModeEnabled", true];
+const SMART: Need = ["smartShelvesEnabled", true];
+const LOGO: Need = ["globalEnableLogo", true];
+const DESCRIPTION: Need = ["globalEnableDescription", true];
+
+// The column also holds what the panel leaves out, so a level there is never the higher of the two.
+export const CONTROLS: Readonly<Record<string, Control>> = {
+  enabled: { panel: "light", label: "enabled" },
+  nativeIntegrationsEnabled: { panel: "light", column: "light" },
+
+  "section:nativeIntegrations": { panel: "light", column: "light" },
+  nativeAreaQuickSettings: { panel: "light", column: "light", section: "nativeIntegrations" },
+  nativeHideQuickSettings: { panel: "light", column: "light", section: "nativeIntegrations" },
+
+  "section:profiles": { panel: "light", column: "light", label: "profile_section_title" },
+  profileDropdown: { panel: "light", column: "light", section: "profiles" },
+  profileTriggersEnabled: {
+    panel: "light",
+    column: "light",
+    pages: "light",
+    label: "settings_profile_triggers_label",
+    description: "settings_profile_triggers_qam_hint",
+    keywords: "search_keywords_profile_triggers",
+    section: "profiles",
+    tab: "profiles",
+    group: "profiles-list",
+    hideKey: "profileTriggers",
+  },
+  profileList: { panel: "light", column: "light", section: "profiles" },
+
+  "section:behavior": { panel: "light", column: "light", label: "section_behavior" },
+  gameContextMenuEnabled: {
+    panel: "light",
+    column: "light",
+    label: "game_context_menu_enabled",
+    section: "behavior",
+  },
+  hideRecents: {
+    panel: "light",
+    column: "light",
+    label: "hide_recents",
+    section: "behavior",
+    needs: [ON],
+  },
+  shelfHeroBackground: {
+    panel: "light",
+    column: "light",
+    label: "shelf_hero_background",
+    section: "behavior",
+    under: "hideRecents",
+    needs: [ON, RECENTS_HIDDEN],
+  },
+  recentsReplaceSource: {
+    panel: "light",
+    column: "light",
+    label: "recents_replace_source",
+    description: "recents_replace_source_desc",
+    section: "behavior",
+    under: "hideRecents",
+    needs: [ON, RECENTS_HIDDEN],
+  },
+  hideHomeTabs: { panel: "light", column: "light", label: "hide_home_tabs", section: "behavior" },
+  autoCollapseEnabled: { panel: "normal", label: "auto_collapse_enabled", section: "behavior" },
+  notificationsDisabled: {
+    panel: "light",
+    label: "notifications_disabled_label",
+    description: "notifications_disabled_desc",
+    section: "behavior",
+  },
+  notificationsDisabledAreas: {
+    panel: "light",
+    section: "behavior",
+    hideKey: "notificationsDisabled",
+  },
+
+  "section:additional": { panel: "normal", column: "light", label: "section_additional_features" },
+  updateNotifyEnabled: {
+    panel: "normal",
+    column: "light",
+    label: "check_for_updates",
+    section: "additional",
+  },
+  betaChannelEnabled: {
+    panel: "normal",
+    column: "light",
+    label: "beta_channel_label",
+    section: "additional",
+    under: "updateNotifyEnabled",
+    needs: [["updateNotifyEnabled", true]],
+  },
+  interfaceLevel: {
+    panel: "light",
+    column: "light",
+    label: "interface_level",
+    keywords: "search_keywords_interface_level",
+  },
+  offlineModeEnabled: {
+    panel: "normal",
+    column: "light",
+    label: "offline_mode_enabled",
+    section: "additional",
+  },
+
+  "section:navigation": { panel: "normal", column: "normal", label: "section_navigation" },
+  contextSearchEnabled: {
+    panel: "normal",
+    column: "normal",
+    label: "context_search_toggle",
+    section: "navigation",
+  },
+  contextSearchKeyboardEnabled: {
+    panel: "normal",
+    column: "normal",
+    label: "context_search_keyboard",
+    section: "navigation",
+    under: "contextSearchEnabled",
+    needs: [SEARCH],
+  },
+  contextSearchOnEnter: {
+    panel: "normal",
+    column: "normal",
+    label: "context_search_on_enter",
+    section: "navigation",
+    under: "contextSearchEnabled",
+    needs: [SEARCH],
+  },
+  contextSearchLook: {
+    panel: "normal",
+    column: "normal",
+    label: "context_search_look",
+    section: "navigation",
+    under: "contextSearchEnabled",
+    needs: [SEARCH],
+  },
+  sideNavEnabled: {
+    panel: "normal",
+    column: "normal",
+    label: "side_nav_toggle",
+    section: "navigation",
+  },
+
+  "section:online": { panel: "normal", column: "light", label: "section_online" },
+  onlineFeaturesEnabled: {
+    panel: "normal",
+    column: "light",
+    label: "online_features",
+    description: "online_features_desc",
+    section: "online",
+  },
+  cloudSyncEnabled: { panel: "normal", column: "light", section: "online" },
+  onlineWishlistEnabled: {
+    panel: "normal",
+    column: "light",
+    label: "online_wishlist",
+    section: "online",
+    under: "onlineFeaturesEnabled",
+    needs: [ONLINE],
+  },
+  onlineMetadataEnabled: {
+    panel: "advanced",
+    column: "advanced",
+    label: "online_metadata",
+    description: "online_metadata_desc",
+    section: "online",
+    under: "onlineFeaturesEnabled",
+    needs: [ONLINE],
+    switchFirst: true,
+  },
+  onlinePriceSortEnabled: {
+    panel: "normal",
+    column: "light",
+    label: "online_price_sort",
+    section: "online",
+    under: "onlineFeaturesEnabled",
+    needs: [ONLINE],
+  },
+  onlineHideOwnedGames: {
+    panel: "normal",
+    column: "light",
+    label: "online_hide_owned",
+    section: "online",
+    under: "onlineFeaturesEnabled",
+    needs: [ONLINE],
+  },
+  onlineHideOwnedNonSteam: {
+    panel: "normal",
+    column: "light",
+    label: "hide_owned_non_steam",
+    section: "online",
+    under: "onlineHideOwnedGames",
+    needs: [ONLINE, HIDE_OWNED],
+  },
+  onlineHideOwnedNonSteamCloud: {
+    panel: "normal",
+    column: "light",
+    label: "hide_owned_non_steam_cloud",
+    section: "online",
+    under: "onlineHideOwnedNonSteam",
+    needs: [ONLINE, HIDE_OWNED, ["onlineHideOwnedNonSteam", true]],
+  },
+
+  "section:experimental": { panel: "advanced", column: "light", label: "section_experimental" },
+  ownQamTabEnabled: { panel: "advanced", column: "light", section: "experimental" },
+  showcaseModeEnabled: {
+    panel: "advanced",
+    column: "light",
+    label: "showcase_mode_enabled",
+    description: "showcase_mode_desc",
+    section: "experimental",
+  },
+  showcaseStartAfterSeconds: { panel: "advanced", column: "light", section: "experimental" },
+  showcaseDwellSeconds: { panel: "advanced", column: "light", section: "experimental" },
+  showcaseRandomize: {
+    panel: "advanced",
+    column: "light",
+    label: "showcase_randomize_label",
+    section: "experimental",
+    under: "showcaseModeEnabled",
+    needs: [SHOWCASE],
+  },
+  showcaseStopOnInteraction: {
+    panel: "advanced",
+    column: "light",
+    label: "showcase_stop_on_interaction_label",
+    section: "experimental",
+    under: "showcaseModeEnabled",
+    needs: [SHOWCASE],
+  },
+  showcasePanCards: {
+    panel: "advanced",
+    column: "light",
+    label: "showcase_pan_cards_label",
+    section: "experimental",
+    under: "showcaseModeEnabled",
+    needs: [SHOWCASE],
+  },
+  showcaseCardsPerShelf: { panel: "advanced", column: "light", section: "experimental" },
+  showcaseCardDwellSeconds: { panel: "advanced", column: "light", section: "experimental" },
+  screensaverShelvesEnabled: { panel: "advanced", column: "light", section: "experimental" },
+  screensaverShelvesIncludeScreenshots: {
+    panel: "advanced",
+    column: "light",
+    section: "experimental",
+  },
+  screensaverOnlineScreenshotsEnabled: {
+    panel: "advanced",
+    column: "light",
+    section: "experimental",
+  },
+  screensaverStartAfterSeconds: { panel: "advanced", column: "light", section: "experimental" },
+  screensaverDwellSeconds: { panel: "advanced", column: "light", section: "experimental" },
+  screensaverShelfBatchSize: { panel: "advanced", column: "light", section: "experimental" },
+  screensaverLogoEnabled: { panel: "advanced", column: "light", section: "experimental" },
+  screensaverLogoSize: { panel: "advanced", column: "light", section: "experimental" },
+  screensaverLogoPosition: { panel: "advanced", column: "light", section: "experimental" },
+  screensaverLogoAtTop: { panel: "advanced", column: "light", section: "experimental" },
+  screensaverLogoOffset: { panel: "advanced", column: "light", section: "experimental" },
+  screensaverLogoOnScreenshots: { panel: "advanced", column: "light", section: "experimental" },
+  screensaverDescriptionEnabled: { panel: "advanced", column: "light", section: "experimental" },
+  screensaverDescriptionAboveLogo: { panel: "advanced", column: "light", section: "experimental" },
+  screensaverDescriptionLogoGap: { panel: "advanced", column: "light", section: "experimental" },
+
+  "section:shelves": { panel: "light", label: "shelves_section" },
+
+  "section:smart": { panel: "light", column: "light", label: "smart_section_header", needs: [ON] },
+  smartShelvesEnabled: {
+    panel: "light",
+    column: "light",
+    label: "smart_shelves_enabled",
+    section: "smart",
+  },
+  smartShelvesAtBottom: {
+    panel: "normal",
+    column: "normal",
+    label: "smart_shelves_at_bottom",
+    section: "smart",
+    under: "smartShelvesEnabled",
+    needs: [SMART],
+    switchFirst: true,
+  },
+  smartSurpriseMe: {
+    panel: "normal",
+    column: "normal",
+    label: "smart_surprise_me",
+    section: "smart",
+    under: "smartShelvesEnabled",
+    needs: [SMART],
+    switchFirst: true,
+  },
+  smartSurpriseMeCount: { panel: "light", section: "smart" },
+  unifiedListEnabled: {
+    column: "light",
+    pages: "light",
+    label: "unified_list_enabled",
+    section: "smart",
+    tab: "shelves",
+  },
+
+  "section:visual_global": {
+    panel: "normal",
+    column: "light",
+    label: "section_visual_global",
+    needs: [ON],
+  },
+  globalMatchNativeSize: {
+    panel: "normal",
+    column: "light",
+    label: "match_native_size",
+    section: "visual_global",
+  },
+  globalHighlightFirst: {
+    panel: "normal",
+    column: "light",
+    label: "highlight_first",
+    section: "visual_global",
+  },
+  globalHighlightAll: {
+    panel: "normal",
+    column: "light",
+    label: "highlight_all",
+    section: "visual_global",
+  },
+  globalHighlightRandom: {
+    panel: "normal",
+    column: "light",
+    label: "highlight_random",
+    section: "visual_global",
+  },
+  globalEnableLogo: {
+    panel: "normal",
+    column: "normal",
+    label: "enable_logo",
+    section: "visual_global",
+  },
+  globalLogoPosition: { panel: "normal", column: "normal", section: "visual_global" },
+  globalLogoSizeSame: {
+    panel: "normal",
+    column: "normal",
+    label: "global_logo_size_same",
+    section: "visual_global",
+    needs: [LOGO],
+  },
+  globalLogoSize: { panel: "normal", column: "normal", section: "visual_global" },
+  globalLogoTopOffset: { panel: "normal", column: "normal", section: "visual_global" },
+  globalEnableIcon: {
+    panel: "normal",
+    column: "normal",
+    label: "enable_icon",
+    section: "visual_global",
+  },
+  globalIconVerticalAlign: { panel: "normal", column: "normal", section: "visual_global" },
+  globalEnableDescription: {
+    panel: "normal",
+    column: "normal",
+    label: "enable_description",
+    section: "visual_global",
+  },
+  globalDescriptionSizeSame: {
+    panel: "normal",
+    column: "normal",
+    label: "global_description_size_same",
+    section: "visual_global",
+    needs: [DESCRIPTION],
+  },
+  globalDescriptionScale: { panel: "normal", column: "normal", section: "visual_global" },
+  globalDescriptionPosition: { panel: "normal", column: "normal", section: "visual_global" },
+  globalDescriptionBelowLogo: {
+    panel: "normal",
+    column: "normal",
+    label: "description_below_logo",
+    section: "visual_global",
+    needs: [LOGO, DESCRIPTION],
+  },
+  globalLogoBelowShelf: {
+    panel: "normal",
+    label: "logo_below_shelf_label",
+    section: "visual_global",
+    needs: [LOGO],
+  },
+  globalDescriptionHeight: { panel: "normal", column: "normal", section: "visual_global" },
+  globalDescriptionLogoGap: { panel: "normal", column: "normal", section: "visual_global" },
+  globalShelfTitlePosition: { panel: "normal", column: "light", section: "visual_global" },
+  globalGameNamePosition: { panel: "normal", column: "light", section: "visual_global" },
+  globalPlaytimePosition: { panel: "normal", column: "light", section: "visual_global" },
+  globalHideShelfTitle: {
+    panel: "normal",
+    column: "light",
+    label: "hide_shelf_titles",
+    section: "visual_global",
+  },
+  globalHideGameNames: {
+    panel: "normal",
+    column: "light",
+    label: "hide_game_names",
+    section: "visual_global",
+  },
+  globalHideStatusLine: {
+    panel: "normal",
+    column: "light",
+    label: "hide_status_line",
+    section: "visual_global",
+  },
+  globalHideInstallIndicator: {
+    panel: "normal",
+    column: "light",
+    label: "hide_install_indicators",
+    section: "visual_global",
+  },
+  globalHideNewBadge: {
+    panel: "normal",
+    column: "light",
+    label: "hide_new_badge",
+    section: "visual_global",
+  },
+  globalHideDiscountBadge: {
+    panel: "normal",
+    column: "light",
+    label: "hide_discount_badge",
+    section: "visual_global",
+  },
+  discountBadgeMode: { panel: "normal", section: "visual_global" },
+  discountBadgeFocusMode: { panel: "normal", section: "visual_global" },
+  globalHideCompatIcons: {
+    panel: "normal",
+    column: "light",
+    label: "hide_compat_icons",
+    section: "visual_global",
+  },
+  globalHideNonSteamBadge: { panel: "normal", column: "light", section: "visual_global" },
+  globalHideSeeMore: {
+    panel: "normal",
+    column: "light",
+    label: "hide_see_more_card",
+    section: "visual_global",
+  },
+  globalHideRefreshCard: {
+    panel: "normal",
+    column: "light",
+    label: "hide_refresh_card",
+    section: "visual_global",
+  },
+  globalDedupeByName: {
+    panel: "normal",
+    column: "light",
+    label: "global_dedupe_by_name",
+    section: "visual_global",
+  },
+  globalHeroEnabled: {
+    panel: "normal",
+    column: "normal",
+    label: "global_hero_enabled",
+    section: "visual_global",
+  },
+  globalGameInfoAbove: {
+    panel: "normal",
+    column: "light",
+    label: "global_game_info_above",
+    section: "visual_global",
+  },
+  globalFriendsPlayingOverlay: {
+    panel: "normal",
+    column: "light",
+    label: "friends_overlay_label",
+    section: "visual_global",
+  },
+  globalFriendsPlayingOverlayRecent: {
+    panel: "normal",
+    column: "light",
+    label: "friends_overlay_recent_label",
+    section: "visual_global",
+    under: "globalFriendsPlayingOverlay",
+    hideKey: "globalFriendsPlayingOverlay",
+    needs: [["globalFriendsPlayingOverlay", true]],
+  },
+  globalFullPageShelf: {
+    panel: "normal",
+    column: "light",
+    label: "full_page_shelves_label",
+    section: "visual_global",
+  },
+  globalVisualReset: { panel: "normal", column: "light", section: "visual_global" },
+
+  "section:saved_filters": { panel: "normal", column: "light" },
+
+  "section:saved_smart_filters": { panel: "normal", column: "light" },
+
+  "tab:shelves": { pages: "light", label: "settings_card_shelves_title" },
+
+  "tab:profiles": { pages: "light", label: "settings_card_profiles_title" },
+  "group:profiles-list": { pages: "light", label: "settings_profiles_list_title", tab: "profiles" },
+
+  "tab:alerts": { pages: "normal", label: "settings_card_alerts_title" },
+  alertsEnabled: {
+    pages: "normal",
+    label: "alerts_enabled",
+    description: "alerts_enabled_desc",
+    tab: "alerts",
+  },
+
+  "tab:integrations": { pages: "advanced", label: "settings_card_integrations_title" },
+
+  "tab:bindings": { pages: "normal", label: "settings_card_bindings_title" },
+  "group:bindings-card": {
+    pages: "normal",
+    label: "settings_card_bindings_group",
+    tab: "bindings",
+  },
+  cardActionShortcutsEnabled: {
+    pages: "normal",
+    label: "card_action_shortcuts_enabled",
+    tab: "bindings",
+    group: "bindings-card",
+  },
+  "group:bindings-nav": { pages: "normal", label: "settings_nav_bindings_title", tab: "bindings" },
+
+  "tab:backup": { pages: "light", label: "settings_card_backup_title" },
+  historyEnabled: { pages: "light", tab: "backup" },
+
+  "tab:suggestions": { pages: "normal", label: "settings_card_suggestions_title" },
+  "group:sg-discover": { pages: "normal", label: "settings_discover_title", tab: "suggestions" },
+  "group:sg-create": {
+    pages: "normal",
+    label: "settings_suggestions_creation",
+    tab: "suggestions",
+  },
+  templateSuggestionsEnabled: {
+    pages: "normal",
+    label: "settings_statistics_suggest_on_create",
+    tab: "suggestions",
+    group: "sg-create",
+  },
+  "group:sg-removal": {
+    pages: "normal",
+    label: "settings_suggestions_cleanup",
+    tab: "suggestions",
+  },
+  removalSuggestionsEnabled: {
+    pages: "normal",
+    label: "settings_statistics_suggest_removal",
+    tab: "suggestions",
+    group: "sg-removal",
+  },
+
+  "tab:statistics": { pages: "light", label: "settings_card_statistics_title" },
+  statisticsFigures: { pages: "normal", tab: "statistics" },
+  "group:stat-trends": { pages: "normal", label: "settings_statistics_trends", tab: "statistics" },
+  "group:stat-library": {
+    pages: "normal",
+    label: "settings_statistics_library_trends",
+    tab: "statistics",
+  },
+  "group:stat-usage": { pages: "normal", label: "settings_statistics_usage", tab: "statistics" },
+  "group:stat-rewind": { pages: "light", label: "rewind_section", tab: "statistics" },
+  rewindSeasonalEntry: {
+    pages: "light",
+    label: "rewind_seasonal_entry",
+    description: "rewind_seasonal_entry_desc",
+    tab: "statistics",
+    group: "stat-rewind",
+  },
+  rewindReducedMotion: {
+    pages: "light",
+    label: "rewind_reduced_motion",
+    description: "rewind_reduced_motion_desc",
+    tab: "statistics",
+    group: "stat-rewind",
+  },
+
+  "tab:advanced": { pages: "advanced", label: "settings_card_advanced_title" },
+  "group:adv-cache": { pages: "advanced", label: "cache_management_title", tab: "advanced" },
+  "group:adv-diagnostics": { pages: "advanced", label: "diagnostics_title", tab: "advanced" },
+  "group:adv-snapshots": { pages: "advanced", label: "snapshot_title", tab: "advanced" },
+  devModeEnabled: { pages: "advanced", label: "dev_mode_title", tab: "advanced" },
+
+  "tab:developer": { pages: "developer", label: "settings_card_developer_title" },
+  debugOverlayEnabled: {
+    pages: "developer",
+    label: "dev_overlay_title",
+    description: "dev_overlay_desc",
+    tab: "developer",
+  },
+  debugOverlayVertical: {
+    pages: "developer",
+    label: "dev_overlay_vertical",
+    tab: "developer",
+    under: "debugOverlayEnabled",
+  },
+  debugOverlayFps: {
+    pages: "developer",
+    label: "dev_overlay_show_fps",
+    tab: "developer",
+    under: "debugOverlayEnabled",
+  },
+  debugOverlayStats: {
+    pages: "developer",
+    label: "dev_overlay_show_stats",
+    tab: "developer",
+    under: "debugOverlayEnabled",
+  },
+  debugOverlayPerShelf: {
+    pages: "developer",
+    label: "dev_overlay_show_pershelf",
+    tab: "developer",
+    under: "debugOverlayEnabled",
+  },
+  debugOverlayFocus: {
+    pages: "developer",
+    label: "dev_overlay_show_focus",
+    tab: "developer",
+    under: "debugOverlayEnabled",
+  },
+  debugOverlayOutlines: {
+    pages: "developer",
+    label: "dev_overlay_outlines",
+    tab: "developer",
+    under: "debugOverlayEnabled",
+  },
+  debugOverlayTransparent: {
+    pages: "developer",
+    label: "dev_overlay_transparent",
+    tab: "developer",
+    under: "debugOverlayEnabled",
+  },
+  "group:adv-performance": { pages: "developer", label: "perf_title", tab: "developer" },
+  "group:dev-device-sim": { pages: "developer", label: "dev_sim_title", tab: "developer" },
+  "group:adv-resolver": { pages: "developer", label: "resolver_title", tab: "developer" },
+  "group:dev-logs": { pages: "developer", label: "settings_advanced_logs_title", tab: "developer" },
+  verboseLoggingEnabled: {
+    pages: "developer",
+    label: "settings_advanced_verbose_title",
+    description: "settings_advanced_verbose_desc",
+    tab: "developer",
+    group: "dev-logs",
+  },
+};

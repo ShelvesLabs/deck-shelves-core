@@ -2,7 +2,6 @@
 // its title row.
 import { ShButton, ShFocusable, ShNavRow } from "@shelveslabs/ui";
 import { useContext, useEffect, useState } from "react";
-import { levelDraws } from "../../settings/level";
 import { isVisibleShelf } from "../../settings/preferences";
 import { GearIcon, WandIcon } from "../icons";
 import { NativeIntegrations } from "../native/block";
@@ -75,14 +74,11 @@ function ColumnRow() {
   );
 }
 
+// Left out by the user's eye in the column; the section itself knows its interface level.
 const hiddenByUser = (doc: Doc, id: string, meanwhile: ReadonlySet<string>) =>
   !meanwhile.has(id) &&
   Array.isArray(doc.qamHiddenSections) &&
   (doc.qamHiddenSections as string[]).includes(id);
-
-// Left out by the user's eye in the column, or by the interface level.
-const sectionHidden = (doc: Doc, id: string, meanwhile: ReadonlySet<string>) =>
-  hiddenByUser(doc, id, meanwhile) || !levelDraws(doc, id);
 
 export function Panel() {
   const { facade } = useScreen();
@@ -108,7 +104,7 @@ export function Panel() {
   const on = doc.enabled === true;
   const shelves = Array.isArray(doc.shelves) ? doc.shelves : [];
   const smartShelves = Array.isArray(doc.smartShelves) ? doc.smartShelves : [];
-  const hidden = (id: string) => sectionHidden(doc, id, meanwhile);
+  const hidden = (id: string) => hiddenByUser(doc, id, meanwhile);
   return (
     <ViewProvider value={view}>
       <SeekContext.Provider value={seek}>

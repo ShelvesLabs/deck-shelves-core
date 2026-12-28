@@ -1,4 +1,4 @@
-// The settings page: ten tabs, which the light, advanced and developer modes and the plugins'
+// The settings page: ten tabs, which the interface level, developer mode and the plugins'
 // registrations show or leave out.
 import {
   BookmarkIcon,
@@ -90,13 +90,11 @@ export function SettingsPage({ initial }: { initial?: string }) {
     },
   };
   const ids = settingsTabs(doc, plugins);
-  const light = doc.lightModeEnabled === true;
-  const first = initial === "suggestions" && light ? "shelves" : initial;
   return (
     <PageFrame
       title={t("settings_page_title")}
       current="settings"
-      initial={first}
+      initial={initial}
       tabs={ids.map((id) => ({ id, ...(all[id] as Omit<PageTab, "id">) }))}
       search={search}
     />

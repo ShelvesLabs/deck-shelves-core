@@ -11,6 +11,7 @@ import {
   ShToggleRow,
 } from "@shelveslabs/ui";
 import { createContext, type ReactNode, useContext, useState } from "react";
+import { levelDraws } from "../../settings/controls";
 import { hiddenRowKeys } from "../../settings/level";
 import type { ColumnControl } from "../column/column";
 import type { Presentation } from "../facade";
@@ -139,11 +140,13 @@ export interface PanelView {
   readonly doc: Doc;
   /** The Home failed to mount. */
   readonly failed: boolean;
-  readonly light: boolean;
-  readonly advanced: boolean;
   /** The column beside the panel, where every row and section shows with its eye. */
   readonly column: boolean;
   isHidden(key: string): boolean;
+  /** Whether the interface level draws a control here. */
+  shows(id: string): boolean;
+  /** Whether a row draws here: its level does, and in the panel the user did not hide it. */
+  draws(field: string, hideKey?: string): boolean;
   set(field: string, value: unknown): void;
 }
 
@@ -168,15 +171,18 @@ export function usePanelDocument(column = false): PanelView | undefined {
   });
   if (!doc) return undefined;
   const hidden = hiddenRowKeys(Array.isArray(doc.qamHiddenToggles) ? doc.qamHiddenToggles : []);
+  const isHidden = (key: string) =>
+    column ? hidden.includes(key) : hiddenWithParents(key, hidden);
+  const shows = (id: string) => levelDraws(doc, column ? "column" : "panel", id);
   return {
     facade,
     t,
     doc,
     failed: failure !== undefined,
-    light: doc.lightModeEnabled === true,
-    advanced: doc.advancedModeEnabled === true,
     column,
-    isHidden: column ? (key) => hidden.includes(key) : (key) => hiddenWithParents(key, hidden),
+    isHidden,
+    shows,
+    draws: (field, hideKey = field) => shows(field) && (column || !isHidden(hideKey)),
     set: (field, value) => void facade.preferences.set(field, value),
   };
 }
@@ -215,7 +221,8 @@ export function useEye(hideKey: string): ReactNode {
  *  column. */
 export function Hideable({ hideKey, children }: { hideKey: string; children: ReactNode }) {
   const view = usePanelView();
-  if (!view.column) return view.isHidden(hideKey) ? null : children;
+  if (!view.draws(hideKey)) return null;
+  if (!view.column) return children;
   return (
     <div className="ds-hide-row">
       <div className="ds-hide-row__rows">{children}</div>
@@ -239,16 +246,23 @@ export function usePlaceRows(): PlaceRows {
   };
 }
 
-export function Section(p: {
+interface SectionProps {
   id: string;
   icon: ReactNode;
   title: string;
   count: number;
   initialOpen?: boolean;
   children: ReactNode;
-}) {
+}
+
+/** A section with its header, where its interface level draws it. */
+export function Section(p: SectionProps) {
+  return usePanelView().shows(sectionTarget(p.id)) ? <KeptSection {...p} /> : null;
+}
+
+function KeptSection(p: SectionProps) {
   const { sections } = useContext(PanelContext);
-  const column = useContext(ViewContext)?.column === true;
+  const { column } = usePanelView();
   // Until the user chooses, the section opens as its count was when it was first drawn.
   const [byDefault] = useState(() => p.initialOpen ?? p.count > 0);
   const open = useKeptOpen(sections, p.id, byDefault);
@@ -324,9 +338,8 @@ function ToggleRow({ p, eye }: { p: ToggleProps; eye: ReactNode }) {
 
 export function Toggle(p: ToggleProps) {
   const view = usePanelView();
-  const key = p.hideKey ?? p.field;
-  const eye = useEye(key);
-  if (!view.column && view.isHidden(key)) return null;
+  const eye = useEye(p.hideKey ?? p.field);
+  if (!view.draws(p.field, p.hideKey)) return null;
   const row = <ToggleRow p={p} eye={eye} />;
   return isRowTarget(p.field) ? <Target id={rowTarget(p.field)}>{row}</Target> : row;
 }
@@ -343,9 +356,8 @@ export function Slider(p: {
   indent?: number;
 }) {
   const view = usePanelView();
-  const key = p.hideKey ?? p.field;
-  const eye = useEye(key);
-  if (!view.column && view.isHidden(key)) return null;
+  const eye = useEye(p.hideKey ?? p.field);
+  if (!view.draws(p.field, p.hideKey)) return null;
   const value = view.doc[p.field];
   return (
     <ShSliderRow
@@ -375,9 +387,8 @@ export function PositionRow(p: {
 }) {
   const view = usePanelView();
   const { t } = view;
-  const key = p.hideKey ?? p.field;
-  const eye = useEye(key);
-  if (!view.column && view.isHidden(key)) return null;
+  const eye = useEye(p.hideKey ?? p.field);
+  if (!view.draws(p.field, p.hideKey)) return null;
   const options: ShChoiceOption<Position | null>[] = [
     { value: "left", label: t("logo_position_left") },
     { value: "center", label: t("logo_position_center") },

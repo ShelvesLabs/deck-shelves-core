@@ -108,7 +108,7 @@ function HideRow({ area }: { area: NativeArea }) {
   const { facade, doc, t } = view;
   const key = AREA_KEYS[area].hide;
   const eye = useEye(key);
-  if (!view.column && view.isHidden(key)) return null;
+  if (!view.draws(key)) return null;
   const hide = (on: boolean) =>
     void facade.preferences.setFields(on ? hiddenPatch(doc, area) : shownPatch(doc, area));
   const meanwhile = nativeOf(facade)?.meanwhile(area) === true;
@@ -129,7 +129,7 @@ function AreaRow({ area }: { area: NativeArea }) {
   const { facade, doc, t } = view;
   useNativeStatuses(facade);
   const eye = useEye(AREA_KEYS[area].row);
-  if (!view.column && view.isHidden(AREA_KEYS[area].row)) return null;
+  if (!view.draws(AREA_KEYS[area].row)) return null;
   const sections = nativeOf(facade);
   const status = sections?.status(area) ?? "off";
   const text = STATUS_TEXTS[status];

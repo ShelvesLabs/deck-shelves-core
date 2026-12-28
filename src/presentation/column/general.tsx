@@ -36,8 +36,8 @@ import {
   LOGO_SIZES,
   useVisualActions,
   visualCount,
+  VisualReset,
 } from "../panel/visual";
-import { ShButton, ShButtonSet } from "@shelveslabs/ui";
 
 const counted = (...flags: unknown[]) => flags.filter(Boolean).length;
 
@@ -74,8 +74,7 @@ function Behavior() {
 }
 
 function Navigation() {
-  const { t, doc, light } = usePanelView();
-  if (light) return null;
+  const { t, doc } = usePanelView();
   const search = doc.contextSearchEnabled === true;
   return (
     <Section
@@ -104,7 +103,7 @@ function Navigation() {
 
 function Online() {
   const screen = useScreen();
-  const { facade, t, doc, advanced, set } = usePanelView();
+  const { facade, t, doc, set, draws } = usePanelView();
   const online = doc.onlineFeaturesEnabled === true;
   const sync = facade.ports.roamingStorage !== undefined;
   const syncOn = doc.cloudSyncEnabled === true;
@@ -125,7 +124,7 @@ function Online() {
       count={counted(online, sync && syncOn)}
     >
       <Toggle field="onlineFeaturesEnabled" label={t("online_features")} onChange={turnOnline} />
-      {sync ? (
+      {sync && draws("cloudSyncEnabled") ? (
         <>
           <Toggle field="cloudSyncEnabled" label={t("cloud_sync_enabled")} />
           <Note icon={<CloudIcon size={12} />}>{t("cloud_sync_desc")}</Note>
@@ -143,9 +142,7 @@ function Online() {
             checked={doc.onlineWishlistEnabled !== false}
             indent={1}
           />
-          {advanced ? (
-            <Toggle field="onlineMetadataEnabled" label={t("online_metadata")} indent={1} />
-          ) : null}
+          <Toggle field="onlineMetadataEnabled" label={t("online_metadata")} indent={1} />
           <Toggle
             field="onlinePriceSortEnabled"
             label={t("online_price_sort")}
@@ -175,8 +172,9 @@ function Online() {
 }
 
 function Showcase() {
-  const { t, doc } = usePanelView();
+  const { t, doc, draws } = usePanelView();
   const on = doc.showcaseModeEnabled === true;
+  if (!draws("showcaseModeEnabled")) return null;
   return (
     <>
       <Toggle field="showcaseModeEnabled" label={t("showcase_mode_enabled")} />
@@ -359,7 +357,7 @@ function Screensaver() {
 }
 
 function Experimental() {
-  const { facade, t, doc } = usePanelView();
+  const { facade, t, doc, shows, draws } = usePanelView();
   const { places } = useContext(PanelContext);
   const rows = usePlaceRows();
   const screensaver = facade.ports.clientSettings !== undefined;
@@ -374,15 +372,15 @@ function Experimental() {
         screensaver && doc.screensaverShelvesEnabled === true,
       )}
     >
-      {places.experimental?.(facade, rows)}
+      {shows("ownQamTabEnabled") ? places.experimental?.(facade, rows) : null}
       <Showcase />
-      {screensaver ? <Screensaver /> : null}
+      {screensaver && draws("screensaverShelvesEnabled") ? <Screensaver /> : null}
     </Section>
   );
 }
 
 function Smart() {
-  const { t, doc, light } = usePanelView();
+  const { t, doc } = usePanelView();
   const smartShelves = Array.isArray(doc.smartShelves)
     ? (doc.smartShelves as { hidden?: boolean }[])
     : [];
@@ -394,10 +392,8 @@ function Smart() {
       count={doc.smartShelvesEnabled ? smartShelves.filter((s) => !s.hidden).length : 0}
     >
       <Toggle field="smartShelvesEnabled" label={t("smart_shelves_enabled")} />
-      {light ? null : (
-        <Toggle field="smartShelvesAtBottom" label={t("smart_shelves_at_bottom")} indent={1} />
-      )}
-      {light ? null : <Toggle field="smartSurpriseMe" label={t("smart_surprise_me")} indent={1} />}
+      <Toggle field="smartShelvesAtBottom" label={t("smart_shelves_at_bottom")} indent={1} />
+      <Toggle field="smartSurpriseMe" label={t("smart_surprise_me")} indent={1} />
       <Toggle field="unifiedListEnabled" label={t("unified_list_enabled")} indent={1} />
     </Section>
   );
@@ -405,8 +401,7 @@ function Smart() {
 
 // The description's switch is in the panel alone; its rows here show once it is on there.
 function Decorations() {
-  const { facade, t, doc, light } = usePanelView();
-  if (light) return null;
+  const { facade, t, doc } = usePanelView();
   const logo = doc.globalEnableLogo === true;
   const logoSizes = groupSet(doc, LOGO_SIZES);
   const description = doc.globalEnableDescription === true;
@@ -507,10 +502,10 @@ function Decorations() {
 }
 
 function GlobalVisual() {
-  const { facade, t, doc, light } = usePanelView();
+  const { facade, t, doc, shows } = usePanelView();
   const { places } = useContext(PanelContext);
   const rows = usePlaceRows();
-  const { setTitlesHidden, setInfoAbove, reset } = useVisualActions();
+  const { setTitlesHidden, setInfoAbove } = useVisualActions();
   return (
     <Section
       id="visual_global"
@@ -533,11 +528,11 @@ function GlobalVisual() {
       <Toggle field="globalHideNewBadge" label={t("hide_new_badge")} />
       <Toggle field="globalHideDiscountBadge" label={t("hide_discount_badge")} />
       <Toggle field="globalHideCompatIcons" label={t("hide_compat_icons")} />
-      {places.afterCompatIcons?.(facade, rows)}
+      {shows("globalHideNonSteamBadge") ? places.afterCompatIcons?.(facade, rows) : null}
       <Toggle field="globalHideSeeMore" label={t("hide_see_more_card")} />
       <Toggle field="globalHideRefreshCard" label={t("hide_refresh_card")} />
       <Toggle field="globalDedupeByName" label={t("global_dedupe_by_name")} />
-      {light ? null : <Toggle field="globalHeroEnabled" label={t("global_hero_enabled")} />}
+      <Toggle field="globalHeroEnabled" label={t("global_hero_enabled")} />
       <Toggle
         field="globalGameInfoAbove"
         label={t("global_game_info_above")}
@@ -560,9 +555,7 @@ function GlobalVisual() {
       <PositionRow field="globalGameNamePosition" label={t("game_name_position_label")} perShelf />
       <PositionRow field="globalPlaytimePosition" label={t("playtime_position_label")} perShelf />
       <Toggle field="globalFullPageShelf" label={t("full_page_shelves_label")} />
-      <ShButtonSet fill>
-        <ShButton onActivate={reset}>{t("reset_global_visual")}</ShButton>
-      </ShButtonSet>
+      <VisualReset />
     </Section>
   );
 }
