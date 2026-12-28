@@ -8,7 +8,7 @@ import {
 } from "@shelveslabs/ui/file-picker";
 import { useEffect, useState } from "react";
 import type { FilePickerPort } from "../ports";
-import type { FolderAsk, Listing } from "./folders";
+import type { FolderAsk, Listing, Unopened } from "./folders";
 import { type Screen, useScreen, useTexts } from "./screen";
 import type { Translate } from "./texts";
 import { toast } from "./toast";
@@ -17,21 +17,47 @@ type FileOptions = NonNullable<Parameters<FilePickerPort["pickFile"]>[0]>;
 type FolderOptions = NonNullable<Parameters<FilePickerPort["pickFolder"]>[0]>;
 
 // The ui ships no texts of its own, so every one comes from the screens' catalog.
-function pickerTexts(t: Translate, count: number, folder: boolean): ShFilePickerTexts {
+function pickerTexts(t: Translate, folder: boolean): ShFilePickerTexts {
   return {
     places: t(folder ? "file_picker_folder_title" : "file_picker_file_title"),
     up: t("file_picker_up"),
     loading: t("loading"),
     empty: t("file_picker_empty"),
     failed: t("file_picker_unreadable"),
-    truncated: t("file_picker_truncated", { count: String(count) }),
     choose: t("file_picker_choose_folder"),
     cancel: t("cancel"),
   };
 }
 
+/** A folder that did not open, and why. */
+interface Failure {
+  readonly path: string;
+  readonly why: Unopened;
+}
+
+/** The first folder that opens, with the one before it that did not. */
+interface Start {
+  readonly first: Listing;
+  readonly failure?: Failure;
+}
+
+const WHY: Readonly<Record<Unopened, string>> = {
+  missing: "import_status_not_found",
+  unreadable: "file_picker_unreadable",
+};
+
+const failureLines = (t: Translate, failure: Failure | undefined) =>
+  failure ? [t(WHY[failure.why]), failure.path] : [];
+
+const cutLines = (t: Translate, { truncated, entries }: Pick<Listing, "truncated" | "entries">) =>
+  truncated ? [t("file_picker_truncated", { count: String(entries.length) })] : [];
+
+/** Said under the title, which stays in place while the entries scroll. */
+const said = (lines: readonly string[]) =>
+  lines.length > 0 ? lines.map((line) => <div key={line}>{line}</div>) : undefined;
+
 function PickerDialog(p: {
-  first: Listing;
+  start: Start;
   ask: FolderAsk;
   done: (path: string | undefined) => void;
   close: () => void;
@@ -41,7 +67,9 @@ function PickerDialog(p: {
   const folder = p.ask.foldersOnly === true;
   const read = (path: string) => screen.facade.folders.list(path, p.ask);
   const failed = () => toast(screen, "error", t("file_picker_unreadable"));
-  const listing = useShFolderListing(p.first.path, read, failed);
+  const { first, failure } = p.start;
+  const listing = useShFolderListing(first.path, read, failed);
+  const atStart = listing.path === first.path;
   const finish = (path: string | undefined) => {
     p.done(path);
     p.close();
@@ -49,6 +77,10 @@ function PickerDialog(p: {
   return (
     <ShModal
       title={t(folder ? "file_picker_folder_title" : "file_picker_file_title")}
+      description={said([
+        ...failureLines(t, atStart ? failure : undefined),
+        ...cutLines(t, listing),
+      ])}
       size="wide"
       onCancel={() => p.done(undefined)}
       closeModal={p.close}
@@ -58,7 +90,7 @@ function PickerDialog(p: {
         {...listing}
         onChoose={finish}
         onCancel={() => finish(undefined)}
-        texts={pickerTexts(t, listing.entries.length, folder)}
+        texts={pickerTexts(t, folder)}
       />
     </ShModal>
   );
@@ -66,19 +98,37 @@ function PickerDialog(p: {
 
 const folderOf = (path: string) => path.replace(/[\\/][^\\/]*$/, "");
 
-// A start that names a file, or a folder gone since, opens the nearest folder that lists.
-async function firstListing(screen: Screen, start: string | undefined, ask: FolderAsk) {
+const namesFile = (path: string, { extensions = [] }: FolderAsk) =>
+  extensions.some((extension) => path.toLowerCase().endsWith(`.${extension}`));
+
+const mayBeFile = ({ path, why }: Failure, ask: FolderAsk) =>
+  !ask.foldersOnly && (why === "missing" || namesFile(path, ask));
+
+// A start that may name a file fails as a folder, and its own folder then opens as it should.
+function failureOf(failures: readonly Failure[], ask: FolderAsk): Failure | undefined {
+  const last = failures.at(-1);
+  return last && failures.length === 1 && mayBeFile(last, ask) ? undefined : last;
+}
+
+// A start that names a file, or a folder that does not open, opens the nearest folder that does.
+async function startOf(
+  screen: Screen,
+  start: string | undefined,
+  ask: FolderAsk,
+): Promise<Start | undefined> {
   const tries = start ? [start, folderOf(start), "~"] : ["~"];
+  const failures: Failure[] = [];
   for (const path of tries.filter(Boolean)) {
-    const found = await screen.facade.folders.list(path, ask);
-    if (found) return found;
+    const first = await screen.facade.folders.open(path, ask);
+    if (typeof first !== "string") return { first, failure: failureOf(failures, ask) };
+    failures.push({ path, why: first });
   }
   return undefined;
 }
 
-function openPicker(screen: Screen, first: Listing, ask: FolderAsk): Promise<string | undefined> {
+function openPicker(screen: Screen, start: Start, ask: FolderAsk): Promise<string | undefined> {
   return new Promise((resolve) => {
-    screen.open((close) => <PickerDialog first={first} ask={ask} done={resolve} close={close} />);
+    screen.open((close) => <PickerDialog start={start} ask={ask} done={resolve} close={close} />);
   });
 }
 
@@ -88,10 +138,10 @@ async function pickThrough(
   ask: FolderAsk,
   fallback: (port: FilePickerPort) => Promise<string | undefined>,
 ): Promise<string | undefined> {
-  const first = (await screen.facade.folders.offered())
-    ? await firstListing(screen, start, ask)
+  const opened = (await screen.facade.folders.offered())
+    ? await startOf(screen, start, ask)
     : undefined;
-  if (first) return openPicker(screen, first, ask);
+  if (opened) return openPicker(screen, opened, ask);
   const port = screen.facade.ports.filePicker;
   return port ? fallback(port) : undefined;
 }
