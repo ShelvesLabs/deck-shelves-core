@@ -481,3 +481,77 @@ describe("the online fields", () => {
     expect((await p.resolve({ type: "wishlist", childFilter: vr })).ids).toEqual([40]);
   });
 });
+
+describe("a refresh of the online records", () => {
+  const WISHES = { type: "wishlist" };
+  const STORE = { type: "store" };
+
+  it("answers with the games kept while the store does not, and asks again until it does", async () => {
+    const world: { -readonly [K in keyof StoreWorld]: StoreWorld[K] } = { ...WORLD };
+    const p = start(ON, world);
+    const [store, wishes] = [await p.resolve(STORE), await p.resolve(WISHES)];
+    expect([store.ids, wishes.ids]).toEqual([
+      [50, 1, 51],
+      [40, 1, 41, 900, 901],
+    ]);
+    p.network.fail("/search/", "offline");
+    world.wishlist = "offline";
+    await p.online.refresh();
+    const asked = p.network.sent.length;
+    expect(await p.resolve(STORE)).toMatchObject({ ids: store.ids, state: "ready" });
+    expect(await p.resolve(WISHES)).toMatchObject({ ids: wishes.ids, state: "ready" });
+    expect(p.network.sent.length).toBe(asked + SEARCHES.length);
+    expect(p.log.entries.map((e) => [e.message, e.fields])).toContainEqual([
+      "the store gave no games",
+      { reason: "offline" },
+    ]);
+
+    p.network.fail("/search/", undefined);
+    world.wishlist = [77];
+    world.searches = { [SEARCHES[0]]: [{ id: 60, name: "New", final: 1, original: 2 }] };
+    await p.env.advance(HOUR / 2);
+    expect((await p.resolve(STORE)).ids).toEqual([60]);
+    expect((await p.resolve(WISHES)).ids).toEqual([77]);
+    const settledAt = p.network.sent.length;
+    await p.resolve(STORE);
+    expect(p.network.sent.length).toBe(settledAt);
+  });
+
+  it("keeps each price and name until the store gives it anew", async () => {
+    const p = start();
+    await p.resolve(WISHES);
+    await p.online.show([40, 41]);
+    expect(p.online.discount(40)).toMatchObject({ formatted: "R$ 15,00" });
+    p.network.fail("/api/appdetails", "offline");
+    await p.online.refresh();
+    await p.online.show([40, 41]);
+    expect(p.online.discount(40)).toMatchObject({ formatted: "R$ 15,00" });
+    expect(p.online.names.get(40, p.env.clock.now())).toBe("Wished");
+
+    p.network.fail("/api/appdetails", undefined);
+    await p.env.advance(HOUR / 2);
+    const asked = p.network.sent.length;
+    await p.online.show([40, 41]);
+    expect(p.network.sent.slice(asked).filter((a) => a.includes("filters=basic"))).toHaveLength(2);
+    const again = p.network.sent.length;
+    await p.online.show([40, 41]);
+    expect(p.network.sent.length).toBe(again);
+  });
+
+  it("answers with the store's last games, whatever their age, when it is not reached", async () => {
+    const p = start();
+    const at = p.env.clock.now() - 9 * HOUR;
+    p.storage.entries.set("online-store-v1", { at, data: { ids: [52], hints: [] } });
+    p.network.fail("/search/", "offline");
+    expect(await p.resolve(STORE)).toMatchObject({ ids: [52], state: "ready" });
+    p.network.fail("/search/", undefined);
+    expect((await p.resolve(STORE)).ids).toEqual([50, 1, 51]);
+  });
+
+  it("gives no game when nothing was kept", async () => {
+    const p = start();
+    p.network.fail("/search/", "offline");
+    await p.online.refresh();
+    expect(await p.resolve(STORE)).toMatchObject({ ids: [], state: "offline" });
+  });
+});

@@ -212,7 +212,7 @@ export function createOnline(o: OnlineOptions) {
   const wished = whole(o.storage, "online-wishlist-v1", decodeIds);
   const sources: Sources = {
     network: o.network,
-    search: storeSearch({ api, record: searched, prices: priceBook, names, now, country }),
+    search: storeSearch({ api, record: searched, prices: priceBook, names, now, country, ...o }),
     wishlist: wishlistReader({ network: o.network, record: wished, ...o }),
   };
   const readers = { wishlist: sources.wishlist, store: sources.search };
@@ -328,11 +328,12 @@ export function createOnline(o: OnlineOptions) {
       );
       tell(PRICED, priced);
     },
-    /** Refresh on an online shelf: the store search, wishlist, price and name records go, and the
-     *  store country is asked again while none came. */
+    /** Refresh on an online shelf: the store search, wishlist, prices and names are asked again,
+     *  each record answering until the store does, and the store country while none came. */
     async refresh() {
       store.ask();
-      await Promise.all([searched.drop(), wished.drop(), priceBook.record.drop(), names.drop()]);
+      await Promise.all([priceBook.record.ready(), names.ready()]);
+      for (const record of [searched, wished, priceBook.record, names]) record.renew();
       tell([...PRICED, "game.name"]);
     },
     groups: {

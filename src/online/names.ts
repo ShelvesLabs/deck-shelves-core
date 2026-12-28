@@ -33,7 +33,8 @@ interface Asking {
 
 async function ask(o: Asking, ids: readonly number[]): Promise<Named[]> {
   await o.names.ready();
-  const queue = ids.filter((id) => !o.names.get(id, o.now()) && !o.asking.has(id)).slice(0, A_PASS);
+  const named = (id: number) => o.names.get(id, o.now()) && !o.names.renewing(id);
+  const queue = ids.filter((id) => !named(id) && !o.asking.has(id)).slice(0, A_PASS);
   for (const id of queue) o.asking.add(id);
   const found: Named[] = [];
   await Promise.all(Array.from({ length: AT_ONCE }, () => drain(o.api, queue, o.asking, found)));
@@ -43,7 +44,8 @@ async function ask(o: Asking, ids: readonly number[]): Promise<Named[]> {
   return found;
 }
 
-/** Asks the names of the ids with none kept and none asked already; the names found. */
+/** Asks the names of the ids with none kept, or one to renew, and none asked already; the names
+ *  found. */
 export function nameAsker(api: StoreApi, names: PerGame<string>, now: () => number) {
   const asking = new Set<number>();
   return (ids: readonly number[]) => ask({ api, names, now, asking }, ids);

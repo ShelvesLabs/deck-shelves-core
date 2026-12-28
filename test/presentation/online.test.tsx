@@ -113,14 +113,18 @@ describe("an online row", () => {
     await h.close();
   });
 
-  it("drops the online records on Refresh and asks the store again", async () => {
+  it("asks the store again on Refresh, its games shown until it answers", async () => {
     const h = await drawStore();
     const before = h.network.sent.filter((a) => a.includes("/search/")).length;
     const refresh = h.shelfOf("st").querySelector<HTMLElement>('[data-ds-card="refresh"]');
     expect(refresh?.textContent).toContain("Refresh cache");
+    h.network.fail("/search/", "offline");
     if (refresh) await h.press(refresh, "OK");
     await h.flush(8);
     expect(h.network.sent.filter((a) => a.includes("/search/")).length).toBe(before * 2);
+    expect(h.cards("st").map((c) => Number(c.dataset.appid))).toEqual([50, 52, 101]);
+    expect(h.card("st", 50).getAttribute("aria-label")).toBe("Sale A");
+    expect(h.card("st", 50).querySelector(".ds-discount-badge")).not.toBeNull();
     await h.close();
   });
 

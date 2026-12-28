@@ -557,6 +557,7 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
     readonly asking: Promise<void>[];
     /** Whether the online sources give only what they have kept. */
     readonly kept: boolean;
+    readonly draft: boolean;
     /** What asks the store for the data the shelf reads. */
     readonly store: Pick<ShelfResolverOptions, "prefetch" | "beforeSort">;
     partial: boolean;
@@ -577,6 +578,7 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
       answers: new Map(),
       asking: [],
       kept,
+      draft: o.draft === true,
       store: kept ? {} : options,
       partial: false,
     };
@@ -597,20 +599,38 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
     return { items: found?.ids ?? [] };
   }
 
+  // A draft's answer the store did not give came from what is kept, if anything is.
+  async function noteKept(kind: string, pass: Pass, answer: Promise<Answer>) {
+    const given = await answer;
+    const kept = await options.keptOnline?.(kind as OnlineSource);
+    if (kept?.outdated) pass.partial = true;
+    return given;
+  }
+
+  // An online source, whose kept games stand in for the store's in a pass that asks nothing.
+  function askOnline(
+    kind: string,
+    params: Stored | undefined,
+    pass: Pass,
+    ask: () => Promise<Answer>,
+  ) {
+    if (pass.kept) return keptAnswer(kind, params, pass);
+    return pass.draft ? noteKept(kind, pass, ask()) : ask();
+  }
+
   function askSource(stored: Stored, pass: Pass) {
     const { id, params } = askedOf(stored);
     const entry = registry.find<ContextAwareShelfSourceDescriptor>("source", id);
     if (!entry) return;
     const d = entry.descriptor;
     const context = { focusedAppid: pass.focusedAppid, shelfId: pass.shelfId };
-    const answering: Promise<Answer> =
-      pass.kept && ONLINE.has(id)
-        ? keptAnswer(id, params, pass)
-        : answerOf(() =>
-            entry.kind === "contextSource"
-              ? d.resolve(pass.fetch, params, context, pass.signal)
-              : d.resolve(pass.fetch),
-          );
+    const ask = () =>
+      answerOf(() =>
+        entry.kind === "contextSource"
+          ? d.resolve(pass.fetch, params, context, pass.signal)
+          : d.resolve(pass.fetch),
+      );
+    const answering: Promise<Answer> = ONLINE.has(id) ? askOnline(id, params, pass, ask) : ask();
     pass.asking.push(
       answering.then((answer) => {
         // An answer that settles after its provider left counts as none: no apps and no state,

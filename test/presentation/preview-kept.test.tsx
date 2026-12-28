@@ -94,6 +94,27 @@ describe("the preview of an online draft", () => {
     },
   );
 
+  it.each([
+    ["wishlist", [41]],
+    ["store", [50]],
+  ] as const)(
+    "keeps the games of the %s when a Refresh gets no answer, told as loaded",
+    async (type, kept) => {
+      const records = {
+        "online-wishlist-v1": [2, [41]],
+        "online-store-v1": [2, { ids: [50], hints: [] }],
+      } as const;
+      const p = await edit({ type }, records, {}, {}, { ...WORLD, wishlist: "offline" });
+      expect(p.count()).toBe(text("preview_count", { count: 1 }));
+      p.network.fail("/search/", "offline");
+      await p.refresh();
+      expect(p.asked()).toBeGreaterThan(0);
+      expect(p.cards()).toEqual(kept);
+      expect(p.count()).toBe(text("preview_count_loaded", { count: 1 }));
+      await p.close();
+    },
+  );
+
   it("still says nothing matches when the store answered", async () => {
     const childFilter = {
       match: "all",

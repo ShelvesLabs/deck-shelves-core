@@ -1,5 +1,6 @@
 // The store search: seven searches of the store's results, which give the store source's games,
 // their names and price hints.
+import type { Logger } from "../ports";
 import type { PriceHint, Prices } from "./prices";
 import { AGES, keptIds, type PerGame, type Whole } from "./records";
 import {
@@ -75,6 +76,15 @@ interface SearchParts {
   readonly names: PerGame<string>;
   readonly now: () => number;
   readonly country: () => string | undefined;
+  readonly log?: Logger;
+}
+
+// The store found nothing: the games of the last search, of any age, answer in its place.
+async function orKept(o: SearchParts, failure: Failure): Promise<SearchAnswer> {
+  const kept = await o.record.read(o.now());
+  if (!kept) return { failure };
+  o.log?.warn("the store gave no games", { reason: failure });
+  return { ids: kept.ids, priced: [] };
 }
 
 async function search(o: SearchParts): Promise<SearchAnswer> {
@@ -82,7 +92,7 @@ async function search(o: SearchParts): Promise<SearchAnswer> {
     SEARCHES.map((q) => o.api.get(`/search/results/?${q}${countryParam(o.country())}`, REQUEST_MS)),
   );
   const h = harvestAll(answers);
-  if (!h.ids.size) return { failure: failureOf(answers) };
+  if (!h.ids.size) return orKept(o, failureOf(answers));
   const ids = [...h.ids];
   await o.record.write({ ids, hints: h.hints }, o.now());
   const priced = await o.prices.hints(h.hints, false);
