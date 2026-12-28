@@ -7,7 +7,14 @@ import { hiddenRowKeys, levelFields } from "../../settings/level";
 import { englishTexts, type Found, SearchField, type Seek, seekTo } from "../search-field";
 import { hiddenWithParents, PanelContext, type PanelView, usePanelView } from "./rows";
 import { levelFound } from "./level";
-import { controllingRow, hideKeysOf, levelFor, panelEntities, panelTargets } from "./targets";
+import {
+  controllingRow,
+  hideKeysOf,
+  levelFor,
+  panelEntities,
+  panelTargets,
+  rowOf,
+} from "./targets";
 
 const MOST = 8;
 
@@ -41,7 +48,7 @@ function foundOf(hit: Hit, view: PanelView, index: SearchIndex, column: boolean)
   const { doc, t, facade } = view;
   if (hiddenInPanel(doc, hit.target))
     return { hit, mark: t("search_in_column"), reachable: column };
-  const level = levelFor(doc, hit.target);
+  const level = view.stays(rowOf(hit.target)) ? undefined : levelFor(doc, hit.target);
   if (!level) return drawnOrControlled(hit, view, index);
   const there = { ...view, doc: { ...doc, ...levelFields(level) } };
   return levelFound(hit, t, facade, level, drawnOrControlled(hit, there, index).seek);

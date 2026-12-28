@@ -155,6 +155,100 @@ describe("the online details turned on", () => {
     });
 });
 
+describe("the online details turned off below Advanced", () => {
+  const t = (key: string) => (english as Record<string, string>)[key] ?? key;
+  const ON: Doc = {
+    ...BASE,
+    schemaVersion: 3,
+    showcaseSeen: true,
+    onlineFeaturesEnabled: true,
+    onlinePrivacyAccepted: true,
+    onlineMetadataEnabled: true,
+  };
+  const drawnAs = async (level: Doc | undefined) => {
+    const p = await drawPanel({ ...ON, ...level }, { sidecar: true });
+    await p.click(p.button(t("account_choice_later")));
+    await p.drawColumn();
+    return p;
+  };
+  const switchIn = (root: HTMLElement) =>
+    Array.from(root.querySelectorAll<HTMLElement>('[role="switch"]')).find(
+      (row) => row.querySelector(".sh-row__label")?.textContent === t("online_metadata"),
+    );
+  const openBoth = async (p: Drawn) => {
+    await opened(p, p.container);
+    await opened(p, p.column);
+  };
+  const press = async (p: Drawn, root: HTMLElement) => {
+    const row = switchIn(root) as HTMLElement;
+    row.focus();
+    await p.click(row);
+    expect(switchIn(root)).toBe(row);
+    expect(document.activeElement).toBe(row);
+    return row.getAttribute("aria-checked");
+  };
+
+  for (const level of ["light", "normal"])
+    for (const surface of ["container", "column"] as const)
+      it(`keep their switch at ${level} until the ${surface} closes`, async () => {
+        const p = await drawnAs(LEVELS[level]);
+        await opened(p, p[surface]);
+        expect(await press(p, p[surface])).toBe("false");
+        expect(await press(p, p[surface])).toBe("true");
+        await p.hideAndShow(surface);
+        expect(switchIn(p[surface])).toBeDefined();
+        expect(await press(p, p[surface])).toBe("false");
+        await p.reopen();
+        await p.drawColumn();
+        await opened(p, p[surface]);
+        expect(switchIn(p[surface])).toBeUndefined();
+        await p.close();
+      });
+
+  for (const [away, stays] of [
+    ["container", "column"],
+    ["column", "container"],
+  ] as const)
+    it(`lose it in the ${away} alone once that goes away, even still drawn`, async () => {
+      const p = await drawnAs(LEVELS.light);
+      await openBoth(p);
+      await press(p, p.container);
+      await p.hideAndShow(away);
+      expect(switchIn(p[away])).toBeUndefined();
+      expect(switchIn(p[stays])).toBeDefined();
+      await p.close();
+    });
+
+  const pick = (p: Drawn, level: string) =>
+    p.click(p.button(t(`interface_level_${level}`), p.container));
+
+  for (const [start, back] of [
+    ["light", "light"],
+    ["normal", "normal"],
+    ["advanced", "normal"],
+  ] as const)
+    it(`leave no switch below Advanced when turned off there, opened at ${start}`, async () => {
+      const p = await drawnAs(LEVELS[start]);
+      await openBoth(p);
+      await pick(p, "advanced");
+      await press(p, p.container);
+      await pick(p, back);
+      expect(p.saved()).toMatchObject({ advancedModeEnabled: false, onlineMetadataEnabled: false });
+      expect([p.container, p.column].map(switchIn)).toEqual([undefined, undefined]);
+      await p.close();
+    });
+
+  it("keep the switch turned off at Light through a look at Advanced", async () => {
+    const p = await drawnAs(LEVELS.light);
+    await opened(p, p.container);
+    await press(p, p.container);
+    await pick(p, "advanced");
+    await pick(p, "light");
+    expect(switchIn(p.container)).toBeDefined();
+    await p.close();
+  });
+});
+
 const HOLDERS = /^(section|tab):/;
 const declared = { ...CONTROLS };
 

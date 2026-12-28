@@ -19,6 +19,7 @@ import { Target, useOpenedBySeek } from "../search-field";
 import { EyeIcon, EyeOffIcon } from "../icons";
 import { useKeptOpen, useReading, useScreen, useTexts } from "../screen";
 import type { Translate } from "../texts";
+import { useStaying } from "./staying";
 import { isRowTarget, rowTarget, sectionTarget } from "./targets";
 
 type Doc = Record<string, unknown>;
@@ -143,7 +144,9 @@ export interface PanelView {
   /** The column beside the panel, where every row and section shows with its eye. */
   readonly column: boolean;
   isHidden(key: string): boolean;
-  /** Whether the interface level draws a control here. */
+  /** Whether a control drawn for being on stays, turned off since, until the user leaves. */
+  stays(id: string): boolean;
+  /** Whether the interface level draws a control here, or it stays. */
   shows(id: string): boolean;
   /** Whether a row draws here: its level does, and in the panel the user did not hide it. */
   draws(field: string, hideKey?: string): boolean;
@@ -169,11 +172,14 @@ export function usePanelDocument(column = false): PanelView | undefined {
     current: () => facade.mounts.failure("home"),
     subscribe: facade.mounts.subscribe,
   });
+  const surface = column ? "column" : "panel";
+  const staying = useStaying(doc, surface);
   if (!doc) return undefined;
   const hidden = hiddenRowKeys(Array.isArray(doc.qamHiddenToggles) ? doc.qamHiddenToggles : []);
   const isHidden = (key: string) =>
     column ? hidden.includes(key) : hiddenWithParents(key, hidden);
-  const shows = (id: string) => levelDraws(doc, column ? "column" : "panel", id);
+  const stays = (id: string) => staying.has(id);
+  const shows = (id: string) => stays(id) || levelDraws(doc, surface, id);
   return {
     facade,
     t,
@@ -181,6 +187,7 @@ export function usePanelDocument(column = false): PanelView | undefined {
     failed: failure !== undefined,
     column,
     isHidden,
+    stays,
     shows,
     draws: (field, hideKey = field) => shows(field) && (column || !isHidden(hideKey)),
     set: (field, value) => void facade.preferences.set(field, value),

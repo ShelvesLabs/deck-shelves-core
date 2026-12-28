@@ -176,7 +176,8 @@ describe("the panel's search", () => {
     expect(focusedTarget()).toBe("row:onlineMetadataEnabled");
     await p.click(p.row(t("online_metadata")));
     expect(p.saved()).toMatchObject({ lightModeEnabled: true, onlineMetadataEnabled: false });
-    expect(() => p.row(t("online_metadata"))).toThrow();
+    await search(p, t("online_metadata"));
+    expect(results(p)[0]?.textContent).not.toContain(t("search_available_in").split("{{")[0]);
     await p.close();
   });
 

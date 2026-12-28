@@ -25,7 +25,8 @@ const isOn = (doc: Doc, field: string) =>
 export const sectionTarget = (id: string) => `${SECTION}${id}`;
 export const rowTarget = (key: string) => `row:${key}`;
 
-const rowOf = (target: Target): string => target.id.replace(/^row:/, "");
+/** The field of a row's target. */
+export const rowOf = (target: Target): string => target.id.replace(/^row:/, "");
 
 const sectionIdOf = (target: Target) =>
   (target.id.startsWith(SECTION) ? target.id : target.path[0])?.replace(/^section:/, "");

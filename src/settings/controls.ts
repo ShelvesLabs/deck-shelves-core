@@ -18,13 +18,15 @@ const NEEDS: Readonly<Record<ControlLevel, readonly Need[]>> = {
 
 const isMet = (doc: Doc, [field, on]: Need) => (doc[field] === true) === on;
 
-const drawnWhileOn = (doc: Doc, id: string) =>
-  CONTROLS[id]?.everyLevelWhileOn === true && doc[id] === true;
+const WHILE_ON = Object.keys(CONTROLS).filter((id) => CONTROLS[id]?.everyLevelWhileOn);
 
 /** The fields that keep a control from being drawn on a surface: none for one its level draws, or
  *  for one declared nowhere, as an edition's own row. */
 export function levelUnmet(doc: Doc, surface: Surface, id: string): readonly Need[] {
-  if (drawnWhileOn(doc, id)) return [];
+  return WHILE_ON.includes(id) && doc[id] === true ? [] : unmetOf(doc, surface, id);
+}
+
+function unmetOf(doc: Doc, surface: Surface, id: string): readonly Need[] {
   const level = CONTROLS[id]?.[surface];
   if (level === "normal-or-advanced" && isMet(doc, ADVANCED)) return [];
   return level ? NEEDS[level].filter((need) => !isMet(doc, need)) : [];
@@ -33,6 +35,14 @@ export function levelUnmet(doc: Doc, surface: Surface, id: string): readonly Nee
 /** Whether the document's level draws the control on the surface. */
 export const levelDraws = (doc: Doc, surface: Surface, id: string): boolean =>
   levelUnmet(doc, surface, id).length === 0;
+
+/** The controls that are on and that every level draws while they are. */
+export const drawnWhileOn = (doc: Doc): readonly string[] =>
+  WHILE_ON.filter((id) => doc[id] === true);
+
+/** Whether the document's level draws the control on the surface once it is off too. */
+export const drawnWhenOff = (doc: Doc, surface: Surface, id: string): boolean =>
+  unmetOf(doc, surface, id).length === 0;
 
 /** Whether the document holds developer mode, under which the searches also match the fields' own
  *  names. */

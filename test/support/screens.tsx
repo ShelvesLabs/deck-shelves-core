@@ -158,14 +158,16 @@ export async function drawPanel(fields: Doc = BASE, options: PanelOptions = {}) 
   const marks: (PanelMark | undefined)[] = [];
   const toasts: Toast[] = [];
   const log = recordingLog();
+  const shownHeard = new Set<(shown: boolean) => void>();
   const quickAccess = {
     panel(panel: QuickAccessPanel) {
       panels.push(panel);
       return () => removed.push(panel);
     },
     subscribeShown(listener: (shown: boolean) => void) {
+      shownHeard.add(listener);
       if (options.shown) listener(true);
-      return () => {};
+      return () => shownHeard.delete(listener);
     },
     ...(options.markMember ? { mark: (mark: PanelMark | undefined) => marks.push(mark) } : {}),
   };
@@ -246,15 +248,13 @@ export async function drawPanel(fields: Doc = BASE, options: PanelOptions = {}) 
   const container = document.body.appendChild(document.createElement("div"));
   const root = createRoot(container);
   const panel = panels[0];
-  if (panel)
-    await act(async () => {
-      root.render(
-        <>
-          {panel.titleRow() as React.ReactNode}
-          {panel.content() as React.ReactNode}
-        </>,
-      );
-    });
+  const content = panel && (
+    <>
+      {panel.titleRow() as React.ReactNode}
+      {panel.content() as React.ReactNode}
+    </>
+  );
+  await act(async () => root.render(content));
 
   written.length = 0;
   const flush = async () => {
@@ -297,6 +297,23 @@ export async function drawPanel(fields: Doc = BASE, options: PanelOptions = {}) 
     await act(async () => {
       for (const listener of [...inputHeard]) listener(event);
     });
+  };
+  /** Closes the panel and the column, and draws the panel again. */
+  const reopen = async () => {
+    await act(async () => {
+      root.render(null);
+      columnRoot.render(null);
+    });
+    await act(async () => root.render(content));
+    await flush();
+  };
+  /** The panel or the column goes away and comes back, still drawn. */
+  const hideAndShow = async (surface: "container" | "column") => {
+    const heard = [...(surface === "column" ? columnHeard : shownHeard)];
+    await act(async () => {
+      for (const shown of [false, true]) heard.forEach((listener) => void listener(shown));
+    });
+    await flush();
   };
   /** Draws the column's last tab beside the panel. */
   const drawColumn = async () => {
@@ -370,6 +387,8 @@ export async function drawPanel(fields: Doc = BASE, options: PanelOptions = {}) 
     columnCalls,
     column,
     drawColumn,
+    reopen,
+    hideAndShow,
     screen,
     async setLocale(next: string) {
       language = next;
