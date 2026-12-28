@@ -157,11 +157,11 @@ export const REFRESHABLE_MODES: readonly string[] = [
 
 const firstSort = (sort: unknown) => (Array.isArray(sort) ? sort[0] : sort);
 
-// The recipe whose end cards a row has: a smart source's, or an unlimited smart shelf's own.
+// The recipe whose end cards a row has: a smart source's, or a smart shelf's own.
 function recipeOf(shelf: Doc): unknown {
   const source = (shelf.source ?? {}) as Doc;
   if (source.type === "smart") return source.mode;
-  return isUnlimited(shelf) && !source.type ? shelf.mode : undefined;
+  return source.type ? undefined : shelf.mode;
 }
 
 /** Whether the shelf ends with a Refresh card. */

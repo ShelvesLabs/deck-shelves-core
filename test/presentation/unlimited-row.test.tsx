@@ -134,6 +134,22 @@ describe("the row of an unlimited shelf", () => {
     expect(places(h, "m")).toHaveLength(61);
   });
 
+  it("ends a limited smart one the same way, its limit kept at its Refresh", async () => {
+    const smart = (id: string, mode: string) => ({ id, title: id, enabled: true, mode, limit: 20 });
+    const h = await drawHome(
+      home([byName("a")], {
+        smartShelvesEnabled: true,
+        smartShelves: [smart("m", "random_pick"), smart("n", "custom")],
+      }),
+      { apps: games(60) },
+    );
+    expect(ends(h, "m")).toEqual(["m__refresh"]);
+    expect(ends(h, "n")).toEqual([]);
+    await h.press(h.shelfOf("m").querySelector('[data-ds-card="refresh"]') as HTMLElement, "OK");
+    await act(async () => void (await h.env.advance(1_000)));
+    expect(places(h, "m")).toHaveLength(21);
+  });
+
   it("marks no game its whole source holds as added by hand", async () => {
     const h = await drawHome(
       home([byName("a", { ...ON, sort: "manual", manualOrder: [390, 101] })]),
