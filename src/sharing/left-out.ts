@@ -2,6 +2,8 @@
 // library folders, a card's image path and, while the user leaves them out, the game lists: the
 // manual orders, the highlighted games and the app id conditions.
 
+import { childrenOf, isParams } from "../settings/source-params";
+
 /** What a package took out of an item. */
 export type LeftOut = "hidden" | "friends" | "bluetooth" | "library" | "card_image" | "game_lists";
 
@@ -62,7 +64,8 @@ const FIELDS: Readonly<Record<string, (c: Cleaning) => LeftOut | undefined>> = {
   heroImage: () => "card_image",
 };
 
-function cleanField(key: string, value: unknown, c: Cleaning): Cleaned {
+function cleanField(record: Doc, key: string, value: unknown, c: Cleaning): Cleaned {
+  if (isParams(record, key)) return value;
   const why = FIELDS[key]?.(c);
   if (why && filled(value)) return dropped(c, why);
   return why ? DROP : clean(value, c);
@@ -73,7 +76,7 @@ function cleanRecord(record: Doc, c: Cleaning): Cleaned {
   if (!isRecord(fixed)) return DROP;
   const next: Doc = {};
   for (const [key, value] of Object.entries(fixed)) {
-    const kept = cleanField(key, value, c);
+    const kept = cleanField(fixed, key, value, c);
     if (kept !== DROP) next[key] = kept;
   }
   return next;
@@ -101,11 +104,8 @@ const ownCount = (value: Doc) =>
   lengthOf(value.highlightedAppIds) +
   (value.filter === "appIdList" ? listed(value) : 0);
 
-function countIn(value: unknown): number {
-  if (Array.isArray(value)) return value.reduce((n: number, v) => n + countIn(v), 0);
-  if (!isRecord(value)) return 0;
-  return Object.values(value).reduce((n: number, v) => n + countIn(v), ownCount(value));
-}
+const countIn = (value: unknown): number =>
+  childrenOf(value).reduce((n: number, v) => n + countIn(v), isRecord(value) ? ownCount(value) : 0);
 
 /** How many games an entity's game lists name: its manual orders, highlighted games and app id
  *  conditions. */

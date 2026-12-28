@@ -186,6 +186,26 @@ class Sanitizer(unittest.TestCase):
             self.assertEqual([row["limit"] for row in out], [30] * len(rows))
             self.assertNotIn("unlimited", out[0])
 
+    def test_a_plugin_s_source_keeps_its_values_within_the_bounds(self):
+        def params_of(params, **fields):
+            source = {"type": "external", "sourceId": "acme.picks", "params": params, **fields}
+            return sanitize({"shelves": [shelf("s", source=source)]})["shelves"][0]["source"]
+
+        kept = {"flag": False, "few": 2.5, "text": "", "set": ["a", "b"], "none": []}
+        bad = {"record": {"a": 1}, "null": None, "mixed": ["a", 1], "nan": float("nan"), "": 1}
+        bad |= {"__proto__": 1, "n" * 41: 1, "long": "x" * 257, "many": ["a"] * 33}
+        bad |= {"wide": ["x" * 65]}
+        self.assertEqual(params_of(kept | bad)["params"], kept)
+        for empty in ({}, bad, None, [], "x", 3):
+            self.assertNotIn("params", params_of(empty))
+        self.assertNotIn("params", params_of(kept, type="builtin"))
+
+    def test_the_first_sixteen_values_are_the_ones_the_renderer_holds_first(self):
+        names = [f"p{i}" for i in range(14)] + ["01", "4294967295", "20", "3", "4294967294"]
+        source = {"type": "external", "sourceId": "a", "params": {name: 1 for name in names}}
+        out = sanitize({"shelves": [shelf("s", source=source)]})["shelves"][0]["source"]["params"]
+        self.assertEqual(list(out), ["3", "20", "4294967294", *names[:13]])
+
     def test_the_recap_s_shelf_keeps_its_type_and_year(self):
         shelves = [
             shelf("year", kind="rewind", year=2026),

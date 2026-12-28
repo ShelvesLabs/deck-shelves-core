@@ -408,6 +408,22 @@ describe("a pass", () => {
     expect(h.shown().cloudSyncLastSyncedAt).toBeTypeOf("number");
   });
 
+  it("tells of a value of a plugin's source turned off on another device", async () => {
+    const on = (params: Doc, updatedAt: number) => ({
+      ...shelf("a", updatedAt),
+      source: { type: "external", sourceId: "acme.picks", params },
+    });
+    const h = harness({
+      cloud: copy({ schemaVersion: 3, shelves: [on({ updatedAt: false, few: 3 }, 50)] }),
+      local: { shelves: [on({ few: 3 }, 10)] },
+    });
+    h.sync.start();
+    h.settle();
+    await h.environment.advance(1_000);
+    expect((h.shown().shelves as Doc[])[0]).toMatchObject(on({ updatedAt: false, few: 3 }, 50));
+    expect(h.notices).toContain("applied");
+  });
+
   it("migrates a copy of an older schema before merging it", async () => {
     const remote = {
       schemaVersion: 1,

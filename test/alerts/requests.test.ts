@@ -100,6 +100,18 @@ describe("what an alert asks", () => {
     expect(requestOf(DOC, alert("shelf", "gone"))).toBeUndefined();
   });
 
+  it("takes a value of a plugin's source for no source or filter of its own", () => {
+    const params = { type: "store", filter: "discount", list: "wishlist" };
+    const source = { type: "external", sourceId: "acme.picks", params };
+    const request = requestOf({ shelves: [{ id: "p", source }] }, alert("shelf", "p"));
+    if (!request) throw new Error("no request");
+    expect(needsOnline(request)).toBe(false);
+    const other = { ...request, source: { ...source, params: { ...params, list: "store" } } };
+    expect(signatureText(other, alert("shelf", "p"))).not.toBe(
+      signatureText(request, alert("shelf", "p")),
+    );
+  });
+
   it("says when it reads the Store and changes its signature with its condition", () => {
     const store = requestOf(DOC, alert("savedFilter", "f1"));
     expect(store && needsOnline(store)).toBe(true);

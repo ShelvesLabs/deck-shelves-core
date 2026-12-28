@@ -37,6 +37,13 @@ interface Table {
     readonly descriptionLength: number;
     readonly unknownFields: { maxKeys: number; maxKeyLength: number; maxBytes: number };
     readonly visibility: { maxRules: number; kindLength: number; maxListItems: number };
+    readonly sourceParams: {
+      maxParams: number;
+      nameLength: number;
+      textLength: number;
+      maxTexts: number;
+      itemLength: number;
+    };
     readonly gameTags: { tagLength: number; perGame: number; total: number };
     readonly tombstoneDays: number;
   };

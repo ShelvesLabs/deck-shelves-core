@@ -1,0 +1,47 @@
+{
+  "about": "A shelf on a plugin's source with a value of each type, one of them under a name its source may not declare, and a combined shelf whose second source is the same with other values.",
+  "document": {
+    "enabled": true,
+    "shelves": [
+      {
+        "id": "picks",
+        "title": "Picks",
+        "enabled": true,
+        "limit": 12,
+        "source": {
+          "type": "external",
+          "sourceId": "acme.picks",
+          "params": {
+            "solo": false,
+            "most": 2.5,
+            "mood": "calm",
+            "title": "Río ✦ 川",
+            "kinds": ["a", "b"],
+            "retired": "kept"
+          }
+        },
+        "updatedAt": 1791990000000
+      },
+      {
+        "id": "joined",
+        "title": "Joined",
+        "enabled": true,
+        "limit": 12,
+        "source": {
+          "type": "composite",
+          "combine": "union",
+          "sources": [
+            { "type": "collection", "collectionId": "c1" },
+            {
+              "type": "external",
+              "sourceId": "acme.picks",
+              "params": { "most": 7 },
+              "limit": 5
+            }
+          ]
+        },
+        "updatedAt": 1791990000000
+      }
+    ]
+  }
+}

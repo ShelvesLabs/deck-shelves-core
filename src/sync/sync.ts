@@ -4,6 +4,8 @@
 import type { EnvironmentPort, Logger, RoamingStoragePort } from "../ports";
 import { takeSnapshot } from "../profiles/profiles";
 import { fieldsOf, parseSettings, SCHEMA_VERSION, type SettingsDocument } from "../settings/model";
+import { isParams } from "../settings/source-params";
+import { canonical } from "../settings/stamp";
 import { FIXTURE_TAG, type SaveOptions } from "../settings/store";
 import { GAME_LIST_ENTRY, mergeSettings } from "./merge";
 
@@ -90,13 +92,17 @@ function isEmpty(value: unknown): boolean {
   return !!value && typeof value === "object" && Object.keys(value).length === 0;
 }
 
+// The names of a plugin's values say nothing here, so none of them reads as a clock.
+const compared = (record: Doc, key: string): unknown =>
+  isParams(record, key) ? canonical(record[key]) : withoutClocks(record[key]);
+
 function withoutClocks(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(withoutClocks);
   if (!value || typeof value !== "object") return value;
   const out: Doc = {};
   for (const key of Object.keys(value).sort()) {
     const v = (value as Doc)[key];
-    if (!CLOCKS.has(key) && !isEmpty(v)) out[key] = withoutClocks(v);
+    if (!CLOCKS.has(key) && !isEmpty(v)) out[key] = compared(value as Doc, key);
   }
   return out;
 }

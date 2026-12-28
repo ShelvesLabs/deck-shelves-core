@@ -2,6 +2,7 @@
 // and without the manual order, narrowed by the alert's own condition; and the signature that says
 // when that request changed. The request is a canonical shelf, read from the document's.
 import { isOnlineType } from "../editor/conditions";
+import { childrenOf } from "../settings/source-params";
 import { isOnlineSource } from "../settings/sources";
 import { canonical } from "../settings/stamp";
 import {
@@ -121,11 +122,6 @@ export function requestOf(doc: Doc | undefined, alert: Alert): AlertRequest | un
   const shelf = checkedShelf(doc, alert);
   return shelf && REQUESTS[shelf.stored](shelf, alert.condition);
 }
-
-const childrenOf = (value: unknown): unknown[] => {
-  if (Array.isArray(value)) return value;
-  return isRecord(value) ? Object.values(value) : [];
-};
 
 // Whether a value names an online source or an online filter type anywhere in it.
 function readsOnline(value: unknown): boolean {
