@@ -114,6 +114,17 @@ class FolderListing(unittest.TestCase):
         with mock.patch.object(files.os, "scandir", side_effect=PermissionError):
             self.assertEqual(self.listed(), {"ok": False, "error": "unreadable"})
 
+    def test_refuses_a_path_no_file_can_have(self):
+        inside = str(self.downloads)
+        for path in (
+            "\0",
+            "~/Downloads\0",
+            f"{inside}/a\0b",
+            f"{inside}/\0/..",
+            f"{inside}/\ud800",
+        ):
+            self.assertEqual(self.listed(path), {"ok": False, "error": "not_found"})
+
     def test_answers_without_listing_when_asked_with_no_path(self):
         with mock.patch.object(files.os, "scandir", side_effect=AssertionError):
             self.assertEqual(self.names(self.listed("")), [("Downloads", True)])
