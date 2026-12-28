@@ -1,4 +1,5 @@
-// The parameters a plugin's source declares: the declarations refused whole.
+// The parameters a plugin's source declares: the declarations refused whole, and the values a
+// source is asked with.
 import { describe, expect, it } from "vitest";
 import { editorChoices } from "../../src/editor/choices";
 import type { Doc } from "../../src/settings/values";
@@ -122,5 +123,126 @@ describe("a source's declared parameters", () => {
     });
     expect(t.core.registry.refusals()).toHaveLength(2);
     expect(refusedSources(t.core.registry)).toEqual([]);
+  });
+});
+
+const DEFAULTS = { solo: false, few: 3, mood: "calm", title: "any", kinds: ["b", "a"] };
+const on = (params?: Doc) => ({ ...external("acme.picks"), ...(params ? { params } : {}) });
+
+// A plugin whose sources record what they are asked with: one of each kind, over the same
+// parameters, and one of each that declares none.
+function asking(shelves: Doc[] = []) {
+  const calls: { id: string; args: unknown[] }[] = [];
+  const t = shownWorld({ shelves });
+  const record =
+    (id: string) =>
+    (...args: unknown[]) => {
+      calls.push({ id, args });
+      return [2, 1];
+    };
+  const { api } = t.mount("acme", (given) => {
+    const parameters = EACH as never;
+    given.registerShelfSource({ id: "acme.picks", parameters, resolve: record("acme.picks") });
+    given.registerContextAwareShelfSource({
+      id: "acme.near",
+      parameters,
+      resolve: record("acme.near"),
+    });
+    given.registerShelfSource({ id: "acme.bare", resolve: record("acme.bare") });
+    given.registerContextAwareShelfSource({
+      id: "acme.nearBare",
+      resolve: record("acme.nearBare"),
+    });
+  });
+  const resolve = async (source: Doc) => {
+    calls.length = 0;
+    const result = t.core.shelves.resolveShelf(shelf("s", source));
+    await t.settle();
+    await result;
+    return calls.map(({ args }) => args);
+  };
+  return { ...t, api, calls, record, resolve };
+}
+
+describe("the values a source is asked with", () => {
+  it("are the defaults, and each stored value the parameter takes", async () => {
+    const t = asking();
+    expect(await t.resolve(on())).toEqual([[200, DEFAULTS]]);
+    const stored = { solo: true, few: 0.3, mood: "loud", title: "", kinds: ["c", "a"] };
+    expect(await t.resolve(on(stored))).toEqual([[200, stored]]);
+    expect(await t.resolve({ ...on(stored), sourceId: "acme.near" })).toEqual([
+      [200, stored, { focusedAppid: null, shelfId: "s" }, undefined],
+    ]);
+  });
+
+  it("leave out what a parameter does not take, and what the source does not declare", async () => {
+    const t = asking();
+    const stored = {
+      solo: "yes",
+      few: 10.5,
+      mood: "wild",
+      title: "longer",
+      kinds: ["z", "c", "c"],
+      retired: 1,
+    };
+    expect(await t.resolve(on(stored))).toEqual([[200, { ...DEFAULTS, kinds: ["c"] }]]);
+    expect(await t.resolve(on({ kinds: "a", few: null }))).toEqual([[200, DEFAULTS]]);
+  });
+
+  it("are a new record each time, out of reach of what is stored and declared", async () => {
+    const t = asking();
+    const stored = { kinds: ["c"] };
+    for (const source of [on(stored), on()]) {
+      const [args = []] = await t.resolve(source);
+      const values = args[1] as { few: number; kinds: string[] };
+      values.few = 9;
+      values.kinds.push("d");
+    }
+    expect(stored).toEqual({ kinds: ["c"] });
+    expect(await t.resolve(on())).toEqual([[200, DEFAULTS]]);
+  });
+
+  it("are none for a source that declares none, called as before", async () => {
+    const t = asking();
+    const params = { few: 4 };
+    expect(await t.resolve({ ...on(params), sourceId: "acme.bare" })).toEqual([[200]]);
+    expect(await t.resolve({ ...on(params), sourceId: "acme.nearBare" })).toEqual([
+      [200, undefined, { focusedAppid: null, shelfId: "s" }, undefined],
+    ]);
+  });
+
+  it("ask a source once per shelf, and again when a value of that shelf changes", async () => {
+    const shelves = (few: number) => [shelf("one", on({ few })), shelf("two", on({ few: 9 }))];
+    const t = asking(shelves(1));
+    const asked = () => t.calls.splice(0).map(({ args }) => (args[1] as Doc).few);
+    for (const id of ["one", "two"]) t.show(id);
+    await t.settle();
+    expect(asked().sort()).toEqual([1, 9]);
+    t.change({ shelves: shelves(1) });
+    await t.settle();
+    expect(asked()).toEqual([]);
+    t.change({ shelves: shelves(2) });
+    await t.settle();
+    expect(asked()).toEqual([2]);
+    t.api.refreshShelfSource("acme.picks");
+    await t.settle();
+    expect(asked().sort()).toEqual([2, 9]);
+  });
+
+  it("follow a source registered again with other parameters", async () => {
+    const t = asking([shelf("one", on({ few: 9 }))]);
+    t.show("one");
+    await t.settle();
+    t.calls.length = 0;
+    const parameters = [number({ max: 5, default: 1 })] as never;
+    t.api.registerShelfSource({ id: "acme.picks", parameters, resolve: t.record("again") });
+    await t.settle();
+    expect(t.calls).toEqual([{ id: "again", args: [200, { few: 1 }] }]);
+  });
+
+  it("are read off the shelf by a plugin as they are stored", () => {
+    const source = on({ few: 99, retired: 1 });
+    const t = asking([shelf("one", source)]);
+    expect(t.api.getShelves()[0]?.source).toEqual(source);
   });
 });

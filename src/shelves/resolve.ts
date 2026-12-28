@@ -48,6 +48,7 @@ import { type DrawAsk, holdOf, keptOrder, type RandomDraws } from "./draws";
 import { passEmptyGroups } from "./empty-groups";
 import { clientTab, tabKey } from "./library-tabs";
 import { type Prepared, prepared } from "./prepared";
+import { valuesInUse } from "./source-parameters";
 import { SOURCE_FAMILIES } from "./source-rules";
 import type { Gather } from "./gather";
 import { fieldsIn, IN_LIBRARY, outsideFilter } from "./outside";
@@ -146,6 +147,17 @@ function askedOf(stored: Stored): { id: string; params?: Stored } {
     id: String(stored.type),
     params: { excludeOwned, excludeOwnedNonSteam, hideOwnedNonSteamCloud },
   };
+}
+
+// What a plugin's source is told of the parameters it declares; nothing when it declares none.
+const declaredValues = (
+  { parameters }: ContextAwareShelfSourceDescriptor,
+  stored: Stored,
+): Stored | undefined => (parameters?.length ? valuesInUse(parameters, stored.params) : undefined);
+
+function askPlain(d: ContextAwareShelfSourceDescriptor, stored: Stored, limit: number) {
+  const given = declaredValues(d, stored);
+  return given ? d.resolve(limit, given) : d.resolve(limit);
 }
 
 // Without the online feature an online source gives no app, as while it is off.
@@ -627,8 +639,8 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
     const ask = () =>
       answerOf(() =>
         entry.kind === "contextSource"
-          ? d.resolve(pass.fetch, params, context, pass.signal)
-          : d.resolve(pass.fetch),
+          ? d.resolve(pass.fetch, params ?? declaredValues(d, stored), context, pass.signal)
+          : askPlain(d, stored, pass.fetch),
       );
     const answering: Promise<Answer> = ONLINE.has(id) ? askOnline(id, params, pass, ask) : ask();
     pass.asking.push(

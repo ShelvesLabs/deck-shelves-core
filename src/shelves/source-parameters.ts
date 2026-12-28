@@ -124,3 +124,18 @@ export function refusedSources(registry: Pick<Registry, "refusals" | "find">): R
     .filter(([id]) => !registry.find("source", id))
     .map(([id, reason]) => ({ id, reason }));
 }
+
+/** The value in use of each declared parameter, by name: the stored one when the parameter takes
+ *  it, else its default. A new record each time, with nothing of the stored one in it. */
+export function valuesInUse(
+  parameters: readonly ShelfSourceParameter[],
+  stored: unknown,
+): Record<string, ShelfSourceParameterValue> {
+  const kept = isRecord(stored) ? stored : {};
+  return Object.fromEntries(
+    parameters.map((p) => {
+      const { taken } = rulesOf(p);
+      return [p.name, taken(p, kept[p.name]) ?? (taken(p, p.default) as typeof p.default)];
+    }),
+  );
+}
