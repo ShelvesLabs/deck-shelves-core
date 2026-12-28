@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act } from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import english from "../../i18n/en-US.json";
 import { sharedCoexistence } from "../../src/coexistence/shared";
 import { settingsTabs } from "../../src/presentation/pages/settings";
@@ -129,6 +129,7 @@ describe("the pages", () => {
       "shelves",
       "profiles",
       "backup",
+      "statistics",
     ]);
     expect(settingsTabs({ advancedModeEnabled: true, devModeEnabled: true }, false)).toEqual([
       "shelves",
@@ -1265,6 +1266,25 @@ describe("the Statistics and Suggestions tabs", () => {
     await p.press(t("settings_statistics_usage_clear"), p.dialog());
     expect(usage?.summary().totalDays).toBe(0);
     await p.close();
+  });
+
+  it("ask no provider at Light, whose tab holds the recap alone", async () => {
+    const asked = vi.fn(() => []);
+    const provider = { id: "plugin.stats", displayName: "Plugin", resolve: asked } as never;
+    const groupsAt = async (fields: Doc) => {
+      const p = await settingsPage({ ...SHELVES, ...fields });
+      p.start.activation?.registry.register("statisticsProvider", "mount:1", provider);
+      await p.tab(t("settings_card_statistics_title"));
+      await p.wait(100);
+      const marks = Array.from(p.page.querySelectorAll('[data-ds-target^="group:"]'));
+      const groups = marks.map((mark) => mark.getAttribute("data-ds-target"));
+      await p.close();
+      return groups;
+    };
+    expect(await groupsAt({ lightModeEnabled: true })).toEqual(["group:stat-rewind"]);
+    expect(asked).not.toHaveBeenCalled();
+    expect(await groupsAt({})).toContain("group:stat-usage");
+    expect(asked).toHaveBeenCalledOnce();
   });
 
   it("give the trends' figures a way across and each share bar a stop", async () => {

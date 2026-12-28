@@ -1,4 +1,4 @@
-// The pages' search: the settings' tabs and groups with the level or mode a hidden tab waits for,
+// The pages' search: the settings' tabs and groups with the level or mode a hidden one waits for,
 // and the documentation's lines.
 import { useEffect, useMemo, useRef } from "react";
 import { type Hit, type SearchIndexOptions, searchIndex, type Target } from "../../search/search";
@@ -18,7 +18,7 @@ type Doc = Record<string, unknown>;
 
 const MODE_LABELS: Readonly<Record<string, string>> = { devModeEnabled: "dev_mode_title" };
 
-// A tab the interface level alone hides is reached by switching the level; one that also waits
+// A target the interface level alone hides is reached by switching the level; one that also waits
 // for another mode names that mode, whose switch is on another tab.
 function foundOf(hit: Hit, t: Translate, doc: Doc, plugins: boolean, facade: Presentation): Found {
   const modes = hidingModes(doc, hit.target, plugins);

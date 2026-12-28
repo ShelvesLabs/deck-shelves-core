@@ -1,9 +1,10 @@
-// The settings page's tabs, groups and switches as the search finds them, and the modes a tab needs.
+// The settings page's tabs, groups and switches as the search finds them, and the modes a tab or a
+// group needs.
 import type { Target } from "../../search/search";
 
 type Doc = Record<string, unknown>;
 
-/** A mode a tab needs, as the field that holds it and the value it needs. */
+/** A mode a tab or a group needs, as the field that holds it and the value it needs. */
 type Mode = readonly [field: string, on: boolean];
 
 const ADVANCED: Mode = ["advancedModeEnabled", true];
@@ -17,21 +18,26 @@ const TABS: readonly (readonly [id: string, label: string, needs: readonly Mode[
   ["bindings", "settings_card_bindings_title", [NOT_LIGHT]],
   ["backup", "settings_card_backup_title", []],
   ["suggestions", "settings_card_suggestions_title", [NOT_LIGHT]],
-  ["statistics", "settings_card_statistics_title", [NOT_LIGHT]],
+  ["statistics", "settings_card_statistics_title", []],
   ["advanced", "settings_card_advanced_title", [ADVANCED]],
   ["developer", "settings_card_developer_title", [ADVANCED, ["devModeEnabled", true]]],
 ];
 
-const GROUPS: readonly (readonly [id: string, label: string, tab: string])[] = [
+const GROUPS: readonly (readonly [
+  id: string,
+  label: string,
+  tab: string,
+  needs?: readonly Mode[],
+])[] = [
   ["profiles-list", "settings_profiles_list_title", "profiles"],
   ["bindings-card", "settings_card_bindings_group", "bindings"],
   ["bindings-nav", "settings_nav_bindings_title", "bindings"],
   ["sg-discover", "settings_discover_title", "suggestions"],
   ["sg-create", "settings_suggestions_creation", "suggestions"],
   ["sg-removal", "settings_suggestions_cleanup", "suggestions"],
-  ["stat-trends", "settings_statistics_trends", "statistics"],
-  ["stat-library", "settings_statistics_library_trends", "statistics"],
-  ["stat-usage", "settings_statistics_usage", "statistics"],
+  ["stat-trends", "settings_statistics_trends", "statistics", [NOT_LIGHT]],
+  ["stat-library", "settings_statistics_library_trends", "statistics", [NOT_LIGHT]],
+  ["stat-usage", "settings_statistics_usage", "statistics", [NOT_LIGHT]],
   ["stat-rewind", "rewind_section", "statistics"],
   ["adv-cache", "cache_management_title", "advanced"],
   ["adv-diagnostics", "diagnostics_title", "advanced"],
@@ -55,7 +61,6 @@ const SHOWN: Readonly<Record<string, (m: Modes) => boolean>> = {
   alerts: (m) => !m.light,
   bindings: (m) => !m.light,
   suggestions: (m) => !m.light,
-  statistics: (m) => !m.light,
   advanced: (m) => m.advanced,
   developer: (m) => m.advanced && m.developer,
 };
@@ -164,12 +169,21 @@ export function settingsTargets(): Target[] {
 export const tabOf = (target: Pick<Target, "id" | "path">) =>
   [target.id, ...target.path].find((id) => id.startsWith("tab:"))?.slice(4);
 
-/** The modes that hide a target's tab, when the modes hide it: those the tab needs that are not
- *  as it needs. */
+const unmetIn = (doc: Doc, needs: readonly Mode[]) =>
+  needs.filter(([field, on]) => (doc[field] === true) !== on);
+
+function groupNeeds(target: Target): readonly Mode[] {
+  const marks = [target.id, ...target.path];
+  return GROUPS.find(([id]) => marks.includes(groupTarget(id)))?.[3] ?? [];
+}
+
+/** The modes that hide a target, when the modes hide it: those its tab, or its group in a tab
+ *  that shows, needs that are not as it needs. */
 export function hidingModes(doc: Doc, target: Target, plugins: boolean): readonly Mode[] {
   const tab = tabOf(target);
-  if (!tab || settingsTabs(doc, plugins).includes(tab)) return [];
+  if (!tab) return [];
+  if (settingsTabs(doc, plugins).includes(tab)) return unmetIn(doc, groupNeeds(target));
   const needs = TABS.find(([id]) => id === tab)?.[2] ?? [];
-  const unmet = needs.filter(([field, on]) => (doc[field] === true) !== on);
+  const unmet = unmetIn(doc, needs);
   return unmet.length > 0 ? unmet : needs.slice(0, 1);
 }
