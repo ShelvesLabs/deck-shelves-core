@@ -23,6 +23,19 @@ describe("the history's collector", () => {
     expect(h.env.pending).toBe(0);
   });
 
+  it.each([
+    ["Pacific/Kiritimati", "2026-12-11"],
+    ["Pacific/Pago_Pago", "2026-12-10"],
+  ])("dates a record by the place's day, in %s", async (zone, day) => {
+    const h = await memoryHistory({ zone });
+    h.collector.record(USAGE, feature("search"));
+    await h.collector.flush();
+    const month = await h.data.readDocument(USAGE, { account: ACCOUNT, id: "2026-12" });
+    const segment = month.ok ? month.value?.value : undefined;
+    expect(segment?.records.map((r) => r.period)).toEqual([day]);
+    expect(segment?.coverage.map((c) => c.range.from)).toEqual([day]);
+  });
+
   it("holds the counts while the account is read, then keeps them under it", async () => {
     const h = await memoryHistory({ account: undefined });
     h.collector.record(USAGE, feature("search"));

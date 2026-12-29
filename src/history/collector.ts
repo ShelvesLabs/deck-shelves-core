@@ -2,7 +2,7 @@
 // once when a thousand are queued, before a screen reads them and at the teardown. Nothing is kept
 // for an account that is not settled: counts wait while it is read and go when it settles unknown.
 // Only the copy holding the `history` effect counts, and only while the history is on.
-import type { Clock, Data, Outcome } from "@shelveslabs/data";
+import type { Clock, Data } from "@shelveslabs/data";
 import {
   type Entry,
   type HistoryDataset,
@@ -78,11 +78,12 @@ interface Part {
   readonly days: readonly string[];
 }
 
-function write(data: Data, origin: Origin, part: Part): Promise<Outcome> {
-  const writer = recordWriter(data, part.dataset, {
+function write(o: Pick<CollectorOptions, "data" | "clock">, origin: Origin, part: Part) {
+  const writer = recordWriter(o.data, part.dataset, {
     origin,
     account: () => part.account,
     delay: 0,
+    clock: o.clock,
   });
   for (const { entry } of part.items) writer.record(entry);
   for (const day of part.days) writer.cover({ from: day, to: nextDay(day) });
@@ -178,7 +179,7 @@ export function historyCollector(o: CollectorOptions): Collector {
 
   // A part that fails waits for the next write, ahead of what came since.
   async function writePart(origin: Origin, part: Part) {
-    if ((await write(o.data, origin, part)).ok) return;
+    if ((await write(o, origin, part)).ok) return;
     queue = [...part.items, ...queue];
     trim();
     for (const day of part.days) markDay(part.account, day);
