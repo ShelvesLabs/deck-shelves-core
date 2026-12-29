@@ -51,8 +51,10 @@ interface Deferred {
   readonly change: DocumentWrite;
 }
 
-/** A change of a document of the history, run at the next write; false when it failed. */
-export type DocumentWrite = (account: string) => Promise<boolean>;
+/** A change of a document of the history, run at the next write, answering whether it was kept. */
+export type DocumentWrite = (
+  account: string,
+) => Promise<{ readonly ok: boolean; readonly code?: string }>;
 
 export interface Collector {
   /** Gathers one value; dropped while this copy does not count. */
@@ -103,6 +105,10 @@ function partsOf(queue: readonly Waiting[], days: ReadonlyMap<string, Set<string
   );
 }
 
+const RECORDS_WAIT = "history: a write failed; its records wait for the next";
+const DOCUMENTS_WAIT = "history: a document was not written; it waits for the next write";
+const FAILED = { ok: false, code: "failed" };
+
 export function historyCollector(o: CollectorOptions): Collector {
   let queue: Waiting[] = [];
   let changes: Deferred[] = [];
@@ -116,8 +122,9 @@ export function historyCollector(o: CollectorOptions): Collector {
   // A write is chained and has not taken the queue yet: it takes what comes meanwhile.
   let queued = false;
   let closed = false;
-  // Why the last write failed, told in the log once until it changes or a write goes through.
-  let failure: string | undefined;
+  // Why the last write of the records and of the documents failed, each told in the log once until
+  // it changes or a write goes through.
+  const failures = new Map<string, string | undefined>();
 
   const settled = () => o.account.current() || undefined;
 
@@ -189,15 +196,23 @@ export function historyCollector(o: CollectorOptions): Collector {
     return written.code;
   }
 
-  function told(code: string | undefined) {
-    if (code && code !== failure)
-      o.log?.warn("history: a write failed; its records wait for the next", { code });
-    failure = code;
+  function told(line: string, code: string | undefined) {
+    if (code && code !== failures.get(line)) o.log?.warn(line, { code });
+    failures.set(line, code);
   }
 
-  async function writeChange(deferred: Deferred) {
-    const ok = await deferred.change(deferred.account).catch(() => false);
-    if (!ok && changes.length < WAITING_MAX) changes.push(deferred);
+  /** Why the change was not kept; nothing when it was. */
+  async function writeChange(deferred: Deferred): Promise<string | undefined> {
+    const kept = await deferred.change(deferred.account).catch(() => FAILED);
+    if (kept.ok) return undefined;
+    if (changes.length < WAITING_MAX) changes.push(deferred);
+    return kept.code ?? FAILED.code;
+  }
+
+  async function writeChanges(taken: readonly Deferred[]) {
+    let code: string | undefined;
+    for (const deferred of taken) code = (await writeChange(deferred)) ?? code;
+    return code;
   }
 
   async function writeAll(origin: Origin) {
@@ -225,8 +240,8 @@ export function historyCollector(o: CollectorOptions): Collector {
   }
 
   async function writeEach(origin: Origin, parts: readonly Part[], taken: readonly Deferred[]) {
-    if (parts.length > 0) told(await writeParts(origin, parts));
-    for (const deferred of taken) await writeChange(deferred);
+    if (parts.length > 0) told(RECORDS_WAIT, await writeParts(origin, parts));
+    if (taken.length > 0) told(DOCUMENTS_WAIT, await writeChanges(taken));
   }
 
   function flush(): Promise<void> {

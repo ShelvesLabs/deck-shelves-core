@@ -58,7 +58,7 @@ describe("the history's collector", () => {
   it("counts nothing while the history is paused or another copy holds it", async () => {
     const h = await memoryHistory({ counting: () => false });
     h.collector.record(USAGE, feature("search"));
-    expect(h.collector.defer(async () => true)).toBe(false);
+    expect(h.collector.defer(async () => ({ ok: true }))).toBe(false);
     await h.collector.flush();
     expect(h.collector.waiting()).toBe(0);
   });
@@ -104,6 +104,29 @@ describe("the history's collector", () => {
     room = Number.POSITIVE_INFINITY;
     await h.collector.flush();
     expect(await valuesOf(h.data, USAGE, "feature")).toEqual({ search: 1, another: 1 });
+  });
+
+  it("says once why only a document was not written, and again after one was", async () => {
+    const h = await memoryHistory();
+    let kept: { ok: boolean; code?: string } = { ok: false, code: "no-space" };
+    let writes = 0;
+    h.collector.defer(async () => {
+      writes++;
+      return kept;
+    });
+    await h.collector.flush();
+    await h.collector.flush();
+    const line = ["history: a document was not written; it waits for the next write"];
+    expect(h.log).toEqual([[...line, { code: "no-space" }]]);
+    kept = { ok: true };
+    await h.collector.flush();
+    await h.collector.flush();
+    expect(writes).toBe(3);
+    h.collector.defer(async () => {
+      throw new Error("gone");
+    });
+    await h.collector.flush();
+    expect(h.log.at(-1)).toEqual([...line, { code: "failed" }]);
   });
 
   it("covers today in every dataset once, so a quiet day reads as known", async () => {

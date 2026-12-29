@@ -188,12 +188,9 @@ export function shelfRecords(o: ShelvesOptions) {
   const today = () => localDay(o.clock, o.clock.now());
 
   function keep(month: string, change: (current: ShelvesMonth | undefined) => ShelvesMonth) {
-    o.collector.defer(async (account) => {
-      const saved = await o.data.transaction((t) =>
-        t.update(SHELVES, change, { account, id: month }),
-      );
-      return saved.ok;
-    });
+    o.collector.defer((account) =>
+      o.data.transaction((t) => t.update(SHELVES, change, { account, id: month })),
+    );
   }
 
   function snapshot() {
