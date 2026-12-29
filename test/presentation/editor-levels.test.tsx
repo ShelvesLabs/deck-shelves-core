@@ -342,6 +342,7 @@ describe("the choices of the editor by interface level", () => {
     const byName = { filter: "nameRegex", options: { pattern: "^A" } };
     expect(await types(byName, "light")).toHaveLength(everyday.length + 1);
     const middle = await types(first, "normal");
+    expect(middle).toContain(t("filter_type_game_language"));
     const every = await types(first, "advanced");
     expect(every.filter((type) => !middle.includes(type))).toHaveLength(6);
   });

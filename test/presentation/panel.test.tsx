@@ -466,7 +466,7 @@ describe("the panel", () => {
     await p.openAll();
     await p.click(p.row(t("online_features")));
     expect(p.written).toHaveLength(0);
-    for (const key of ["body", "item_wishlist", "item_price", "item_store"])
+    for (const key of ["body", "item_wishlist", "item_price", "item_store", "item_languages"])
       expect(p.dialog().textContent).toContain(t(`online_privacy_${key}`));
     await p.click(p.button(t("close"), p.dialog()));
     expect(p.written).toHaveLength(0);

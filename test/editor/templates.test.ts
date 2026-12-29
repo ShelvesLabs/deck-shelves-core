@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   blankShelfDraft,
   coveredTemplates,
+  LANGUAGE_TEMPLATES,
   DEFAULT_TEMPLATES,
   offeredSmartTemplates,
   offeredTemplates,
@@ -95,6 +96,51 @@ describe("the shelf templates", () => {
 
   it("give favorites, recent and recently added as the defaults", () => {
     expect(DEFAULT_TEMPLATES.map((t) => t.id)).toEqual(["favorites", "recent", "recently_added"]);
+  });
+});
+
+describe("the templates on the user's language", () => {
+  const ids = (online: boolean) => offeredTemplates(online).map((t) => t.id);
+  const spoken = (options: Doc) => ({
+    type: "filter",
+    filter: {
+      sort: "alphabetical",
+      condition: {
+        match: "all",
+        conditions: [{ filter: "gameLanguage", options: { language: "current", ...options } }],
+      },
+    },
+  });
+
+  it("come before the online ones: one while online is off, the three while it is on", () => {
+    expect(ids(false).at(-1)).toBe("my_language");
+    expect(ids(false)).not.toContain("my_language_audio");
+    expect(ids(true).slice(-7, -4)).toEqual([
+      "my_language",
+      "my_language_audio",
+      "my_language_subtitles",
+    ]);
+  });
+
+  it("hold one condition each on the language Steam is in, by status, sorted by name", () => {
+    expect(LANGUAGE_TEMPLATES.map((t) => [t.id, t.category, t.source])).toEqual([
+      [
+        "my_language",
+        "status",
+        spoken({ interface: true, subtitles: true, audio: true, match: "any" }),
+      ],
+      ["my_language_audio", "status", spoken({ audio: true })],
+      ["my_language_subtitles", "status", spoken({ subtitles: true })],
+    ]);
+    for (const tpl of LANGUAGE_TEMPLATES) expect(templateById(tpl.id)).toBe(tpl);
+  });
+
+  it("count as covered each by a shelf on its own kinds of support", () => {
+    const shelfOn = (id: string) => ({ source: templateById(id)?.source });
+    expect(coveredTemplates([shelfOn("my_language")], [])).toEqual(["my_language"]);
+    expect(coveredTemplates([shelfOn("my_language_audio")], [])).toEqual(["my_language_audio"]);
+    const both = [shelfOn("my_language_subtitles"), shelfOn("my_language")];
+    expect(coveredTemplates(both, []).sort()).toEqual(["my_language", "my_language_subtitles"]);
   });
 });
 

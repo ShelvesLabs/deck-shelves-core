@@ -141,7 +141,7 @@ describe("the public API's reads", () => {
       invertible: true,
     });
     const templates = api.listShelfTemplates();
-    expect(templates).toHaveLength(23);
+    expect(templates).toHaveLength(26);
     expect(templates[0]).toEqual({
       id: "favorites",
       titleKey: "template_favorites",
@@ -151,12 +151,15 @@ describe("the public API's reads", () => {
     });
     const online = templates.filter((t) => t.requiresOnline);
     expect(online.map((t) => t.id)).toEqual([
+      "my_language_audio",
+      "my_language_subtitles",
       "wishlist",
       "wishlist_on_sale",
       "free_wishlist",
       "free_now",
     ]);
-    expect(templates.slice(0, 19).every((t) => !t.requiresOnline)).toBe(true);
+    expect(templates.slice(0, 20).every((t) => !t.requiresOnline)).toBe(true);
+    expect(templates[19]?.id).toBe("my_language");
     expect(templates.flatMap((t) => (t.defaultSort ? [t.defaultSort] : []))).toEqual([
       "discount_high",
       "original_price_high",

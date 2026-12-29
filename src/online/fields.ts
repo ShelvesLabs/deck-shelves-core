@@ -1,5 +1,5 @@
-// What the `game` provider reads of the online feature: the price, catalog, name and store details
-// records.
+// What the `game` provider reads of the online feature: the price, catalog, name, store details
+// and languages records.
 import type { GameSources } from "../providers/game";
 import type { Online } from "./online";
 
@@ -13,6 +13,7 @@ type OnlineSources = Pick<
   | "availableByStore"
   | "ready"
   | "onlineChanges"
+  | "languageLists"
 >;
 
 export function gameOnline(online: Online | undefined, now: () => number): OnlineSources {
@@ -33,7 +34,8 @@ export function gameOnline(online: Online | undefined, now: () => number): Onlin
     outsideName: (id) => online.names.get(id, now(), true),
     storeScores: (app) => online.scores(app),
     availableByStore: (app) => online.availableHere(app),
-    ready: () => online.ready(),
+    ready: (fields) => online.ready(fields),
     onlineChanges: (listener) => online.subscribe(listener),
+    languageLists: (id) => online.languages.lists(id),
   };
 }

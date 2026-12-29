@@ -202,7 +202,7 @@ describe("the official providers", () => {
       "deck-shelves.shelf-stats",
     ]);
     expect(OFFICIAL_RECIPES).toHaveLength(34);
-    expect(OFFICIAL_FILTER_TYPES).toHaveLength(55);
+    expect(OFFICIAL_FILTER_TYPES).toHaveLength(57);
     expect(OFFICIAL_SORT_KEYS).toHaveLength(24);
     expect(OFFICIAL_FILTER_TYPES).not.toContain("merge");
     const game = core.registry.find<DataProviderDescriptor>("dataProvider", "game")?.descriptor;
@@ -257,7 +257,7 @@ describe("the official providers", () => {
     });
     const fields = core.broker.fields();
     const of = (id: string) => fields.get(id)?.descriptor;
-    expect(fields.size).toBe(85);
+    expect(fields.size).toBe(92);
     expect(of("game.name")?.uses).toEqual(["filter"]);
     expect(of("game.inLibrary")).toMatchObject({ type: "boolean", uses: ["filter"] });
     expect(of("game.sortName")?.uses).toEqual(["sort"]);
@@ -271,6 +271,8 @@ describe("the official providers", () => {
       values: ["internal", "external", "network"],
     });
     expect(of("game.streamed")).toMatchObject({ type: "boolean", uses: ["filter", "sort"] });
+    expect(of("game.audioLanguages")).toMatchObject({ type: "set", uses: ["filter"] });
+    expect(of("game.audioLanguagesComplete")).toMatchObject({ type: "boolean", uses: ["filter"] });
     expect(of("history.playedYears")).toMatchObject({ type: "set", uses: ["filter"] });
     expect(of("device.batteryLevel")).toMatchObject({ type: "percentage", uses: ["filter"] });
     const account = [...fields.values()]

@@ -11,8 +11,10 @@ import {
   type NetworkPort,
   type StoragePort,
 } from "../ports";
+import { openDataCache } from "./cache";
 import { type Catalog, catalog } from "./catalog";
 import { type Details, platformOf, type StoreDetails, storeDetails } from "./details";
+import { storeLanguages } from "./languages";
 import { nameAsker } from "./names";
 import { type Prices, prices } from "./prices";
 import { type KeptIds, keptNames, type PerGame, whole } from "./records";
@@ -35,12 +37,22 @@ const DETAILED = [...SCORE_FIELDS, AVAILABLE];
 // The games a pass asks the store details of.
 const A_PASS = 40;
 
-/** The fields the feature gives for a game the library does not list. */
-export const OUTSIDE_FIELDS: ReadonlySet<string> = new Set([
-  ...PRICE_FIELDS,
-  ...CATALOG_FIELDS,
-  ...OUTSIDE_CATALOG_FIELDS,
+// What the store's own records fill for a game the library does not list.
+const STORE_FIELDS = [...PRICE_FIELDS, ...CATALOG_FIELDS, ...OUTSIDE_CATALOG_FIELDS];
+
+/** The languages a game comes in, whole and by kind, and whether each kind's list is complete. */
+export const LANGUAGE_FIELDS: ReadonlySet<string> = new Set([
+  "game.languages",
+  "game.interfaceLanguages",
+  "game.audioLanguages",
+  "game.subtitleLanguages",
+  "game.interfaceLanguagesComplete",
+  "game.audioLanguagesComplete",
+  "game.subtitleLanguagesComplete",
 ]);
+
+/** The fields a game the library does not list has a value for. */
+export const OUTSIDE_FIELDS: ReadonlySet<string> = new Set([...STORE_FIELDS, ...LANGUAGE_FIELDS]);
 
 /** The settings the switches read. */
 export interface OnlineSwitches {
@@ -229,11 +241,20 @@ export function createOnline(o: OnlineOptions) {
     addAll(given, found.ids);
     tell(PRICED, found.priced ?? []);
   };
+  const cache = openDataCache(o.storage, o.environment);
+  const languages = storeLanguages({
+    cache,
+    library: o.library,
+    environment: o.environment,
+    on,
+    tell: (ids) => tell([...LANGUAGE_FIELDS], ids),
+    log: o.log,
+  });
   const groupOf = (records: Sized[]): CacheGroup => ({
     size: () => sumOf(records),
     async clear() {
       await Promise.all(records.map((r) => r.drop()));
-      tell([...OUTSIDE_FIELDS, ...DETAILED, "game.name", "game.pricesKnown"]);
+      tell([...STORE_FIELDS, ...DETAILED, "game.name", "game.pricesKnown"]);
     },
   });
 
@@ -261,12 +282,18 @@ export function createOnline(o: OnlineOptions) {
     },
     /** Whether an online source gave the game. */
     gave: (id: number) => given.has(id),
-    async ready() {
+    /** The store's lists of the languages games come in. */
+    languages,
+    /** Reads the records the fields of a query answer from; the languages' only for a query that
+     *  reads one, where the place gives the languages of games. */
+    async ready(fields: readonly string[] = []) {
+      const spoken = o.library?.languages && fields.some((field) => LANGUAGE_FIELDS.has(field));
       await Promise.all([
         priceBook.record.ready(),
         catalogBook.record.ready(),
         names.ready(),
         details.ready(),
+        ...(spoken ? [languages.ready()] : []),
       ]);
     },
     /** Asks the data behind the fields a shelf reads: prices for the games the online sources
@@ -289,7 +316,7 @@ export function createOnline(o: OnlineOptions) {
       const written = (await Promise.all(loadsFor(fields, asked, library, loading))).flat();
       if (written.length > 0)
         o.log?.debug("online: the store described games", { games: written.length });
-      tell([...OUTSIDE_FIELDS, ...DETAILED, "game.pricesKnown"], written);
+      tell([...STORE_FIELDS, ...DETAILED, "game.pricesKnown"], written);
     },
     /** Before a shelf whose sort reads a value the store details fill sorts: asks the details of
      *  the first games that pass, lack one and were not asked; the games whose details came. */
@@ -342,7 +369,13 @@ export function createOnline(o: OnlineOptions) {
       metadata: groupOf([details.record, details.ids, names]),
       catalog: groupOf([catalogBook.record]),
       screenshots: groupOf([shots.record]),
+      languages: languages.group,
     } satisfies Record<string, CacheGroup>,
+    /** Ends the asking under way and writes the cache; it gives and keeps nothing afterwards. */
+    async end() {
+      languages.stop();
+      await cache.end();
+    },
     /** Rises with every change the feature tells. */
     version: notes.version,
     /** A game's discount above 0 and its formatted price, for the badge. */

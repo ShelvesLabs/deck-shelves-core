@@ -38,6 +38,7 @@ import {
   isFilled,
   isField,
   isGroup,
+  isLanguageRow,
   isOnlineType,
   type ListChange,
   officialOffered,
@@ -82,8 +83,13 @@ export function useEditingValue(): Editing {
   useEffect(() => facade.registrations.subscribe(() => setRegistered((n) => n + 1)), [facade]);
   const language = facade.ports.environment?.locale?.current() ?? "en-US";
   const online = doc.onlineFeaturesEnabled === true;
+  // A row on the client's language reads again when it changes.
+  const spoken = useReading(facade.languages.client);
   return useMemo(() => {
     void registered;
+    void spoken;
+    // Where the place gives no languages of games, a condition on them reads nothing.
+    const unread = (c: Condition) => !facade.languages.available && isLanguageRow(c);
     const fields = new Map(
       facade.choices
         .conditionFields()
@@ -97,9 +103,10 @@ export function useEditingValue(): Editing {
       pluginFilters: facade.choices.pluginFilters(),
       fields,
       knows: (type: string) => facade.choices.knowsFilter(type),
-      reads: (condition: Condition) => facade.choices.rowFindings(condition).length === 0,
+      reads: (condition: Condition) =>
+        !unread(condition) && facade.choices.rowFindings(condition).length === 0,
     };
-  }, [facade, t, language, online, collections, registered]);
+  }, [facade, t, language, online, collections, registered, spoken]);
 }
 
 /** A filter area's tree as a condition list joined by all or any; a list emptied keeps the way. */

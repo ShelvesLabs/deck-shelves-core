@@ -51,6 +51,8 @@ import { type Prepared, prepared } from "./prepared";
 import { valuesInUse } from "./source-parameters";
 import { SOURCE_FAMILIES } from "./source-rules";
 import type { Gather } from "./gather";
+import { inClientLanguage } from "./client-language";
+import { LANGUAGE_TYPE, type LanguagesRead, languagesRead } from "./language-asks";
 import { fieldsIn, IN_LIBRARY, outsideFilter } from "./outside";
 import type { StoppedShelves } from "./stopped";
 import type { Stored } from "../settings/values";
@@ -82,6 +84,9 @@ export interface ShelfResolverOptions {
   ) => Promise<boolean>;
   /** Reads what an online source has kept, for a draft that asks the store nothing. */
   readonly keptOnline?: (kind: OnlineSource, params?: Stored) => Promise<KeptIds>;
+  /** Hears, once a shelf with a condition on the games' languages resolved, how to learn the
+   *  games it decides for; the shelf resolves without their lists. */
+  readonly languages?: (read: () => LanguagesRead) => void;
   /** Where a shelf whose snapshot would be too large is stopped instead of gathered. */
   readonly stopped?: StoppedShelves;
   /** The shelves' kept draws; every random order takes the activation's seed without them. */
@@ -380,6 +385,9 @@ const reading = (ready: Prepared<AllDefinitions>): Building => ({
 
 const EPOCH = { now: 0, offsetMinutes: 0 };
 
+// What a condition on the client's language reads is the same in any language.
+const ANY_LANGUAGE = "en";
+
 /** What a stored shelf, or a smart shelf with its source, reads: its request without the apps,
  *  read against the schema. The name order a source may fall back on is not counted. */
 export function shelfDependencies(
@@ -390,21 +398,26 @@ export function shelfDependencies(
   globalDedupe = false,
 ): Dependencies {
   const order = shelfOrder({ ...shelf, source: stored });
-  const ready = prepared(definitions);
   const kind = kindOf(order.source);
-  const request: Request = {
-    source: toSource(order.source, reading(ready)),
-    limit: 1,
-    sort: ready.sort(order.sort, kind),
-    manualBase: ready.sort(order.manualBase, kind),
-    dedupeByName: shelf.dedupeByExactName === true || globalDedupe,
-    viewId: "",
-    seed: 0,
-    clock: EPOCH,
-    definitions: ready.definitions,
-    families: SOURCE_FAMILIES,
+  const read = (ready: Prepared<AllDefinitions>) => {
+    const request: Request = {
+      source: toSource(order.source, reading(ready)),
+      limit: 1,
+      sort: ready.sort(order.sort, kind),
+      manualBase: ready.sort(order.manualBase, kind),
+      dedupeByName: shelf.dedupeByExactName === true || globalDedupe,
+      viewId: "",
+      seed: 0,
+      clock: EPOCH,
+      definitions: ready.definitions,
+      families: SOURCE_FAMILIES,
+    };
+    return dependencies(request, schema);
   };
-  return dependencies(request, schema);
+  const ready = prepared(definitions);
+  const found = read(ready);
+  if (!found.filters.includes(LANGUAGE_TYPE)) return found;
+  return read(inClientLanguage(ready, ANY_LANGUAGE));
 }
 
 /** The fields the sort keys read, through the sort definitions. */
@@ -860,6 +873,16 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
     return draw.order ? keptOrder(seeded, draw.order) : seeded;
   }
 
+  // Only a shelf with a condition on the games' languages reads the client's.
+  const clientLanguage = (reads: Dependencies) =>
+    reads.filters.includes(LANGUAGE_TYPE) ? environment.clientLanguage?.current() : undefined;
+
+  // A shelf with no condition on the games' languages says nothing, so their lists are not asked.
+  function askLanguages(reads: Dependencies, request: Request, snapshot: Snapshot, result: Result) {
+    if (!reads.filters.includes(LANGUAGE_TYPE)) return;
+    options.languages?.(() => languagesRead(request, snapshot, result.ids));
+  }
+
   async function run(
     shelf: Stored,
     stored: Stored | undefined,
@@ -883,7 +906,7 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
     if (cells > MAX_CELLS) return tooLarge(pass.shelfId, limit, cells);
     await pass.store.prefetch?.(new Set(reads.fields), provided, libraryApps);
     const { snapshot } = await options.gather(candidates, o.signal, fields);
-    const ready = prepared(definitions);
+    const ready = inClientLanguage(prepared(definitions), clientLanguage(reads));
     const engineSource = toSource(source, building(pass, snapshot, ready));
     const orders = await ordersFor(reads.orders, candidates, o.signal);
     const request: Request = {
@@ -918,6 +941,7 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
     const alone = randomAlone(order.sort, source);
     const asked = drawAsk(shelf, request, sorted, alone, o.draft === true);
     const result = resolve(await drawn(request, asked, keys), sorted);
+    askLanguages(reads, request, sorted, result);
     return pass.partial ? { ...result, partial: true } : result;
   }
 

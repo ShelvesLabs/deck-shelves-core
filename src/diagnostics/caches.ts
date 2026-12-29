@@ -23,11 +23,12 @@ export const CACHE_GROUPS = [
   "tabs",
   "theme_discovery",
   "adaptive_timeout",
+  "languages",
 ] as const;
 
 export type CacheGroupId = (typeof CACHE_GROUPS)[number];
 
-/** The groups an edition may give: the twelve, and after them the records its earlier versions
+/** The groups an edition may give: the thirteen, and after them the records its earlier versions
  *  kept that this version neither reads nor migrates, each named exactly. */
 export type EditionCacheId = CacheGroupId | "earlier";
 

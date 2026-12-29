@@ -58,6 +58,8 @@ export interface PanelOptions {
   readonly failWrites?: boolean;
   /** The client's language, which `setLocale` changes. */
   readonly locale?: string;
+  /** The language the place says Steam is in, which `setSteamLanguage` changes. */
+  readonly steamLanguage?: string;
   /** The device's readings, which `setReadings` changes. */
   readonly readings?: DeviceReadings;
   /** More backend methods, or others in place of the panel's. */
@@ -76,6 +78,26 @@ export interface PanelOptions {
 
 // The place's components: none, or focus targets whose handlers a test reads.
 const uiOf = (focus?: boolean) => ({ components: focus ? hostComponents : {}, react: React });
+
+// The Environment port's client language, a member only when a test names one.
+function steamLanguageOf(first: string | undefined) {
+  let language = first;
+  const heard = new Set<() => void>();
+  const clientLanguage = {
+    current: () => language,
+    subscribe(listener: () => void) {
+      heard.add(listener);
+      return () => heard.delete(listener);
+    },
+  };
+  return {
+    member: first ? { clientLanguage } : {},
+    set(next: string | undefined) {
+      language = next;
+      for (const listener of [...heard]) listener();
+    },
+  };
+}
 
 export async function drawPanel(fields: Doc = BASE, options: PanelOptions = {}) {
   const k = kit();
@@ -173,6 +195,7 @@ export async function drawPanel(fields: Doc = BASE, options: PanelOptions = {}) 
   };
   let language = options.locale;
   const languageHeard = new Set<() => void>();
+  const steam = steamLanguageOf(options.steamLanguage);
   let readings = options.readings ?? {};
   const readingsHeard = new Set<() => void>();
   const environment = {
@@ -188,6 +211,7 @@ export async function drawPanel(fields: Doc = BASE, options: PanelOptions = {}) 
           },
         }
       : {}),
+    ...steam.member,
     ...(options.readings
       ? {
           device: {
@@ -400,6 +424,10 @@ export async function drawPanel(fields: Doc = BASE, options: PanelOptions = {}) 
     async setLocale(next: string) {
       language = next;
       for (const listener of [...languageHeard]) listener();
+      await flush();
+    },
+    async setSteamLanguage(next: string | undefined) {
+      steam.set(next);
       await flush();
     },
     async setReadings(next: DeviceReadings) {

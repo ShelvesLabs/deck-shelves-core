@@ -2,7 +2,7 @@
 // it, a Library port over the world, and the world's game lists, prices and tags. The world's files
 // ship beside this entry, under `reference/fixtures/`. Also an invented year of history and alerts in
 // every state, for a simulator or development build.
-import type { FriendsActivity, LibraryApp, LibraryList, LibraryPort } from "./ports";
+import type { AppLanguages, FriendsActivity, LibraryApp, LibraryList, LibraryPort } from "./ports";
 
 export { withSampleAlerts } from "./alerts/sample";
 export {
@@ -132,13 +132,18 @@ export interface FakeLibrary extends LibraryPort {
 }
 
 /**
- * A Library port over `apps`, with `collections`, `tabs` and `friends` in `more`; `loaded` says
- * whether it starts loaded. Its members `load`, `change` and `replace` move the data and tell the
- * listeners.
+ * A Library port over `apps`, with `collections`, `tabs`, `friends` and `languages` in `more`;
+ * `loaded` says whether it starts loaded. Its members `load`, `change` and `replace` move the data
+ * and tell the listeners.
  */
 export function fakeLibrary(
   apps: LibraryApp[],
-  more: { collections?: LibraryList[]; tabs?: LibraryList[]; friends?: FriendsActivity } = {},
+  more: {
+    collections?: LibraryList[];
+    tabs?: LibraryList[];
+    friends?: FriendsActivity;
+    languages?: AppLanguages;
+  } = {},
   loaded = true,
 ): FakeLibrary {
   let current = apps;
@@ -155,6 +160,7 @@ export function fakeLibrary(
     collections: () => more.collections ?? NONE,
     tabs: () => more.tabs ?? NONE,
     ...(more.friends ? { friends: () => more.friends as FriendsActivity } : {}),
+    ...(more.languages ? { languages: more.languages } : {}),
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);

@@ -206,6 +206,12 @@ export interface EnvironmentPort {
     current(): string | undefined;
     subscribe(listener: () => void): () => void;
   };
+  /** The language the client's interface is in, as a BCP 47 tag, and its changes; undefined when
+   *  the client does not name it. The user's own choice for the plugin is `locale`. */
+  readonly clientLanguage?: {
+    current(): string | undefined;
+    subscribe(listener: () => void): () => void;
+  };
   /** The place's clock. */
   readonly clock: {
     now(): number;
@@ -423,6 +429,37 @@ export interface LibraryFolder {
   readonly mounted: boolean;
 }
 
+/** The store's lists of the languages an app comes in, by kind of support. */
+export interface LanguageLists {
+  /** When the store gave them, in milliseconds since the epoch. */
+  readonly at: number;
+  /** Whether a language a list leaves out is one the app does not have that way. */
+  readonly complete: boolean;
+  /** The languages of its interface, as the game criteria's tags. */
+  readonly interface: readonly string[];
+  /** The languages of its audio. */
+  readonly audio: readonly string[];
+  /** The languages of its subtitles. */
+  readonly subtitles: readonly string[];
+}
+
+/** The languages apps come in, as the place and the store tell them. */
+export interface AppLanguages {
+  /** The languages an app comes in with any support, as the game criteria's tags; undefined when
+   *  the place says nothing of it, never an empty list. It asks no network. */
+  of(appId: number): readonly string[] | undefined;
+  /** Asks the store for the lists of these apps, in the library or not. `arrived` hears each group
+   *  as it comes, the signal ends the call, and it settles with no failure. The core calls it only
+   *  with the online features on. */
+  lists(
+    appIds: readonly number[],
+    options: {
+      arrived(lists: ReadonlyMap<number, LanguageLists>): void;
+      readonly signal?: AbortSignal;
+    },
+  ): Promise<void>;
+}
+
 /**
  * The user's library as the place lists it: apps, collections, tabs, friends and art. Optional
  * members are left out where the place cannot give them.
@@ -466,6 +503,8 @@ export interface LibraryPort {
   screenshotsAllowed?(appIds: readonly number[]): readonly number[];
   /** Opens the store at an app's page, at the user's wishlist or at its specials. */
   openStore?(at: number | "wishlist" | "specials"): void;
+  /** The languages apps come in. */
+  readonly languages?: AppLanguages;
   /** Hears the library load and change, friends' activity included; `apps` names the apps that
    *  changed, all when left out. An empty `apps` tells that every app's art was renewed. */
   subscribe(listener: (change: { readonly apps?: readonly number[] }) => void): () => void;

@@ -7,6 +7,7 @@ import type { Condition } from "../conditions";
 import type { Descriptor, Entry, Kind } from "../registry/registry";
 import { CORE } from "../registry/official";
 import { definitionsOf } from "../shelves/aliases";
+import { inLanguage } from "../shelves/client-language";
 import { schemaOf } from "../shelves/schema";
 import { type ConditionField, holdsOnly, type ProviderName, rowFindings } from "./conditions";
 
@@ -431,7 +432,10 @@ export interface EditorChoices {
   rowFindings(condition: Condition): readonly Diagnostic[];
 }
 
-export function editorChoices(registrations: ChoiceRegistrations): EditorChoices {
+export function editorChoices(
+  registrations: ChoiceRegistrations,
+  clientLanguage: () => string | undefined = () => undefined,
+): EditorChoices {
   const foreign = <T extends Descriptor>(kind: Kind): T[] =>
     registrations.list<T>(kind).filter((d) => registrations.find(kind, d.id)?.owner !== CORE);
   const recipe = (id: string) => registrations.find<RecipeDescriptor>("smartSource", id);
@@ -524,8 +528,9 @@ export function editorChoices(registrations: ChoiceRegistrations): EditorChoices
     ],
     recipeSort: (id) =>
       isOfficialRecipe(id) ? (SORT_OF_RECIPE[id] ?? "alphabetical") : "source_order",
+    // A condition on the client's language is read in it, and cannot be read while none is known.
     rowFindings: (condition) =>
-      rowFindings(condition, {
+      rowFindings(inLanguage(condition, clientLanguage()), {
         definitions: definitionsOf(registrations),
         schema: schemaOf(registrations),
       }),

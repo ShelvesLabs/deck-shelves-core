@@ -45,6 +45,7 @@ import type { LibraryFolder, LibraryList } from "../../ports";
 import { InternalDriveIcon, NetworkDriveIcon, SdCardIcon } from "../icons";
 import { useScreen } from "../screen";
 import type { Translate } from "../texts";
+import { GameLanguageFields } from "./game-language";
 
 type Doc = Record<string, unknown>;
 
@@ -72,6 +73,8 @@ export function useEditing(): Editing {
 interface Ctx {
   readonly t: Translate;
   readonly o: Doc;
+  /** The row's condition, for a type whose fields read more than its options. */
+  readonly condition: Condition;
   patch(options: Doc): void;
 }
 
@@ -654,7 +657,13 @@ const FIELDS: Readonly<Record<string, (c: Ctx) => ReactNode>> = {
     </>
   ),
   familySharing: ({ t }) => <Dim>{t("filter_family_sharing_info")}</Dim>,
+  gameLanguage: (c) => <GameLanguage {...c} />,
 };
+
+function GameLanguage(c: Ctx) {
+  const { language, onlineFeaturesOn } = useEditing();
+  return <GameLanguageFields {...c} language={language} onlineFeaturesOn={onlineFeaturesOn} />;
+}
 
 /** The fields under a row's type list: the official type's, a plugin field's row, or none. */
 export function ConditionFields(p: { condition: Condition; onChange: (next: Condition) => void }) {
@@ -668,7 +677,7 @@ export function ConditionFields(p: { condition: Condition; onChange: (next: Cond
   const o = optionsOf(p.condition);
   const patch = (options: Doc) =>
     p.onChange({ ...p.condition, options: { ...o, ...options } } as Condition);
-  return <>{draw({ t, o, patch })}</>;
+  return <>{draw({ t, o, patch, condition: p.condition })}</>;
 }
 
 function CollectionPicker({ t, o, patch }: Ctx) {

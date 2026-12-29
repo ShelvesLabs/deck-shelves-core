@@ -4,7 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 import english from "../../i18n/en-US.json";
 import { sharedCoexistence } from "../../src/coexistence/shared";
 import { settingsTabs } from "../../src/presentation/pages/settings";
-import type { ControllerButton, InputEvent, StoragePort } from "../../src/ports";
+import type { AppLanguages, ControllerButton, InputEvent, StoragePort } from "../../src/ports";
+import { fakeLibrary } from "../support/library";
 import { memoryStorage } from "../support/fakes";
 import { focusProps, pressOn } from "../support/rows";
 import { BASE, drawPanel, type PanelOptions } from "../support/screens";
@@ -731,7 +732,7 @@ describe("the Backup and Advanced tabs", () => {
     await p.press(t("settings_advanced_reset_shelves"), p.page);
     expect(p.dialog().textContent).toContain(t("reset_shelves_confirm_title"));
     await p.open(t("cache_management_title"));
-    for (const id of ["images", "smart_shelves", "theme_discovery"])
+    for (const id of ["images", "smart_shelves", "theme_discovery", "languages"])
       expect(p.pageText()).toContain(t(`cache_group_${id}`));
     await p.press(t("dev_mode_title"), p.page);
     expect(p.saved().devModeEnabled).toBe(true);
@@ -1440,6 +1441,11 @@ describe("Safe Mode in the Diagnostics, the recovery and the notice", () => {
     Array.from(root.querySelectorAll<HTMLElement>(".ds-diag-card button")).map((b) =>
       b.textContent?.trim(),
     );
+  // The labels of the rows that carry a cache size, in the order drawn.
+  const cacheRows = (root: ParentNode) =>
+    Array.from(root.querySelectorAll(".ds-cache-size")).map(
+      (size) => size.closest(".sh-row")?.querySelector(".sh-row__label")?.textContent,
+    );
   async function confirm(p: Awaited<ReturnType<typeof settingsPage>>, label: string) {
     await p.press(label, p.page);
     const asked = p.dialog().textContent ?? "";
@@ -1521,10 +1527,11 @@ describe("Safe Mode in the Diagnostics, the recovery and the notice", () => {
     await p.tab(t("settings_card_advanced_title"));
     await p.open(t("cache_management_title"));
     await p.wait(10);
-    const rows = Array.from(p.page.querySelectorAll(".sh-row__label")).map((r) => r.textContent);
-    expect(
-      rows.filter((r) => r?.startsWith("Records") || r === t("cache_group_adaptive_timeout")),
-    ).toEqual([t("cache_group_adaptive_timeout"), t("cache_group_earlier")]);
+    expect(cacheRows(p.page).slice(-3)).toEqual([
+      t("cache_group_adaptive_timeout"),
+      t("cache_group_languages"),
+      t("cache_group_earlier"),
+    ]);
     await confirm(p, t("cache_clear_all"));
     expect(kept.size).toBe(0);
     await p.close();
@@ -1533,6 +1540,40 @@ describe("Safe Mode in the Diagnostics, the recovery and the notice", () => {
     await none.open(t("cache_management_title"));
     expect(none.pageText()).not.toContain(t("cache_group_earlier"));
     await none.close();
+  });
+
+  it("gives the games' languages their size last of the thirteen and clears them alone", async () => {
+    const said = { complete: true, interface: ["en"], audio: ["en"], subtitles: ["en"] };
+    let at = 0;
+    const languages: AppLanguages = {
+      of: () => ["en"],
+      lists: async (ids, { arrived }) => arrived(new Map(ids.map((id) => [id, { at, ...said }]))),
+    };
+    const p = await settingsPage(
+      { ...SHELVES, advancedModeEnabled: true, onlineFeaturesEnabled: true },
+      { ports: { library: fakeLibrary([], { languages }) } },
+    );
+    at = p.env.clock.now();
+    p.start.features?.online.languages.ask(() => ({ unknown: [10, 20, 30], answered: [] }));
+    await p.wait(6_000);
+    await p.tab(t("settings_card_advanced_title"));
+    await p.open(t("cache_management_title"));
+    await p.wait(10);
+    const texts = (selector: string) =>
+      Array.from(p.page.querySelectorAll(selector)).map((el) => el.textContent);
+    const clears = () =>
+      Array.from(p.page.querySelectorAll<HTMLElement>("button")).filter(
+        (b) => b.textContent?.trim() === t("cache_clear"),
+      );
+    expect(cacheRows(p.page)).toHaveLength(13);
+    expect(cacheRows(p.page).at(-1)).toBe(t("cache_group_languages"));
+    expect(texts(".ds-cache-size").at(-1)).toMatch(/^\d+ B$/);
+    await p.click(clears().at(-1) as HTMLElement);
+    await p.wait(10);
+    expect(p.toasts.at(-1)?.body).toBe(t("cache_cleared"));
+    expect(texts(".ds-cache-size").at(-1)).toBe("—");
+    expect(p.start.features?.online.languages.lists(10)).toBeUndefined();
+    await p.close();
   });
 
   it("shows the notice with the recovery and a report with the line, and goes once the leave is written", async () => {

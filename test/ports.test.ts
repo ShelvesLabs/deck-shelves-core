@@ -399,6 +399,65 @@ describe("the port kit", () => {
     ]);
   });
 
+  it("checks that the languages of an app are tags read at once and that the lists end", async () => {
+    const b = bindings();
+    const apps = [
+      { appId: 7, name: "Seven" },
+      { appId: 8, name: "Eight" },
+    ];
+    const failed = async (languages: object) => {
+      const library = Object.assign(fakeLibrary(apps), { languages });
+      const results = await runPortKit({ ...b, library }, { statedVersion: PORTS_VERSION });
+      return results.filter((r) => !r.ok).map((r) => r.check);
+    };
+    const lists = async () => {};
+    const of = (appId: number) => (appId === 7 ? ["en", "pt-BR", "es-419"] : undefined);
+    expect(await failed({ of, lists })).toEqual([]);
+    const read = "library languages of an app are tags, never an empty list";
+    expect(await failed({ of: (appId: number) => (appId === 8 ? [] : ["en"]), lists })).toEqual([
+      read,
+    ]);
+    expect(await failed({ of: () => ["english"], lists })).toEqual([read]);
+    expect(await failed({ of: async () => ["en"], lists })).toEqual([read]);
+    expect(await failed({ of: () => Promise.reject(new Error("offline")), lists })).toEqual([read]);
+    const rejecting = async () => {
+      throw new Error("offline");
+    };
+    expect(await failed({ of, lists: rejecting })).toEqual([
+      "library language lists settle once ended",
+    ]);
+  });
+
+  it("asks the store nothing of the languages, and checks the client's language when given", async () => {
+    const b = bindings();
+    const asked: unknown[] = [];
+    const languages = {
+      of: () => undefined,
+      lists: async (appIds: readonly number[], options: { signal?: AbortSignal }) => {
+        asked.push([appIds, options.signal?.aborted]);
+      },
+    };
+    const checked = (clientLanguage?: object) =>
+      runPortKit(
+        {
+          ...b,
+          library: Object.assign(fakeLibrary([]), { languages }),
+          environment: { ...b.environment, clientLanguage },
+        },
+        { statedVersion: PORTS_VERSION },
+      );
+    const failed = async (clientLanguage?: object) =>
+      (await checked(clientLanguage)).filter((r) => !r.ok).map((r) => r.check);
+    const subscribe = () => () => {};
+    expect(await failed()).toEqual([]);
+    expect(asked).toEqual([[[], true]]);
+    expect(await failed({ current: () => "pt-BR", subscribe })).toEqual([]);
+    expect(await failed({ current: () => undefined, subscribe })).toEqual([]);
+    const check = "environment client language is a tag and its subscription stops";
+    expect(await failed({ current: () => "brazilian", subscribe })).toEqual([check]);
+    expect(await failed({ current: () => "pt-BR", subscribe: () => undefined })).toEqual([check]);
+  });
+
   it("checks the device's fields in use and that the column gives its tabs back", async () => {
     const b = bindings();
     const run = (device: object, tabs: () => unknown) =>

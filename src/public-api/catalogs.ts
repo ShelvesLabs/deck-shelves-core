@@ -9,7 +9,7 @@ import type {
 } from "@deck-shelves/api";
 import { ACTIONS, DEFAULT_BUTTONS, keyBindings } from "../bindings/bindings";
 import { RULE_CATEGORIES } from "../editor/rules";
-import { ONLINE_TEMPLATES, SHELF_TEMPLATES, type ShelfTemplate } from "../editor/templates";
+import { offeredTemplates, type ShelfTemplate } from "../editor/templates";
 
 type Doc = Readonly<Record<string, unknown>>;
 
@@ -36,10 +36,10 @@ const templateOf =
     source: structuredClone(t.source) as PublicShelfSource,
   });
 
-export const shelfTemplates = (): PublicShelfTemplate[] => [
-  ...SHELF_TEMPLATES.map(templateOf(false)),
-  ...ONLINE_TEMPLATES.map(templateOf(true)),
-];
+export function shelfTemplates(): PublicShelfTemplate[] {
+  const offline = new Set(offeredTemplates(false));
+  return offeredTemplates(true).map((t) => templateOf(!offline.has(t))(t));
+}
 
 const savedButtons = (doc: Doc) =>
   typeof doc.buttonBindings === "object" && doc.buttonBindings !== null

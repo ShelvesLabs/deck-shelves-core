@@ -396,6 +396,31 @@ describe("adding a shelf", () => {
     await p.close();
   });
 
+  it("offers the shelf in my language, the dubbed and subtitled ones while online is on, and opens its draft", async () => {
+    const offline = await withEditor({ shelves: [] });
+    await offline.click(offline.button(t("add_shelf")));
+    expect(offline.dialog().textContent).toContain(t("template_my_language"));
+    expect(offline.dialog().textContent).not.toContain(t("template_my_language_audio"));
+    await offline.close();
+    const p = await withEditor({ shelves: [], onlineFeaturesEnabled: true });
+    await p.click(p.button(t("add_shelf")));
+    expect(p.dialog().textContent).toContain(t("template_my_language_subtitles"));
+    await p.click(p.button(t("template_my_language_audio"), p.dialog()));
+    await p.resolve();
+    await p.click(p.button(t("save"), p.dialog()));
+    expect((p.saved().shelves as Doc[])[0]?.source).toEqual({
+      type: "filter",
+      filter: {
+        sort: "alphabetical",
+        condition: {
+          match: "all",
+          conditions: [{ filter: "gameLanguage", options: { language: "current", audio: true } }],
+        },
+      },
+    });
+    await p.close();
+  });
+
   it("adds a smart shelf first from the smart list, on the Smart tab", async () => {
     const office = { id: "office", title: "Office", mode: "quick_play", enabled: true };
     const p = await withEditor({ smartShelvesEnabled: true, smartShelves: [office] });

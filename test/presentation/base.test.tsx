@@ -308,7 +308,12 @@ describe("the screens' texts", () => {
       const named = new Set(Object.values(texts).flatMap(hosts));
       expect([language, items, [...named].sort()]).toEqual([
         language,
-        ["online_privacy_item_store", "online_privacy_item_price", "online_privacy_item_wishlist"],
+        [
+          "online_privacy_item_store",
+          "online_privacy_item_price",
+          "online_privacy_item_wishlist",
+          "online_privacy_item_languages",
+        ],
         ["api.github.com", "api.steampowered.com", "store.steampowered.com"],
       ]);
     }

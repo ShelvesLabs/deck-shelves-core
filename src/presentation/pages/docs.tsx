@@ -288,6 +288,7 @@ const FILTER_ROWS: readonly [string, string][] = [
   ["filter_type_store_category", "docs_filter_store_category_desc"],
   ["filter_type_purchase_date", "docs_filter_purchase_date_desc"],
   ["filter_type_discount", "docs_filter_discount_desc"],
+  ["filter_type_game_language", "docs_filter_game_language_desc"],
   ["filter_type_group", "docs_filter_group_desc"],
 ];
 

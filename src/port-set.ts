@@ -48,6 +48,7 @@ export const PORTS = {
       "screenshots",
       "screenshotsAllowed",
       "openStore",
+      "languages",
     ],
     optional: [
       "openApp",
@@ -64,6 +65,7 @@ export const PORTS = {
       "screenshots",
       "screenshotsAllowed",
       "openStore",
+      "languages",
     ],
   },
   appEvents: { members: ["subscribe"] },
@@ -122,6 +124,7 @@ export const PORTS = {
       "version",
       "system",
       "locale",
+      "clientLanguage",
       "clock",
       "timers",
       "device",
@@ -129,7 +132,17 @@ export const PORTS = {
       "random",
       "randomBytes",
     ],
-    optional: ["label", "version", "system", "locale", "device", "digest", "random", "randomBytes"],
+    optional: [
+      "label",
+      "version",
+      "system",
+      "locale",
+      "clientLanguage",
+      "device",
+      "digest",
+      "random",
+      "randomBytes",
+    ],
   },
 } as const satisfies Record<string, PortRule>;
 

@@ -79,6 +79,7 @@ export interface ActivationOptions
     | "online"
     | "playedOffline"
     | "playedYears"
+    | "languageLists"
   > {
   /** The global object the runtime installs its global on. */
   readonly host: Host;
@@ -325,6 +326,7 @@ export function activate(options: ActivationOptions): Activation {
     prefetch: o.onlineData?.prefetch,
     beforeSort: sortData(o.onlineData, broker),
     keptOnline: keptSources(online),
+    languages: (read) => o.onlineData?.languages.ask(read),
     stopped,
   });
   const inUse = fieldsInUse({
@@ -357,6 +359,7 @@ export function activate(options: ActivationOptions): Activation {
     fieldsInUse: inUse,
     stopped,
     released: released.add,
+    languageChanges: o.onlineData?.languages.changes,
     log: o.log,
   });
   const focused = focusedCard();

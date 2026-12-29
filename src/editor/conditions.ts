@@ -15,6 +15,8 @@ import {
   type FilterCondition,
   isBounded,
 } from "../conditions";
+import { CURRENT_LANGUAGE } from "../shelves/client-language";
+import { LANGUAGE_TYPE } from "../shelves/language-asks";
 
 type Doc = Record<string, unknown>;
 
@@ -74,6 +76,7 @@ export const FILTER_TYPES = [
   "achievements",
   "achievementPercentRange",
   "neverCompleted",
+  "gameLanguage",
 ] as const;
 
 export const COMPAT_LEVELS = ["verified", "playable", "unsupported", "unknown"] as const;
@@ -105,7 +108,10 @@ export const JOINED_TYPES = [
   "vrSupport",
   "discount",
   "priceRange",
+  "gameLanguage",
 ] as const;
+/** The kinds of support a game language condition asks for, each an option of its own. */
+export const LANGUAGE_KINDS = ["interface", "subtitles", "audio"] as const;
 
 const GROUPING = ["group", "weightedFilter", "priorityFilter", "exclusionGroup"] as const;
 const COMPOSITES = new Set<string>(["weightedFilter", "priorityFilter", "exclusionGroup"]);
@@ -162,6 +168,7 @@ const STARTING: Readonly<Record<string, () => Doc>> = {
   friends: () => ({ min: 1 }),
   achievements: () => ({ min: 1 }),
   achievementPercentRange: () => ({ min: 0, max: 100 }),
+  gameLanguage: () => ({ language: CURRENT_LANGUAGE, subtitles: true, audio: true, match: "any" }),
   weightedFilter: () => ({ conditions: [], weights: [], threshold: 1 }),
   priorityFilter: () => ({ conditions: [] }),
   exclusionGroup: () => ({ conditions: [] }),
@@ -203,6 +210,7 @@ const COMPLETE_WHEN: Readonly<Record<string, (o: Doc) => boolean>> = {
   parserCategories: (o) => listed(o.tags),
   storeTag: (o) => listed(o.tags),
   friends: (o) => num(o.min, 0) >= 1,
+  gameLanguage: (o) => Boolean(o.language) && LANGUAGE_KINDS.some((kind) => o[kind] === true),
   weightedFilter: (o) => listed(o.conditions),
   priorityFilter: (o) => listed(o.conditions),
   exclusionGroup: (o) => listed(o.conditions),
@@ -264,6 +272,7 @@ export const TYPE_TEXTS: Readonly<Record<string, string>> = {
   achievementPercentRange: "filter_type_achievement_percent",
   neverCompleted: "filter_type_never_completed",
   familySharing: "filter_type_family_sharing",
+  gameLanguage: "filter_type_game_language",
   weightedFilter: "filter_type_weighted",
   priorityFilter: "filter_type_priority",
   exclusionGroup: "filter_type_exclusion",
@@ -428,6 +437,40 @@ export function rowFindings(c: Condition, check: RowCheck): Diagnostic[] {
     .filter(ownPath)
     .filter((d) => d.severity === "error" || UNFIT.has(d.code));
 }
+
+/** What a game language row's note says, in the order it says it. */
+export type LanguageNote = "unavailable" | "offline" | "asking" | "unanswered" | "negated";
+
+export interface LanguagesState {
+  /** Whether the place gives the languages of games at all. */
+  readonly available: boolean;
+  readonly onlineFeaturesOn: boolean;
+  /** How many games' lists the store is being asked for. */
+  readonly pending: number;
+  /** How many it gave no lists for the last time they were asked. */
+  readonly unanswered: number;
+}
+
+const answeredByLibrary = (o: Doc) =>
+  o.match !== "all" && LANGUAGE_KINDS.every((kind) => o[kind] === true);
+
+// What the store's lists still owe the condition: all of them while the online features are off.
+function owed(state: LanguagesState): LanguageNote[] {
+  if (!state.onlineFeaturesOn) return ["offline"];
+  if (state.pending > 0) return ["asking"];
+  return state.unanswered > 0 ? ["unanswered"] : [];
+}
+
+/** What is missing for a game language condition to answer every game; nothing when the three
+ *  kinds are asked with at least one, which the library answers by itself. */
+export function languageNotes(c: Condition, state: LanguagesState): LanguageNote[] {
+  if (!state.available) return ["unavailable"];
+  if (answeredByLibrary(optionsOf(c))) return [];
+  return c.negate === true ? [...owed(state), "negated"] : owed(state);
+}
+
+/** Whether the row is a game language condition. */
+export const isLanguageRow = (c: Condition) => isFilter(c) && c.filter === LANGUAGE_TYPE;
 
 const SHOWN: Readonly<Record<string, string>> = {
   nameIncludes: "text",

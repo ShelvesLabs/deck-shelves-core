@@ -1073,6 +1073,7 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
     for (const stop of stops.splice(0).reverse()) stop();
     home.teardown();
     await activation.teardown();
+    await online.end();
     images?.end();
     store.stop();
   }

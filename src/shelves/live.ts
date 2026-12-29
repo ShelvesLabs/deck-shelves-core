@@ -38,6 +38,8 @@ export interface LiveShelvesOptions {
   readonly stopped?: StoppedShelves;
   /** Hears the library's games let go once it lists them, or once it is taken as empty. */
   readonly released?: (listener: () => void) => () => void;
+  /** Hears the lists of the games' languages change. */
+  readonly languageChanges?: (listener: () => void) => () => void;
   readonly log?: Logger;
 }
 
@@ -171,6 +173,7 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
   let dayTimer: (() => void) | undefined;
   let ended = false;
   const accountOf = () => o.account?.current() ?? "";
+  const languageOf = () => o.environment.clientLanguage?.current() ?? "";
 
   const follow = (stop: (() => void) | undefined) => {
     if (stop) stops.push(stop);
@@ -185,7 +188,7 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
     const found = find(id);
     if (!found) return undefined;
     const doc = o.document.current() as Stored;
-    return requestKey(found, doc.globalDedupeByName === true, accountOf());
+    return requestKey(found, doc.globalDedupeByName === true, accountOf(), languageOf());
   }
 
   function listsOf(reads: ShelfReads): string {
@@ -235,7 +238,7 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
   function track(live: Live, found: CanonicalShelf, account: string): boolean {
     const doc = o.document.current() as Stored;
     const dedupe = doc.globalDedupeByName === true;
-    live.key = requestKey(found, dedupe, account);
+    live.key = requestKey(found, dedupe, account, languageOf());
     const { shelf, source } = requestParts(found);
     const definitions = definitionsOf(o.registry);
     const read = shelfDependencies(shelf, source, definitions, schemaOf(o.registry), dedupe);
@@ -353,10 +356,13 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
     });
   }
 
+  // A shelf whose request is another one resolves again.
+  const rekey = () => {
+    for (const live of lives.values()) if (keyOf(live.id) !== live.key) schedule(live.id);
+  };
+  follow(o.environment.clientLanguage?.subscribe(rekey));
   stops.push(
-    o.document.subscribe(() => {
-      for (const live of lives.values()) if (keyOf(live.id) !== live.key) schedule(live.id);
-    }),
+    o.document.subscribe(rekey),
     o.library.subscribe(() => {
       scheduleWhere((r, live) => r.library || listsOf(r) !== live.lists);
       for (const live of lives.values()) followFields(live);
@@ -400,6 +406,11 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
         if (event.kind === "resume") scheduleWhere(afterResume);
       }),
     );
+  // Only a shelf with a condition on the languages moves with their lists, a recipe's too.
+  const languagesChanged = () => {
+    for (const live of lives.values()) if (live.reads?.languages) schedule(live.id);
+  };
+  follow(o.languageChanges?.(languagesChanged));
   // A result made for another account goes at once; one made while no account was known stays
   // on screen until the shelf resolves again.
   let lastAccount = accountOf();

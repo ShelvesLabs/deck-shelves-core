@@ -4,8 +4,9 @@
 // never lists this copy among the others and lists a copy of the earlier line acting and active,
 // the screens' ports give back what they take, Tab sections answers every tab whole and ends a
 // removed section once, the Art cache gives origins alone or a whole cache, Steam collections
-// reports what it offers, and the stated ports version has the core's major. Nothing here opens a
-// page, a menu, the store or a game, or changes a collection.
+// reports what it offers, the languages of an app are tags read at once, the client's language is a
+// tag, and the stated ports version has the core's major. Nothing here opens a page, a menu, the
+// store or a game, or changes a collection.
 import { incomplete, PORTS, type PortBindings, type PortName, PORTS_VERSION } from "./port-set";
 import {
   QAM_SECTION_ANCHORS,
@@ -99,6 +100,8 @@ const DATA_MEMBERS = new Set([
   "version",
   "system",
   "locale",
+  "clientLanguage",
+  "languages",
   "clock",
   "timers",
   "device",
@@ -323,6 +326,35 @@ async function descriptionsAreTexts(library: LibraryPort): Promise<Outcome> {
 function takesFieldsInUse(library: LibraryPort): Outcome {
   library.fieldsInUse?.([]);
   return true;
+}
+
+// A two or three letter language, then its subtags.
+const TAG = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
+const isTag = (value: unknown) => typeof value === "string" && TAG.test(value);
+
+// Absent, or tags with one at least. A promise is a reading that went elsewhere for its answer.
+function summaryRead(value: unknown): boolean {
+  if (value instanceof Promise) value.catch(() => {});
+  return value === undefined || (listOf(value, isTag) && (value as unknown[]).length > 0);
+}
+
+function languagesRead(library: LibraryPort): Outcome {
+  const wrong = library.apps().filter((app) => !summaryRead(library.languages?.of(app.appId)));
+  return wrong.length === 0 || `${wrong.length} apps with an empty list, or no list of tags`;
+}
+
+// No app is named and the signal has ended, so the store is asked nothing.
+async function listsEnd(library: LibraryPort): Promise<Outcome> {
+  const ended = new AbortController();
+  ended.abort();
+  await library.languages?.lists([], { arrived: () => {}, signal: ended.signal });
+  return true;
+}
+
+function clientLanguageRead(language: NonNullable<EnvironmentPort["clientLanguage"]>): Outcome {
+  const now: unknown = language.current();
+  if (now !== undefined && !isTag(now)) return `not a language tag: ${String(now)}`;
+  return stops((l) => language.subscribe(l));
 }
 
 function deviceTakesFieldsInUse(device: NonNullable<EnvironmentPort["device"]>): Outcome {
@@ -606,6 +638,24 @@ const CHECKS: readonly Check[] = [
       ports.library?.fieldsInUse && ports.library,
       "library takes the fields in use",
       takesFieldsInUse,
+    ),
+  (ports) =>
+    when(
+      ports.library?.languages && ports.library,
+      "library languages of an app are tags, never an empty list",
+      languagesRead,
+    ),
+  (ports) =>
+    when(
+      ports.library?.languages && ports.library,
+      "library language lists settle once ended",
+      listsEnd,
+    ),
+  (ports) =>
+    when(
+      ports.environment?.clientLanguage,
+      "environment client language is a tag and its subscription stops",
+      clientLanguageRead,
     ),
   (ports) =>
     when(

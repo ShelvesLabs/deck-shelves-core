@@ -21,10 +21,11 @@ function start() {
   const core = activate({
     host: fakeHost(),
     environment: env,
-    library: fakeLibrary(world.apps, { collections: world.collections, friends: world.friends }),
+    library: fakeLibrary(world.apps, world),
     journal: { records: [], next: 1 },
     seed: () => 1,
     prices: world.prices,
+    languageLists: world.languageLists,
     ratingHere: world.ratingHere,
   });
   const shelf = async (source: Doc) => {

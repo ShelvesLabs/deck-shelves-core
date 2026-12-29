@@ -81,6 +81,8 @@ export interface Reading<T> {
   subscribe(listener: () => void): () => void;
 }
 
+const noStop = () => {};
+
 /**
  * What the screens read and call, over one start: the settings and their commands, the Home's rows,
  * the registrations, the history and the diagnostics. Each member is a view of the core, never a
@@ -262,6 +264,14 @@ export interface Presentation {
     screenshots(appIds: readonly number[]): Promise<ReadonlyMap<number, readonly string[]>>;
     version(): number;
     subscribe(listener: () => void): () => void;
+  };
+  /** The languages of games, for the editor: whether the place gives them, the client's own, how
+   *  many games' lists the store is being asked for, and how many it gave none for. */
+  readonly languages: {
+    readonly available: boolean;
+    readonly client: Reading<string | undefined>;
+    readonly pending: Reading<number>;
+    readonly unanswered: Reading<number>;
   };
   /** The operating system and the hardware, through the backend. */
   readonly system: {
@@ -513,7 +523,7 @@ export function presentation(start: CoreStart, ports: CoreBindings): Presentatio
       subscribe: (listener) => registry.subscribe(() => listener()),
     },
     fields: () => broker.fields(),
-    choices: editorChoices(registry),
+    choices: editorChoices(registry, () => ports.environment?.clientLanguage?.current()),
     images,
     folders: folders(ports.backend),
     diagnostics: () => start.diagnostics(),
@@ -565,6 +575,21 @@ export function presentation(start: CoreStart, ports: CoreBindings): Presentatio
       screenshots: (appIds) => features.online.screenshots(appIds),
       version: () => features.online.version(),
       subscribe: (listener) => features.online.subscribe(() => listener()),
+    },
+    languages: {
+      available: ports.library?.languages !== undefined,
+      client: {
+        current: () => ports.environment?.clientLanguage?.current(),
+        subscribe: (listener) => ports.environment?.clientLanguage?.subscribe(listener) ?? noStop,
+      },
+      pending: {
+        current: () => features.online.languages.pending(),
+        subscribe: (listener) => features.online.languages.subscribe(listener),
+      },
+      unanswered: {
+        current: () => features.online.languages.unanswered(),
+        subscribe: (listener) => features.online.languages.subscribe(listener),
+      },
     },
     system: {
       info: () => readSystem(ports.backend),
