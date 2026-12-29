@@ -33,14 +33,15 @@ const isValue = (value: unknown) =>
   isTextUpTo(value, LIMITS.textLength) ||
   isTexts(value);
 
-const isName = (name: string) =>
+/** A name whose value can be kept: `__proto__` would set the record's prototype. */
+export const isParamName = (name: unknown): name is string =>
   name !== "" && name !== "__proto__" && isTextUpTo(name, LIMITS.nameLength);
 
 /** The entries within the bounds, each whole or left out; unset without any. */
 export function readParams(value: unknown, at: string, issues: Issues): Doc | undefined {
   if (!isRecord(value)) return dropped(value, at, issues);
   const kept = Object.entries(value)
-    .filter(([name, given]) => isName(name) && isValue(given))
+    .filter(([name, given]) => isParamName(name) && isValue(given))
     .slice(0, LIMITS.maxParams);
   if (kept.length === 0) return dropped(value, at, issues);
   if (kept.length < Object.keys(value).length) issues.push(at);

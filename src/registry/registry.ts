@@ -43,6 +43,8 @@ export interface Refusal {
   readonly id: string;
   readonly owner: string;
   readonly reason: string;
+  /** What was registered under the id then, and goes on. */
+  readonly standing?: Entry;
 }
 
 /** Answers why a descriptor cannot register, or nothing when it can. */
@@ -108,7 +110,8 @@ export function createRegistry(validate: Partial<Record<Kind, Validate>> = {}): 
     register(kind, owner, descriptor) {
       const reason = reasonFor(kind, owner, descriptor);
       if (reason) {
-        refused.push({ kind, id: String(descriptor?.id ?? ""), owner, reason });
+        const id = String(descriptor?.id ?? "");
+        refused.push({ kind, id, owner, reason, standing: table(kind).get(id) });
         return () => {};
       }
       const entries = table(kind);

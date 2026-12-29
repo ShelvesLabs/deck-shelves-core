@@ -63,6 +63,7 @@ describe("a source's declared parameters", () => {
     ["parameter-name", [flag("")]],
     ["parameter-name", [flag("n".repeat(41))]],
     ["parameter-name", [number({ name: 3 })]],
+    ["parameter-name", [flag("__proto__")]],
     ["parameter-repeated", [flag("few"), number()]],
     ["parameter-type", [number({ type: "date" })]],
     ["parameter-type", [number({ type: undefined })]],
@@ -122,6 +123,22 @@ describe("a source's declared parameters", () => {
       api.registerShelfSource({ id: "pinned_games", resolve: () => [] });
     });
     expect(t.core.registry.refusals()).toHaveLength(2);
+    expect(refusedSources(t.core.registry)).toEqual([]);
+  });
+
+  it("are told of when refused over a source that goes on, until it registers again", () => {
+    const t = shownWorld();
+    const { api } = t.mount("acme", () => {});
+    const register = (parameters: unknown) =>
+      api.registerShelfSource({ id: "acme.picks", parameters, resolve: () => [] } as never);
+    register(EACH);
+    const standing = t.core.registry.find("source", "acme.picks");
+    register([number({ step: 0 })]);
+    expect(t.core.registry.find("source", "acme.picks")).toBe(standing);
+    expect(refusedSources(t.core.registry)).toEqual([
+      { id: "acme.picks", reason: "parameter-step" },
+    ]);
+    register(EACH);
     expect(refusedSources(t.core.registry)).toEqual([]);
   });
 });

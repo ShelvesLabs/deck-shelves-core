@@ -5,12 +5,12 @@ import type {
   ShelfSourceParameter,
   ShelfSourceParameterValue,
 } from "@deck-shelves/api";
-import type { Descriptor, Registry } from "../registry/registry";
-import { isTextUpTo } from "../settings/source-params";
+import type { Descriptor, Refusal, Registry } from "../registry/registry";
+import { isParamName, isTextUpTo } from "../settings/source-params";
 import { TABLE } from "../settings/table";
 import { isFiniteNumber, isRecord } from "../settings/values";
 
-const { maxParams, nameLength, textLength, maxTexts, itemLength } = TABLE.limits.sourceParams;
+const { maxParams, textLength, maxTexts, itemLength } = TABLE.limits.sourceParams;
 
 type Type = ShelfSourceParameter["type"];
 type Of<T extends Type> = Extract<ShelfSourceParameter, { type: T }>;
@@ -78,7 +78,7 @@ function takesDefault(p: ShelfSourceParameter): boolean {
 }
 
 function nameReason(name: unknown, seen: Set<unknown>): string | undefined {
-  if (name === "" || !isTextUpTo(name, nameLength)) return "parameter-name";
+  if (!isParamName(name)) return "parameter-name";
   if (seen.has(name)) return "parameter-repeated";
   seen.add(name);
   return undefined;
@@ -116,13 +116,17 @@ export interface RefusedSource {
   readonly reason: string;
 }
 
-/** The sources refused for their parameters, each by its last reason; one registered since is left
- *  out. */
+/** The sources refused for their parameters, each by its last reason, also while an earlier one of
+ *  the id goes on in its place; one registered since is left out. */
 export function refusedSources(registry: Pick<Registry, "refusals" | "find">): RefusedSource[] {
   const refused = registry.refusals().filter(({ reason }) => reason.startsWith("parameter-"));
-  return [...new Map(refused.map(({ id, reason }) => [id, reason]))]
-    .filter(([id]) => !registry.find("source", id))
-    .map(([id, reason]) => ({ id, reason }));
+  const registeredSince = ({ id, standing }: Refusal) => {
+    const found = registry.find("source", id);
+    return found !== undefined && found !== standing;
+  };
+  return [...new Map(refused.map((refusal) => [refusal.id, refusal])).values()]
+    .filter((refusal) => !registeredSince(refusal))
+    .map(({ id, reason }) => ({ id, reason }));
 }
 
 /** The value in use of each declared parameter, by name: the stored one when the parameter takes
