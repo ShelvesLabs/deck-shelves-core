@@ -38,35 +38,30 @@ export const switchLevel = (facade: Presentation, level: InterfaceLevel) =>
 /** Whether a switch is on, in words. */
 export const onOff = (t: Translate, on: boolean) => t(on ? "in_use_on" : "in_use_off");
 
-const FOLLOWING = 4;
+const stopsIn = (root: Element) => Array.from(root.querySelectorAll<HTMLElement>(STOP));
 
-// The stops around a line, those before it first and the nearest of them ahead, since what goes
-// with the line comes after it.
-function stopsAround(line: HTMLElement): HTMLElement[] {
-  const root = line.closest(".sh-root") ?? line.ownerDocument.body;
-  const others = Array.from(root.querySelectorAll<HTMLElement>(STOP)).filter(
-    (stop) => !line.contains(stop) && !stop.contains(line),
-  );
-  const isBefore = (stop: HTMLElement) =>
-    (stop.compareDocumentPosition(line) & FOLLOWING) === FOLLOWING;
-  return [...others.filter(isBefore).reverse(), ...others.filter((stop) => !isBefore(stop))];
+// The stop to go back to once a line left its place: the one ahead of it, the one that took the
+// first place, or the last of a list that got shorter.
+function backToStop(root: Element, place: number): HTMLElement | undefined {
+  const stops = stopsIn(root);
+  return stops[Math.min(Math.max(place - 1, 0), stops.length - 1)];
 }
 
-/** Keeps the focus beside a line that goes while it holds it, once it and its section are gone. */
-function useFocusBeside(line: RefObject<HTMLElement | null>) {
+/** Takes the focus back beside a line that goes while it holds it. */
+function useFocusBack(line: RefObject<HTMLElement | null>) {
   const { ui } = useSh();
   useLayoutEffect(() => {
     const at = line.current;
-    const held = () => at?.ownerDocument.activeElement ?? null;
+    if (!at) return undefined;
+    const { ownerDocument: page } = at;
     return () => {
-      if (!at?.contains(held())) return;
-      const stops = stopsAround(at);
+      if (!at.contains(page.activeElement)) return;
+      const root = at.closest(".sh-root") ?? page.body;
+      const place = stopsIn(root).findIndex((stop) => at.contains(stop));
+      // Asked once the line is off the page, and only while nothing else took the focus.
       queueMicrotask(() => {
-        if (held() === at.ownerDocument.body)
-          focusElement(
-            ui,
-            stops.find((stop) => stop.isConnected),
-          );
+        if (root.isConnected && page.activeElement === page.body)
+          focusElement(ui, backToStop(root, place));
       });
     };
   }, [line, ui]);
@@ -109,7 +104,7 @@ export interface InUseProps {
 function Line(p: InUseProps & { up: WayUp }) {
   const t = useTexts();
   const line = useRef<HTMLDivElement>(null);
-  useFocusBeside(line);
+  useFocusBack(line);
   const { back, up } = p;
   const button = back ? (
     <ShCircleButton
@@ -140,7 +135,7 @@ export function InUse(p: InUseProps) {
 
 function OwnRow({ id, up, children }: { id: string; up: WayUp; children: ReactNode }) {
   const line = useRef<HTMLDivElement>(null);
-  useFocusBeside(line);
+  useFocusBack(line);
   return (
     <div ref={line} className="ds-hide-row" data-ds-in-use={id}>
       <div className="ds-hide-row__rows">{children}</div>

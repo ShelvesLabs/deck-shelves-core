@@ -3,6 +3,7 @@
 // value and the levels it shows at, over a document with everything on.
 import { describe, expect, it } from "vitest";
 import english from "../../i18n/en-US.json";
+import { STOP } from "../../src/presentation/search-field";
 import type { Doc } from "../../src/settings/values";
 import expected from "../fixtures/in-use.json";
 import { type Drawn, EVERYTHING, LEVELS, LINE, OPTIONS, openAll } from "../support/levels";
@@ -226,6 +227,34 @@ describe("a line of what is in use", () => {
     // From the last up, so the lines under a switch are taken back before it.
     for await (const at of partsOf(p, surface))
       for (const id of lines(at).map(idOf).reverse()) await takesBack(p, at, id);
+    await p.close();
+  });
+
+  it.each(["globalHideNewBadge", "globalFullPageShelf"])(
+    "leaves the focus on the stop ahead of it, as %s",
+    async (id) => {
+      const p = await drawn({ ...IN_USE, ...LEVELS.light });
+      await openAll(p, p.container);
+      const line = lines(p.container).find((one) => idOf(one) === id) as HTMLElement;
+      const stops = Array.from(p.container.querySelectorAll<HTMLElement>(STOP));
+      const ahead = stops[stops.findIndex((stop) => line.contains(stop)) - 1];
+      const back = button(line) as HTMLElement;
+      back.focus();
+      await p.click(back);
+      expect(line.isConnected).toBe(false);
+      expect(document.activeElement).toBe(ahead);
+      await p.close();
+    },
+  );
+
+  it("leaves the focus in the panel when its section goes with it", async () => {
+    const p = await drawn({ ...LEVELS.light, showcaseModeEnabled: true });
+    await openAll(p, p.container);
+    const back = button(lines(p.container)[0] as HTMLElement) as HTMLElement;
+    back.focus();
+    await p.click(back);
+    expect(p.text()).not.toContain(t("section_experimental"));
+    expect(p.container.contains(document.activeElement)).toBe(true);
     await p.close();
   });
 
