@@ -385,6 +385,81 @@ describe("the game menu", () => {
     expect(find(own, "ds-display")?.children).toHaveLength(9);
   });
 
+  const LEVELS = {
+    light: { lightModeEnabled: true },
+    normal: {},
+    advanced: { advancedModeEnabled: true },
+  };
+  const ALL_ON = {
+    ...Object.fromEntries(
+      ["matchNativeSize", "highlightFirst", "highlightAll", "highlightRandom", "heroEnabled"]
+        .concat(["enableLogo", "enableIcon", "enableDescription", "fullPageShelf"])
+        .concat(["descriptionBelowLogo", "hideNewBadge", "hideDiscountBadge", "hideCompatIcons"])
+        .concat(["hideSeeMore", "hideRefreshCard"])
+        .map((field) => [field, true]),
+    ),
+    hiddenAppIds: [101],
+  };
+  const cardAt = async (level: keyof typeof LEVELS, fields: Doc = {}) => {
+    const menu = withEntries();
+    const shelves = [byName("a", fields), byName("b", { sort: "manual", manualOrder: [101] })];
+    const h = await draw(
+      { ...home(...shelves), ...LEVELS[level] },
+      { ports: { appMenu: menu.port } },
+    );
+    const card = () => menu.entries({ appId: 101, card: { shelfId: "a", index: 0 } });
+    return { h, card };
+  };
+  const everyday = {
+    display: ["ds-d-title", "ds-d-names", "ds-d-status", "ds-d-install"],
+    visual: ["ds-v-native", "ds-v-hiFirst"],
+  };
+  const under = (entries: readonly AppMenuEntry[], id: string) =>
+    (find(entries, id)?.children ?? []).map((e) => e.id);
+
+  it("gives a card the entries the level's editor has controls for", async () => {
+    const light = (await cardAt("light")).card();
+    expect(ids(light).map((e) => (Array.isArray(e) ? e[0] : e))).toEqual(["ds-shelf-root"]);
+    expect(under(light, "ds-shelf-root")).toEqual([
+      "ds-sort-dir",
+      "ds-mgmt",
+      "ds-display",
+      "ds-visual",
+      "ds-decoration",
+    ]);
+    expect(under(light, "ds-display")).toEqual(everyday.display);
+    expect(under(light, "ds-visual")).toEqual(everyday.visual);
+    const normal = (await cardAt("normal")).card();
+    expect(normal.map((e) => e.id)).toEqual([
+      "ds-card-highlight",
+      "ds-card-hide",
+      "ds-card-remove-shelf",
+      "ds-shelf-root",
+    ]);
+    expect(find(normal, "ds-compose")).toBeDefined();
+    expect(under(normal, "ds-display")).toHaveLength(9);
+    expect(under(normal, "ds-visual")).toHaveLength(8);
+    const advanced = (await cardAt("advanced")).card();
+    const more = under(advanced, "ds-visual").filter(
+      (id) => !under(normal, "ds-visual").includes(id),
+    );
+    expect(more).toEqual(["ds-v-fullpage"]);
+  });
+
+  it("keeps an entry that is on at every level until it is turned off there", async () => {
+    const { h, card } = await cardAt("light", ALL_ON);
+    expect(find(card(), "ds-card-highlight")?.label).toBe(`✓ ${en.remove_highlight}`);
+    expect(find(card(), "ds-card-hide")?.label).toBe(en.show_in_shelf);
+    expect(under(card(), "ds-display")).toHaveLength(9);
+    expect(under(card(), "ds-visual")).toHaveLength(10);
+    const above = ["ds-v-descBelow", "ds-v-fullpage", "ds-v-logo", "ds-d-seemore", "ds-card-hide"];
+    for (const id of above) {
+      await act(async () => find(card(), id)?.onSelect?.());
+      await h.flush();
+      expect(find(card(), id), id).toBeUndefined();
+    }
+  });
+
   it("gives every app's menu adding and taking out, and the lists the shelves use", async () => {
     const menu = withEntries();
     await draw(
