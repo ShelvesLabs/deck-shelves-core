@@ -1,4 +1,4 @@
-// The Advanced tab: Diagnostics, the resets, the snapshots, the caches and the developer switch.
+// The Advanced tab: Diagnostics, the resets, the caches and the developer switch.
 import { ShButton, ShButtonSet, ShRow, ShSection } from "@shelveslabs/ui";
 import { useEffect, useState } from "react";
 import { type CacheGroup, cacheLabel, sizeText } from "../../diagnostics/caches";
@@ -8,7 +8,6 @@ import { StackIcon, TrashIcon } from "../icons";
 import { cacheGroups, cacheSizes } from "../recovery";
 import { useScreen, useTexts } from "../screen";
 import { toast } from "../toast";
-import { SnapshotsSection } from "./backup";
 import { DiagnosticsSection } from "./diagnostics";
 import { PageSection, PrefToggle } from "./page";
 
@@ -105,7 +104,6 @@ export function AdvancedTab() {
           </ShButton>
         </ShButtonSet>
       </ShSection>
-      <SnapshotsSection />
       <Caches />
       <PrefToggle field="devModeEnabled" label={t("dev_mode_title")} />
     </>

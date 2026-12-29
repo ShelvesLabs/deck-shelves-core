@@ -1427,7 +1427,7 @@
   "resolver_no_shelves": "Brak półek do oceny.",
   "resolver_negated": "zanegowany",
   "snapshot_title": "Migawki",
-  "snapshot_desc": "Punkty przywracania, które Deck Shelves zapisuje za Ciebie: najwyżej raz dziennie, gdy zmieniają się ustawienia, oraz tuż przed importem, przywracaniem, resetem, zmianą profilu lub zmianą konta Steam. Możesz też utworzyć migawkę w dowolnej chwili. Zachowuje się 5 najnowszych automatycznych; te, które utworzysz lub zaimportujesz, zostają, dopóki ich nie usuniesz, a najnowsza w pełni czytelna jest zawsze zachowana. Przywrócenie najpierw zapisuje bieżący stan. Aby zachować kopię w pliku, użyj karty Dane i kopia zapasowa.",
+  "snapshot_desc": "Punkty przywracania, które Deck Shelves zapisuje za Ciebie: najwyżej raz dziennie, gdy zmieniają się ustawienia, oraz tuż przed importem, przywracaniem, resetem, zmianą profilu lub zmianą konta Steam. Możesz też utworzyć migawkę w dowolnej chwili. Zachowuje się 5 najnowszych automatycznych; te, które utworzysz lub zaimportujesz, zostają, dopóki ich nie usuniesz, a najnowsza w pełni czytelna jest zawsze zachowana. Przywrócenie najpierw zapisuje bieżący stan. Aby zachować kopię w pliku, wyeksportuj ją.",
   "snapshot_restore": "Przywróć",
   "snapshot_restore_confirm": "Przywrócić tę migawkę? Bieżące ustawienia zostaną najpierw zapisane.",
   "snapshot_restored": "Przywrócono ustawienia",

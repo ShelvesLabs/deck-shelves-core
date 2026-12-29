@@ -371,6 +371,69 @@ describe("the Backup and Advanced tabs", () => {
     summary: { shelves: 2, smartShelves: 1, profiles: 0, filters: 0 },
   };
 
+  for (const level of ["lightModeEnabled", "advancedModeEnabled"])
+    it(`list the snapshots under the way to restore one, with ${level}`, async () => {
+      const p = await settingsPage({ ...SHELVES, [level]: true }, { snapshots: [SNAPSHOT] });
+      await p.tab(t("settings_card_backup_title"));
+      await p.open(t("snapshot_title"));
+      const text = p.pageText();
+      const order = ["snapshot_recovery_button", "snapshot_desc", "account_per_account_title"];
+      const at = order.map((key) => text.indexOf(t(key)));
+      expect(at).toEqual([...at].sort((a, b) => a - b));
+      expect(at[0]).toBeGreaterThanOrEqual(0);
+      expect(text).toContain(t("snapshot_origin_manual"));
+      expect(text).toContain("2.0 KB");
+      for (const action of ["create", "restore", "delete"])
+        expect(p.page.querySelector(`[aria-label="${t(`snapshot_${action}`)}"]`)).not.toBeNull();
+      await p.close();
+    });
+
+  it("say a manual snapshot was created only when it was kept", async () => {
+    let answer: unknown = { ok: false, error: "write_failed", backups: [] };
+    const p = await settingsPage(SHELVES, { methods: { create_backup: () => answer } });
+    await p.tab(t("settings_card_backup_title"));
+    await p.open(t("snapshot_title"));
+    await p.press(t("snapshot_create"), p.page);
+    await p.flush();
+    expect(p.toasts.at(-1)?.body).toBe(t("toast_failed_save"));
+    expect(p.pageText()).toContain(t("snapshot_empty"));
+    answer = { ok: true, backups: [SNAPSHOT] };
+    await p.press(t("snapshot_create"), p.page);
+    await p.flush();
+    expect(p.toasts.at(-1)?.body).toBe(t("snapshot_created"));
+    expect(p.pageText()).toContain(t("snapshot_origin_manual"));
+    await p.close();
+  });
+
+  it("restore a snapshot's history too only when the switch under the question is on", async () => {
+    const point = {
+      ...SNAPSHOT,
+      name: "snapshot-20261120-120000-manual-0123456789abcdef",
+      history: true,
+    };
+    const p = await settingsPage(SHELVES, { snapshots: [point, SNAPSHOT] });
+    await p.tab(t("settings_card_backup_title"));
+    await p.open(t("snapshot_title"));
+    const [withHistory, plain] = Array.from(
+      p.page.querySelectorAll<HTMLElement>(`[aria-label="${t("snapshot_restore")}"]`),
+    );
+    await p.click(plain as HTMLElement);
+    expect(p.dialog().querySelector('[role="switch"]')).toBeNull();
+    await p.press(t("confirm_continue"), p.dialog());
+    await p.flush();
+    await p.click(withHistory as HTMLElement);
+    expect(p.dialog().textContent).toContain(t("snapshot_restore_history_desc"));
+    await p.click(p.dialog().querySelector<HTMLElement>('[role="switch"]') as HTMLElement);
+    await p.press(t("confirm_continue"), p.dialog());
+    await p.flush();
+    const restores = p.backend.calls.filter((c) => c.method === "restore_backup");
+    expect(restores.map((c) => [c.args.name, c.args.history])).toEqual([
+      [SNAPSHOT.name, false],
+      [point.name, true],
+    ]);
+    await p.close();
+  });
+
   it("draw the Backup groups and open each one's dialog", async () => {
     const p = await settingsPage(SHELVES, { snapshots: [SNAPSHOT] });
     await p.tab(t("settings_card_backup_title"));
@@ -661,74 +724,16 @@ describe("the Backup and Advanced tabs", () => {
     await p.close();
   });
 
-  it("reset by scope, list the snapshots, clear the caches and turn the developer mode on", async () => {
-    const p = await settingsPage(
-      { ...SHELVES, advancedModeEnabled: true },
-      { snapshots: [SNAPSHOT] },
-    );
+  it("reset by scope, clear the caches and turn the developer mode on", async () => {
+    const p = await settingsPage({ ...SHELVES, advancedModeEnabled: true });
     await p.tab(t("settings_card_advanced_title"));
     await p.press(t("settings_advanced_reset_shelves"), p.page);
     expect(p.dialog().textContent).toContain(t("reset_shelves_confirm_title"));
-    await p.open(t("snapshot_title"));
-    expect(p.pageText()).toContain(t("snapshot_origin_manual"));
-    expect(p.pageText()).toContain("2.0 KB");
     await p.open(t("cache_management_title"));
     for (const id of ["images", "smart_shelves", "theme_discovery"])
       expect(p.pageText()).toContain(t(`cache_group_${id}`));
     await p.press(t("dev_mode_title"), p.page);
     expect(p.saved().devModeEnabled).toBe(true);
-    await p.close();
-  });
-
-  it("say a manual snapshot was created only when it was kept", async () => {
-    let answer: unknown = { ok: false, error: "write_failed", backups: [] };
-    const p = await settingsPage(
-      { ...SHELVES, advancedModeEnabled: true },
-      { methods: { create_backup: () => answer } },
-    );
-    await p.tab(t("settings_card_advanced_title"));
-    await p.open(t("snapshot_title"));
-    await p.press(t("snapshot_create"), p.page);
-    await p.flush();
-    expect(p.toasts.at(-1)?.body).toBe(t("toast_failed_save"));
-    expect(p.pageText()).toContain(t("snapshot_empty"));
-    answer = { ok: true, backups: [SNAPSHOT] };
-    await p.press(t("snapshot_create"), p.page);
-    await p.flush();
-    expect(p.toasts.at(-1)?.body).toBe(t("snapshot_created"));
-    expect(p.pageText()).toContain(t("snapshot_origin_manual"));
-    await p.close();
-  });
-
-  it("restore a snapshot's history too only when the switch under the question is on", async () => {
-    const point = {
-      ...SNAPSHOT,
-      name: "snapshot-20261120-120000-manual-0123456789abcdef",
-      history: true,
-    };
-    const p = await settingsPage(
-      { ...SHELVES, advancedModeEnabled: true },
-      { snapshots: [point, SNAPSHOT] },
-    );
-    await p.tab(t("settings_card_advanced_title"));
-    await p.open(t("snapshot_title"));
-    const [withHistory, plain] = Array.from(
-      p.page.querySelectorAll<HTMLElement>(`[aria-label="${t("snapshot_restore")}"]`),
-    );
-    await p.click(plain as HTMLElement);
-    expect(p.dialog().querySelector('[role="switch"]')).toBeNull();
-    await p.press(t("confirm_continue"), p.dialog());
-    await p.flush();
-    await p.click(withHistory as HTMLElement);
-    expect(p.dialog().textContent).toContain(t("snapshot_restore_history_desc"));
-    await p.click(p.dialog().querySelector<HTMLElement>('[role="switch"]') as HTMLElement);
-    await p.press(t("confirm_continue"), p.dialog());
-    await p.flush();
-    const restores = p.backend.calls.filter((c) => c.method === "restore_backup");
-    expect(restores.map((c) => [c.args.name, c.args.history])).toEqual([
-      [SNAPSHOT.name, false],
-      [point.name, true],
-    ]);
     await p.close();
   });
 

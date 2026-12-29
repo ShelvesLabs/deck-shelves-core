@@ -1427,7 +1427,7 @@
   "resolver_no_shelves": "Nenhuma prateleira para avaliar.",
   "resolver_negated": "negado",
   "snapshot_title": "Snapshots",
-  "snapshot_desc": "Pontos de restauração que o Deck Shelves guarda para você: no máximo um por dia quando suas configurações mudam, e logo antes de um import, de uma restauração, de um reset, de uma troca de perfil ou de uma troca de conta Steam. Você também pode criar um quando quiser. Os 5 automáticos mais recentes ficam; os que você cria ou importa ficam até você apagar, e o mais recente que lê por inteiro sempre fica. Restaurar um salva antes o seu estado atual. Para guardar uma cópia em arquivo, use a aba Dados e backup.",
+  "snapshot_desc": "Pontos de restauração que o Deck Shelves guarda para você: no máximo um por dia quando suas configurações mudam, e logo antes de um import, de uma restauração, de um reset, de uma troca de perfil ou de uma troca de conta Steam. Você também pode criar um quando quiser. Os 5 automáticos mais recentes ficam; os que você cria ou importa ficam até você apagar, e o mais recente que lê por inteiro sempre fica. Restaurar um salva antes o seu estado atual. Para guardar uma cópia em arquivo, exporte-o.",
   "snapshot_restore": "Restaurar",
   "snapshot_restore_confirm": "Restaurar este snapshot? Suas configurações atuais são salvas antes.",
   "snapshot_restored": "Configurações restauradas",

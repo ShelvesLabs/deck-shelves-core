@@ -1427,7 +1427,7 @@
   "resolver_no_shelves": "Değerlendirilecek raf yok.",
   "resolver_negated": "olumsuzlanmış",
   "snapshot_title": "Anlık görüntüler",
-  "snapshot_desc": "Deck Shelves'in senin için kaydettiği geri yükleme noktaları: ayarların değiştiğinde günde en fazla bir kez ve bir içe aktarmadan, geri yüklemeden, sıfırlamadan, profil değişikliğinden ya da Steam hesabı değişikliğinden hemen önce. İstediğin zaman kendin de oluşturabilirsin. Otomatik olanların en yeni 5 tanesi tutulur; senin oluşturduğun ya da içe aktardıkların sen silene kadar kalır ve tam okunabilen en yeni nokta her zaman korunur. Geri yükleme önce mevcut durumu kaydeder. Bir kopyayı dosya olarak saklamak için Veri ve yedek sekmesini kullan.",
+  "snapshot_desc": "Deck Shelves'in senin için kaydettiği geri yükleme noktaları: ayarların değiştiğinde günde en fazla bir kez ve bir içe aktarmadan, geri yüklemeden, sıfırlamadan, profil değişikliğinden ya da Steam hesabı değişikliğinden hemen önce. İstediğin zaman kendin de oluşturabilirsin. Otomatik olanların en yeni 5 tanesi tutulur; senin oluşturduğun ya da içe aktardıkların sen silene kadar kalır ve tam okunabilen en yeni nokta her zaman korunur. Geri yükleme önce mevcut durumu kaydeder. Bir kopyayı dosya olarak saklamak için dışa aktar.",
   "snapshot_restore": "Geri yükle",
   "snapshot_restore_confirm": "Bu anlık görüntü geri yüklensin mi? Mevcut ayarlarınız önce kaydedilir.",
   "snapshot_restored": "Ayarlar geri yüklendi",

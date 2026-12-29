@@ -566,6 +566,7 @@ export const CONTROLS: Readonly<Record<string, Control>> = {
   "group:bindings-nav": { pages: "normal", label: "settings_nav_bindings_title", tab: "bindings" },
 
   "tab:backup": { pages: "light", label: "settings_card_backup_title" },
+  "group:adv-snapshots": { pages: "light", label: "snapshot_title", tab: "backup" },
   historyEnabled: { pages: "light", tab: "backup" },
 
   "tab:suggestions": { pages: "normal", label: "settings_card_suggestions_title" },
@@ -621,7 +622,6 @@ export const CONTROLS: Readonly<Record<string, Control>> = {
   "tab:advanced": { pages: "advanced", label: "settings_card_advanced_title" },
   "group:adv-cache": { pages: "advanced", label: "cache_management_title", tab: "advanced" },
   "group:adv-diagnostics": { pages: "advanced", label: "diagnostics_title", tab: "advanced" },
-  "group:adv-snapshots": { pages: "advanced", label: "snapshot_title", tab: "advanced" },
   devModeEnabled: { pages: "advanced", label: "dev_mode_title", tab: "advanced" },
 
   "tab:developer": { pages: "developer", label: "settings_card_developer_title" },

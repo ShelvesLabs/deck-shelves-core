@@ -1427,7 +1427,7 @@
   "resolver_no_shelves": "Nenhuma prateleira para avaliar.",
   "resolver_negated": "negado",
   "snapshot_title": "Instantâneos",
-  "snapshot_desc": "Pontos de restauro que o Deck Shelves guarda por si: no máximo um por dia quando as definições mudam, e logo antes de uma importação, de um restauro, de um reset, de uma mudança de perfil ou de uma mudança de conta Steam. Também pode criar um quando quiser. Ficam os 5 automáticos mais recentes; os que cria ou importa ficam até os apagar, e o mais recente que se lê por inteiro fica sempre. Restaurar um guarda primeiro o estado atual. Para guardar uma cópia num ficheiro, use o separador Dados e cópia de segurança.",
+  "snapshot_desc": "Pontos de restauro que o Deck Shelves guarda por si: no máximo um por dia quando as definições mudam, e logo antes de uma importação, de um restauro, de um reset, de uma mudança de perfil ou de uma mudança de conta Steam. Também pode criar um quando quiser. Ficam os 5 automáticos mais recentes; os que cria ou importa ficam até os apagar, e o mais recente que se lê por inteiro fica sempre. Restaurar um guarda primeiro o estado atual. Para guardar uma cópia num ficheiro, exporte-o.",
   "snapshot_restore": "Restaurar",
   "snapshot_restore_confirm": "Restaurar este instantâneo? As suas definições atuais são guardadas antes.",
   "snapshot_restored": "Definições restauradas",

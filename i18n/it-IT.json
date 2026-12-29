@@ -1427,7 +1427,7 @@
   "resolver_no_shelves": "Nessuno scaffale da valutare.",
   "resolver_negated": "negato",
   "snapshot_title": "Snapshot",
-  "snapshot_desc": "Punti di ripristino che Deck Shelves salva per te: al massimo uno al giorno quando le impostazioni cambiano, e subito prima di un'importazione, di un ripristino, di un reset, di un cambio di profilo o di un cambio di account Steam. Puoi anche crearne uno quando vuoi. Vengono conservati i 5 automatici più recenti; quelli che crei o importi restano finché non li elimini, e il più recente leggibile per intero viene sempre conservato. Ripristinarne uno salva prima il tuo stato attuale. Per tenere una copia in un file, usa la scheda Dati e backup.",
+  "snapshot_desc": "Punti di ripristino che Deck Shelves salva per te: al massimo uno al giorno quando le impostazioni cambiano, e subito prima di un'importazione, di un ripristino, di un reset, di un cambio di profilo o di un cambio di account Steam. Puoi anche crearne uno quando vuoi. Vengono conservati i 5 automatici più recenti; quelli che crei o importi restano finché non li elimini, e il più recente leggibile per intero viene sempre conservato. Ripristinarne uno salva prima il tuo stato attuale. Per tenere una copia in un file, esportalo.",
   "snapshot_restore": "Ripristina",
   "snapshot_restore_confirm": "Ripristinare questo snapshot? Le impostazioni attuali vengono salvate prima.",
   "snapshot_restored": "Impostazioni ripristinate",

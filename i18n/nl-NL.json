@@ -1427,7 +1427,7 @@
   "resolver_no_shelves": "Geen planken om te evalueren.",
   "resolver_negated": "ontkend",
   "snapshot_title": "Snapshots",
-  "snapshot_desc": "Herstelpunten die Deck Shelves voor je opslaat: hoogstens eens per dag als je instellingen veranderen, en vlak voor een import, een herstelactie, een reset, een profielwissel of een wissel van Steam-account. Je kunt er ook altijd zelf een maken. De 5 nieuwste automatische blijven bewaard; die je zelf maakt of importeert blijven staan tot je ze verwijdert, en de nieuwste die volledig leesbaar is blijft altijd bewaard. Herstellen slaat eerst je huidige staat op. Gebruik het tabblad Gegevens en back-up voor een kopie als bestand.",
+  "snapshot_desc": "Herstelpunten die Deck Shelves voor je opslaat: hoogstens eens per dag als je instellingen veranderen, en vlak voor een import, een herstelactie, een reset, een profielwissel of een wissel van Steam-account. Je kunt er ook altijd zelf een maken. De 5 nieuwste automatische blijven bewaard; die je zelf maakt of importeert blijven staan tot je ze verwijdert, en de nieuwste die volledig leesbaar is blijft altijd bewaard. Herstellen slaat eerst je huidige staat op. Exporteer er een voor een kopie als bestand.",
   "snapshot_restore": "Herstellen",
   "snapshot_restore_confirm": "Deze snapshot herstellen? Je huidige instellingen worden eerst opgeslagen.",
   "snapshot_restored": "Instellingen hersteld",

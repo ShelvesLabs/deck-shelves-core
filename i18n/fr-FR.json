@@ -1427,7 +1427,7 @@
   "resolver_no_shelves": "Aucune étagère à évaluer.",
   "resolver_negated": "nié",
   "snapshot_title": "Instantanés",
-  "snapshot_desc": "Points de restauration que Deck Shelves enregistre pour vous : au plus un par jour quand vos réglages changent, et juste avant un import, une restauration, une réinitialisation, un changement de profil ou un changement de compte Steam. Vous pouvez aussi en créer un à tout moment. Les 5 automatiques les plus récents sont gardés ; ceux que vous créez ou importez restent jusqu'à ce que vous les supprimiez, et le plus récent lisible en entier est toujours conservé. Restaurer un point enregistre d'abord votre état actuel. Pour garder une copie dans un fichier, utilisez l'onglet Données et sauvegarde.",
+  "snapshot_desc": "Points de restauration que Deck Shelves enregistre pour vous : au plus un par jour quand vos réglages changent, et juste avant un import, une restauration, une réinitialisation, un changement de profil ou un changement de compte Steam. Vous pouvez aussi en créer un à tout moment. Les 5 automatiques les plus récents sont gardés ; ceux que vous créez ou importez restent jusqu'à ce que vous les supprimiez, et le plus récent lisible en entier est toujours conservé. Restaurer un point enregistre d'abord votre état actuel. Pour garder une copie dans un fichier, exportez-le.",
   "snapshot_restore": "Restaurer",
   "snapshot_restore_confirm": "Restaurer cet instantané ? Vos réglages actuels sont sauvegardés d'abord.",
   "snapshot_restored": "Réglages restaurés",

@@ -1427,7 +1427,7 @@
   "resolver_no_shelves": "No shelves to evaluate.",
   "resolver_negated": "negated",
   "snapshot_title": "Snapshots",
-  "snapshot_desc": "Restore points Deck Shelves saves for you: at most once a day when your settings change, and right before an import, a restore, a reset, a profile switch or a Steam account change. You can also create one anytime. The 5 newest automatic ones are kept; the ones you create or import stay until you delete them, and the newest one that reads whole is always kept. Restoring one saves your current state first. To keep a copy as a file, use the Data & Backup tab.",
+  "snapshot_desc": "Restore points Deck Shelves saves for you: at most once a day when your settings change, and right before an import, a restore, a reset, a profile switch or a Steam account change. You can also create one anytime. The 5 newest automatic ones are kept; the ones you create or import stay until you delete them, and the newest one that reads whole is always kept. Restoring one saves your current state first. To keep a copy as a file, export it.",
   "snapshot_restore": "Restore",
   "snapshot_restore_confirm": "Restore this snapshot? Your current settings are saved first.",
   "snapshot_restored": "Settings restored",

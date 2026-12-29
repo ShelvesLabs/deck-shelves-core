@@ -1427,7 +1427,7 @@
   "resolver_no_shelves": "Keine Regale zum Auswerten.",
   "resolver_negated": "negiert",
   "snapshot_title": "Snapshots",
-  "snapshot_desc": "Wiederherstellungspunkte, die Deck Shelves für dich speichert: höchstens einmal am Tag, wenn sich deine Einstellungen ändern, und direkt vor einem Import, einer Wiederherstellung, einem Zurücksetzen, einem Profilwechsel oder einem Wechsel des Steam-Kontos. Du kannst auch jederzeit selbst einen erstellen. Die 5 neuesten automatischen bleiben erhalten; selbst erstellte oder importierte bleiben, bis du sie löschst, und der neueste vollständig lesbare bleibt immer. Beim Wiederherstellen wird zuerst dein aktueller Zustand gespeichert. Für eine Kopie als Datei nutze den Tab Daten & Sicherung.",
+  "snapshot_desc": "Wiederherstellungspunkte, die Deck Shelves für dich speichert: höchstens einmal am Tag, wenn sich deine Einstellungen ändern, und direkt vor einem Import, einer Wiederherstellung, einem Zurücksetzen, einem Profilwechsel oder einem Wechsel des Steam-Kontos. Du kannst auch jederzeit selbst einen erstellen. Die 5 neuesten automatischen bleiben erhalten; selbst erstellte oder importierte bleiben, bis du sie löschst, und der neueste vollständig lesbare bleibt immer. Beim Wiederherstellen wird zuerst dein aktueller Zustand gespeichert. Für eine Kopie als Datei exportiere den Snapshot.",
   "snapshot_restore": "Wiederherstellen",
   "snapshot_restore_confirm": "Diesen Snapshot wiederherstellen? Deine aktuellen Einstellungen werden zuerst gesichert.",
   "snapshot_restored": "Einstellungen wiederhergestellt",
