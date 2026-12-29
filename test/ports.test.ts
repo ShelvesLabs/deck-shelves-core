@@ -92,8 +92,8 @@ function screenPorts() {
 }
 
 describe("the port set", () => {
-  it("declares the 28 ports, Lifecycle and Environment required", () => {
-    expect(Object.keys(PORTS)).toHaveLength(28);
+  it("declares the 29 ports, Lifecycle and Environment required", () => {
+    expect(Object.keys(PORTS)).toHaveLength(29);
     const required = Object.entries(PORTS)
       .filter(([, rule]) => "required" in rule)
       .map(([name]) => name);
@@ -205,6 +205,30 @@ describe("the port kit", () => {
       expect(await failed({ ...some.port, report: () => report })).toEqual([
         "steam collections report what they offer",
       ]);
+  });
+
+  it("takes a yes, a no or nothing of the Appearance answers", async () => {
+    const answer = (now: unknown, stop: unknown = () => {}) => ({
+      current: () => now,
+      subscribe: () => stop,
+    });
+    const failed = async (appearance: object) =>
+      (await runPortKit({ ...bindings(), appearance }, { statedVersion: PORTS_VERSION }))
+        .filter((r) => !r.ok)
+        .map((r) => r.check);
+    const theme = "appearance theme is a yes, a no or unknown";
+    const motion = "appearance reduced motion is a yes, a no or unknown";
+    expect(await failed({ theme: answer(true), reducedMotion: answer(false) })).toEqual([]);
+    expect(await failed({ reducedMotion: answer(undefined) })).toEqual([]);
+    expect(await failed({ theme: answer("dark"), reducedMotion: answer(null) })).toEqual([
+      theme,
+      motion,
+    ]);
+    expect(await failed({ theme: answer(true, null) })).toEqual([theme]);
+    expect(unavailable({ ...bindings(), appearance: {} })).toEqual(
+      expect.arrayContaining(["appearance.theme", "appearance.reducedMotion"]),
+    );
+    expect(incomplete({ ...bindings(), appearance: {} })).toEqual([]);
   });
 
   it("fails another major, a missing Lifecycle, a writing Earlier records and an id that changes", async () => {

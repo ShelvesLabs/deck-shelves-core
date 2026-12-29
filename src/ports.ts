@@ -791,6 +791,23 @@ export interface ClientSettingsPort {
   screensaverShown?(): boolean;
 }
 
+/** What the place answers now, and its changes; undefined while it cannot tell. */
+export interface PlaceAnswer {
+  current(): boolean | undefined;
+  subscribe(listener: () => void): () => void;
+}
+
+/**
+ * How the client looks and moves beyond its own defaults. An answer left out or undefined is never
+ * read as a no: the screens stay as they are without the port.
+ */
+export interface AppearancePort {
+  /** Whether a visual theme other than the client's own look is on. */
+  readonly theme?: PlaceAnswer;
+  /** Whether the user asked for less motion, in the client or in the system. */
+  readonly reducedMotion?: PlaceAnswer;
+}
+
 /** The client's own Quick Access tabs, in the strip's order. */
 export const QAM_TABS = [
   "notifications",

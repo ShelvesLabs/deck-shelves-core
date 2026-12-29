@@ -45,6 +45,7 @@ import type {
   AccountPort,
   AppEventsPort,
   AppMenuPort,
+  AppearancePort,
   ArtCache,
   ArtCachePort,
   BackendPort,
@@ -165,6 +166,8 @@ export interface CoreBindings extends PortBindings {
   readonly hostPage?: HostPagePort;
   /** The client's idle timeouts and screensaver. */
   readonly clientSettings?: ClientSettingsPort;
+  /** Whether a theme of the client is on, and whether the user asked for less motion. */
+  readonly appearance?: AppearancePort;
   /** The column beside the Quick Access menu. */
   readonly sidecar?: SidecarPort;
   /** The place's file and folder dialog. */

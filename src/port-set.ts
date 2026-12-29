@@ -101,6 +101,7 @@ export const PORTS = {
     members: ["readIdle", "writeIdle", "screensaverShown"],
     optional: ["screensaverShown"],
   },
+  appearance: { members: ["theme", "reducedMotion"], optional: ["theme", "reducedMotion"] },
   roamingStorage: { members: ["read", "write", "ceiling"], optional: ["ceiling"] },
   steamCollections: {
     members: ["create", "createDynamic", "rename", "add", "remove", "delete", "report"],

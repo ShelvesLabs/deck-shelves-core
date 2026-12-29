@@ -5,8 +5,8 @@
 // the screens' ports give back what they take, Tab sections answers every tab whole and ends a
 // removed section once, the Art cache gives origins alone or a whole cache, Steam collections
 // reports what it offers, the languages of an app are tags read at once, the client's language is a
-// tag, and the stated ports version has the core's major. Nothing here opens a page, a menu, the
-// store or a game, or changes a collection.
+// tag, Appearance answers a yes, a no or nothing, and the stated ports version has the core's
+// major. Nothing here opens a page, a menu, the store or a game, or changes a collection.
 import { incomplete, PORTS, type PortBindings, type PortName, PORTS_VERSION } from "./port-set";
 import {
   QAM_SECTION_ANCHORS,
@@ -32,6 +32,7 @@ import type {
   NotificationsPort,
   OnScreenKeyboard,
   PagesPort,
+  PlaceAnswer,
   QuickAccessPanel,
   QuickAccessPort,
   RecentsPort,
@@ -116,6 +117,8 @@ const DATA_MEMBERS = new Set([
   "origins",
   "platform",
   "cache",
+  "theme",
+  "reducedMotion",
 ]);
 
 const isId = (value: unknown) => Number.isInteger(value);
@@ -212,6 +215,13 @@ function subscription([name, member]: (typeof SUBSCRIPTIONS)[number]): Check {
     if (typeof subscribe !== "function") return undefined;
     return [`${name} subscription stops`, () => stops((l) => Reflect.apply(subscribe, port, [l]))];
   };
+}
+
+function answersOrNot(answer: PlaceAnswer): Outcome {
+  const now: unknown = answer.current();
+  if (now !== undefined && typeof now !== "boolean")
+    return `neither a yes nor a no: ${String(now)}`;
+  return stops((l) => answer.subscribe(l));
 }
 
 function holderWorks(holder: RecentsPort["holder"]): Outcome {
@@ -662,6 +672,14 @@ const CHECKS: readonly Check[] = [
       ports.environment?.device?.fieldsInUse && ports.environment.device,
       "environment device takes the fields in use",
       deviceTakesFieldsInUse,
+    ),
+  (ports) =>
+    when(ports.appearance?.theme, "appearance theme is a yes, a no or unknown", answersOrNot),
+  (ports) =>
+    when(
+      ports.appearance?.reducedMotion,
+      "appearance reduced motion is a yes, a no or unknown",
+      answersOrNot,
     ),
   (ports) => when(ports.sidecar, "sidecar takes its tabs back", tabsTakenBack),
   (ports) =>
