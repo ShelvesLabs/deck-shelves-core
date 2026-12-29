@@ -188,6 +188,15 @@ describe("the core's file picker", () => {
     }
   });
 
+  it("says the folder of a start file is missing when neither is there", async () => {
+    const p = await drawn({ methods: refusing({}) });
+    const folder = `${DOWNLOADS}/Gone`;
+    void pickFile(p.screen(), { start: `${folder}/mine.json`, extensions: ["json"] });
+    await p.flush();
+    expect(linesOf(p.dialog())).toEqual([t("import_status_not_found"), folder]);
+    await p.close();
+  });
+
   it("goes up from one of the user's folders to all of them, where no folder is picked", async () => {
     const p = await drawn();
     await p.click(p.button(t("export_settings"), p.container));
