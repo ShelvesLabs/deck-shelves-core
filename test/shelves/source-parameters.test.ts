@@ -122,7 +122,8 @@ describe("a source's declared parameters", () => {
       api.registerShelfSource({ id: "acme.picks", resolve: () => [] });
       api.registerShelfSource({ id: "pinned_games", resolve: () => [] });
     });
-    expect(t.core.registry.refusals()).toHaveLength(2);
+    t.core.registry.register("source", "other", { id: "" });
+    expect(t.core.registry.refusals()).toHaveLength(3);
     expect(refusedSources(t.core.registry)).toEqual([]);
   });
 
@@ -166,6 +167,11 @@ function asking(shelves: Doc[] = []) {
       resolve: record("acme.near"),
     });
     given.registerShelfSource({ id: "acme.bare", resolve: record("acme.bare") });
+    given.registerShelfSource({
+      id: "acme.empty",
+      parameters: [],
+      resolve: record("acme.empty"),
+    });
     given.registerContextAwareShelfSource({
       id: "acme.nearBare",
       resolve: record("acme.nearBare"),
@@ -190,6 +196,12 @@ describe("the values a source is asked with", () => {
     expect(await t.resolve({ ...on(stored), sourceId: "acme.near" })).toEqual([
       [200, stored, { focusedAppid: null, shelfId: "s" }, undefined],
     ]);
+  });
+
+  it("are the stored number at either end of its range", async () => {
+    const t = asking();
+    for (const few of [0, 10])
+      expect(await t.resolve(on({ few }))).toEqual([[200, { ...DEFAULTS, few }]]);
   });
 
   it("leave out what a parameter does not take, and what the source does not declare", async () => {
@@ -222,7 +234,8 @@ describe("the values a source is asked with", () => {
   it("are none for a source that declares none, called as before", async () => {
     const t = asking();
     const params = { few: 4 };
-    expect(await t.resolve({ ...on(params), sourceId: "acme.bare" })).toEqual([[200]]);
+    for (const sourceId of ["acme.bare", "acme.empty"])
+      expect(await t.resolve({ ...on(params), sourceId })).toEqual([[200]]);
     expect(await t.resolve({ ...on(params), sourceId: "acme.nearBare" })).toEqual([
       [200, undefined, { focusedAppid: null, shelfId: "s" }, undefined],
     ]);

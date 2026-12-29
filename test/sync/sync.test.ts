@@ -408,20 +408,39 @@ describe("a pass", () => {
     expect(h.shown().cloudSyncLastSyncedAt).toBeTypeOf("number");
   });
 
-  it("tells of a value of a plugin's source turned off on another device", async () => {
-    const on = (params: Doc, updatedAt: number) => ({
-      ...shelf("a", updatedAt),
-      source: { type: "external", sourceId: "acme.picks", params },
-    });
+  // The account's copy holds every field this device's does, so only the given values differ.
+  async function givenValues(local: Doc, remote: Doc) {
     const h = harness({
-      cloud: copy({ schemaVersion: 3, shelves: [on({ updatedAt: false, few: 3 }, 50)] }),
-      local: { shelves: [on({ few: 3 }, 10)] },
+      local: { shelves: [{ ...shelf("a"), source: { type: "external", sourceId: "acme.picks" } }] },
     });
-    h.sync.start();
-    h.settle();
-    await h.environment.advance(1_000);
-    expect((h.shown().shelves as Doc[])[0]).toMatchObject(on({ updatedAt: false, few: 3 }, 50));
-    expect(h.notices).toContain("applied");
+    const [kept] = h.shown().shelves as Doc[];
+    const withValues = (params: Doc, updatedAt: number) => ({
+      ...h.shown(),
+      shelves: [{ ...kept, updatedAt, source: { ...(kept?.source as Doc), params } }],
+    });
+    const other = harness({ local: withValues(local, 10), cloud: copy(withValues(remote, 50)) });
+    other.sync.start();
+    other.settle();
+    await other.environment.advance(1_000);
+    const [shown] = other.shown().shelves as unknown as { source: Doc }[];
+    return { notices: other.notices, params: shown?.source.params };
+  }
+
+  it("tells of a value of a plugin's source turned off on another device", async () => {
+    const off = { updatedAt: false, few: 3 };
+    expect(await givenValues({ few: 3 }, off)).toEqual({ notices: ["applied"], params: off });
+    expect(await givenValues({ ...off, updatedAt: true }, off)).toEqual({
+      notices: ["applied"],
+      params: off,
+    });
+  });
+
+  it("tells nothing when the values of a plugin's source are the same", async () => {
+    const same = { updatedAt: false, few: 3 };
+    expect(await givenValues(same, { few: 3, updatedAt: false })).toEqual({
+      notices: [],
+      params: same,
+    });
   });
 
   it("migrates a copy of an older schema before merging it", async () => {
