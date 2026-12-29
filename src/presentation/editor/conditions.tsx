@@ -109,6 +109,8 @@ export function ConditionEditor(p: {
   allowOnlineFilters?: boolean;
   /** Offers only these types. */
   only?: readonly string[];
+  /** The area's name, for a line that tells of it among others. */
+  name?: string;
 }) {
   const editing = useEditingValue();
   const list = asList(p.tree);
@@ -118,6 +120,7 @@ export function ConditionEditor(p: {
         <ConditionList
           conditions={list.conditions}
           match={list.match === "any" ? "any" : "all"}
+          name={p.name}
           onChange={(conditions, _change, match) =>
             p.onChange({ match: match ?? (list.match === "any" ? "any" : "all"), conditions })
           }
@@ -150,13 +153,21 @@ function useConditionKeys() {
 const ADD = "add";
 
 /** The way a list joins its conditions. */
-function MatchRow({ match, onChange }: { match: Match; onChange: (match: Match) => void }) {
+function MatchRow({
+  match,
+  name,
+  onChange,
+}: {
+  match: Match;
+  name?: string;
+  onChange: (match: Match) => void;
+}) {
   const { t } = useEditing();
   return useLevels().row(
     "filter:match",
     () => <MatchChoice match={match} onChange={onChange} />,
     match === "any" && {
-      label: t("filter_group_mode_label"),
+      label: [name, t("filter_group_mode_label")].filter(Boolean).join(": "),
       value: t("filter_group_mode_or"),
       back: () => onChange("all"),
       backLabel: t("binding_reset"),
@@ -191,6 +202,7 @@ function MatchChoice({ match, onChange }: { match: Match; onChange: (match: Matc
 function ConditionList(p: {
   conditions: readonly Condition[];
   match?: Match;
+  name?: string;
   onChange: (next: Condition[], change?: ListChange, match?: Match) => void;
   gates: Gates;
 }) {
@@ -255,6 +267,7 @@ function ConditionList(p: {
       {p.match ? (
         <MatchRow
           match={p.match}
+          name={p.name}
           onChange={(match) => p.onChange([...p.conditions], undefined, match)}
         />
       ) : null}

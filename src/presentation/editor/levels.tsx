@@ -1,5 +1,5 @@
-// The editor's controls by interface level: each draws from its own up, and below it a line tells it
-// while the draft uses it.
+// The editor's controls by interface level: each draws from its own up, and below it a line tells
+// it while the draft uses it.
 import { type ReactNode, useState } from "react";
 import { CONTROLS } from "../../settings/control-list";
 import { levelDraws } from "../../settings/controls";

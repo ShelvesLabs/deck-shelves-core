@@ -43,13 +43,20 @@ function told({ doc, t, facade }: Told, id: string, text: string, startsOn = fal
   ];
 }
 
-function alertLines(at: Told): InUseProps[] {
-  const alerts = Array.isArray(at.doc.alerts) ? (at.doc.alerts as Alert[]) : [];
+// One line for the switch and the alerts it runs: it stays while there is an alert, on or off.
+function alertLines({ doc, t, facade }: Told): InUseProps[] {
+  const alerts = Array.isArray(doc.alerts) ? (doc.alerts as Alert[]) : [];
+  const on = doc.alertsEnabled !== false;
+  if (on && alerts.length === 0) return [];
   const names = alerts.map(({ name }) => String(name ?? "")).join(", ");
-  const held = { id: tabTarget("alerts"), label: at.t("settings_card_alerts_title"), value: names };
   return [
-    ...told(at, "alertsEnabled", "alerts_enabled", true),
-    ...(alerts.length > 0 ? [held] : []),
+    {
+      id: "alertsEnabled",
+      label: t("alerts_enabled"),
+      value: [onOff(t, on), names].filter(Boolean).join(" · "),
+      back: () => void facade.preferences.set("alertsEnabled", !on),
+      backLabel: t(on ? "alert_turn_off" : "alert_turn_on"),
+    },
   ];
 }
 

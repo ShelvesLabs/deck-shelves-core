@@ -134,8 +134,7 @@
   ],
   "pages": [
     ["Enable trigger-based switching · On · Available in Advanced", "light normal"],
-    ["Alerts · Off · Available in Normal", "light"],
-    ["Alerts · On sale · Available in Normal", "light"],
+    ["Alerts · Off · On sale · Available in Normal", "light"],
     ["Recently Played · Off · Available in Normal", "light"],
     ["Hide / remove card · L4 · Available in Normal", "light"],
     ["Suggest shelves when creating · On · Available in Normal", "light"],

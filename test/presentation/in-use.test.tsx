@@ -203,7 +203,8 @@ async function takesBack(p: Drawn, at: HTMLElement, id: string) {
   await p.click(back);
   expect([id, p.written.length - saves]).toEqual([id, 1]);
   expect([id, savedFields(p, before)]).toEqual([id, [...(FIELDS[id] ?? [id])].sort()]);
-  expect(line.isConnected, id).toBe(false);
+  // The alerts' line also names them, so it stays with its switch turned.
+  expect(line.isConnected, id).toBe(id === "alertsEnabled");
   expect(document.activeElement, id).not.toBe(document.body);
 }
 
@@ -278,9 +279,9 @@ describe("the rows the panel hides", () => {
       await p.drawColumn();
       expect(p.column.querySelector("[aria-pressed]")).toBeNull();
       const line = lines(p.column).find((one) => one.dataset.dsInUse === "panelEyes");
-      expect(line && wordsOf(line)).toBe(
-        `${t("in_use_hidden")} · 3 · ${t("search_available_in").replace("{{level}}", t("interface_level_advanced"))}`,
-      );
+      const advanced = t("interface_level_advanced");
+      const where = t("search_available_in").replace("{{level}}", advanced);
+      expect(line && wordsOf(line)).toBe(`${t("in_use_hidden")} · 3 · ${where}`);
       await openAll(p, p.container);
       expect(p.text()).not.toContain(t("highlight_all"));
       await p.click(backOf(line as HTMLElement) as HTMLElement);

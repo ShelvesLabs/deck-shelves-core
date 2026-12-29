@@ -159,7 +159,7 @@ export interface PanelView {
 
 const ViewContext = createContext<PanelView | undefined>(undefined);
 
-/** What the rows of the panel or of the column draw in: the view, and the pick on its way to one. */
+/** What the rows of the panel or of the column draw in: the view, and the pick on its way. */
 export function ViewProvider(p: {
   value: PanelView;
   seek: Seek | undefined;
@@ -407,7 +407,7 @@ interface ToggleProps extends RowProps {
   disabled?: boolean;
   /** Disabled while the Home failed to mount. */
   failedOff?: boolean;
-  /** Whether it is on until the user turns it off, where the field's own default does not say it. */
+  /** Whether it is on until the user turns it off, where the field's default does not say it. */
   startsOn?: boolean;
   /** The library's own row even where the client lends its switch. */
   own?: boolean;

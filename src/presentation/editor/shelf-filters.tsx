@@ -90,7 +90,12 @@ function Area(p: { e: ShelfEditing; name?: string; slot: Slot; allowOnline: bool
         current={() => ({ condition: slot.tree })}
         onApply={(found) => slot.set(found.condition as Condition | undefined)}
       />
-      <ConditionEditor tree={slot.tree} onChange={slot.set} allowOnlineFilters={p.allowOnline} />
+      <ConditionEditor
+        tree={slot.tree}
+        onChange={slot.set}
+        allowOnlineFilters={p.allowOnline}
+        name={p.name}
+      />
     </div>
   );
 }

@@ -214,6 +214,19 @@ describe("the editor's rows by interface level", () => {
 });
 
 describe("the editor below the level of what the shelf uses", () => {
+  it("says which of two filters a line is of", async () => {
+    const either = { type: "filter", filter: { condition: { ...installed, match: "any" } } };
+    const source = { type: "composite", combine: "union", sources: [either, either] };
+    const p = await edit([{ ...plain, source }, VIEW], "light");
+    const lines = (await eachTab(p, linesOf)).filter((line) =>
+      line.includes(t("filter_group_mode_label")),
+    );
+    const names = [1, 2].map((n) => `${t("source_filter")} ${n}: ${t("filter_group_mode_label")}`);
+    expect(lines).toHaveLength(2);
+    expect(lines.map((line, i) => line.includes(names[i] as string))).toEqual([true, true]);
+    await p.close();
+  });
+
   it.each(Object.entries(FULL))("saves a %s untouched as it was", async (_name, c) => {
     const stored = async (level: string) => {
       const p = await edit(c, level);

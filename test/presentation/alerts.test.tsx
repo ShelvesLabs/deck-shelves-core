@@ -182,7 +182,7 @@ describe("the Alerts tab", () => {
     await p.close();
   });
 
-  it("holds at Light only the names of the alerts, and is not there without one", async () => {
+  it("holds at Light one line that turns the alerts off and on, none without them", async () => {
     const tabIn = (p: Awaited<ReturnType<typeof withAlerts>>) =>
       byText('[role="tab"]', t("settings_card_alerts_title"), p.page);
     const p = await withAlerts({ ...DOC, lightModeEnabled: true });
@@ -191,6 +191,15 @@ describe("the Alerts tab", () => {
     expect(p.page.querySelectorAll("[data-ds-in-use]")).toHaveLength(1);
     expect(p.page.textContent).toContain("A1");
     expect(p.page.textContent).not.toContain(t("alert_new"));
+    for (const [press, on] of [
+      ["alert_turn_off", false],
+      ["alert_turn_on", true],
+    ] as const) {
+      await p.click(byText(".sh-circle-btn", t(press), p.page) as HTMLElement);
+      expect(p.saved().alertsEnabled).toBe(on);
+      expect(p.page.querySelectorAll("[data-ds-in-use]")).toHaveLength(1);
+      expect(p.page.textContent).toContain(`${t(on ? "in_use_on" : "in_use_off")} · A1`);
+    }
     await p.close();
     const none = await withAlerts({ ...DOC, lightModeEnabled: true, alerts: [] });
     await none.drawPage(SETTINGS);

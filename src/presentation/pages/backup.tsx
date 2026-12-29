@@ -1,5 +1,5 @@
-// The Backup tab: the snapshots line with the snapshots, the account choice, the files of each scope,
-// by category and through the plugins' handlers, and the earlier line's settings.
+// The Backup tab: the snapshots line with the snapshots, the account choice, the files of each
+// scope, by category and through the plugins' handlers, and the earlier line's settings.
 import {
   ShButton,
   ShButtonSet,

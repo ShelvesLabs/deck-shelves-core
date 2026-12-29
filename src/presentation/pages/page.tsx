@@ -312,7 +312,7 @@ interface PrefToggleProps {
 /** A switch over one preference; a line tells one in use above the interface level. */
 export function PrefToggle(p: PrefToggleProps) {
   const { facade } = useScreen();
-  const value = (useDoc() ?? {})[p.field];
+  const value = useDoc()?.[p.field];
   const checked = value === undefined ? p.absent === true : value === true;
   const set = (next: boolean) => void facade.preferences.set(p.field, next);
   if (!usePageDraws(p.field)) return <PrefInUse p={p} checked={checked} set={set} />;
