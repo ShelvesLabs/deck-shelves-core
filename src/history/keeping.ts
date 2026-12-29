@@ -65,7 +65,9 @@ export function historyKeeping({ data, clock, log }: KeepingOptions) {
   const retain = (account: string, dailyMonths: number) =>
     everyStep(SEGMENTED, async (dataset) => {
       const policy = { daily: dailyMonths, monthly: MONTHS_KEPT };
-      return (await applyRetention(data, dataset, policy, { account, clock })).ok;
+      const done = await applyRetention(data, dataset, policy, { account, clock });
+      if (!done.ok) log?.warn("history: the days were not joined into months", { code: done.code });
+      return done.ok;
     });
 
   const removeRange = (account: string, range?: { from: string; to: string }) =>

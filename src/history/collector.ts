@@ -116,6 +116,8 @@ export function historyCollector(o: CollectorOptions): Collector {
   // A write is chained and has not taken the queue yet: it takes what comes meanwhile.
   let queued = false;
   let closed = false;
+  // Why the last write failed, told in the log once until it changes or a write goes through.
+  let failure: string | undefined;
 
   const settled = () => o.account.current() || undefined;
 
@@ -178,11 +180,19 @@ export function historyCollector(o: CollectorOptions): Collector {
   }
 
   // A part that fails waits for the next write, ahead of what came since.
-  async function writePart(origin: Origin, part: Part) {
-    if ((await write(o, origin, part)).ok) return;
+  async function writePart(origin: Origin, part: Part): Promise<string | undefined> {
+    const written = await write(o, origin, part);
+    if (written.ok) return undefined;
     queue = [...part.items, ...queue];
     trim();
     for (const day of part.days) markDay(part.account, day);
+    return written.code;
+  }
+
+  function told(code: string | undefined) {
+    if (code && code !== failure)
+      o.log?.warn("history: a write failed; its records wait for the next", { code });
+    failure = code;
   }
 
   async function writeChange(deferred: Deferred) {
@@ -207,8 +217,15 @@ export function historyCollector(o: CollectorOptions): Collector {
     o.written?.();
   }
 
+  /** Why the last part that failed did; nothing when each went through. */
+  async function writeParts(origin: Origin, parts: readonly Part[]) {
+    let code: string | undefined;
+    for (const part of parts) code = (await writePart(origin, part)) ?? code;
+    return code;
+  }
+
   async function writeEach(origin: Origin, parts: readonly Part[], taken: readonly Deferred[]) {
-    for (const part of parts) await writePart(origin, part);
+    if (parts.length > 0) told(await writeParts(origin, parts));
     for (const deferred of taken) await writeChange(deferred);
   }
 

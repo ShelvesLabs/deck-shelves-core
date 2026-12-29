@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { WAITING_MAX } from "../../src/history/collector";
 import { USAGE } from "../../src/history/datasets";
+import { memoryStorage } from "../support/fakes";
 import { ACCOUNT, memoryHistory, valuesOf } from "./support";
 
 const feature = (entity: string) => ({
@@ -76,7 +77,33 @@ describe("the history's collector", () => {
     for (let i = 0; i < WAITING_MAX + 5; i++) h.collector.record(USAGE, feature(`f${i}`));
     await h.collector.flush();
     expect(h.collector.waiting()).toBe(WAITING_MAX);
-    expect(h.log).toEqual([["history: records dropped while writes fail", { dropped: 5 }]]);
+    expect(h.log).toContainEqual(["history: records dropped while writes fail", { dropped: 5 }]);
+  });
+
+  it("leaves what is stored as it was with no space left, says so once, and writes later", async () => {
+    const storage = memoryStorage();
+    let room = Number.POSITIVE_INFINITY;
+    const write = async (key: string, value: unknown) => {
+      const others = [...storage.entries].filter(([k]) => k !== key);
+      if (JSON.stringify([...others, [key, value]]).length > room)
+        throw Object.assign(new Error("full"), { code: "no-space" });
+      await storage.write(key, value);
+    };
+    const h = await memoryHistory({ storage: { ...storage, write } });
+    h.collector.record(USAGE, feature("search"));
+    await h.collector.flush();
+    const before = structuredClone(storage.entries);
+    room = JSON.stringify([...before]).length + 200;
+    h.collector.record(USAGE, feature("another"));
+    await h.collector.flush();
+    await h.collector.flush();
+    expect(storage.entries).toEqual(before);
+    expect(h.log).toEqual([
+      ["history: a write failed; its records wait for the next", { code: "no-space" }],
+    ]);
+    room = Number.POSITIVE_INFINITY;
+    await h.collector.flush();
+    expect(await valuesOf(h.data, USAGE, "feature")).toEqual({ search: 1, another: 1 });
   });
 
   it("covers today in every dataset once, so a quiet day reads as known", async () => {
