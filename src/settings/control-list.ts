@@ -789,5 +789,6 @@ export const CONTROLS: Readonly<Record<string, Control>> = {
     "shelf:autoPin",
     "shelf:autoCollapse",
     "shelf:autoCollapseWhenEmpty",
+    "shelf:steamCollection",
   ),
 };

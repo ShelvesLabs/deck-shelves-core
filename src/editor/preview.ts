@@ -53,8 +53,8 @@ const filled = (result: ShelfResult, source: unknown) =>
 const unanswered = (result: ShelfResult, source: unknown) =>
   result.state === "offline" || (result.state === "error" && isOnlineSource(source));
 
-// Games may be missing from the count; without any, none is known not to match.
-const mayMiss = (result: ShelfResult, source: unknown) =>
+/** Games may be missing from the count; without any, none is known not to match. */
+export const mayMiss = (result: ShelfResult, source: unknown) =>
   (result.partial === true && !filled(result, source)) ||
   (result.ids.length === 0 && unanswered(result, source));
 

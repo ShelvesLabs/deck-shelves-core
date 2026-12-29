@@ -67,6 +67,7 @@ import type {
   RecentsPort,
   RoamingStoragePort,
   SidecarPort,
+  SteamCollectionsPort,
   StoragePort,
   TabSectionsPort,
   UiPort,
@@ -105,6 +106,7 @@ import { type SavedFilters, savedFilters } from "./shelves/saved-filters";
 import { type RefusedSource, refusedSources } from "./shelves/source-parameters";
 import { type Recents, recentsController } from "./recents/controller";
 import { createRewind, type Rewind } from "./rewind/rewind";
+import { LINKS_KEY } from "./steam-collections/links";
 import { type CloudSync, cloudSync, type SyncNotice } from "./sync/sync";
 import { type HomeVisibility, homeVisibility } from "./visibility/home";
 import { type LogBook, logBook } from "./diagnostics/log";
@@ -145,6 +147,8 @@ export interface CoreBindings extends PortBindings {
   readonly backend?: BackendPort;
   /** Storage that follows the user across devices, for the cloud sync. */
   readonly roamingStorage?: RoamingStoragePort;
+  /** The changes to the user's Steam collections, each made on the user's press. */
+  readonly steamCollections?: SteamCollectionsPort;
   /** The earlier line's records, read for the import. */
   readonly earlierRecords?: EarlierRecordsPort;
   /** What the screens draw with. */
@@ -924,8 +928,15 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
   // This line's renderer records, every account's play history among them. The device id stays:
   // it names this device's game-list entries to the others.
   async function clearRecords() {
-    for (const key of [CACHE_KEY, LAST_SAVE_KEY, ANSWERS_KEY, BASELINE_KEY, ALERT_RECORDS_KEY])
-      await storage?.remove(key).catch(() => {});
+    const keys = [
+      CACHE_KEY,
+      LAST_SAVE_KEY,
+      ANSWERS_KEY,
+      BASELINE_KEY,
+      ALERT_RECORDS_KEY,
+      LINKS_KEY,
+    ];
+    for (const key of keys) await storage?.remove(key).catch(() => {});
     await (await listsReady).forgetHistory();
   }
 

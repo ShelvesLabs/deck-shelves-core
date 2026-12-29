@@ -2,7 +2,7 @@
 // leave out. A port or member left unfilled is unavailable, and the features that need it stay off.
 
 /** Raised in its major when a member goes or narrows, in its minor when an optional one arrives. */
-export const PORTS_VERSION = "2.10.0";
+export const PORTS_VERSION = "2.11.0";
 
 interface PortRule {
   /** Every port but Lifecycle and Environment is optional. */
@@ -100,6 +100,10 @@ export const PORTS = {
     optional: ["screensaverShown"],
   },
   roamingStorage: { members: ["read", "write", "ceiling"], optional: ["ceiling"] },
+  steamCollections: {
+    members: ["create", "createDynamic", "rename", "add", "remove", "delete", "report"],
+    optional: ["createDynamic"],
+  },
   account: { members: ["current", "subscribe"] },
   earlierRecords: { members: ["read"] },
   network: { members: ["request", "wishlist", "country"], optional: ["wishlist", "country"] },

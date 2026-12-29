@@ -3,9 +3,9 @@
 // write, Account keeps its id across two starts, Network refuses a host off its list, Coexistence
 // never lists this copy among the others and lists a copy of the earlier line acting and active,
 // the screens' ports give back what they take, Tab sections answers every tab whole and ends a
-// removed section once, the Art cache gives origins alone or a whole cache, and the
-// stated ports version has the core's major. Nothing here opens a page, a menu, the store or a
-// game.
+// removed section once, the Art cache gives origins alone or a whole cache, Steam collections
+// reports what it offers, and the stated ports version has the core's major. Nothing here opens a
+// page, a menu, the store or a game, or changes a collection.
 import { incomplete, PORTS, type PortBindings, type PortName, PORTS_VERSION } from "./port-set";
 import {
   QAM_SECTION_ANCHORS,
@@ -37,6 +37,7 @@ import type {
   RoamingStoragePort,
   Screenshot,
   SidecarPort,
+  SteamCollectionsPort,
   StoragePort,
   UiPort,
 } from "./ports";
@@ -513,6 +514,21 @@ function zoneNamed(name: unknown): boolean {
   }
 }
 
+const REPORT_FLAGS = ["store", "ready", "create", "rename", "add", "remove", "delete"] as const;
+const OPTIONAL_FLAGS = ["confirmed", "confirmedDynamic", "createDynamic"] as const;
+
+const flagOrAbsent = (value: unknown) => value === undefined || typeof value === "boolean";
+
+// Only the report is read: every other member would write to the user's account.
+function reportsOffer(collections: SteamCollectionsPort): Outcome {
+  const report = collections.report();
+  const wrong = [
+    ...REPORT_FLAGS.filter((flag) => typeof report[flag] !== "boolean"),
+    ...OPTIONAL_FLAGS.filter((flag) => !flagOrAbsent(report[flag])),
+  ];
+  return wrong.length === 0 || `not true or false: ${wrong.join(", ")}`;
+}
+
 const CHECKS: readonly Check[] = [
   (_, { statedVersion }) => [
     "ports version",
@@ -531,6 +547,7 @@ const CHECKS: readonly Check[] = [
     when(ports.hostPage?.pages && ports.hostPage, "host page lists only its own pages", ownPages),
   (ports) => when(ports.roamingStorage, "roaming storage keeps a text", keepsText),
   (ports) => when(ports.earlierRecords, "earlier records cannot write", writesNothing),
+  (ports) => when(ports.steamCollections, "steam collections report what they offer", reportsOffer),
   (ports, { again }) =>
     when(ports.account, "account keeps its id across two starts", (a) => keepsId(a, again)),
   ...SUBSCRIPTIONS.map(subscription),

@@ -495,6 +495,115 @@ export interface RoamingStoragePort {
   readonly ceiling?: number;
 }
 
+/** Why the place left a collection as it was. */
+export type SteamCollectionRefusal =
+  | "unconfirmed-build"
+  | "account-changed"
+  | "not-offered"
+  | "not-ready"
+  | "not-found"
+  | "clients"
+  | "partners"
+  | "dynamic"
+  | "not-editable"
+  | "bad-name"
+  | "name-taken"
+  | "bad-apps"
+  | "bad-filter"
+  | "not-exact"
+  | "failed";
+
+/** What a change to a collection came to; `left` names the apps that stayed as they were. */
+export type SteamCollectionChange =
+  | { readonly ok: true; readonly result: "done" | "no-effect"; readonly id: string }
+  | {
+      readonly ok: true;
+      readonly result: "partial";
+      readonly id: string;
+      readonly left: readonly number[];
+    }
+  | { readonly ok: false; readonly reason: SteamCollectionRefusal };
+
+/** What the place offers of the changes now. */
+export interface SteamCollectionsReport {
+  /** The client's collections are there to change. */
+  readonly store: boolean;
+  /** The collections are loaded. */
+  readonly ready: boolean;
+  /** The client is one the changes were checked on; left out until the place knows. */
+  readonly confirmed?: boolean;
+  /** The client is one the dynamic collections were checked on; left out until the place knows. */
+  readonly confirmedDynamic?: boolean;
+  /** Each change, by its member's name: true when the client takes it. */
+  readonly create: boolean;
+  readonly createDynamic?: boolean;
+  readonly rename: boolean;
+  readonly add: boolean;
+  readonly remove: boolean;
+  readonly delete: boolean;
+}
+
+/** Every one of the values, or any one of them. */
+export type SteamCollectionChoice<T> =
+  | { readonly all: readonly T[] }
+  | { readonly any: readonly T[] };
+
+/** Where an app is, or whether it was ever played, as a dynamic collection asks it. */
+export type SteamCollectionState = "installed" | "ready" | "played" | "never-played";
+
+/** A feature a dynamic collection asks of an app; a rating also takes the ratings above it. */
+export type SteamCollectionFeature =
+  | "controller"
+  | "local-multiplayer"
+  | "deck-verified"
+  | "deck-playable"
+  | "deck-not-unsupported"
+  | "steamos-compatible"
+  | "steamos-not-unsupported"
+  | "machine-verified"
+  | "machine-playable"
+  | "machine-not-unsupported"
+  | "frame-verified"
+  | "frame-playable"
+  | "frame-not-unsupported";
+
+/** What a dynamic collection holds: every app of the library that passes each part given. */
+export interface SteamCollectionFilter {
+  readonly states?: SteamCollectionChoice<SteamCollectionState>;
+  readonly features?: SteamCollectionChoice<SteamCollectionFeature>;
+  /** The store's tags, by id. */
+  readonly tags?: SteamCollectionChoice<number>;
+  /** The languages the store lists, as language tags such as `pt-BR`. */
+  readonly languages?: SteamCollectionChoice<string>;
+  /** The store's categories, by id. */
+  readonly categories?: SteamCollectionChoice<number>;
+}
+
+/**
+ * The changes to the user's own collections. Each goes to the user's account, so the core calls
+ * one only on the user's press; the place asks no confirmation and repeats nothing.
+ */
+export interface SteamCollectionsPort {
+  /** Makes a collection of `appIds`; a name another one has, in any letter case, is refused. */
+  create(name: string, appIds?: readonly number[]): Promise<SteamCollectionChange>;
+  /**
+   * Makes a collection the client fills by `filter`; one it cannot keep to the letter is refused.
+   * The client fills it from its whole library, so a place offers this only when its Library port
+   * lists every app the client's library holds, of every kind.
+   */
+  createDynamic?(name: string, filter: SteamCollectionFilter): Promise<SteamCollectionChange>;
+  /** Gives the collection another name. */
+  rename(id: string, name: string): Promise<SteamCollectionChange>;
+  /** Puts the apps in the collection. */
+  add(id: string, appIds: readonly number[]): Promise<SteamCollectionChange>;
+  /** Takes the apps out of the collection. */
+  remove(id: string, appIds: readonly number[]): Promise<SteamCollectionChange>;
+  /** Deletes the collection; its games stay in the library. */
+  delete(id: string): Promise<SteamCollectionChange>;
+  /** What the place offers now, read again each time. */
+  report(): SteamCollectionsReport;
+}
+
 /** Something that happened to the device or an app, with the time it was seen. */
 export type AppEvent = {
   /** `idle` and `active` tell the user's activity as the place sees it. */

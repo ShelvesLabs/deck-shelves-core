@@ -63,6 +63,7 @@ import { describer } from "../online/describe";
 import { type Discoveries, discoveries } from "../discovery/discovery";
 import { localNow } from "../local-time";
 import type { AppDescriptions, ArtCache, Logger } from "../ports";
+import { type SteamCollections, steamCollections } from "../steam-collections/collections";
 import { type Folders, folders } from "./folders";
 import { type LocalImages, localImages } from "./images";
 import type { Discounted } from "./shelf/badge";
@@ -279,6 +280,8 @@ export interface Presentation {
   recipeReuses(): { readonly hits: number; readonly misses: number };
   /** Readings simulated over the device's, for this activation only. */
   readonly simulation: Activation["simulation"];
+  /** Steam collections made from shelves; none unless the edition fills their port and Storage. */
+  readonly steamCollections?: SteamCollections;
   /** The ports the edition filled, for the screens to draw and act through. */
   readonly ports: CoreBindings;
 }
@@ -348,6 +351,13 @@ function storeArtGroup(store: ArtCache): CacheGroup {
 // The group of the cache the core reads; none while there is no cache.
 function storeArtGroups(store: ArtCache | undefined): { store_art?: CacheGroup } {
   return store ? { store_art: storeArtGroup(store) } : {};
+}
+
+function collectionsOf(ports: CoreBindings, account: () => string | undefined) {
+  const { steamCollections: port, storage, library, environment } = ports;
+  if (!port || !storage) return undefined;
+  const now = () => environment?.clock.now() ?? Date.now();
+  return steamCollections({ port, storage, library, account, now });
 }
 
 /** The facade over a start with its features; none without them. */
@@ -566,6 +576,7 @@ export function presentation(start: CoreStart, ports: CoreBindings): Presentatio
     stoppedShelves: () => activation.stopped.list(),
     recipeReuses: () => activation.answers.reuses(),
     simulation: activation.simulation,
+    steamCollections: collectionsOf(ports, () => features.accounts.currentKey()),
     ports,
   };
 }

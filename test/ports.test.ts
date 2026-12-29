@@ -10,6 +10,7 @@ import { manualEnvironment, memoryStorage } from "./support/fakes";
 import { fakeHost } from "./support/host";
 import { fakeLibrary } from "./support/library";
 import { fakeCoexistence, fakeNetwork } from "./support/network";
+import { fakeSteamCollections } from "./support/steam-collections";
 import { fakeTabSections } from "./support/tab-sections";
 
 function bindings() {
@@ -30,6 +31,7 @@ function bindings() {
       },
     },
     earlierRecords: { read: async () => undefined },
+    steamCollections: fakeSteamCollections([], true).port,
     sidecar: { tabs: () => () => {}, subscribeOpen: () => () => {} },
     input: { subscribe: () => () => {} },
     filePicker: { pickFile: async () => undefined, pickFolder: async () => undefined },
@@ -90,8 +92,8 @@ function screenPorts() {
 }
 
 describe("the port set", () => {
-  it("declares the 27 ports, Lifecycle and Environment required", () => {
-    expect(Object.keys(PORTS)).toHaveLength(27);
+  it("declares the 28 ports, Lifecycle and Environment required", () => {
+    expect(Object.keys(PORTS)).toHaveLength(28);
     const required = Object.entries(PORTS)
       .filter(([, rule]) => "required" in rule)
       .map(([name]) => name);
@@ -175,10 +177,34 @@ describe("the port kit", () => {
     expect(kitPassed(results)).toBe(true);
   });
 
-  it("is at 2.10.0 and passes bindings that state 2.9.0", async () => {
-    expect(PORTS_VERSION).toBe("2.10.0");
-    const results = await runPortKit(bindings(), { statedVersion: "2.9.0", again: bindings });
+  it("is at 2.11.0 and passes bindings that state 2.10.0", async () => {
+    expect(PORTS_VERSION).toBe("2.11.0");
+    const results = await runPortKit(bindings(), { statedVersion: "2.10.0", again: bindings });
     expect(kitPassed(results)).toBe(true);
+  });
+
+  it("reads what the Steam collections offer and asks for no change", async () => {
+    const b = bindings();
+    const failed = async (steamCollections: object) =>
+      (await runPortKit({ ...b, steamCollections }, { statedVersion: PORTS_VERSION }))
+        .filter((r) => !r.ok)
+        .map((r) => r.check);
+    const some = fakeSteamCollections([], true);
+    expect(await failed(some.port)).toEqual([]);
+    expect(some.calls).toEqual([]);
+    const plain = fakeSteamCollections();
+    plain.offer({ confirmed: undefined });
+    expect(await failed(plain.port)).toEqual([]);
+    expect(unavailable({ ...b, steamCollections: plain.port })).toContain(
+      "steamCollections.createDynamic",
+    );
+    for (const report of [
+      { store: true, ready: 1 },
+      { ...plain.port.report(), confirmedDynamic: "yes" },
+    ])
+      expect(await failed({ ...some.port, report: () => report })).toEqual([
+        "steam collections report what they offer",
+      ]);
   });
 
   it("fails another major, a missing Lifecycle, a writing Earlier records and an id that changes", async () => {

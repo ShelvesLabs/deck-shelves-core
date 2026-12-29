@@ -13,6 +13,7 @@ import { fakeLibrary } from "../support/library";
 import { LEVELS, LINE } from "../support/levels";
 import { games } from "../support/rows";
 import { BASE, drawPanel } from "../support/screens";
+import { fakeSteamCollections } from "../support/steam-collections";
 
 const ONLINE: Doc = { onlineFeaturesEnabled: true, onlinePrivacyAccepted: true };
 const VIEW: EditorOpening = { kind: "shelf", mode: "edit" };
@@ -130,12 +131,12 @@ const library = () =>
 
 const place = { field: "hideNonSteamBadge", label: "Hide non-Steam badge" };
 
-async function edit([shelf, opening]: Case, level: string) {
+async function edit([shelf, opening]: Case, level: string, ports: Doc = {}) {
   const list = opening.kind === "smart" ? "smartShelves" : "shelves";
   const p = await drawPanel(
     { ...BASE, ...ONLINE, showcaseSeen: true, [list]: [shelf], ...LEVELS[level] },
     {
-      ports: { library: library() },
+      ports: { library: library(), ...ports },
       screens: {
         places: {
           shelfDisplay: () => <span className="sh-row__label">{place.label}</span>,
@@ -210,6 +211,19 @@ describe("the editor's rows by interface level", () => {
     const p = await edit(c, level);
     expect(await eachTab(p, linesOf)).toEqual(at(expected.lines, name, level));
     await p.close();
+  });
+});
+
+describe("the Steam collection tab by interface level", () => {
+  const drawnAt = async (c: Case, level: string) => {
+    const p = await edit(c, level, { steamCollections: fakeSteamCollections().port });
+    const names = p.tabs().map(textOf);
+    await p.close();
+    return names.includes(t("steam_collection_tab"));
+  };
+
+  it.each(pairs(PLAIN))("draws for a %s at %s as the list says", async (name, level, c) => {
+    expect(await drawnAt(c, level)).toBe(level === "advanced" && name !== "saved");
   });
 });
 
