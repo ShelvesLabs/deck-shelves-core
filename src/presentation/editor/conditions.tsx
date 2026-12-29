@@ -54,6 +54,7 @@ import { AddIcon, CheckIcon, NegateIcon, OnlineIcon, TrashIcon, XIcon } from "..
 import { useReading, useScreen, useTexts } from "../screen";
 import { ConditionFields, type Editing, EditingContext, useEditing } from "./condition-fields";
 import { Hint, nameOf, pluginName, SavedFilterBar } from "./fields";
+import { EditorPlace, type Levels, useLevels } from "./levels";
 
 type Doc = Record<string, unknown>;
 type Match = "all" | "any";
@@ -113,14 +114,16 @@ export function ConditionEditor(p: {
   const list = asList(p.tree);
   return (
     <EditingContext.Provider value={editing}>
-      <ConditionList
-        conditions={list.conditions}
-        match={list.match === "any" ? "any" : "all"}
-        onChange={(conditions, _change, match) =>
-          p.onChange({ match: match ?? (list.match === "any" ? "any" : "all"), conditions })
-        }
-        gates={{ allowOnlineFilters: p.allowOnlineFilters === true, only: p.only }}
-      />
+      <EditorPlace>
+        <ConditionList
+          conditions={list.conditions}
+          match={list.match === "any" ? "any" : "all"}
+          onChange={(conditions, _change, match) =>
+            p.onChange({ match: match ?? (list.match === "any" ? "any" : "all"), conditions })
+          }
+          gates={{ allowOnlineFilters: p.allowOnlineFilters === true, only: p.only }}
+        />
+      </EditorPlace>
     </EditingContext.Provider>
   );
 }
@@ -145,6 +148,21 @@ function useConditionKeys() {
 }
 
 const ADD = "add";
+
+/** The way a list joins its conditions. */
+function MatchRow({ match, onChange }: { match: Match; onChange: (match: Match) => void }) {
+  const { t } = useEditing();
+  return useLevels().row(
+    "filter:match",
+    () => <MatchChoice match={match} onChange={onChange} />,
+    match === "any" && {
+      label: t("filter_group_mode_label"),
+      value: t("filter_group_mode_or"),
+      back: () => onChange("all"),
+      backLabel: t("binding_reset"),
+    },
+  );
+}
 
 function MatchChoice({ match, onChange }: { match: Match; onChange: (match: Match) => void }) {
   const { t } = useEditing();
@@ -235,7 +253,7 @@ function ConditionList(p: {
   return (
     <div className="ds-conditions">
       {p.match ? (
-        <MatchChoice
+        <MatchRow
           match={p.match}
           onChange={(match) => p.onChange([...p.conditions], undefined, match)}
         />
@@ -386,20 +404,26 @@ function typeChoices(editing: Editing, condition: Condition, gates: Gates): Type
   ];
 }
 
+// An official type goes by its own level, a field and a plugin's type by the others'.
+const offersType = (levels: Levels, key: string) => levels.offersFilter(key.replace(/^type:/, ""));
+
 function TypePicker(p: {
   condition: Condition;
   onChange: (next: Condition) => void;
   gates: Gates;
 }) {
   const editing = useEditing();
-  const choices = typeChoices(editing, p.condition, p.gates);
+  const levels = useLevels();
+  const key = typeKey(rowType(p.condition));
+  const choices = typeChoices(editing, p.condition, p.gates).filter(
+    (c) => c.key === key || offersType(levels, c.key),
+  );
   const options: ShChoiceOption<string>[] = choices.map((c) => ({
     value: c.key,
     label: c.name,
     icon: c.online ? <OnlineIcon size={14} /> : undefined,
   }));
   const label = editing.t("filter_condition_type");
-  const key = typeKey(rowType(p.condition));
   return (
     <ShDropdownRow
       label={label}

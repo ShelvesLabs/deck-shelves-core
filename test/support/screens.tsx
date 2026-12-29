@@ -272,7 +272,14 @@ export async function drawPanel(fields: Doc = BASE, options: PanelOptions = {}) 
     if (pageScreen) return pageScreen;
     const facade = presentation(start, bindings);
     if (!facade) throw new Error("no facade");
-    pageScreen = screenOf(facade, liveTexts(undefined), {}, {}, undefined, options.screens);
+    pageScreen = screenOf(
+      facade,
+      liveTexts(undefined),
+      {},
+      options.screens?.places,
+      undefined,
+      options.screens,
+    );
     const made = pageScreen;
     act(() => {
       pageRoot.render(

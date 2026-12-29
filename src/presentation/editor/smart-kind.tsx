@@ -39,17 +39,21 @@ import {
 } from "../filters/smart-filter";
 import { FunnelIcon, SparkleIcon } from "../icons";
 import { useTexts } from "../screen";
+import { onOff } from "../in-use";
 import type { Translate } from "../texts";
 import { ConditionEditor } from "./conditions";
 import {
+  DedupeRow,
   Hint,
   HoldField,
   LimitRows,
   nameOf,
+  offersSort,
   pluginSortsOf,
   SavedFilterBar,
   SortField,
   sortOptions,
+  toldBaseSort,
 } from "./fields";
 import {
   always,
@@ -234,17 +238,38 @@ function offeredRecipes(choices: EditorChoices, mode: string) {
 function RecipeRow({ e }: { e: SmartEditing }) {
   const { t, update } = e;
   const { choices } = e.screen.facade;
-  return (
-    <ShDropdownRow
-      label={t("smart_mode")}
-      menuTitle={t("smart_mode")}
-      options={offeredRecipes(choices, e.draft.mode).map((id) => ({
-        value: id,
-        label: recipeName(t, choices, id),
-      }))}
-      value={e.draft.mode}
-      onChange={(mode) => update((d) => withRecipe(d, mode, choices))}
-    />
+  return e.levels.row(
+    "shelf:recipe",
+    () => (
+      <ShDropdownRow
+        label={t("smart_mode")}
+        menuTitle={t("smart_mode")}
+        options={offeredRecipes(choices, e.draft.mode).map((id) => ({
+          value: id,
+          label: recipeName(t, choices, id),
+        }))}
+        value={e.draft.mode}
+        onChange={(mode) => update((d) => withRecipe(d, mode, choices))}
+      />
+    ),
+    { label: t("smart_mode"), value: recipeName(t, choices, e.draft.mode) },
+  );
+}
+
+/** The other recipes the shelf joins to its own. */
+function Combined({ e }: { e: SmartEditing }) {
+  const { t, draft, update } = e;
+  const { choices } = e.screen.facade;
+  const names = draft.compositeModes.map((mode) => recipeName(t, choices, mode)).join(", ");
+  return e.levels.row(
+    "shelf:combinedRecipes",
+    () => <CombinedModes e={e} />,
+    draft.compositeModes.length > 0 && {
+      label: t("smart_composite_label"),
+      value: names,
+      back: () => update((d) => ({ ...d, compositeModes: [] })),
+      backLabel: t("remove"),
+    },
   );
 }
 
@@ -302,16 +327,6 @@ function CombinedModes({ e }: { e: SmartEditing }) {
           }}
         />
       ) : null}
-      <SavedFilterBar
-        list="savedSmartFilters"
-        current={() => smartFilterPayload(draft, e.own.paramKeys, choices)}
-        onApply={(found) => update((d) => withSmartFilter(d, found, choices))}
-      />
-      <ShToggleRow
-        label={t("edit_dedupe_by_name")}
-        checked={draft.dedupeByExactName}
-        onChange={(v) => update((d) => ({ ...d, dedupeByExactName: v }))}
-      />
     </>
   );
 }
@@ -326,15 +341,54 @@ function BaseOrder({ e }: { e: SmartEditing }) {
     pluginSortsOf(e.screen, t),
     (k) => k.id !== "manual" && k.id !== "random" && !k.online,
   );
-  return (
-    <SortField
-      label={t("manual_base_sort")}
-      options={options}
-      sort={draft.manualBaseSort}
-      reverse={draft.manualBaseSortReverse}
-      onSort={(next) => update((d) => ({ ...d, manualBaseSort: firstKey(next) ?? "alphabetical" }))}
-      onReverse={(next) => update((d) => ({ ...d, manualBaseSortReverse: !!firstKey(next) }))}
-    />
+  const set = (sort: string, reverse: boolean) =>
+    update((d) => ({ ...d, manualBaseSort: sort, manualBaseSortReverse: reverse }));
+  return e.levels.row(
+    "shelf:manualOrder",
+    () => (
+      <SortField
+        label={t("manual_base_sort")}
+        options={options}
+        sort={draft.manualBaseSort}
+        reverse={draft.manualBaseSortReverse}
+        onSort={(next) =>
+          update((d) => ({ ...d, manualBaseSort: firstKey(next) ?? "alphabetical" }))
+        }
+        onReverse={(next) => update((d) => ({ ...d, manualBaseSortReverse: !!firstKey(next) }))}
+      />
+    ),
+    toldBaseSort(t, options, draft.manualBaseSort, draft.manualBaseSortReverse, () =>
+      set("alphabetical", false),
+    ),
+  );
+}
+
+function RefreshInterval({ e }: { e: SmartEditing }) {
+  const { t, update } = e;
+  const minutes = e.draft.refreshIntervalMinutes;
+  const set = (n: number) => update((d) => ({ ...d, refreshIntervalMinutes: n }));
+  const label = t("smart_refresh_interval");
+  const unit = t("smart_unit_min");
+  return e.levels.row(
+    "shelf:refreshInterval",
+    () => (
+      <DigitsRow
+        label={label}
+        description={t("smart_refresh_interval_desc")}
+        unit={unit}
+        value={minutes}
+        min={1}
+        max={REFRESH_MINUTES_MAX}
+        fallback={DEFAULT_REFRESH_MINUTES}
+        onChange={set}
+      />
+    ),
+    minutes !== DEFAULT_REFRESH_MINUTES && {
+      label,
+      value: `${minutes} ${unit}`,
+      back: () => set(DEFAULT_REFRESH_MINUTES),
+      backLabel: t("binding_reset"),
+    },
   );
 }
 
@@ -345,7 +399,17 @@ function SmartSourceTab({ e }: { e: SmartEditing }) {
     <>
       <RecipeRow e={e} />
       <ShelfOnly when={shelf}>
-        <CombinedModes e={e} />
+        <Combined e={e} />
+        <SavedFilterBar
+          list="savedSmartFilters"
+          current={() => smartFilterPayload(draft, e.own.paramKeys, e.screen.facade.choices)}
+          onApply={(found) => update((d) => withSmartFilter(d, found, e.screen.facade.choices))}
+        />
+        <DedupeRow
+          levels={e.levels}
+          on={draft.dedupeByExactName}
+          onChange={(v) => update((d) => ({ ...d, dedupeByExactName: v }))}
+        />
       </ShelfOnly>
       <LimitRows
         draft={draft}
@@ -355,7 +419,11 @@ function SmartSourceTab({ e }: { e: SmartEditing }) {
       />
       <SortField
         label={t("smart_sort_override")}
-        options={sortOptions(t, pluginSortsOf(e.screen, t), (k) => !k.online)}
+        options={sortOptions(
+          t,
+          pluginSortsOf(e.screen, t),
+          (k) => !k.online && offersSort(e.levels, draft.sort, k.id),
+        )}
         sort={draft.sort}
         reverse={draft.sortReverse}
         onSort={(next) => update((d) => ({ ...d, sort: next }))}
@@ -373,16 +441,7 @@ function SmartSourceTab({ e }: { e: SmartEditing }) {
         <BaseOrder e={e} />
       </ShelfOnly>
       <ShelfOnly when={shelf}>
-        <DigitsRow
-          label={t("smart_refresh_interval")}
-          description={t("smart_refresh_interval_desc")}
-          unit={t("smart_unit_min")}
-          value={draft.refreshIntervalMinutes}
-          min={1}
-          max={REFRESH_MINUTES_MAX}
-          fallback={DEFAULT_REFRESH_MINUTES}
-          onChange={(n) => update((d) => ({ ...d, refreshIntervalMinutes: n }))}
-        />
+        <RefreshInterval e={e} />
       </ShelfOnly>
     </>
   );
@@ -441,21 +500,32 @@ function rowOf(control: ParamControl): keyof typeof PARAM_ROWS {
   return control.kind === "text" ? "text" : "slider";
 }
 
+function paramText(t: Translate, control: ParamControl, value: number, unit: string): string {
+  const named = control.options?.find((o) => o.value === value);
+  return named ? nameOf(t, named.label) : `${value} ${unit}`.trim();
+}
+
 /** One control per recipe parameter: a list, a digits field or a slider, each with its unit. */
 function Param({ e, name }: { e: SmartEditing; name: string }) {
   const { t, draft, update } = e;
   const control = e.screen.facade.choices.paramControl(draft.mode, name);
   if (!control) return null;
   const Row = PARAM_ROWS[rowOf(control)];
-  return (
-    <Row
-      t={t}
-      control={control}
-      label={nameOf(t, control.label)}
-      unit={control.unit ? nameOf(t, control.unit) : ""}
-      value={draft.smartParams[name] ?? 0}
-      set={(n) => update((d) => ({ ...d, smartParams: { ...d.smartParams, [name]: n } }))}
-    />
+  const first = e.screen.facade.choices.recipeDefaults(draft.mode)[name] ?? 0;
+  const value = draft.smartParams[name] ?? 0;
+  const label = nameOf(t, control.label);
+  const unit = control.unit ? nameOf(t, control.unit) : "";
+  const set = (n: number) =>
+    update((d) => ({ ...d, smartParams: { ...d.smartParams, [name]: n } }));
+  return e.levels.row(
+    "shelf:recipe",
+    () => <Row t={t} control={control} label={label} unit={unit} value={value} set={set} />,
+    value !== first && {
+      label,
+      value: paramText(t, control, value, unit),
+      back: () => set(first),
+      backLabel: t("binding_reset"),
+    },
   );
 }
 
@@ -492,19 +562,85 @@ function DefaultHours({ e }: { e: SmartEditing }) {
   );
 }
 
+const rangesText = (ranges: readonly HourRange[]) =>
+  ranges.map((r) => `${hour(r.start)}–${hour(r.end)}`).join(", ");
+
 function AllowOverrides({ e }: { e: SmartEditing }) {
   const { t, draft, update } = e;
   if (!draft.visibleHoursEnabled) return null;
-  return (
-    <ShToggleRow
-      label={t("smart_allow_day_overrides")}
-      description={t("smart_allow_day_overrides_desc")}
-      checked={draft.allowDayOverrides}
-      onChange={(v) => {
-        update((d) => ({ ...d, allowDayOverrides: v, dayOverrides: v ? d.dayOverrides : {} }));
-        if (!v && e.tab === "overrides") e.setTab("smart_filters");
-      }}
-    />
+  const allow = (on: boolean) => {
+    update((d) => ({ ...d, allowDayOverrides: on, dayOverrides: on ? d.dayOverrides : {} }));
+    if (!on && e.tab === "overrides") e.setTab("smart_filters");
+  };
+  const days = Object.entries(draft.dayOverrides).map(
+    ([day, ranges]) => `${t(`smart_visible_day_${day}`)} ${rangesText(ranges)}`,
+  );
+  return e.levels.row(
+    "shelf:dayHours",
+    () => (
+      <ShToggleRow
+        label={t("smart_allow_day_overrides")}
+        description={t("smart_allow_day_overrides_desc")}
+        checked={draft.allowDayOverrides}
+        onChange={allow}
+      />
+    ),
+    draft.allowDayOverrides && {
+      label: t("smart_allow_day_overrides"),
+      value: days.join(", ") || onOff(t, true),
+      back: () => allow(false),
+    },
+  );
+}
+
+function HoursRows({ e }: { e: SmartEditing }) {
+  const { t, draft, update } = e;
+  const restrict = (on: boolean) => update((d) => ({ ...d, visibleHoursEnabled: on }));
+  const label = t("smart_visible_hours_label");
+  return e.levels.row(
+    "shelf:hours",
+    () => (
+      <>
+        <ShToggleRow
+          label={label}
+          description={t("smart_visible_hours_desc")}
+          checked={draft.visibleHoursEnabled}
+          onChange={restrict}
+        />
+        <DefaultHours e={e} />
+      </>
+    ),
+    draft.visibleHoursEnabled && {
+      label,
+      value: rangesText(draft.defaultHours),
+      back: () => restrict(false),
+    },
+  );
+}
+
+const daysText = (t: Translate, days: readonly number[]) =>
+  days.map((d) => t(`smart_visible_day_${d}`)).join(", ") || t("profile_none_option");
+
+function DaysRows({ e }: { e: SmartEditing }) {
+  const { t, draft, update } = e;
+  const days = draft.visibleDaysOfWeek;
+  const show = (next: number[]) => update((d) => ({ ...d, visibleDaysOfWeek: next }));
+  const label = t("smart_visible_days_label");
+  return e.levels.row(
+    "shelf:days",
+    () => (
+      <>
+        <ShRow label={label} line="none" />
+        <NoDays draft={draft} />
+        <Days on={(day) => days.includes(day)} toggle={(day) => show(toggledDay(days, day))} />
+      </>
+    ),
+    days.length < DAYS.length && {
+      label,
+      value: daysText(t, days),
+      back: () => show([...DAYS]),
+      backLabel: t("binding_reset"),
+    },
   );
 }
 
@@ -523,28 +659,14 @@ function VisibilityRules({ e }: { e: SmartEditing }) {
 }
 
 function SmartTab({ e }: { e: SmartEditing }) {
-  const { t, draft, update } = e;
   return (
     <>
-      <TimeOfDayInfo e={e} />
+      {e.levels.shows("shelf:recipe") ? <TimeOfDayInfo e={e} /> : null}
       {e.own.paramKeys.map((name) => (
         <Param key={name} e={e} name={name} />
       ))}
-      <ShToggleRow
-        label={t("smart_visible_hours_label")}
-        description={t("smart_visible_hours_desc")}
-        checked={draft.visibleHoursEnabled}
-        onChange={(v) => update((d) => ({ ...d, visibleHoursEnabled: v }))}
-      />
-      <DefaultHours e={e} />
-      <ShRow label={t("smart_visible_days_label")} line="none" />
-      <NoDays draft={draft} />
-      <Days
-        on={(day) => draft.visibleDaysOfWeek.includes(day)}
-        toggle={(day) =>
-          update((d) => ({ ...d, visibleDaysOfWeek: toggledDay(d.visibleDaysOfWeek, day) }))
-        }
-      />
+      <HoursRows e={e} />
+      <DaysRows e={e} />
       <AllowOverrides e={e} />
       <ShelfOnly when={ofShelf(e)}>
         <VisibilityRules e={e} />
@@ -562,9 +684,7 @@ function configured(t: Translate, draft: SmartDraft): string[] {
       `${t("smart_visible_days_label")}: ${days.map((d) => t(`smart_visible_day_${d}`)).join(", ")}`,
     );
   if (draft.visibleHoursEnabled && draft.defaultHours.length > 0)
-    lines.push(
-      `${t("smart_schedule_default_hours")}: ${draft.defaultHours.map((r) => `${hour(r.start)}–${hour(r.end)}`).join(", ")}`,
-    );
+    lines.push(`${t("smart_schedule_default_hours")}: ${rangesText(draft.defaultHours)}`);
   return lines;
 }
 
@@ -647,7 +767,7 @@ const SMART_TABS: readonly KindTab<SmartDraft, SmartOwn>[] = [
   {
     id: "overrides",
     label: key("edit_tab_overrides"),
-    shows: (e) => e.draft.allowDayOverrides,
+    shows: (e) => e.draft.allowDayOverrides && e.levels.shows("shelf:dayHours"),
     content: (e) => <OverridesTab e={e} />,
   },
   {

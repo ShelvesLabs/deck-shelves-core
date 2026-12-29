@@ -9,7 +9,13 @@ import {
   ShSliderRow,
   ShToggleRow,
 } from "@shelveslabs/ui";
-import type { Dispatch, ReactNode, RefObject, SetStateAction } from "react";
+import {
+  type Dispatch,
+  Fragment,
+  type ReactNode,
+  type RefObject,
+  type SetStateAction,
+} from "react";
 import {
   BUILT_IN_LISTS,
   type EditorChoices,
@@ -47,17 +53,21 @@ import { withParam } from "../../editor/source-params";
 import { nativeTabText } from "../../editor/tabs";
 import type { LibraryList } from "../../ports";
 import { confirmAction } from "../dialogs";
+import { onOff } from "../in-use";
 import { BoltIcon, SteamIcon } from "../icons";
 import type { Translate } from "../texts";
 import {
+  DedupeRow,
   Hint,
   HoldField,
   LimitRows,
   nameOf,
+  offersSort,
   onlineMark,
   pluginSortsOf,
   SortField,
   sortOptions,
+  toldBaseSort,
   withUnavailable,
 } from "./fields";
 import type { Editing } from "./kind";
@@ -316,7 +326,9 @@ function changeType(e: ShelfEditing, type: SourceType) {
 function TypeRow({ e }: { e: ShelfEditing }) {
   const { t, draft } = e;
   const { externals, online } = e.own.lists;
-  const types = sourceTypes(externals.length > 0, online, draft.sourceType);
+  const types = sourceTypes(externals.length > 0, online, draft.sourceType).filter(
+    (type) => type === draft.sourceType || e.levels.shows(`source:${type}`),
+  );
   return (
     <ShDropdownRow
       label={t("source")}
@@ -373,35 +385,95 @@ function ArrangeButton({ e, row }: { e: ShelfEditing; row: number }) {
   );
 }
 
+interface OrderProps {
+  e: ShelfEditing;
+  type: string;
+  order?: SourceOrder;
+  row: number;
+}
+
+const sourceName = (t: Translate, row: number) => `${t("composite_source_label")} ${row + 2}`;
+
+function toldSort({ e, type, order = {}, row }: OrderProps) {
+  const { t } = e;
+  if (order.sort === undefined) return false;
+  const names = orderSorts(e, type);
+  const nameOfKey = (key: string) => String(names.find((o) => o.value === key)?.label ?? key);
+  return {
+    label: `${sourceName(t, row)}: ${t("composite_source_sort")}`,
+    value: [order.sort].flat().map(nameOfKey).join(", "),
+    back: () => setOrderAt(e, row, { sort: undefined, sortReverse: undefined }),
+    backLabel: t("binding_reset"),
+  };
+}
+
+function toldLimit({ e, order = {}, row }: OrderProps) {
+  const { t } = e;
+  if (!order.limit) return false;
+  return {
+    label: `${sourceName(t, row)}: ${t("composite_source_limit")}`,
+    value: String(order.limit),
+    back: () => setOrderAt(e, row, { limit: undefined }),
+    backLabel: t("binding_reset"),
+  };
+}
+
 /** A source's own sort and limit among several, and "Arrange games" under a manual sort. */
-function OrderFields(p: { e: ShelfEditing; type: string; order?: SourceOrder; row: number }) {
-  const { e, order = {}, row } = p;
+function OrderFields(p: OrderProps) {
+  const { levels } = p.e;
+  return (
+    <>
+      {levels.row(
+        "shelf:sourceSort",
+        () => (
+          <SourceSort {...p} />
+        ),
+        toldSort(p),
+      )}
+      {levels.row(
+        "shelf:sourceLimit",
+        () => (
+          <SourceLimit {...p} />
+        ),
+        toldLimit(p),
+      )}
+      {primarySortKey(p.order?.sort) === "manual" && levels.shows("shelf:sourceSort") ? (
+        <ArrangeButton e={p.e} row={p.row} />
+      ) : null}
+    </>
+  );
+}
+
+function SourceSort({ e, type, order = {}, row }: OrderProps) {
   const { t } = e;
   const unset = followsShelf(e.draft) ? FOLLOW_SHELF : "source_order";
   return (
-    <>
-      <SortField
-        label={t("composite_source_sort")}
-        options={orderSorts(e, p.type)}
-        sort={order.sort ?? unset}
-        reverse={order.sortReverse ?? false}
-        onSort={(next) => setOrderAt(e, row, { sort: next === unset ? undefined : next })}
-        onReverse={(next) => setOrderAt(e, row, { sortReverse: next })}
-        chain
-        line="none"
-      />
-      <ShSliderRow
-        label={t("composite_source_limit")}
-        value={order.limit ?? 0}
-        min={0}
-        max={SHELF_LIMIT_MAX}
-        step={1}
-        line="none"
-        formatValue={(v) => (v > 0 ? String(v) : t("composite_source_limit_all"))}
-        onChange={(v) => setOrderAt(e, row, { limit: v > 0 ? v : undefined })}
-      />
-      {primarySortKey(order.sort) === "manual" ? <ArrangeButton e={e} row={row} /> : null}
-    </>
+    <SortField
+      label={t("composite_source_sort")}
+      options={orderSorts(e, type)}
+      sort={order.sort ?? unset}
+      reverse={order.sortReverse ?? false}
+      onSort={(next) => setOrderAt(e, row, { sort: next === unset ? undefined : next })}
+      onReverse={(next) => setOrderAt(e, row, { sortReverse: next })}
+      chain
+      line="none"
+    />
+  );
+}
+
+function SourceLimit({ e, order = {}, row }: OrderProps) {
+  const { t } = e;
+  return (
+    <ShSliderRow
+      label={t("composite_source_limit")}
+      value={order.limit ?? 0}
+      min={0}
+      max={SHELF_LIMIT_MAX}
+      step={1}
+      line="none"
+      formatValue={(v) => (v > 0 ? String(v) : t("composite_source_limit_all"))}
+      onChange={(v) => setOrderAt(e, row, { limit: v > 0 ? v : undefined })}
+    />
   );
 }
 
@@ -488,7 +560,7 @@ function ExtraSource({ e, child, row }: { e: ShelfEditing; child: Doc; row: numb
   return (
     <div className="ds-editor-source">
       <ShDropdownRow
-        label={`${t("composite_source_label")} ${row + 2}`}
+        label={sourceName(t, row)}
         menuTitle={t("composite_source_label")}
         options={types}
         value={type}
@@ -522,7 +594,52 @@ function ExtraSource({ e, child, row }: { e: ShelfEditing; child: Doc; row: numb
   );
 }
 
+// An extra source by its type and its value.
+function toldSource(e: ShelfEditing, child: Doc, row: number) {
+  const { t } = e;
+  const type = childType(child?.type);
+  const [picked] = childNeedsValue(type) ? valueOptions(e, type, [childValue(child, type)]) : [];
+  return {
+    label: sourceName(t, row),
+    value: [t(`source_${type}`), picked && String(picked.label)].filter(Boolean).join(": "),
+    back: () => removeSource(e, row),
+    backLabel: t("composite_remove_source"),
+  };
+}
+
+/** The extra sources below their level: each one's line, with those of its own order. */
+function ToldSources({ e }: { e: ShelfEditing }) {
+  const { t, draft, levels } = e;
+  const combined = draft.compositeCombine === "intersection" && {
+    label: t("composite_combine_label"),
+    value: t("composite_combine_intersection"),
+    back: () => e.update((d) => ({ ...d, compositeCombine: "union" })),
+    backLabel: t("binding_reset"),
+  };
+  const none = () => null;
+  if (draft.additionalSources.length === 0) return null;
+  return (
+    <>
+      {levels.row("shelf:sources", none, combined)}
+      {draft.additionalSources.map((child, row) => (
+        <Fragment key={row}>
+          {levels.row("shelf:sources", none, toldSource(e, child, row))}
+          <OrderFields e={e} type={childType(child?.type)} order={child as SourceOrder} row={row} />
+        </Fragment>
+      ))}
+    </>
+  );
+}
+
 function ExtraSources({ e }: { e: ShelfEditing }) {
+  return e.levels.shows("shelf:sources") ? (
+    e.levels.row("shelf:sources", () => <SourceRows e={e} />)
+  ) : (
+    <ToldSources e={e} />
+  );
+}
+
+function SourceRows({ e }: { e: ShelfEditing }) {
   const { t, draft } = e;
   const add = () =>
     e.update((d) => {
@@ -638,14 +755,33 @@ function NonSteamRows(p: {
   );
 }
 
+const OWNED_TEXTS: Readonly<Record<string, string>> = {
+  excludeOwned: "exclude_owned_label",
+  excludeOwnedNonSteam: "hide_owned_non_steam",
+  hideOwnedNonSteamCloud: "hide_owned_non_steam_cloud",
+};
+
+// Turning one off takes the ones under it along, as its row does.
+function toldOwned(e: ShelfEditing, slot: OwnedSlot) {
+  const { t } = e;
+  const last = OWNED_FIELDS.findIndex((field) => slot.source[field] !== true);
+  const held = last < 0 ? OWNED_FIELDS : OWNED_FIELDS.slice(0, last);
+  return held.map((field, i) => ({
+    label: `${t(`source_${slot.type}`)}: ${t(OWNED_TEXTS[field] ?? "")}`,
+    value: onOff(t, true),
+    back: () => slot.set(Object.fromEntries(OWNED_FIELDS.slice(i).map((f) => [f, false]))),
+    indent: i,
+  }));
+}
+
 function OwnedGroups({ e }: { e: ShelfEditing }) {
   const slots = ownedSlots(e);
-  return (
-    <>
-      {slots.map((slot) => (
-        <OwnedRows key={slot.key} e={e} slot={slot} named={slots.length > 1} />
-      ))}
-    </>
+  if (slots.length === 0) return null;
+  return e.levels.row(
+    "shelf:excludeOwned",
+    () =>
+      slots.map((slot) => <OwnedRows key={slot.key} e={e} slot={slot} named={slots.length > 1} />),
+    slots.flatMap((slot) => toldOwned(e, slot)),
   );
 }
 
@@ -667,7 +803,11 @@ function MainSort({ e }: { e: ShelfEditing }) {
   return (
     <SortField
       label={t("filter_mode")}
-      options={sortOptions(t, pluginSortsOf(e.screen, t), (k) => firstOnline || !k.online)}
+      options={sortOptions(
+        t,
+        pluginSortsOf(e.screen, t),
+        (k) => (firstOnline || !k.online) && offersSort(e.levels, sortOf(draft), k.id),
+      )}
       sort={sortOf(draft)}
       reverse={reverseOf(draft)}
       onSort={(next) => e.update((d) => withSort(d, next))}
@@ -686,21 +826,27 @@ function BaseSort({ e }: { e: ShelfEditing }) {
     pluginSortsOf(e.screen, t),
     (k) => k.id !== "manual" && k.id !== "random" && (firstOnline || !k.online),
   );
-  return (
-    <SortField
-      label={t("manual_base_sort")}
-      options={options}
-      sort={draft.manualBaseSort}
-      reverse={draft.manualBaseSortReverse}
-      onSort={(next) => e.update((d) => ({ ...d, manualBaseSort: next }))}
-      onReverse={(next) => e.update((d) => ({ ...d, manualBaseSortReverse: next }))}
-      chain
-    />
+  return e.levels.row(
+    "shelf:manualOrder",
+    () => (
+      <SortField
+        label={t("manual_base_sort")}
+        options={options}
+        sort={draft.manualBaseSort}
+        reverse={draft.manualBaseSortReverse}
+        onSort={(next) => e.update((d) => ({ ...d, manualBaseSort: next }))}
+        onReverse={(next) => e.update((d) => ({ ...d, manualBaseSortReverse: next }))}
+        chain
+      />
+    ),
+    toldBaseSort(t, options, draft.manualBaseSort, draft.manualBaseSortReverse, () =>
+      e.update((d) => ({ ...d, manualBaseSort: "alphabetical", manualBaseSortReverse: false })),
+    ),
   );
 }
 
 export function SourceTab({ e }: { e: ShelfEditing }) {
-  const { t, draft } = e;
+  const { draft } = e;
   return (
     <>
       <TypeRow e={e} />
@@ -711,9 +857,9 @@ export function SourceTab({ e }: { e: ShelfEditing }) {
       <FocusNote e={e} />
       <ExtraSources e={e} />
       <OwnedGroups e={e} />
-      <ShToggleRow
-        label={t("edit_dedupe_by_name")}
-        checked={draft.dedupeByExactName}
+      <DedupeRow
+        levels={e.levels}
+        on={draft.dedupeByExactName}
         onChange={(v) => e.update((d) => ({ ...d, dedupeByExactName: v }))}
       />
       <MainSort e={e} />

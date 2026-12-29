@@ -39,7 +39,7 @@ async function draw(doc: Doc, options: PanelOptions = {}) {
     { collections: [], tabs: [] },
   );
   const p = await drawPanel(
-    { ...BASE, ...doc },
+    { ...BASE, advancedModeEnabled: true, ...doc },
     { ...options, ports: { library, ...options.ports } },
   );
   let closed = false;

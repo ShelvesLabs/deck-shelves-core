@@ -7,9 +7,13 @@ import {
   ShSliderRow,
   ShToggleRow,
 } from "@shelveslabs/ui";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { patternPicks } from "../../editor/preview";
+import { onOff } from "../in-use";
+import type { ShelfSwitch } from "../panel/rows";
 import { useTexts } from "../screen";
+import type { Translate } from "../texts";
+import type { Levels } from "./levels";
 
 type Position = "left" | "center" | "right";
 
@@ -68,23 +72,6 @@ export function withDisplay<D extends LookDraft>(draft: D, patch: Partial<LookDr
     : next;
 }
 
-function Position(p: { label: string; value: Position; onChange: (v: Position) => void }) {
-  const t = useTexts();
-  return (
-    <ShDropdownRow
-      label={p.label}
-      menuTitle={p.label}
-      value={p.value}
-      onChange={p.onChange}
-      options={[
-        { value: "left", label: t("logo_position_left") },
-        { value: "center", label: t("logo_position_center") },
-        { value: "right", label: t("logo_position_right") },
-      ]}
-    />
-  );
-}
-
 export interface Picker {
   readonly open: boolean;
   setOpen(open: boolean): void;
@@ -99,238 +86,354 @@ export interface Pattern {
   readonly before: { current: readonly number[] | null };
 }
 
-export function VisualTab<D extends LookDraft>(p: {
-  draft: D;
-  update: Update<D>;
-  highlight: Picker;
-  pattern: Pattern;
-}) {
+interface Look<D> {
+  readonly draft: D;
+  readonly update: Update<D>;
+  readonly levels: Levels;
+}
+
+const POSITIONS = ["left", "center", "right"] as const;
+const ALIGNS = ["top", "center", "bottom"] as const;
+
+interface SliderRow {
+  readonly min: number;
+  readonly max: number;
+  readonly step: number;
+  readonly unit?: string;
+}
+
+/** The rows over one field of the draft, each with its line below its level. */
+function lookRows<D extends LookDraft>(p: Look<D>, t: Translate, change = withLook<D>) {
+  const { draft, levels } = p;
+  const look = (patch: Partial<LookDraft>) => p.update((d) => change(d, patch));
+  const start = (field: keyof LookDraft, value: unknown) => ({
+    back: () => look({ [field]: value }),
+    backLabel: t("binding_reset"),
+  });
+
+  const flag = (field: keyof LookDraft, text: string, indent?: number) =>
+    levels.row(
+      `shelf:${field}`,
+      () => (
+        <ShToggleRow
+          label={t(text)}
+          checked={draft[field] === true}
+          indent={indent}
+          onChange={(v) => look({ [field]: v })}
+        />
+      ),
+      draft[field] === true && {
+        label: t(text),
+        value: onOff(t, true),
+        back: () => look({ [field]: false }),
+        indent,
+      },
+    );
+
+  const slider = (field: keyof LookDraft, text: string, first: number, range: SliderRow) => {
+    const value = draft[field] as number;
+    const worded = (v: number) => `${v}${range.unit ?? ""}`;
+    return levels.row(
+      `shelf:${field}`,
+      () => (
+        <ShSliderRow
+          label={t(text)}
+          value={value}
+          min={range.min}
+          max={range.max}
+          step={range.step}
+          formatValue={worded}
+          onChange={(v) => look({ [field]: v })}
+        />
+      ),
+      value !== first && { label: t(text), value: worded(value), ...start(field, first) },
+    );
+  };
+
+  /** One of the values named by `names` and the value, starting at the first. */
+  const choice = (
+    field: keyof LookDraft,
+    text: string,
+    values: readonly string[],
+    names: string,
+  ) => {
+    const value = draft[field] as string;
+    return levels.row(
+      `shelf:${field}`,
+      () => (
+        <ShDropdownRow
+          label={t(text)}
+          menuTitle={t(text)}
+          value={value}
+          onChange={(v) => look({ [field]: v })}
+          options={values.map((v) => ({ value: v, label: t(`${names}_${v}`) }))}
+        />
+      ),
+      value !== values[0] && {
+        label: t(text),
+        value: t(`${names}_${value}`),
+        ...start(field, values[0]),
+      },
+    );
+  };
+  const position = (field: keyof LookDraft, text: string) =>
+    choice(field, text, POSITIONS, "logo_position");
+  return { flag, slider, choice, position };
+}
+
+type LookRows = ReturnType<typeof lookRows>;
+
+const logoRows = ({ flag, slider, position }: LookRows, d: LookDraft) => [
+  flag("enableLogo", "enable_logo"),
+  ...(d.enableLogo
+    ? [
+        position("logoPosition", "logo_position_label"),
+        slider("logoSize", "logo_size_label", 100, { min: 50, max: 200, step: 5, unit: "%" }),
+        slider("logoTopOffset", "logo_top_offset_label", 20, {
+          min: -50,
+          max: 100,
+          step: 5,
+          unit: "%",
+        }),
+      ]
+    : []),
+];
+
+const iconRows = ({ flag, choice }: LookRows, d: LookDraft) => [
+  flag("enableIcon", "enable_icon"),
+  d.enableIcon
+    ? choice("iconVerticalAlign", "icon_vertical_align_label", ALIGNS, "icon_vertical_align")
+    : null,
+];
+
+const descriptionRows = ({ flag, slider, position }: LookRows, d: LookDraft) => [
+  flag("enableDescription", "enable_description"),
+  slider("descriptionScale", "description_size_label", 100, {
+    min: 100,
+    max: 200,
+    step: 10,
+    unit: "%",
+  }),
+  d.enableDescription ? position("descriptionPosition", "description_position_label") : null,
+  d.enableLogo && d.enableDescription
+    ? flag("descriptionBelowLogo", "description_below_logo")
+    : null,
+  ...(d.enableDescription && d.descriptionBelowLogo
+    ? [
+        slider("descriptionHeight", "description_height_label", 2, { min: 1, max: 3, step: 1 }),
+        slider("descriptionLogoGap", "description_logo_gap_label", 10, {
+          min: -40,
+          max: 80,
+          step: 5,
+          unit: "px",
+        }),
+      ]
+    : []),
+];
+
+const PATTERNS = [
+  ["odd", "highlight_pattern_odd_even"],
+  ["even", "highlight_pattern_even_odd"],
+] as const;
+
+interface VisualProps<D> extends Look<D> {
+  readonly highlight: Picker;
+  readonly pattern: Pattern;
+}
+
+function pickPattern(pattern: Pattern, highlighted: readonly number[], mode: "odd" | "even") {
+  if (pattern.mode === mode) {
+    const back = pattern.before.current ?? [];
+    pattern.before.current = null;
+    return pattern.set(null, back);
+  }
+  if (pattern.mode === null) pattern.before.current = [...highlighted];
+  pattern.set(mode, patternPicks(pattern.order, mode));
+}
+
+function highlightedRows<D extends LookDraft>(p: VisualProps<D>, t: Translate) {
+  const { highlight, pattern, levels } = p;
+  const ids = p.draft.highlightedAppIds;
+  const open = (on: boolean) => {
+    highlight.setOpen(on);
+    if (!on) pattern.set(null, ids);
+  };
+  const label = t("highlight_specific_games");
+  const buttons = () => (
+    <ShButtonSet fill>
+      {PATTERNS.map(([mode, text]) => (
+        <ShButton key={mode} onActivate={() => pickPattern(pattern, ids, mode)}>
+          {`${pattern.mode === mode ? "✓" : "·"} ${t(text)}`}
+        </ShButton>
+      ))}
+    </ShButtonSet>
+  );
+  return [
+    levels.row(
+      "shelf:highlightedAppIds",
+      () => <ShToggleRow label={label} checked={highlight.open} onChange={open} />,
+      highlight.open &&
+        ids.length > 0 && { label, value: String(ids.length), back: () => open(false) },
+    ),
+    highlight.open ? levels.row("shelf:highlightPattern", buttons) : null,
+  ];
+}
+
+/** Groups of rows with a line between them, a group without any left out. */
+function Groups({ groups }: { groups: readonly (readonly ReactNode[])[] }) {
+  const drawn = groups.map((rows) => rows.filter(Boolean)).filter((rows) => rows.length > 0);
+  return drawn.map((rows, i) => (
+    <Fragment key={i}>
+      {i > 0 ? <ShHairline /> : null}
+      {rows}
+    </Fragment>
+  ));
+}
+
+export function VisualTab<D extends LookDraft>(p: VisualProps<D>) {
   const t = useTexts();
   const { draft: d } = p;
-  const look = (patch: Partial<LookDraft>) => p.update((draft) => withLook(draft, patch));
-  const flag = (field: keyof LookDraft, key: string, indent?: number): ReactNode => (
-    <ShToggleRow
-      label={t(key)}
-      checked={d[field] === true}
-      indent={indent}
-      onChange={(v) => look({ [field]: v })}
-    />
-  );
-  const percent = (v: number) => `${v}%`;
-  const pick = (mode: "odd" | "even") => {
-    const { pattern } = p;
-    if (pattern.mode === mode) {
-      const back = pattern.before.current ?? [];
-      pattern.before.current = null;
-      return pattern.set(null, back);
-    }
-    if (pattern.mode === null) pattern.before.current = [...d.highlightedAppIds];
-    pattern.set(mode, patternPicks(pattern.order, mode));
-  };
+  const rows = lookRows(p, t);
+  const { flag, position } = rows;
   return (
-    <>
-      {flag("matchNativeSize", "match_native_size")}
-      {flag("highlightFirst", "highlight_first")}
-      {flag("highlightAll", "highlight_all")}
-      {flag("highlightRandom", "highlight_random")}
-      {flag("heroEnabled", "hero_enabled_label")}
-      {flag("gameInfoAbove", "game_info_above_label")}
-      {flag("friendsPlayingOverlay", "friends_overlay_label")}
-      {d.friendsPlayingOverlay
-        ? flag("friendsPlayingOverlayRecent", "friends_overlay_recent_label", 1)
-        : null}
-      <ShHairline />
-      {flag("enableLogo", "enable_logo")}
-      {d.enableLogo ? (
-        <>
-          <Position
-            label={t("logo_position_label")}
-            value={d.logoPosition}
-            onChange={(v) => look({ logoPosition: v })}
-          />
-          <ShSliderRow
-            label={t("logo_size_label")}
-            value={d.logoSize}
-            min={50}
-            max={200}
-            step={5}
-            formatValue={percent}
-            onChange={(v) => look({ logoSize: v })}
-          />
-          <ShSliderRow
-            label={t("logo_top_offset_label")}
-            value={d.logoTopOffset}
-            min={-50}
-            max={100}
-            step={5}
-            formatValue={percent}
-            onChange={(v) => look({ logoTopOffset: v })}
-          />
-        </>
-      ) : null}
-      <ShHairline />
-      {flag("enableIcon", "enable_icon")}
-      {d.enableIcon ? (
-        <ShDropdownRow
-          label={t("icon_vertical_align_label")}
-          menuTitle={t("icon_vertical_align_label")}
-          value={d.iconVerticalAlign}
-          onChange={(v) => look({ iconVerticalAlign: v })}
-          options={[
-            { value: "top" as const, label: t("icon_vertical_align_top") },
-            { value: "center" as const, label: t("icon_vertical_align_center") },
-            { value: "bottom" as const, label: t("icon_vertical_align_bottom") },
-          ]}
-        />
-      ) : null}
-      <ShHairline />
-      {flag("enableDescription", "enable_description")}
-      <ShSliderRow
-        label={t("description_size_label")}
-        value={d.descriptionScale}
-        min={100}
-        max={200}
-        step={10}
-        formatValue={percent}
-        onChange={(v) => look({ descriptionScale: v })}
-      />
-      {d.enableDescription ? (
-        <Position
-          label={t("description_position_label")}
-          value={d.descriptionPosition}
-          onChange={(v) => look({ descriptionPosition: v })}
-        />
-      ) : null}
-      {d.enableLogo && d.enableDescription
-        ? flag("descriptionBelowLogo", "description_below_logo")
-        : null}
-      {d.enableDescription && d.descriptionBelowLogo ? (
-        <>
-          <ShSliderRow
-            label={t("description_height_label")}
-            value={d.descriptionHeight}
-            min={1}
-            max={3}
-            step={1}
-            onChange={(v) => look({ descriptionHeight: v })}
-          />
-          <ShSliderRow
-            label={t("description_logo_gap_label")}
-            value={d.descriptionLogoGap}
-            min={-40}
-            max={80}
-            step={5}
-            formatValue={(v) => `${v}px`}
-            onChange={(v) => look({ descriptionLogoGap: v })}
-          />
-        </>
-      ) : null}
-      <ShHairline />
-      <Position
-        label={t("shelf_title_position_label")}
-        value={d.shelfTitlePosition}
-        onChange={(v) => look({ shelfTitlePosition: v })}
-      />
-      <Position
-        label={t("game_name_position_label")}
-        value={d.gameNamePosition}
-        onChange={(v) => look({ gameNamePosition: v })}
-      />
-      <Position
-        label={t("playtime_position_label")}
-        value={d.playtimePosition}
-        onChange={(v) => look({ playtimePosition: v })}
-      />
-      <ShHairline />
-      {flag("fullPageShelf", "full_page_shelf_label")}
-      <ShToggleRow
-        label={t("highlight_specific_games")}
-        checked={p.highlight.open}
-        onChange={(v) => {
-          p.highlight.setOpen(v);
-          if (!v) p.pattern.set(null, d.highlightedAppIds);
-        }}
-      />
-      {p.highlight.open ? (
-        <ShButtonSet fill>
-          {(["odd", "even"] as const).map((mode) => (
-            <ShButton key={mode} onActivate={() => pick(mode)}>
-              {`${p.pattern.mode === mode ? "✓" : "·"} ${t(mode === "odd" ? "highlight_pattern_odd_even" : "highlight_pattern_even_odd")}`}
-            </ShButton>
-          ))}
-        </ShButtonSet>
-      ) : null}
-    </>
+    <Groups
+      groups={[
+        [
+          flag("matchNativeSize", "match_native_size"),
+          flag("highlightFirst", "highlight_first"),
+          flag("highlightAll", "highlight_all"),
+          flag("highlightRandom", "highlight_random"),
+          flag("heroEnabled", "hero_enabled_label"),
+          flag("gameInfoAbove", "game_info_above_label"),
+          flag("friendsPlayingOverlay", "friends_overlay_label"),
+          d.friendsPlayingOverlay
+            ? flag("friendsPlayingOverlayRecent", "friends_overlay_recent_label", 1)
+            : null,
+        ],
+        logoRows(rows, d),
+        iconRows(rows, d),
+        descriptionRows(rows, d),
+        [
+          position("shelfTitlePosition", "shelf_title_position_label"),
+          position("gameNamePosition", "game_name_position_label"),
+          position("playtimePosition", "playtime_position_label"),
+        ],
+        [flag("fullPageShelf", "full_page_shelf_label"), ...highlightedRows(p, t)],
+      ]}
+    />
   );
 }
 
 const DISCOUNT_MODES = ["percent", "price", "both", "percent_price"] as const;
 
-export function DisplayTab<D extends LookDraft>(p: {
-  draft: D;
-  update: Update<D>;
-  hidden: Picker;
-  /** The shelf editor's discount modes; the smart editor has none. */
-  discount?: {
-    mode: string;
-    focusMode: string | null;
-    set(mode: string, focusMode: string | null): void;
+/** The discount badge's modes; a smart shelf has none. */
+export interface DiscountModes {
+  readonly mode: string;
+  readonly focusMode: string | null;
+  set(mode: string, focusMode: string | null): void;
+}
+
+function discountRows(levels: Levels, t: Translate, discount: DiscountModes) {
+  const { mode, focusMode } = discount;
+  const named = (value: string) => t(`discount_badge_${value}`);
+  const modes = DISCOUNT_MODES.map((value) => ({ value: value as string, label: named(value) }));
+  const texts = [t("discount_badge_mode"), t("discount_badge_focus_mode")] as const;
+  const back = { backLabel: t("binding_reset") };
+  return [
+    levels.row(
+      "shelf:discountBadgeMode",
+      () => (
+        <ShDropdownRow
+          label={texts[0]}
+          menuTitle={texts[0]}
+          options={modes}
+          value={mode}
+          onChange={(v) => discount.set(v, focusMode)}
+        />
+      ),
+      mode !== "percent" && {
+        ...back,
+        label: texts[0],
+        value: named(mode),
+        back: () => discount.set("percent", focusMode),
+      },
+    ),
+    levels.row(
+      "shelf:discountBadgeFocusMode",
+      () => (
+        <ShDropdownRow
+          label={texts[1]}
+          menuTitle={texts[1]}
+          options={[{ value: "same", label: t("discount_badge_focus_same") }, ...modes]}
+          value={focusMode ?? "same"}
+          onChange={(v) => discount.set(mode, v === "same" ? null : v)}
+        />
+      ),
+      focusMode !== null && {
+        ...back,
+        label: texts[1],
+        value: named(focusMode),
+        back: () => discount.set(mode, null),
+      },
+    ),
+  ];
+}
+
+interface DisplayProps<D> extends Look<D> {
+  readonly hidden: Picker;
+  readonly discount?: DiscountModes;
+  /** The edition's rows, after the one that hides the Refresh card, and the fields they change. */
+  readonly place?: ReactNode;
+  readonly switches?: readonly ShelfSwitch[];
+}
+
+function editionRows<D extends LookDraft>(p: DisplayProps<D>, t: Translate) {
+  const { place, switches = [], levels } = p;
+  if (!place) return null;
+  const held = p.draft as unknown as Record<string, unknown>;
+  const told = switches
+    .filter(({ field }) => held[field] === true)
+    .map(({ field, label }) => ({
+      label,
+      value: onOff(t, true),
+      back: () => p.update((d) => ({ ...d, [field]: false })),
+    }));
+  return levels.row("shelf:editionSwitches", () => place, told);
+}
+
+function hiddenGamesRow<D extends LookDraft>(p: DisplayProps<D>, t: Translate) {
+  const ids = p.draft.hiddenAppIds;
+  const open = (on: boolean) => {
+    p.hidden.setOpen(on);
+    if (!on) p.update((d) => ({ ...d, hiddenAppIds: [] }));
   };
-  /** The edition's rows, after the one that hides the Refresh card. */
-  place?: ReactNode;
-}) {
-  const t = useTexts();
-  const { draft: d } = p;
-  const flag = (field: keyof LookDraft, key: string) => (
-    <ShToggleRow
-      label={t(key)}
-      checked={d[field] === true}
-      onChange={(v) => p.update((draft) => withDisplay(draft, { [field]: v }))}
-    />
+  const label = t("edit_hidden_games");
+  return p.levels.row(
+    "shelf:hiddenAppIds",
+    () => <ShToggleRow label={label} checked={p.hidden.open} onChange={open} />,
+    p.hidden.open &&
+      ids.length > 0 && { label, value: String(ids.length), back: () => open(false) },
   );
-  const modes = DISCOUNT_MODES.map((value) => ({
-    value: value as string,
-    label: t(`discount_badge_${value}`),
-  }));
-  const { discount } = p;
+}
+
+export function DisplayTab<D extends LookDraft>(p: DisplayProps<D>) {
+  const t = useTexts();
+  const { flag } = lookRows(p, t, withDisplay);
+  const discount = p.draft.hideDiscountBadge ? undefined : p.discount;
   return (
     <>
       {flag("hideShelfTitle", "hide_shelf_title")}
       {flag("hideNewBadge", "hide_new_badge")}
       {flag("hideDiscountBadge", "hide_discount_badge")}
-      {discount && !d.hideDiscountBadge ? (
-        <>
-          <ShDropdownRow
-            label={t("discount_badge_mode")}
-            menuTitle={t("discount_badge_mode")}
-            options={modes}
-            value={discount.mode}
-            onChange={(v) => discount.set(v, discount.focusMode)}
-          />
-          <ShDropdownRow
-            label={t("discount_badge_focus_mode")}
-            menuTitle={t("discount_badge_focus_mode")}
-            options={[{ value: "same", label: t("discount_badge_focus_same") }, ...modes]}
-            value={discount.focusMode ?? "same"}
-            onChange={(v) => discount.set(discount.mode, v === "same" ? null : v)}
-          />
-        </>
-      ) : null}
+      {discount ? discountRows(p.levels, t, discount) : null}
       {flag("hideGameNames", "hide_game_name")}
       {flag("hideCompatIcons", "hide_compat_icons")}
       {flag("hideStatusLine", "hide_status_line")}
       {flag("hideSeeMore", "hide_see_more_card")}
       {flag("hideInstallIndicator", "hide_install_indicator")}
       {flag("hideRefreshCard", "hide_refresh_card")}
-      {p.place}
-      <ShToggleRow
-        label={t("edit_hidden_games")}
-        checked={p.hidden.open}
-        onChange={(v) => {
-          p.hidden.setOpen(v);
-          if (!v) p.update((draft) => ({ ...draft, hiddenAppIds: [] }));
-        }}
-      />
+      {editionRows(p, t)}
+      {hiddenGamesRow(p, t)}
     </>
   );
 }

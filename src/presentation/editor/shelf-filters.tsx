@@ -3,6 +3,7 @@
 import type { Condition } from "../../conditions";
 import { JOINED_TYPES } from "../../editor/conditions";
 import { filterTabPlan, hasConditions, type ShelfDraft } from "../../editor/shelf-draft";
+import { useFilterSummary } from "../filters/summary";
 import { ConditionEditor } from "./conditions";
 import { Hint, SavedFilterBar } from "./fields";
 import { atRow, type ShelfEditing } from "./shelf-source";
@@ -94,8 +95,32 @@ function Area(p: { e: ShelfEditing; name?: string; slot: Slot; allowOnline: bool
   );
 }
 
-/** The filter on the combined result of several sources. */
-function JoinedArea(p: { e: ShelfEditing; divided: boolean; allowOnline: boolean }) {
+interface JoinedProps {
+  e: ShelfEditing;
+  divided: boolean;
+  allowOnline: boolean;
+}
+
+const drawsJoined = ({ draft, levels }: ShelfEditing) =>
+  levels.shows("filter:joined") || hasConditions(draft.postFilter);
+
+/** The filter on the combined result of several sources, or its line below its level. */
+function JoinedArea(p: JoinedProps) {
+  const { t, draft, levels, update } = p.e;
+  const summary = useFilterSummary();
+  return levels.row(
+    "filter:joined",
+    () => <JoinedRows {...p} />,
+    hasConditions(draft.postFilter) && {
+      label: t("composite_post_filter_title"),
+      value: summary({ condition: draft.postFilter }, false),
+      back: () => update((d) => ({ ...d, postFilter: undefined })),
+      backLabel: t("remove"),
+    },
+  );
+}
+
+function JoinedRows(p: JoinedProps) {
   const { e } = p;
   const { t, draft, update } = e;
   const { choices } = e.screen.facade;
@@ -140,7 +165,7 @@ export function FiltersTab({ e }: { e: ShelfEditing }) {
 
 export function showsChildFilters(e: ShelfEditing) {
   const plan = filterTabPlan(e.draft);
-  return plan.showTab && (childSlots(e).length > 0 || plan.showJoined);
+  return plan.showTab && (childSlots(e).length > 0 || (plan.showJoined && drawsJoined(e)));
 }
 
 export function ChildFiltersTab({ e }: { e: ShelfEditing }) {

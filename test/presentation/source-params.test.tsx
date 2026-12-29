@@ -54,7 +54,10 @@ async function open(source: Doc, plugin?: Plugin) {
     collections: [{ id: "c1", name: "Faves", appIds: [101] }],
   });
   const shelf = { id: "s", title: "S", enabled: true, limit: 20, source };
-  const p = await drawPanel({ ...BASE, shelves: [shelf] }, { ports: { library } });
+  const p = await drawPanel(
+    { ...BASE, advancedModeEnabled: true, shelves: [shelf] },
+    { ports: { library } },
+  );
   p.start.activation?.runtime.global.register({
     name: "acme",
     apiRange: ">=5.0.0-0 <6.0.0",

@@ -60,7 +60,7 @@ async function withFilters(
   );
   const options = more.options ?? {};
   const p = await drawPanel(
-    { ...BASE, shelves: [filterShelf(condition)], ...doc },
+    { ...BASE, advancedModeEnabled: true, shelves: [filterShelf(condition)], ...doc },
     { ...options, ports: { ...options.ports, library } },
   );
   const flushFrames = async () => {

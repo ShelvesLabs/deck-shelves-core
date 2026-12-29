@@ -1,0 +1,724 @@
+{
+ "rows": {
+  "shelf": [
+   [
+    "Source › Include in shelf",
+    "light normal advanced"
+   ],
+   [
+    "Source › Deduplicate by name",
+    "normal advanced"
+   ],
+   [
+    "Source › Order by",
+    "light normal advanced"
+   ],
+   [
+    "Source › Game limit",
+    "light normal advanced"
+   ],
+   [
+    "Filters › Combine filters withAll must match (AND)Any must match (OR)",
+    "normal advanced"
+   ],
+   [
+    "Filters › Combine filters with",
+    "normal advanced"
+   ],
+   [
+    "Visual › Match native card size",
+    "light normal advanced"
+   ],
+   [
+    "Visual › Highlight first game",
+    "light normal advanced"
+   ],
+   [
+    "Visual › Highlight all games",
+    "normal advanced"
+   ],
+   [
+    "Visual › Random featured cards",
+    "normal advanced"
+   ],
+   [
+    "Visual › Enable hero art",
+    "normal advanced"
+   ],
+   [
+    "Visual › Show game info above the cards",
+    "advanced"
+   ],
+   [
+    "Visual › Friends playing",
+    "normal advanced"
+   ],
+   [
+    "Visual › Show logo",
+    "normal advanced"
+   ],
+   [
+    "Visual › Show icon",
+    "normal advanced"
+   ],
+   [
+    "Visual › Show description",
+    "normal advanced"
+   ],
+   [
+    "Visual › Description text size",
+    "advanced"
+   ],
+   [
+    "Visual › Shelf title position",
+    "advanced"
+   ],
+   [
+    "Visual › Game name position",
+    "advanced"
+   ],
+   [
+    "Visual › Playtime row position",
+    "advanced"
+   ],
+   [
+    "Visual › Full-page shelf",
+    "advanced"
+   ],
+   [
+    "Visual › Highlight specific games",
+    "normal advanced"
+   ],
+   [
+    "Display › Hide shelf title",
+    "light normal advanced"
+   ],
+   [
+    "Display › Hide \"new\" badge",
+    "normal advanced"
+   ],
+   [
+    "Display › Hide \"discount\" badge",
+    "normal advanced"
+   ],
+   [
+    "Display › Discount badge shows",
+    "normal advanced"
+   ],
+   [
+    "Display › Selected card shows",
+    "normal advanced"
+   ],
+   [
+    "Display › Hide game name",
+    "light normal advanced"
+   ],
+   [
+    "Display › Hide compatibility icons",
+    "normal advanced"
+   ],
+   [
+    "Display › Hide playtime/status line",
+    "light normal advanced"
+   ],
+   [
+    "Display › Hide \"See more\" card",
+    "normal advanced"
+   ],
+   [
+    "Display › Hide install indicator",
+    "light normal advanced"
+   ],
+   [
+    "Display › Hide refresh card",
+    "normal advanced"
+   ],
+   [
+    "Display › Hide non-Steam badge",
+    "normal advanced"
+   ],
+   [
+    "Display › Hide specific games",
+    "normal advanced"
+   ],
+   [
+    "Auto › Auto-pin to top",
+    "advanced"
+   ],
+   [
+    "Auto › Auto-collapse",
+    "advanced"
+   ],
+   [
+    "Auto › Collapse when the shelf is empty",
+    "advanced"
+   ]
+  ],
+  "smart": [
+   [
+    "Source › Mode",
+    "normal advanced"
+   ],
+   [
+    "Source › Combine modes",
+    "advanced"
+   ],
+   [
+    "Source › + Add mode",
+    "advanced"
+   ],
+   [
+    "Source › Deduplicate by name",
+    "normal advanced"
+   ],
+   [
+    "Source › Game limit",
+    "light normal advanced"
+   ],
+   [
+    "Source › Sort override",
+    "light normal advanced"
+   ],
+   [
+    "Source › Refresh interval",
+    "normal advanced"
+   ],
+   [
+    "Smart › Max playtime",
+    "normal advanced"
+   ],
+   [
+    "Smart › Deck Compatibility",
+    "normal advanced"
+   ],
+   [
+    "Smart › Restrict by hour",
+    "normal advanced"
+   ],
+   [
+    "Smart › Days of the week",
+    "normal advanced"
+   ],
+   [
+    "Smart › Advanced visibility rules",
+    "light normal advanced"
+   ],
+   [
+    "Extra › Combine filters withAll must match (AND)Any must match (OR)",
+    "normal advanced"
+   ],
+   [
+    "Extra › Combine filters with",
+    "normal advanced"
+   ],
+   [
+    "Visual › Match native card size",
+    "light normal advanced"
+   ],
+   [
+    "Visual › Highlight first game",
+    "light normal advanced"
+   ],
+   [
+    "Visual › Highlight all games",
+    "normal advanced"
+   ],
+   [
+    "Visual › Random featured cards",
+    "normal advanced"
+   ],
+   [
+    "Visual › Enable hero art",
+    "normal advanced"
+   ],
+   [
+    "Visual › Show game info above the cards",
+    "advanced"
+   ],
+   [
+    "Visual › Friends playing",
+    "normal advanced"
+   ],
+   [
+    "Visual › Show logo",
+    "normal advanced"
+   ],
+   [
+    "Visual › Show icon",
+    "normal advanced"
+   ],
+   [
+    "Visual › Show description",
+    "normal advanced"
+   ],
+   [
+    "Visual › Description text size",
+    "advanced"
+   ],
+   [
+    "Visual › Shelf title position",
+    "advanced"
+   ],
+   [
+    "Visual › Game name position",
+    "advanced"
+   ],
+   [
+    "Visual › Playtime row position",
+    "advanced"
+   ],
+   [
+    "Visual › Full-page shelf",
+    "advanced"
+   ],
+   [
+    "Visual › Highlight specific games",
+    "normal advanced"
+   ],
+   [
+    "Display › Hide shelf title",
+    "light normal advanced"
+   ],
+   [
+    "Display › Hide \"new\" badge",
+    "normal advanced"
+   ],
+   [
+    "Display › Hide \"discount\" badge",
+    "normal advanced"
+   ],
+   [
+    "Display › Hide game name",
+    "light normal advanced"
+   ],
+   [
+    "Display › Hide compatibility icons",
+    "normal advanced"
+   ],
+   [
+    "Display › Hide playtime/status line",
+    "light normal advanced"
+   ],
+   [
+    "Display › Hide \"See more\" card",
+    "normal advanced"
+   ],
+   [
+    "Display › Hide install indicator",
+    "light normal advanced"
+   ],
+   [
+    "Display › Hide refresh card",
+    "normal advanced"
+   ],
+   [
+    "Display › Hide non-Steam badge",
+    "normal advanced"
+   ],
+   [
+    "Display › Hide specific games",
+    "normal advanced"
+   ],
+   [
+    "Auto › Auto-pin to top",
+    "advanced"
+   ],
+   [
+    "Auto › Auto-collapse",
+    "advanced"
+   ],
+   [
+    "Auto › Collapse when the shelf is empty",
+    "advanced"
+   ]
+  ],
+  "saved": [
+   [
+    "Source › Mode",
+    "normal advanced"
+   ],
+   [
+    "Source › Game limit",
+    "light normal advanced"
+   ],
+   [
+    "Source › Sort override",
+    "light normal advanced"
+   ],
+   [
+    "Smart › Max playtime",
+    "normal advanced"
+   ],
+   [
+    "Smart › Deck Compatibility",
+    "normal advanced"
+   ],
+   [
+    "Smart › Restrict by hour",
+    "normal advanced"
+   ],
+   [
+    "Smart › Days of the week",
+    "normal advanced"
+   ],
+   [
+    "Extra › Combine filters withAll must match (AND)Any must match (OR)",
+    "normal advanced"
+   ],
+   [
+    "Extra › Combine filters with",
+    "normal advanced"
+   ]
+  ]
+ },
+ "lines": {
+  "shelf": [
+   [
+    "Source › Source 1: Sort this source · Price (low to high) · Available in Advanced",
+    "light normal"
+   ],
+   [
+    "Source › Source 1: Game limit for this source · 9 · Available in Advanced",
+    "light normal"
+   ],
+   [
+    "Source › Combine · Intersection (in all) · Available in Normal",
+    "light"
+   ],
+   [
+    "Source › Source 2 · Filter · Available in Normal",
+    "light"
+   ],
+   [
+    "Source › Source 3 · Built-in source: Pinned games · Available in Normal",
+    "light"
+   ],
+   [
+    "Source › Source 3: Sort this source · Last session · Available in Advanced",
+    "light normal"
+   ],
+   [
+    "Source › Wishlist: Ignore games I already own · On · Available in Normal",
+    "light"
+   ],
+   [
+    "Source › Deduplicate by name · On · Available in Normal",
+    "light"
+   ],
+   [
+    "Source › Multi-key sort · Last session · Available in Advanced",
+    "light normal"
+   ],
+   [
+    "Filters › Combine filters with · Any must match (OR) · Available in Normal",
+    "light"
+   ],
+   [
+    "Online › Combined result filters · Genres · RPG · Available in Advanced",
+    "light normal"
+   ],
+   [
+    "Visual › Highlight all games · On · Available in Normal",
+    "light"
+   ],
+   [
+    "Visual › Random featured cards · On · Available in Normal",
+    "light"
+   ],
+   [
+    "Visual › Enable hero art · On · Available in Normal",
+    "light"
+   ],
+   [
+    "Visual › Show game info above the cards · On · Available in Advanced",
+    "light normal"
+   ],
+   [
+    "Visual › Friends playing · On · Available in Normal",
+    "light"
+   ],
+   [
+    "Visual › Include last 14 days · On · Available in Normal",
+    "light"
+   ],
+   [
+    "Visual › Show logo · On · Available in Normal",
+    "light"
+   ],
+   [
+    "Visual › Logo position · Center · Available in Advanced",
+    "light normal"
+   ],
+   [
+    "Visual › Logo size · 120% · Available in Advanced",
+    "light normal"
+   ],
+   [
+    "Visual › Top offset · 30% · Available in Advanced",
+    "light normal"
+   ],
+   [
+    "Visual › Show icon · On · Available in Normal",
+    "light"
+   ],
+   [
+    "Visual › Icon vertical align · Bottom · Available in Advanced",
+    "light normal"
+   ],
+   [
+    "Visual › Show description · On · Available in Normal",
+    "light"
+   ],
+   [
+    "Visual › Description text size · 150% · Available in Advanced",
+    "light normal"
+   ],
+   [
+    "Visual › Description position · Right · Available in Advanced",
+    "light normal"
+   ],
+   [
+    "Visual › Description below logo · On · Available in Advanced",
+    "light normal"
+   ],
+   [
+    "Visual › Description lines · 3 · Available in Advanced",
+    "light normal"
+   ],
+   [
+    "Visual › Description / logo gap · 20px · Available in Advanced",
+    "light normal"
+   ],
+   [
+    "Visual › Shelf title position · Center · Available in Advanced",
+    "light normal"
+   ],
+   [
+    "Visual › Game name position · Center · Available in Advanced",
+    "light normal"
+   ],
+   [
+    "Visual › Playtime row position · Right · Available in Advanced",
+    "light normal"
+   ],
+   [
+    "Visual › Full-page shelf · On · Available in Advanced",
+    "light normal"
+   ],
+   [
+    "Visual › Highlight specific games · 2 · Available in Normal",
+    "light"
+   ],
+   [
+    "Display › Hide \"new\" badge · On · Available in Normal",
+    "light"
+   ],
+   [
+    "Display › Discount badge shows · Price · Available in Normal",
+    "light"
+   ],
+   [
+    "Display › Selected card shows · Price and discount · Available in Normal",
+    "light"
+   ],
+   [
+    "Display › Hide compatibility icons · On · Available in Normal",
+    "light"
+   ],
+   [
+    "Display › Hide \"See more\" card · On · Available in Normal",
+    "light"
+   ],
+   [
+    "Display › Hide refresh card · On · Available in Normal",
+    "light"
+   ],
+   [
+    "Display › Hide non-Steam badge · On · Available in Normal",
+    "light"
+   ],
+   [
+    "Display › Hide specific games · 1 · Available in Normal",
+    "light"
+   ],
+   [
+    "Auto › Auto-pin to top · Time of day · Available in Advanced",
+    "light normal"
+   ],
+   [
+    "Auto › Collapse when the shelf is empty · On · Available in Advanced",
+    "light normal"
+   ],
+   [
+    "Auto › Auto-collapse · Time of day · Available in Advanced",
+    "light normal"
+   ]
+  ],
+  "smart": [
+   [
+    "Source › Mode · Quick Play · Available in Normal",
+    "light"
+   ],
+   [
+    "Source › Combine modes · Rediscover · Available in Advanced",
+    "light normal"
+   ],
+   [
+    "Source › Deduplicate by name · On · Available in Normal",
+    "light"
+   ],
+   [
+    "Source › Base order · Last session · Available in Normal",
+    "light"
+   ],
+   [
+    "Source › Refresh interval · 30 min · Available in Normal",
+    "light"
+   ],
+   [
+    "Smart › Max playtime · 90 min · Available in Normal",
+    "light"
+   ],
+   [
+    "Smart › Restrict by hour · 08:00–12:00 · Available in Normal",
+    "light"
+   ],
+   [
+    "Smart › Days of the week · Mon, Tue · Available in Normal",
+    "light"
+   ],
+   [
+    "Smart › Allow per-day schedule · Mon 09:00–17:00 · Available in Advanced",
+    "light normal"
+   ],
+   [
+    "Visual › Highlight all games · On · Available in Normal",
+    "light"
+   ],
+   [
+    "Visual › Random featured cards · On · Available in Normal",
+    "light"
+   ],
+   [
+    "Visual › Enable hero art · On · Available in Normal",
+    "light"
+   ],
+   [
+    "Visual › Show game info above the cards · On · Available in Advanced",
+    "light normal"
+   ],
+   [
+    "Visual › Friends playing · On · Available in Normal",
+    "light"
+   ],
+   [
+    "Visual › Include last 14 days · On · Available in Normal",
+    "light"
+   ],
+   [
+    "Visual › Show logo · On · Available in Normal",
+    "light"
+   ],
+   [
+    "Visual › Logo position · Center · Available in Advanced",
+    "light normal"
+   ],
+   [
+    "Visual › Logo size · 120% · Available in Advanced",
+    "light normal"
+   ],
+   [
+    "Visual › Top offset · 30% · Available in Advanced",
+    "light normal"
+   ],
+   [
+    "Visual › Show icon · On · Available in Normal",
+    "light"
+   ],
+   [
+    "Visual › Icon vertical align · Bottom · Available in Advanced",
+    "light normal"
+   ],
+   [
+    "Visual › Show description · On · Available in Normal",
+    "light"
+   ],
+   [
+    "Visual › Description text size · 150% · Available in Advanced",
+    "light normal"
+   ],
+   [
+    "Visual › Description position · Right · Available in Advanced",
+    "light normal"
+   ],
+   [
+    "Visual › Description below logo · On · Available in Advanced",
+    "light normal"
+   ],
+   [
+    "Visual › Description lines · 3 · Available in Advanced",
+    "light normal"
+   ],
+   [
+    "Visual › Description / logo gap · 20px · Available in Advanced",
+    "light normal"
+   ],
+   [
+    "Visual › Shelf title position · Center · Available in Advanced",
+    "light normal"
+   ],
+   [
+    "Visual › Game name position · Center · Available in Advanced",
+    "light normal"
+   ],
+   [
+    "Visual › Playtime row position · Right · Available in Advanced",
+    "light normal"
+   ],
+   [
+    "Visual › Full-page shelf · On · Available in Advanced",
+    "light normal"
+   ],
+   [
+    "Visual › Highlight specific games · 2 · Available in Normal",
+    "light"
+   ],
+   [
+    "Display › Hide \"new\" badge · On · Available in Normal",
+    "light"
+   ],
+   [
+    "Display › Hide compatibility icons · On · Available in Normal",
+    "light"
+   ],
+   [
+    "Display › Hide \"See more\" card · On · Available in Normal",
+    "light"
+   ],
+   [
+    "Display › Hide refresh card · On · Available in Normal",
+    "light"
+   ],
+   [
+    "Display › Hide non-Steam badge · On · Available in Normal",
+    "light"
+   ],
+   [
+    "Display › Hide specific games · 1 · Available in Normal",
+    "light"
+   ],
+   [
+    "Auto › Auto-pin to top · Time of day · Available in Advanced",
+    "light normal"
+   ],
+   [
+    "Auto › Collapse when the shelf is empty · On · Available in Advanced",
+    "light normal"
+   ],
+   [
+    "Auto › Auto-collapse · Time of day · Available in Advanced",
+    "light normal"
+   ]
+  ]
+ }
+}

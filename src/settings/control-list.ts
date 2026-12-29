@@ -3,7 +3,8 @@
 // of it. A row goes by the field it saves; a section, a tab and a group by their kind and id.
 import type { InterfaceLevel } from "./level";
 
-export type Surface = "panel" | "column" | "pages";
+/** `editor` is the shelf editor with the condition editors, and a card's menu, which follows it. */
+export type Surface = "panel" | "column" | "pages" | "editor";
 
 /** The lowest interface level that draws a control. `normal-or-advanced` is Normal for a file with
  *  the fields of both Light and Advanced on too, which `normal` reads as Light; `developer` is
@@ -45,6 +46,9 @@ const SHOWCASE: Need = ["showcaseModeEnabled", true];
 const SMART: Need = ["smartShelvesEnabled", true];
 const LOGO: Need = ["globalEnableLogo", true];
 const DESCRIPTION: Need = ["globalEnableDescription", true];
+
+const inEditor = (level: ControlLevel, ...ids: readonly string[]): Record<string, Control> =>
+  Object.fromEntries(ids.map((id) => [id, { editor: level }]));
 
 // The column also holds what the panel leaves out, so a level there is never the higher of the two.
 export const CONTROLS: Readonly<Record<string, Control>> = {
@@ -698,4 +702,92 @@ export const CONTROLS: Readonly<Record<string, Control>> = {
     tab: "developer",
     group: "dev-logs",
   },
+
+  // A shelf's own fields, its source types and its condition types.
+  ...inEditor(
+    "light",
+    "source:collection",
+    "source:tab",
+    "source:filter",
+    "filter:installed",
+    "filter:nameIncludes",
+    "filter:genres",
+    "filter:storeTag",
+    "shelf:matchNativeSize",
+    "shelf:highlightFirst",
+    "shelf:hideShelfTitle",
+    "shelf:hideGameNames",
+    "shelf:hideStatusLine",
+    "shelf:hideInstallIndicator",
+  ),
+  ...inEditor(
+    "normal",
+    "source:builtin",
+    "source:external",
+    "source:smart",
+    "source:store",
+    "source:wishlist",
+    "filter:match",
+    // Every condition type without a line of its own, a plugin's among them.
+    "filter:other",
+    "shelf:sources",
+    "shelf:manualOrder",
+    "shelf:excludeOwned",
+    "shelf:dedupeByExactName",
+    "shelf:recipe",
+    "shelf:refreshInterval",
+    "shelf:hours",
+    "shelf:days",
+    "shelf:highlightAll",
+    "shelf:highlightRandom",
+    "shelf:highlightedAppIds",
+    "shelf:heroEnabled",
+    "shelf:friendsPlayingOverlay",
+    "shelf:friendsPlayingOverlayRecent",
+    "shelf:enableLogo",
+    "shelf:enableIcon",
+    "shelf:enableDescription",
+    "shelf:hideNewBadge",
+    "shelf:hideDiscountBadge",
+    "shelf:discountBadgeMode",
+    "shelf:discountBadgeFocusMode",
+    "shelf:hideCompatIcons",
+    "shelf:hideSeeMore",
+    "shelf:hideRefreshCard",
+    "shelf:editionSwitches",
+    "shelf:hiddenAppIds",
+  ),
+  ...inEditor(
+    "advanced",
+    "filter:nameRegex",
+    "filter:appIdList",
+    "filter:group",
+    "filter:weightedFilter",
+    "filter:priorityFilter",
+    "filter:exclusionGroup",
+    "filter:joined",
+    "shelf:sourceSort",
+    "shelf:sourceLimit",
+    "shelf:laterKeys",
+    "shelf:combinedRecipes",
+    "shelf:dayHours",
+    "shelf:gameInfoAbove",
+    "shelf:logoPosition",
+    "shelf:logoSize",
+    "shelf:logoTopOffset",
+    "shelf:iconVerticalAlign",
+    "shelf:descriptionScale",
+    "shelf:descriptionPosition",
+    "shelf:descriptionBelowLogo",
+    "shelf:descriptionHeight",
+    "shelf:descriptionLogoGap",
+    "shelf:shelfTitlePosition",
+    "shelf:gameNamePosition",
+    "shelf:playtimePosition",
+    "shelf:fullPageShelf",
+    "shelf:highlightPattern",
+    "shelf:autoPin",
+    "shelf:autoCollapse",
+    "shelf:autoCollapseWhenEmpty",
+  ),
 };

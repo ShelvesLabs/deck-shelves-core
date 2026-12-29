@@ -23,7 +23,12 @@ const edit = (
 ) =>
   editShelf(
     { id: "o", title: "O", enabled: false, limit: 20, source, ...fields },
-    { library: fakeLibrary(games(3)), world, records, fields: doc },
+    {
+      library: fakeLibrary(games(3)),
+      world,
+      records,
+      fields: { advancedModeEnabled: true, ...doc },
+    },
   );
 
 const searches = (sent: readonly string[]) => sent.filter((a) => a.includes("/search/")).length;

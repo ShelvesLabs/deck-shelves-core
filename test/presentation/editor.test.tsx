@@ -42,7 +42,10 @@ const installed = {
 const manualFilter = { type: "filter", filter: { ...installed.filter, sort: "manual" } };
 
 async function withEditor(fields: Doc, more: Doc = {}) {
-  const p = await drawPanel({ ...BASE, ...fields }, { ports: { library: library() }, ...more });
+  const p = await drawPanel(
+    { ...BASE, advancedModeEnabled: true, ...fields },
+    { ports: { library: library() }, ...more },
+  );
   const resolve = async () => {
     await act(async () => {
       await p.env.advance(500);
