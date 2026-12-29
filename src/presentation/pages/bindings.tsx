@@ -33,7 +33,7 @@ import { PageSection, PrefToggle, useDoc } from "./page";
 
 type Doc = Record<string, unknown>;
 
-const LABELS: Readonly<Record<BindingAction, string>> = {
+export const ACTION_TEXTS: Readonly<Record<BindingAction, string>> = {
   cardHideRemove: "binding_card_hide_remove",
   cardHighlightToggle: "binding_card_highlight",
   cardQuickLaunch: "binding_card_quick_launch",
@@ -192,7 +192,7 @@ function BindingRow(p: { action: BindingAction; doc: Doc; off: boolean; collides
   const off = p.off || buttonsOff;
   const keyOff = p.off || keysOff;
   const canCapture = !!facade.ports.input;
-  const label = t(LABELS[action]);
+  const label = t(ACTION_TEXTS[action]);
   const prefs = facade.preferences;
   const captureButtons = () =>
     openCapture(screen, label, false, (end) => {
@@ -302,6 +302,18 @@ function resetScope(screen: Screen, actions: readonly BindingAction[]) {
   });
 }
 
+const WAITS_FOR: Partial<Record<BindingAction, string>> = {
+  navSearch: "contextSearchEnabled",
+  navSideNav: "sideNavEnabled",
+};
+
+/** The navigation's actions whose own feature is on. */
+export const navActions = (doc: Doc) =>
+  NAV_ACTIONS.filter((action) => {
+    const field = WAITS_FOR[action];
+    return !field || doc[field] === true;
+  });
+
 export function BindingsTab() {
   const screen = useScreen();
   const t = useTexts();
@@ -309,13 +321,7 @@ export function BindingsTab() {
   if (!doc) return null;
   const cardsOn = doc.cardActionShortcutsEnabled !== false;
   const colliding = new Set(collisions(buttonBindings(doc)).flat());
-  const nav = NAV_ACTIONS.filter((a) =>
-    a === "navSearch"
-      ? doc.contextSearchEnabled === true
-      : a === "navSideNav"
-        ? doc.sideNavEnabled === true
-        : true,
-  );
+  const nav = navActions(doc);
   const reset = (actions: readonly BindingAction[]) => (
     <ShButton
       shape="square"

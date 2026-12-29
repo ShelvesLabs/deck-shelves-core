@@ -193,6 +193,7 @@ describe("the Shelves tab", () => {
 describe("the Profiles tab", () => {
   const PROFILES = {
     ...SHELVES,
+    advancedModeEnabled: true,
     activeProfileName: "Night",
     profileTriggersEnabled: true,
     profiles: [

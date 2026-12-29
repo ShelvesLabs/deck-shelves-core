@@ -3,8 +3,9 @@
 import { ShRow, ShSegmented, type ShSegmentedOption, ShTag } from "@shelveslabs/ui";
 import { type RefObject, useLayoutEffect, useRef, useState } from "react";
 import type { Hit } from "../../search/search";
-import { type InterfaceLevel, LEVEL_ROW, LEVELS, levelFields, levelOf } from "../../settings/level";
+import { type InterfaceLevel, LEVEL_ROW, LEVELS, levelOf } from "../../settings/level";
 import type { Presentation } from "../facade";
+import { switchLevel } from "../in-use";
 import { type Found, type Landing, Target } from "../search-field";
 import { useReading, useScreen, useTexts } from "../screen";
 import type { Translate } from "../texts";
@@ -13,9 +14,6 @@ import { rowTarget } from "./targets";
 
 const levelName = (t: Translate, level: InterfaceLevel) => t(`interface_level_${level}`);
 const shortName = (t: Translate, level: InterfaceLevel) => t(`interface_level_${level}_short`);
-
-const switchLevel = (facade: Presentation, level: InterfaceLevel) =>
-  facade.preferences.setFields(levelFields(level));
 
 // All three levels stay in view, so switching needs no list to open. The strip spans the row under
 // its label (see `.ds-level-row` in the theme).

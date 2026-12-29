@@ -17,6 +17,7 @@ import { DocsIcon, DownloadIcon, GearIcon } from "../icons";
 import { type Screen, useKeptOpen, useReading, useScreen, useTexts } from "../screen";
 import {
   type Found,
+  type Landing,
   SearchField,
   type Seek,
   SeekContext,
@@ -27,7 +28,8 @@ import {
 } from "../search-field";
 import type { Hit, SearchIndex } from "../../search/search";
 import { levelDraws } from "../../settings/controls";
-import { groupTarget, isPrefTarget, prefTarget, tabOf, tabTarget } from "./targets";
+import { InUse, LevelPlaceProvider, onOff } from "../in-use";
+import { groupTarget, landingOf, prefTarget, tabOf, tabTarget } from "./targets";
 
 type Doc = Record<string, unknown>;
 
@@ -110,34 +112,21 @@ export interface PageSearch {
 
 // The field in the header, between the title and the round buttons, so the header keeps the
 // height of a page without it: a pick shows the target's tab, then opens its way.
-function PageSearchField(p: {
-  search: PageSearch;
-  show: (tab: string) => void;
-  seek: (seek: Seek | undefined) => void;
-}) {
+function PageSearchField(p: { search: PageSearch; land: (landing: Landing) => void }) {
   const t = useTexts();
-  const pick = ({ seek }: Found) => {
-    const tab = seek && tabOf({ id: seek.target, path: seek.path });
-    if (!seek || !tab) return;
-    p.show(tab);
-    p.seek(seekTo(seek, () => p.seek(undefined)));
-  };
   return (
     <SearchField
       index={p.search.index}
       placeholder={p.search.placeholder}
       t={t}
       found={p.search.found}
-      onPick={pick}
+      onPick={({ seek }) => seek && p.land(seek)}
     />
   );
 }
 
-const searchStrip = (
-  search: PageSearch | undefined,
-  show: (tab: string) => void,
-  seek: (seek: Seek | undefined) => void,
-) => (search ? <PageSearchField search={search} show={show} seek={seek} /> : null);
+const searchStrip = (search: PageSearch | undefined, land: (landing: Landing) => void) =>
+  search ? <PageSearchField search={search} land={land} /> : null;
 
 function PageTabs(p: { tabs: readonly PageTab[]; shown?: string; show: (tab: string) => void }) {
   return (
@@ -180,6 +169,24 @@ function useTabStart(page: { readonly current: HTMLElement | null }, shown?: str
     if (root && !first.current) startTab(ui, root, seek);
     first.current = false;
   }, [shown]);
+}
+
+// Shows the tab a pick lands on, then takes it there.
+const landingBy =
+  (show: (tab: string) => void, seek: (seek: Seek | undefined) => void) => (landing: Landing) => {
+    const tab = tabOf({ id: landing.target, path: landing.path });
+    if (!tab) return;
+    show(tab);
+    seek(seekTo(landing, () => seek(undefined)));
+  };
+
+function TabBody({ tab, land }: { tab?: PageTab; land: (landing: Landing) => void }) {
+  const doc = useDoc() ?? {};
+  return (
+    <LevelPlaceProvider value={{ surface: "pages", doc, landing: landingOf, land }}>
+      <Target id={tabTarget(tab?.id ?? "")}>{tab?.content()}</Target>
+    </LevelPlaceProvider>
+  );
 }
 
 export function PageFrame(p: {
@@ -231,6 +238,7 @@ export function PageFrame(p: {
   useSeekEnd(seek);
   const page = useTabFocus();
   useTabStart(page, shown?.id, seek);
+  const land = landingBy(setActive, setSeek);
   return (
     <ShFocusable className="ds-page" elementRef={page} onCancel={back}>
       <ShPageShell
@@ -238,11 +246,11 @@ export function PageFrame(p: {
         onBack={back}
         backLabel={t("setup_back")}
         actions={actions}
-        headerExtra={searchStrip(p.search, setActive, setSeek)}
+        headerExtra={searchStrip(p.search, land)}
         tabs={<PageTabs tabs={p.tabs} shown={shown?.id} show={setActive} />}
       >
         <SeekContext.Provider value={seek}>
-          <Target id={tabTarget(shown?.id ?? "")}>{shown?.content()}</Target>
+          <TabBody tab={shown} land={land} />
         </SeekContext.Provider>
       </ShPageShell>
     </ShFocusable>
@@ -290,8 +298,7 @@ function KeptSection(p: PageSectionProps) {
   );
 }
 
-/** A switch over one preference. */
-export function PrefToggle(p: {
+interface PrefToggleProps {
   field: string;
   label: string;
   description?: string;
@@ -300,22 +307,50 @@ export function PrefToggle(p: {
   disabled?: boolean;
   /** The library's own row even where the client lends its switch. */
   own?: boolean;
-}) {
+}
+
+/** A switch over one preference; a line tells one in use above the interface level. */
+export function PrefToggle(p: PrefToggleProps) {
   const { facade } = useScreen();
-  const doc = useDoc() ?? {};
-  if (!levelDraws(doc, "pages", p.field)) return null;
-  const value = doc[p.field];
-  const row = (
-    <ShToggleRow
-      own={p.own}
+  const value = (useDoc() ?? {})[p.field];
+  const checked = value === undefined ? p.absent === true : value === true;
+  const set = (next: boolean) => void facade.preferences.set(p.field, next);
+  if (!usePageDraws(p.field)) return <PrefInUse p={p} checked={checked} set={set} />;
+  return (
+    <Target id={prefTarget(p.field)}>
+      <ShToggleRow
+        own={p.own}
+        label={p.label}
+        description={p.description}
+        checked={checked}
+        disabled={p.disabled}
+        onChange={set}
+      />
+    </Target>
+  );
+}
+
+function PrefInUse({
+  p,
+  checked,
+  set,
+}: {
+  p: PrefToggleProps;
+  checked: boolean;
+  set: (on: boolean) => void;
+}) {
+  const t = useTexts();
+  const start = p.absent === true;
+  if (checked === start) return null;
+  return (
+    <InUse
+      id={p.field}
       label={p.label}
-      description={p.description}
-      checked={value === undefined ? p.absent === true : value === true}
-      disabled={p.disabled}
-      onChange={(next) => void facade.preferences.set(p.field, next)}
+      value={onOff(t, checked)}
+      back={() => set(start)}
+      backLabel={t(start ? "alert_turn_on" : "alert_turn_off")}
     />
   );
-  return isPrefTarget(p.field) ? <Target id={prefTarget(p.field)}>{row}</Target> : row;
 }
 
 export function Hint({ children }: { children: ReactNode }) {

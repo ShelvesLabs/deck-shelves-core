@@ -3,6 +3,7 @@
 import type { Target } from "../../search/search";
 import { type Control, CONTROLS, type Need } from "../../settings/control-list";
 import { levelDraws, levelUnmet } from "../../settings/controls";
+import type { Landing } from "../search-field";
 
 type Doc = Record<string, unknown>;
 
@@ -24,12 +25,11 @@ const PREFS = FOUND.filter(([, control]) => control.tab)
   .filter(([id]) => !id.startsWith(GROUP))
   .sort(([, a], [, b]) => placeOf(a) - placeOf(b));
 
-const PREF_FIELDS = new Set(PREFS.map(([field]) => field));
-export const isPrefTarget = (field: string) => PREF_FIELDS.has(field);
+export const SETTINGS_TABS = TAB_ORDER.map((id) => id.slice(TAB.length));
 
 /** The tabs a document's level shows, in their order. */
 export const settingsTabs = (doc: Doc): string[] =>
-  TAB_ORDER.filter((id) => levelDraws(doc, "pages", id)).map((id) => id.slice(TAB.length));
+  SETTINGS_TABS.filter((id) => levelDraws(doc, "pages", tabTarget(id)));
 
 /** Each alert by its name, on the Alerts tab. */
 export function alertTargets(doc: Doc): Target[] {
@@ -47,6 +47,12 @@ const pathOf = ({ tab, group, under }: Control) => [
   ...(group ? [groupTarget(group)] : []),
   ...(under ? [prefTarget(under)] : []),
 ];
+
+/** Where a pick lands on a declared switch, or on a tab. */
+export const landingOf = (id: string): Landing =>
+  id.startsWith(TAB)
+    ? { path: [id], target: id }
+    : { path: pathOf(CONTROLS[id] ?? {}), target: prefTarget(id) };
 
 const asTarget = (c: Control, id: string): Target => ({
   id,

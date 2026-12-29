@@ -49,7 +49,7 @@ export function seekTo(landing: Landing, clear: () => void): Seek {
 
 export const SeekContext = createContext<Seek | undefined>(undefined);
 
-const STOP = ".sh-focusable, [tabindex]";
+export const STOP = ".sh-focusable, [tabindex]";
 
 // A row's own stop is inside its mark; a list entry's label sits inside its stop. When that stop
 // opens a choice of a few options, the chosen one takes the focus.

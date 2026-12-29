@@ -12,7 +12,9 @@ import { type Screen, useScreen } from "../screen";
 import type { Translate } from "../texts";
 import { toast } from "../toast";
 import { RowMenu } from "./lists";
+import { InUse } from "../in-use";
 import { Section, usePanelView } from "./rows";
+import { sectionTarget } from "./targets";
 
 type Doc = Record<string, unknown>;
 type Entry = Doc & { readonly id: string; readonly name?: string };
@@ -133,14 +135,30 @@ function FilterRows(p: {
   ));
 }
 
+/** The filters by name, where the section waits for a higher level. */
+export function FilterNames({ list }: { list: SavedFilterList }) {
+  const { t, doc } = usePanelView();
+  const entries = Array.isArray(doc[list]) ? (doc[list] as Entry[]) : [];
+  const { id, title } = TEXTS[list];
+  if (entries.length === 0) return null;
+  return (
+    <InUse
+      id={sectionTarget(id)}
+      label={t(title)}
+      value={entries.map((f) => String(f.name ?? "")).join(", ")}
+    />
+  );
+}
+
 /** The section, drawn only once the list holds a filter: the first one is saved from a shelf
  *  editor's filter. */
 export function SavedFilters({ list, more }: { list: SavedFilterList; more?: FilterMenuMore }) {
   const screen = useScreen();
-  const { t, doc } = usePanelView();
+  const { t, doc, shows } = usePanelView();
   const entries = Array.isArray(doc[list]) ? (doc[list] as Entry[]) : [];
   const texts = TEXTS[list];
   if (entries.length === 0) return null;
+  if (!shows(sectionTarget(texts.id))) return <FilterNames list={list} />;
   return (
     <Section id={texts.id} icon={<BookmarkIcon />} title={t(texts.title)} count={entries.length}>
       <ShButtonSet fill>

@@ -1,5 +1,6 @@
 // What a document's interface level draws of the declared controls.
 import { type ControlLevel, CONTROLS, type Need, type Surface } from "./control-list";
+import { type InterfaceLevel, isLevelField, levelShowing } from "./level";
 
 type Doc = Record<string, unknown>;
 
@@ -35,6 +36,14 @@ function unmetOf(doc: Doc, surface: Surface, id: string): readonly Need[] {
 /** Whether the document's level draws the control on the surface. */
 export const levelDraws = (doc: Doc, surface: Surface, id: string): boolean =>
   levelUnmet(doc, surface, id).length === 0;
+
+/** The interface level that draws a control the document's own leaves out; none for one it draws,
+ *  nor for one only developer mode draws. */
+export function levelAbove(doc: Doc, surface: Surface, id: string): InterfaceLevel | undefined {
+  const unmet = levelUnmet(doc, surface, id);
+  const byLevel = unmet.length > 0 && unmet.every(([field]) => isLevelField(field));
+  return byLevel ? levelShowing(unmet, doc) : undefined;
+}
 
 /** The controls that are on and that every level draws while they are. */
 export const drawnWhileOn = (doc: Doc): readonly string[] =>

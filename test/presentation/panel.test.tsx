@@ -234,7 +234,8 @@ describe("the panel", () => {
       p.text().includes(t(key));
     const light = await titles({ lightModeEnabled: true });
     expect(always.every(drawn(light))).toBe(true);
-    expect(normal.some(drawn(light))).toBe(false);
+    expect(drawn(light)("section_experimental")).toBe(false);
+    expect(light.container.querySelector('[data-ds-target="section:saved_filters"]')).toBeNull();
     await light.close();
     const middle = await titles({});
     expect([...always, ...normal].every(drawn(middle))).toBe(true);
@@ -266,8 +267,8 @@ describe("the panel", () => {
       return found;
     };
     const all = ["1", "2", "3"];
-    expect(await counts({ lightModeEnabled: true })).toEqual([["", undefined, "1"], all]);
-    expect(await counts({})).toEqual([["1", "1", "3"], all]);
+    expect(await counts({ lightModeEnabled: true })).toEqual([["", "", "1"], all]);
+    expect(await counts({})).toEqual([["1", "1", "2"], all]);
     expect(await counts({ advancedModeEnabled: true })).toEqual([all, all]);
   });
 
@@ -479,7 +480,7 @@ describe("the panel", () => {
   });
 
   it("couples the game info above the shelf with the hidden titles", async () => {
-    const p = await drawPanel();
+    const p = await drawPanel({ ...BASE, advancedModeEnabled: true });
     await p.openAll();
     await p.click(p.row(t("global_game_info_above")));
     expect(p.written).toHaveLength(0);
@@ -614,7 +615,12 @@ describe("the panel's notices", () => {
   });
 
   it("turns the recents replacement off from its failure", async () => {
-    const p = await drawPanel({ ...BASE, hideRecents: true, recentsReplaceSource: true });
+    const p = await drawPanel({
+      ...BASE,
+      advancedModeEnabled: true,
+      hideRecents: true,
+      recentsReplaceSource: true,
+    });
     await p.openAll();
     p.start.features?.mounts.report("recents", true, "bust");
     await p.flush();

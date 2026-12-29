@@ -1,18 +1,19 @@
 // The Global visual section: the options every shelf takes unless it sets its own.
-import { ShButton, ShButtonSet, type ShChoiceOption, ShDropdownRow } from "@shelveslabs/ui";
+import { ShButton, ShButtonSet, type ShChoiceOption } from "@shelveslabs/ui";
 import { useContext } from "react";
 import { confirmAction } from "../dialogs";
 import { WandIcon } from "../icons";
 import { useScreen } from "../screen";
 import { toast } from "../toast";
 import {
+  Choice,
   Note,
   PanelContext,
+  placeDraws,
   PositionRow,
   Section,
   Slider,
   Toggle,
-  useEye,
   usePanelView,
   usePlaceRows,
 } from "./rows";
@@ -74,7 +75,7 @@ export function visualCount(doc: Doc, shows: (field: string) => boolean = () => 
 }
 
 function DiscountBadgeRows() {
-  const { t, doc, failed, set, shows } = usePanelView();
+  const { t, failed } = usePanelView();
   const options: ShChoiceOption<string | null>[] = [
     { value: null, label: t("per_shelf_option") },
     { value: "percent", label: t("discount_badge_percent") },
@@ -84,29 +85,26 @@ function DiscountBadgeRows() {
   ];
   return (
     <>
-      {(["discountBadgeMode", "discountBadgeFocusMode"] as const).filter(shows).map((field) => (
-        <ShDropdownRow<string | null>
-          key={field}
-          label={t(
-            field === "discountBadgeMode" ? "discount_badge_mode" : "discount_badge_focus_mode",
-          )}
-          menuTitle={t(
-            field === "discountBadgeMode" ? "discount_badge_mode" : "discount_badge_focus_mode",
-          )}
-          options={options}
-          value={(doc[field] as string | undefined) ?? null}
-          disabled={failed}
-          onChange={(value) => set(field, value)}
-        />
-      ))}
+      <Choice<string | null>
+        field="discountBadgeMode"
+        label={t("discount_badge_mode")}
+        options={options}
+        fallback={null}
+        disabled={failed}
+      />
+      <Choice<string | null>
+        field="discountBadgeFocusMode"
+        label={t("discount_badge_focus_mode")}
+        options={options}
+        fallback={null}
+        disabled={failed}
+      />
     </>
   );
 }
 
 export function IconAlignRow() {
-  const { t, doc, set, draws } = usePanelView();
-  const eye = useEye("globalIconVerticalAlign");
-  if (!draws("globalIconVerticalAlign")) return null;
+  const { t } = usePanelView();
   const options: ShChoiceOption<string | null>[] = [
     { value: null, label: t("per_shelf_option") },
     { value: "top", label: t("icon_vertical_align_top") },
@@ -114,13 +112,11 @@ export function IconAlignRow() {
     { value: "bottom", label: t("icon_vertical_align_bottom") },
   ];
   return (
-    <ShDropdownRow<string | null>
+    <Choice<string | null>
+      field="globalIconVerticalAlign"
       label={t("icon_vertical_align_label")}
-      menuTitle={t("icon_vertical_align_label")}
       options={options}
-      value={(doc.globalIconVerticalAlign as string | undefined) ?? null}
-      after={eye}
-      onChange={(value) => set("globalIconVerticalAlign", value)}
+      fallback={null}
     />
   );
 }
@@ -186,7 +182,8 @@ export function VisualReset() {
 }
 
 export function GlobalVisual() {
-  const { facade, t, doc, isHidden, shows } = usePanelView();
+  const view = usePanelView();
+  const { facade, t, doc, lets } = view;
   const { places } = useContext(PanelContext);
   const rows = usePlaceRows();
   const { setTitlesHidden, setInfoAbove } = useVisualActions();
@@ -202,7 +199,7 @@ export function GlobalVisual() {
       id="visual_global"
       icon={<WandIcon />}
       title={t("section_visual_global")}
-      count={visualCount(doc, shows)}
+      count={visualCount(doc, view.shows)}
     >
       <Note>{t("global_visual_override_hint")}</Note>
       <Toggle field="globalMatchNativeSize" label={t("match_native_size")} failedOff />
@@ -320,11 +317,11 @@ export function GlobalVisual() {
       <Toggle field="globalHideInstallIndicator" label={t("hide_install_indicators")} failedOff />
       <Toggle field="globalHideNewBadge" label={t("hide_new_badge")} failedOff />
       <Toggle field="globalHideDiscountBadge" label={t("hide_discount_badge")} failedOff />
-      {!isHidden("globalHideDiscountBadge") && doc.globalHideDiscountBadge !== true ? (
+      {lets("globalHideDiscountBadge") && doc.globalHideDiscountBadge !== true ? (
         <DiscountBadgeRows />
       ) : null}
       <Toggle field="globalHideCompatIcons" label={t("hide_compat_icons")} failedOff />
-      {shows("globalHideNonSteamBadge") ? places.afterCompatIcons?.(facade, rows) : null}
+      {placeDraws(view, "globalHideNonSteamBadge") ? places.afterCompatIcons?.(facade, rows) : null}
       <Toggle field="globalHideSeeMore" label={t("hide_see_more_card")} failedOff />
       <Toggle field="globalHideRefreshCard" label={t("hide_refresh_card")} failedOff />
       <Toggle field="globalDedupeByName" label={t("global_dedupe_by_name")} failedOff />
@@ -336,7 +333,7 @@ export function GlobalVisual() {
         onChange={setInfoAbove}
       />
       <Toggle field="globalFriendsPlayingOverlay" label={t("friends_overlay_label")} failedOff />
-      {!isHidden("globalFriendsPlayingOverlay") && doc.globalFriendsPlayingOverlay === true ? (
+      {doc.globalFriendsPlayingOverlay === true ? (
         <Toggle
           field="globalFriendsPlayingOverlayRecent"
           hideKey="globalFriendsPlayingOverlay"

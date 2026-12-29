@@ -4,6 +4,7 @@ import type { Target } from "../../search/search";
 import { type Control, CONTROLS, type Need } from "../../settings/control-list";
 import { levelUnmet } from "../../settings/controls";
 import { type InterfaceLevel, isLevelField, levelShowing } from "../../settings/level";
+import type { Landing } from "../search-field";
 
 type Doc = Record<string, unknown>;
 
@@ -37,7 +38,11 @@ const unmetSwitches = (doc: Doc, { needs = [] }: Control) =>
 function unmetByRow(doc: Doc, id: string): readonly Need[] {
   const control = CONTROLS[id] ?? {};
   const level = levelUnmet(doc, "panel", id);
-  const switches = unmetSwitches(doc, control);
+  // A switch its own level leaves out is reached by that level first.
+  const switches = unmetSwitches(doc, control).flatMap((need) => [
+    ...levelUnmet(doc, "panel", need[0]),
+    need,
+  ]);
   return control.switchFirst ? [...switches, ...level] : [...level, ...switches];
 }
 
@@ -73,6 +78,12 @@ const pathOf = ({ section, under }: Control) => [
   ...(section ? [sectionTarget(section)] : []),
   ...(under ? [rowTarget(under)] : []),
 ];
+
+/** Where a pick lands on a declared row, or on a section, which it opens. */
+export const landingOf = (id: string): Landing =>
+  id.startsWith(SECTION)
+    ? { path: [id], target: id }
+    : { path: pathOf(CONTROLS[id] ?? {}), target: rowTarget(id) };
 
 const asTarget = (c: Control, id: string, alias: string): Target => ({
   id,

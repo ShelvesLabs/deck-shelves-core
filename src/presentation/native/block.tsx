@@ -16,8 +16,10 @@ import {
 } from "../../native/areas";
 import type { NativeStatus } from "../../native/sections";
 import { PuzzleIcon } from "../icons";
-import { Section, Toggle, useEye, usePanelView } from "../panel/rows";
+import { onOff } from "../in-use";
+import { FieldRow, Section, Toggle, usePanelView } from "../panel/rows";
 import { type Screen, useScreen, useTexts } from "../screen";
+import type { Translate } from "../texts";
 import { nativeOf, useNativeStatuses } from "./kept";
 
 const AREA_LABELS: Readonly<Record<NativeArea, string>> = {
@@ -104,48 +106,69 @@ function turnOn(screen: Screen, area?: NativeArea) {
 }
 
 function HideRow({ area }: { area: NativeArea }) {
-  const view = usePanelView();
-  const { facade, doc, t } = view;
-  const key = AREA_KEYS[area].hide;
-  const eye = useEye(key);
-  if (!view.draws(key)) return null;
+  const { facade, doc, t } = usePanelView();
   const hide = (on: boolean) =>
     void facade.preferences.setFields(on ? hiddenPatch(doc, area) : shownPatch(doc, area));
   const meanwhile = nativeOf(facade)?.meanwhile(area) === true;
+  const hidden = hiddenFromPanel(doc, area);
   return (
-    <ShToggleRow
+    <FieldRow
+      field={AREA_KEYS[area].hide}
       label={t("native_hide_from_panel")}
-      description={meanwhile ? t("native_hide_shown_meanwhile") : undefined}
-      checked={hiddenFromPanel(doc, area)}
-      after={eye}
-      onChange={hide}
-    />
+      inUse={hidden && areasOn(doc).includes(area)}
+      shown={onOff(t, true)}
+      back={() => hide(false)}
+      indent={1}
+    >
+      {(eye) => (
+        <ShToggleRow
+          label={t("native_hide_from_panel")}
+          description={meanwhile ? t("native_hide_shown_meanwhile") : undefined}
+          checked={hidden}
+          after={eye}
+          onChange={hide}
+        />
+      )}
+    </FieldRow>
   );
 }
 
+const statusText = (t: Translate, status: NativeStatus) => {
+  const text = STATUS_TEXTS[status];
+  return text ? t(text) : undefined;
+};
+
 function AreaRow({ area }: { area: NativeArea }) {
   const screen = useScreen();
-  const view = usePanelView();
-  const { facade, doc, t } = view;
+  const { facade, doc, t, shows } = usePanelView();
   useNativeStatuses(facade);
-  const eye = useEye(AREA_KEYS[area].row);
-  if (!view.draws(AREA_KEYS[area].row)) return null;
+  const { row } = AREA_KEYS[area];
   const sections = nativeOf(facade);
   const status = sections?.status(area) ?? "off";
-  const text = STATUS_TEXTS[status];
-  const turn = (on: boolean) =>
-    on ? turnOn(screen, area) : void facade.preferences.setFields(areaPatch(doc, area, false));
+  const on = areasOn(doc).includes(area);
+  const off = () => void facade.preferences.setFields(areaPatch(doc, area, false));
   return (
     <>
-      <ShToggleRow
+      <FieldRow
+        field={row}
         label={t(AREA_LABELS[area])}
-        description={text ? t(text) : undefined}
-        checked={areasOn(doc).includes(area)}
-        after={eye}
-        onChange={turn}
+        inUse={on}
+        shown={onOff(t, true)}
+        back={off}
       >
-        <HideRow area={area} />
-      </ShToggleRow>
+        {(eye) => (
+          <ShToggleRow
+            label={t(AREA_LABELS[area])}
+            description={statusText(t, status)}
+            checked={on}
+            after={eye}
+            onChange={(next) => (next ? turnOn(screen, area) : off())}
+          >
+            <HideRow area={area} />
+          </ShToggleRow>
+        )}
+      </FieldRow>
+      {shows(row) ? null : <HideRow area={area} />}
       {status === "failed" ? (
         <ShButtonSet align="start">
           <ShButton onActivate={() => sections?.retry(area)}>{t("native_retry")}</ShButton>
@@ -161,13 +184,15 @@ function AreasSection() {
   const hidden =
     Array.isArray(doc.qamHiddenSections) && doc.qamHiddenSections.includes(NATIVE_SECTION);
   if (hidden && !column) return null;
+  const on = areasOn(doc).length;
   return (
     <Section
       id={NATIVE_SECTION}
       icon={<PuzzleIcon />}
       title={t("native_integrations_manage")}
-      count={areasOn(doc).length}
+      count={on}
       initialOpen={false}
+      inUse={on > 0}
     >
       {NATIVE_AREAS.map((area) => (
         <AreaRow key={area} area={area} />

@@ -13,118 +13,14 @@ import {
   CONTROLS,
   type Surface,
 } from "../../src/settings/control-list";
-import type { PlaceRows } from "../../src/presentation";
 import type { Doc } from "../../src/settings/values";
 import expected from "../fixtures/levels.json";
+import { type Drawn, drawnAt, LEVELS, opened } from "../support/levels";
 import { BASE, drawPanel } from "../support/screens";
-import { fakeTabSections } from "../support/tab-sections";
-
-const LEVELS: Readonly<Record<string, Doc>> = {
-  light: { lightModeEnabled: true },
-  normal: {},
-  advanced: { advancedModeEnabled: true },
-  developer: { advancedModeEnabled: true, devModeEnabled: true },
-  both: { lightModeEnabled: true, advancedModeEnabled: true },
-};
-
-// Every switch with rows under it, and one entry of each list.
-const EVERYTHING: Doc = {
-  ...BASE,
-  schemaVersion: 3,
-  showcaseSeen: true,
-  nativeIntegrationsEnabled: true,
-  nativeIntegrationsConsented: ["quick-settings"],
-  nativeIntegrationAreas: ["quick-settings"],
-  profiles: [{ id: "p", name: "Night", createdAt: "2026-11-01T10:00:00Z", snapshot: {} }],
-  hideRecents: true,
-  notificationsDisabled: true,
-  onlineFeaturesEnabled: true,
-  onlinePrivacyAccepted: true,
-  onlineHideOwnedGames: true,
-  onlineHideOwnedNonSteam: true,
-  cloudSyncEnabled: true,
-  contextSearchEnabled: true,
-  showcaseModeEnabled: true,
-  showcasePanCards: true,
-  screensaverShelvesEnabled: true,
-  screensaverShelvesIncludeScreenshots: true,
-  screensaverDescriptionEnabled: true,
-  smartShelvesEnabled: true,
-  smartSurpriseMe: true,
-  globalEnableLogo: true,
-  globalLogoSize: 100,
-  globalEnableIcon: true,
-  globalEnableDescription: true,
-  globalDescriptionScale: 100,
-  globalDescriptionBelowLogo: true,
-  globalFriendsPlayingOverlay: true,
-  savedFilters: [{ id: "f", name: "Kept", group: {} }],
-  savedSmartFilters: [{ id: "g", name: "Kept too", mode: "quick_play" }],
-  debugOverlayEnabled: true,
-};
-
-const place = (key: string) => (_facade: unknown, rows: PlaceRows) =>
-  rows.row(key, <span className="sh-row__label">{key}</span>);
-
-const OPTIONS = {
-  pages: true,
-  sidecar: true,
-  ports: {
-    tabSections: fakeTabSections().port,
-    roamingStorage: { read: async () => undefined, write: async () => {} },
-    clientSettings: { readIdle: async () => ({}), writeIdle: async () => {} },
-  },
-  screens: {
-    places: {
-      experimental: place("ownQamTabEnabled"),
-      afterCompatIcons: place("globalHideNonSteamBadge"),
-    },
-  },
-} as const;
-
-type Drawn = Awaited<ReturnType<typeof drawPanel>>;
-
-const CLOSED = [".sh-collapsible__header", ".sh-collapsible__main"]
-  .map((part) => `${part}[aria-expanded="false"]`)
-  .join();
-const TEXTS = ".sh-collapsible__title, .sh-row__label, .ds-note, .ds-page-hint";
-
-async function opened(p: Drawn, root: HTMLElement) {
-  while (root.querySelector(CLOSED)) await p.click(root.querySelector(CLOSED) as HTMLElement);
-  return Array.from(root.querySelectorAll<HTMLElement>(TEXTS), (el) => {
-    const section = el.parentElement?.closest(".sh-collapsible");
-    const title = section?.querySelector(".sh-collapsible__title");
-    const own = el.textContent ?? "";
-    return title && title !== el ? `${title.textContent} › ${own}` : own;
-  });
-}
-
-async function onPages(p: Drawn) {
-  await p.drawPage("/deck-shelves/settings");
-  const drawn: string[] = [];
-  for (const tab of Array.from(p.page.querySelectorAll<HTMLElement>('[role="tab"]'))) {
-    await p.click(tab);
-    const name = tab.textContent?.trim();
-    drawn.push(...(await opened(p, p.page)).map((text) => `${name} › ${text}`));
-  }
-  return drawn;
-}
-
-async function drawnAt(level: string, fields: Doc = {}) {
-  const p = await drawPanel({ ...EVERYTHING, ...LEVELS[level], ...fields }, OPTIONS);
-  await p.drawColumn();
-  const drawn = {
-    panel: await opened(p, p.container),
-    column: await opened(p, p.column),
-    pages: await onPages(p),
-  };
-  await p.close();
-  return drawn;
-}
 
 const listed = (surface: Surface, level: string) =>
-  (expected[surface] as [string, string][])
-    .filter(([, levels]) => levels.split(" ").includes(level))
+  ((expected as Partial<Record<Surface, string[][]>>)[surface] ?? [])
+    .filter(([, levels]) => levels?.split(" ").includes(level))
     .map(([text]) => text);
 
 describe("the interface levels", () => {

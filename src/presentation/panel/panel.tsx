@@ -22,7 +22,7 @@ import {
 } from "./notices";
 import { Profiles } from "./profiles";
 import { RewindPanelRow } from "../rewind/entries";
-import { type Seek, SeekContext, useSeekEnd } from "../search-field";
+import { type Landing, type Seek, seekTo, useSeekEnd } from "../search-field";
 import { PanelContext, Toggle, usePanelDocument, ViewProvider } from "./rows";
 import { PanelSearch } from "./search";
 import { Additional, Behavior, Experimental, Navigation, Online } from "./sections";
@@ -105,44 +105,43 @@ export function Panel() {
   const shelves = Array.isArray(doc.shelves) ? doc.shelves : [];
   const smartShelves = Array.isArray(doc.smartShelves) ? doc.smartShelves : [];
   const hidden = (id: string) => hiddenByUser(doc, id, meanwhile);
+  const land = (landing: Landing) => setSeek(seekTo(landing, () => setSeek(undefined)));
   return (
-    <ViewProvider value={view}>
-      <SeekContext.Provider value={seek}>
-        <StandingByNotice />
-        <PanelSearch onSeek={setSeek} />
-        <UpdateNotice />
-        {shelves.length === 0 && !on ? <FirstRunNotice /> : <HistoryNotice />}
-        <Toggle
-          field="enabled"
-          label={t("enabled")}
-          checked={on && failure === undefined}
-          disabled={failure !== undefined}
-        />
-        <ColumnRow />
-        {failure !== undefined ? <MountFailureNotice error={failure} /> : null}
-        <SafeModeNotice />
-        <NativeIntegrations />
-        <LevelRow />
-        <RewindPanelRow />
-        {!hidden("profiles") && shelves.length + smartShelves.length > 0 ? <Profiles /> : null}
-        {hidden("behavior") ? null : (
-          <Behavior recentsBlocked={recentsBlocked} replaceFailed={replaceError !== undefined} />
-        )}
-        {hidden("additional") ? null : <Additional />}
-        {hidden("navigation") ? null : <Navigation />}
-        {hidden("online") ? null : <Online />}
-        {hidden("experimental") ? null : <Experimental />}
-        {replaceError !== undefined ? <RecentsFailureNotice error={replaceError} /> : null}
-        <Shelves />
-        {on && !hidden("smart") && doc.unifiedListEnabled !== true ? <SmartShelves /> : null}
-        {on && !hidden("visual_global") ? <GlobalVisual /> : null}
-        {on && !hidden("saved_filters") ? <SavedFilters list="savedFilters" /> : null}
-        {on && !hidden("saved_smart_filters") ? <SavedFilters list="savedSmartFilters" /> : null}
-        <BottomToolbar />
-        <div className="ds-footer">
-          Deck Shelves · {t("about_version")} {version}
-        </div>
-      </SeekContext.Provider>
+    <ViewProvider value={view} seek={seek} land={land}>
+      <StandingByNotice />
+      <PanelSearch onSeek={setSeek} />
+      <UpdateNotice />
+      {shelves.length === 0 && !on ? <FirstRunNotice /> : <HistoryNotice />}
+      <Toggle
+        field="enabled"
+        label={t("enabled")}
+        checked={on && failure === undefined}
+        disabled={failure !== undefined}
+      />
+      <ColumnRow />
+      {failure !== undefined ? <MountFailureNotice error={failure} /> : null}
+      <SafeModeNotice />
+      <NativeIntegrations />
+      <LevelRow />
+      <RewindPanelRow />
+      {!hidden("profiles") && shelves.length + smartShelves.length > 0 ? <Profiles /> : null}
+      {hidden("behavior") ? null : (
+        <Behavior recentsBlocked={recentsBlocked} replaceFailed={replaceError !== undefined} />
+      )}
+      {hidden("additional") ? null : <Additional />}
+      {hidden("navigation") ? null : <Navigation />}
+      {hidden("online") ? null : <Online />}
+      {hidden("experimental") ? null : <Experimental />}
+      {replaceError !== undefined ? <RecentsFailureNotice error={replaceError} /> : null}
+      <Shelves />
+      {on && !hidden("smart") && doc.unifiedListEnabled !== true ? <SmartShelves /> : null}
+      {on && !hidden("visual_global") ? <GlobalVisual /> : null}
+      {on && !hidden("saved_filters") ? <SavedFilters list="savedFilters" /> : null}
+      {on && !hidden("saved_smart_filters") ? <SavedFilters list="savedSmartFilters" /> : null}
+      <BottomToolbar />
+      <div className="ds-footer">
+        Deck Shelves · {t("about_version")} {version}
+      </div>
     </ViewProvider>
   );
 }

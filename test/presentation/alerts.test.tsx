@@ -164,7 +164,7 @@ describe("alerts in the panel", () => {
 });
 
 describe("the Alerts tab", () => {
-  it("comes after Profiles outside light mode, with each alert, its target and its state", async () => {
+  it("comes after Profiles, with each alert, its target and its state", async () => {
     const p = await withAlerts();
     await p.drawPage(SETTINGS);
     const tabs = Array.from(p.page.querySelectorAll('[role="tab"]')).map((x) => x.textContent);
@@ -180,13 +180,22 @@ describe("the Alerts tab", () => {
     expect(text).toContain(t("alert_state_off"));
     expect(text).toContain(t("alerts_recent_none"));
     await p.close();
-    const light = await withAlerts({ ...DOC, lightModeEnabled: true });
-    await light.drawPage(SETTINGS);
-    const lightTabs = Array.from(light.page.querySelectorAll('[role="tab"]')).map(
-      (x) => x.textContent,
-    );
-    expect(lightTabs).not.toContain(t("settings_card_alerts_title"));
-    await light.close();
+  });
+
+  it("holds at Light only the names of the alerts, and is not there without one", async () => {
+    const tabIn = (p: Awaited<ReturnType<typeof withAlerts>>) =>
+      byText('[role="tab"]', t("settings_card_alerts_title"), p.page);
+    const p = await withAlerts({ ...DOC, lightModeEnabled: true });
+    await p.drawPage(SETTINGS);
+    await p.click(tabIn(p) as HTMLElement);
+    expect(p.page.querySelectorAll("[data-ds-in-use]")).toHaveLength(1);
+    expect(p.page.textContent).toContain("A1");
+    expect(p.page.textContent).not.toContain(t("alert_new"));
+    await p.close();
+    const none = await withAlerts({ ...DOC, lightModeEnabled: true, alerts: [] });
+    await none.drawPage(SETTINGS);
+    expect(tabIn(none)).toBeUndefined();
+    await none.close();
   });
 
   it("lists Edit, Turn on, Check now, Delete and Share in an alert's menu", async () => {

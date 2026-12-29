@@ -35,7 +35,7 @@ import {
 import { profileFile } from "../panel/profiles";
 import { type Screen, useScreen, useTexts } from "../screen";
 import type { Translate } from "../texts";
-import { PageSection, PrefToggle, useDoc } from "./page";
+import { PageSection, PrefToggle, useDoc, usePageDraws } from "./page";
 
 const PROFILES_FILE = "deck-shelves-profiles.json";
 
@@ -64,10 +64,14 @@ interface CardProps {
   profile: Profile;
   active: boolean;
   triggersOn: boolean;
+  /** Whether the interface level draws a profile's link to the shelves, and its trigger. */
+  linkShown: boolean;
+  triggerShown: boolean;
 }
 
 // A saved profile's own actions; the Default one has only Apply and its trigger.
-function savedActions(screen: Screen, t: Translate, profile: Profile, rename: () => void) {
+function savedActions(screen: Screen, t: Translate, p: CardProps, rename: () => void) {
+  const { profile } = p;
   const { profiles } = screen.facade;
   const exportOne = () =>
     void defaultFolder(screen).then((folder) =>
@@ -82,14 +86,15 @@ function savedActions(screen: Screen, t: Translate, profile: Profile, rename: ()
       onConfirm: () => void profiles.remove(profile.id),
     });
   const linked = profile.linkShelves === true;
+  const link = iconAction(
+    "link",
+    <StackIcon size={14} />,
+    t(linked ? "profile_unlink_shelves_action" : "profile_link_shelves_action"),
+    () => void profiles.setLinkShelves(profile.id, !linked),
+    { highlight: linked },
+  );
   return [
-    iconAction(
-      "link",
-      <StackIcon size={14} />,
-      t(linked ? "profile_unlink_shelves_action" : "profile_link_shelves_action"),
-      () => void profiles.setLinkShelves(profile.id, !linked),
-      { highlight: linked },
-    ),
+    ...(p.linkShown ? [link] : []),
     iconAction(
       "update",
       <SaveIcon size={14} />,
@@ -117,12 +122,14 @@ function cardActions(screen: Screen, t: Translate, p: CardProps, rename: () => v
     () => openTriggerDialog(screen, profile.id, profile.trigger),
     { highlight: !!profile.trigger },
   );
+  // A trigger the profile has can be taken off at every level.
+  const offersTrigger = p.triggersOn && (p.triggerShown || !!profile.trigger);
   return [
     iconAction("apply", <PlayIcon size={14} />, t("settings_profiles_apply"), () =>
       askApply(screen, t, profile),
     ),
-    ...(p.triggersOn ? [trigger] : []),
-    ...(profile.id === FACTORY_PROFILE_ID ? [] : savedActions(screen, t, profile, rename)),
+    ...(offersTrigger ? [trigger] : []),
+    ...(profile.id === FACTORY_PROFILE_ID ? [] : savedActions(screen, t, p, rename)),
   ];
 }
 
@@ -200,6 +207,7 @@ function SaveProfile() {
   const id = useId();
   const [name, setName] = useState("");
   const [link, setLink] = useState(true);
+  const linkShown = usePageDraws("profileLink");
   const save = () => {
     const trimmed = name.trim();
     if (!trimmed) return;
@@ -213,12 +221,14 @@ function SaveProfile() {
       title={t("settings_profiles_save_title")}
       note={t("settings_profiles_save_desc")}
     >
-      <ShToggleRow
-        label={t("profile_link_shelves_label")}
-        description={t("profile_link_shelves_desc")}
-        checked={link}
-        onChange={setLink}
-      />
+      {linkShown ? (
+        <ShToggleRow
+          label={t("profile_link_shelves_label")}
+          description={t("profile_link_shelves_desc")}
+          checked={link}
+          onChange={setLink}
+        />
+      ) : null}
       <div className="ds-page-row">
         <ShTextField
           inline
@@ -245,6 +255,8 @@ export function ProfilesTab() {
   const { facade } = screen;
   const t = useTexts();
   const doc = useDoc();
+  const linkShown = usePageDraws("profileLink");
+  const triggerShown = usePageDraws("profileTriggersEnabled");
   if (!doc) return null;
   const saved = (doc.profiles as Profile[] | undefined) ?? [];
   const factory: Profile = {
@@ -285,6 +297,8 @@ export function ProfilesTab() {
             profile={profile}
             active={active === profile.name}
             triggersOn={triggersOn}
+            linkShown={linkShown}
+            triggerShown={triggerShown}
           />
         ))}
       </PageSection>

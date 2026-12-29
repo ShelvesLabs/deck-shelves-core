@@ -76,7 +76,7 @@ describe("the column beside the panel", () => {
 
   it("draws Native integrations after its row, and first in the column with its eyes", async () => {
     const tabs = fakeTabSections();
-    const on = { ...BASE, nativeIntegrationsEnabled: true, nativeIntegrationsConsented: [] };
+    const on = { ...BASE, advancedModeEnabled: true, nativeIntegrationsEnabled: true };
     const p = await drawPanel(on, { sidecar: true, ports: { tabSections: tabs.port } });
     const order = labels(p.container);
     const column = order.indexOf(t("qam_sidecar_toggle"));
@@ -208,7 +208,12 @@ describe("the column beside the panel", () => {
 
   it("draws every section in 3.4.2's order, hidden ones too, each with its eye", async () => {
     const p = await drawPanel(
-      { ...BASE, smartShelvesEnabled: true, qamHiddenSections: ["online"] },
+      {
+        ...BASE,
+        advancedModeEnabled: true,
+        smartShelvesEnabled: true,
+        qamHiddenSections: ["online"],
+      },
       { sidecar: true },
     );
     await p.drawColumn();
@@ -233,7 +238,7 @@ describe("the column beside the panel", () => {
   it("hides the interface level's row by the two mode switches' keys", async () => {
     const levelShown = (root: ParentNode) => labels(root).includes(t("interface_level"));
     const p = await drawPanel(
-      { ...BASE, qamHiddenToggles: ["lightModeEnabled"] },
+      { ...BASE, advancedModeEnabled: true, qamHiddenToggles: ["lightModeEnabled"] },
       { sidecar: true },
     );
     await openSections(p.container, p.click);
@@ -254,7 +259,7 @@ describe("the column beside the panel", () => {
   });
 
   it("hides a row and a section from the panel by their eyes, and shows them again", async () => {
-    const p = await drawPanel(BASE, { sidecar: true });
+    const p = await drawPanel({ ...BASE, advancedModeEnabled: true }, { sidecar: true });
     await p.drawColumn();
     await openSections(p.column, p.click);
     const eyeOf = (label: string) =>
@@ -276,6 +281,7 @@ describe("the column beside the panel", () => {
     const p = await drawPanel(
       {
         ...BASE,
+        advancedModeEnabled: true,
         hideRecents: true,
         contextSearchEnabled: true,
         smartShelvesEnabled: true,

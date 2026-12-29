@@ -1,26 +1,24 @@
 // The panel's sections of switches: Behavior, Additional features, Navigation, Online and
 // Experimental, the switches still being tried last.
-import { ShDropdownRow } from "@shelveslabs/ui";
 import { useContext, useMemo } from "react";
-import { SEARCH_LOOKS, type SearchLook, searchLookOf } from "../../home/search";
+import { SEARCH_LOOKS, type SearchLook } from "../../home/search";
 import { NOTIFICATION_AREAS } from "../../settings/preferences";
 import { TABLE } from "../../settings/table";
 import { openOnlinePrivacy } from "../dialogs";
 import { CloudIcon, OnlineIcon, PlusCircleIcon, SearchIcon, SlidersIcon, WandIcon } from "../icons";
 import { dateTimeOf } from "../dates";
 import { useReading, useScreen } from "../screen";
-import { Target } from "../search-field";
 import { SyncHold } from "./notices";
-import { rowTarget } from "./targets";
 import {
+  Choice,
   Note,
   PanelContext,
   type PanelView,
+  placeDraws,
   PositionRow,
   Section,
   Slider,
   Toggle,
-  useEye,
   usePanelView,
   usePlaceRows,
 } from "./rows";
@@ -30,6 +28,10 @@ type Doc = Record<string, unknown>;
 // How many of a section's options are on, of those its level draws.
 const countOn = (view: PanelView, options: Readonly<Record<string, boolean>>) =>
   Object.entries(options).filter(([field, on]) => on && view.shows(field)).length;
+
+/** Whether one of a section's options is on, whatever draws it, but for those the user hid. */
+export const anyLet = (view: PanelView, options: Readonly<Record<string, boolean>>) =>
+  Object.entries(options).some(([field, on]) => on && view.lets(field));
 
 /** A button combination as the panel writes it: `L1 + R1`, and `L1 ×2` for one button twice. */
 export function comboText(combo: unknown): string {
@@ -54,7 +56,7 @@ export function Behavior({
   replaceFailed: boolean;
 }) {
   const view = usePanelView();
-  const { t, doc, failed, draws } = view;
+  const { t, doc, failed } = view;
   const on = doc.enabled === true;
   const hideRecents = doc.hideRecents === true;
   const notificationsOff = doc.notificationsDisabled === true;
@@ -91,47 +93,36 @@ export function Behavior({
             failedOff
             indent={1}
           />
-          {draws("recentsReplaceSource") ? (
-            <>
-              <Toggle
-                field="recentsReplaceSource"
-                label={t("recents_replace_source")}
-                checked={doc.recentsReplaceSource === true && !replaceFailed}
-                disabled={recentsBlocked || replaceFailed}
-                failedOff
-                indent={1}
-              />
-              <Note>{t("recents_replace_source_desc")}</Note>
-            </>
-          ) : null}
+          <Toggle
+            field="recentsReplaceSource"
+            label={t("recents_replace_source")}
+            checked={doc.recentsReplaceSource === true && !replaceFailed}
+            disabled={recentsBlocked || replaceFailed}
+            failedOff
+            indent={1}
+          />
+          <Note of="recentsReplaceSource">{t("recents_replace_source_desc")}</Note>
         </>
       ) : null}
       <Toggle field="hideHomeTabs" label={t("hide_home_tabs")} />
       <Toggle field="autoCollapseEnabled" label={t("auto_collapse_enabled")} failedOff />
-      {draws("notificationsDisabled") ? (
-        <>
-          <Toggle
-            field="notificationsDisabled"
-            label={t("notifications_disabled_label")}
-            failedOff
-          />
-          <Note>{t("notifications_disabled_desc")}</Note>
-          {notificationsOff
-            ? NOTIFICATION_AREAS.map((area) => (
-                <Toggle
-                  key={area}
-                  field="notificationsDisabledAreas"
-                  hideKey="notificationsDisabled"
-                  label={t(`notifications_area_${area}`)}
-                  checked={silenced.includes(area)}
-                  disabled={failed}
-                  indent={1}
-                  onChange={(value) => void facade.preferences.silence(area, value)}
-                />
-              ))
-            : null}
-        </>
-      ) : null}
+      <Toggle field="notificationsDisabled" label={t("notifications_disabled_label")} failedOff />
+      <Note of="notificationsDisabled">{t("notifications_disabled_desc")}</Note>
+      {notificationsOff
+        ? NOTIFICATION_AREAS.map((area) => (
+            <Toggle
+              key={area}
+              field="notificationsDisabledAreas"
+              hideKey="notificationsDisabled"
+              label={t(`notifications_area_${area}`)}
+              checked={silenced.includes(area)}
+              startsOn
+              disabled={failed}
+              indent={1}
+              onChange={(value) => void facade.preferences.silence(area, value)}
+            />
+          ))
+        : null}
     </Section>
   );
 }
@@ -162,25 +153,19 @@ export function Additional() {
 
 /** The look of the search over the Home: the client's own search field, or the plain one. */
 export function SearchLookRow(p: { indent?: number }) {
-  const { t, doc, set, draws } = usePanelView();
-  const eye = useEye("contextSearchLook");
-  if (!draws("contextSearchLook")) return null;
+  const { t } = usePanelView();
   const options = SEARCH_LOOKS.map((value) => ({
     value,
     label: t(`context_search_look_${value}`),
   }));
   return (
-    <Target id={rowTarget("contextSearchLook")}>
-      <ShDropdownRow<SearchLook>
-        label={t("context_search_look")}
-        menuTitle={t("context_search_look")}
-        options={options}
-        value={searchLookOf(doc)}
-        indent={p.indent}
-        after={eye}
-        onChange={(value) => set("contextSearchLook", value)}
-      />
-    </Target>
+    <Choice<SearchLook>
+      field="contextSearchLook"
+      label={t("context_search_look")}
+      options={options}
+      fallback="native"
+      indent={p.indent}
+    />
   );
 }
 
@@ -198,29 +183,26 @@ export function Navigation() {
         sideNavEnabled: doc.sideNavEnabled === true,
       })}
     >
-      {draws("contextSearchEnabled") ? (
+      <Toggle field="contextSearchEnabled" label={t("context_search_toggle")} />
+      <Note of="contextSearchEnabled">
+        {t("context_search_combo", { combo: comboText(binding(doc, "navSearch")) })}
+      </Note>
+      {search && draws("contextSearchEnabled") ? (
         <>
-          <Toggle field="contextSearchEnabled" label={t("context_search_toggle")} />
-          <Note>{t("context_search_combo", { combo: comboText(binding(doc, "navSearch")) })}</Note>
-          {search ? (
-            <>
-              <Toggle
-                field="contextSearchKeyboardEnabled"
-                label={t("context_search_keyboard")}
-                checked={doc.contextSearchKeyboardEnabled !== false}
-              />
-              <Toggle field="contextSearchOnEnter" label={t("context_search_on_enter")} />
-              <SearchLookRow />
-            </>
-          ) : null}
+          <Toggle
+            field="contextSearchKeyboardEnabled"
+            label={t("context_search_keyboard")}
+            checked={doc.contextSearchKeyboardEnabled !== false}
+            startsOn
+          />
+          <Toggle field="contextSearchOnEnter" label={t("context_search_on_enter")} />
+          <SearchLookRow />
         </>
       ) : null}
-      {draws("sideNavEnabled") ? (
-        <>
-          <Toggle field="sideNavEnabled" label={t("side_nav_toggle")} />
-          <Note>{t("side_nav_combo", { combo: comboText(binding(doc, "navSideNav")) })}</Note>
-        </>
-      ) : null}
+      <Toggle field="sideNavEnabled" label={t("side_nav_toggle")} />
+      <Note of="sideNavEnabled">
+        {t("side_nav_combo", { combo: comboText(binding(doc, "navSideNav")) })}
+      </Note>
     </Section>
   );
 }
@@ -234,10 +216,31 @@ export function syncStatus(
   return t("cloud_sync_status_synced", { time: dateTime(at) });
 }
 
+/** The sync's switch with its state, and what holds it for another account. */
+export function CloudSync() {
+  const { facade, t, doc, draws } = usePanelView();
+  if (!facade.ports.roamingStorage) return null;
+  const on = doc.cloudSyncEnabled === true;
+  return (
+    <>
+      <Toggle field="cloudSyncEnabled" label={t("cloud_sync_enabled")} />
+      <Note of="cloudSyncEnabled" icon={<CloudIcon size={12} />}>
+        {t("cloud_sync_desc")}
+      </Note>
+      {on ? (
+        <Note of="cloudSyncEnabled">
+          {syncStatus(t, doc.cloudSyncLastSyncedAt, dateTimeOf(facade))}
+        </Note>
+      ) : null}
+      {on && draws("cloudSyncEnabled") ? <SyncHold /> : null}
+    </>
+  );
+}
+
 export function Online() {
   const screen = useScreen();
   const view = usePanelView();
-  const { facade, t, doc, set, draws } = view;
+  const { facade, t, doc, set } = view;
   const online = doc.onlineFeaturesEnabled === true;
   const sync = facade.ports.roamingStorage !== undefined;
   const syncOn = doc.cloudSyncEnabled === true;
@@ -257,26 +260,11 @@ export function Online() {
       title={t("section_online")}
       count={countOn(view, { onlineFeaturesEnabled: online, cloudSyncEnabled: sync && syncOn })}
     >
-      {draws("onlineFeaturesEnabled") ? (
-        <>
-          <Toggle
-            field="onlineFeaturesEnabled"
-            label={t("online_features")}
-            onChange={turnOnline}
-          />
-          <Note icon={<OnlineIcon size={12} />}>{t("online_features_desc")}</Note>
-        </>
-      ) : null}
-      {sync && draws("cloudSyncEnabled") ? (
-        <>
-          <Toggle field="cloudSyncEnabled" label={t("cloud_sync_enabled")} />
-          <Note icon={<CloudIcon size={12} />}>{t("cloud_sync_desc")}</Note>
-          {syncOn ? (
-            <Note>{syncStatus(t, doc.cloudSyncLastSyncedAt, dateTimeOf(facade))}</Note>
-          ) : null}
-          {syncOn ? <SyncHold /> : null}
-        </>
-      ) : null}
+      <Toggle field="onlineFeaturesEnabled" label={t("online_features")} onChange={turnOnline} />
+      <Note of="onlineFeaturesEnabled" icon={<OnlineIcon size={12} />}>
+        {t("online_features_desc")}
+      </Note>
+      <CloudSync />
       {online ? (
         <>
           <Toggle
@@ -285,12 +273,8 @@ export function Online() {
             checked={doc.onlineWishlistEnabled !== false}
             indent={1}
           />
-          {draws("onlineMetadataEnabled") ? (
-            <>
-              <Toggle field="onlineMetadataEnabled" label={t("online_metadata")} indent={1} />
-              <Note>{t("online_metadata_desc")}</Note>
-            </>
-          ) : null}
+          <Toggle field="onlineMetadataEnabled" label={t("online_metadata")} indent={1} />
+          <Note of="onlineMetadataEnabled">{t("online_metadata_desc")}</Note>
           <Toggle
             field="onlinePriceSortEnabled"
             label={t("online_price_sort")}
@@ -320,8 +304,8 @@ export function Online() {
 }
 
 function Showcase() {
-  const { t, doc } = usePanelView();
-  if (doc.showcaseModeEnabled !== true) return null;
+  const { t, doc, lets } = usePanelView();
+  if (doc.showcaseModeEnabled !== true || !lets("showcaseModeEnabled")) return null;
   return (
     <>
       <Slider
@@ -500,8 +484,8 @@ function Screensaver() {
 }
 
 function ScreensaverSwitch() {
-  const { t, draws } = usePanelView();
-  if (!draws("screensaverShelvesEnabled")) return null;
+  const { t, lets } = usePanelView();
+  if (!lets("screensaverShelvesEnabled")) return null;
   return (
     <>
       <Toggle field="screensaverShelvesEnabled" label={t("screensaver_shelves_enabled")} />
@@ -527,30 +511,28 @@ function useOwnTabShown(): boolean {
 
 export function Experimental() {
   const view = usePanelView();
-  const { facade, t, doc, shows, draws } = view;
+  const { facade, t, doc } = view;
   const { places } = useContext(PanelContext);
   const rows = usePlaceRows();
   const ownTab = useOwnTabShown();
   const screensaver = facade.ports.clientSettings !== undefined;
+  const options = {
+    ownQamTabEnabled: ownTab && doc.ownQamTabEnabled === true,
+    showcaseModeEnabled: doc.showcaseModeEnabled === true,
+    screensaverShelvesEnabled: screensaver && doc.screensaverShelvesEnabled === true,
+  };
   return (
     <Section
       id="experimental"
       icon={<WandIcon />}
       title={t("section_experimental")}
-      count={countOn(view, {
-        ownQamTabEnabled: ownTab && doc.ownQamTabEnabled === true,
-        showcaseModeEnabled: doc.showcaseModeEnabled === true,
-        screensaverShelvesEnabled: screensaver && doc.screensaverShelvesEnabled === true,
-      })}
+      count={countOn(view, options)}
+      inUse={anyLet(view, options)}
     >
-      {shows("ownQamTabEnabled") ? places.experimental?.(facade, rows) : null}
-      {draws("showcaseModeEnabled") ? (
-        <>
-          <Toggle field="showcaseModeEnabled" label={t("showcase_mode_enabled")} />
-          <Note>{t("showcase_mode_desc")}</Note>
-          <Showcase />
-        </>
-      ) : null}
+      {placeDraws(view, "ownQamTabEnabled") ? places.experimental?.(facade, rows) : null}
+      <Toggle field="showcaseModeEnabled" label={t("showcase_mode_enabled")} />
+      <Note of="showcaseModeEnabled">{t("showcase_mode_desc")}</Note>
+      <Showcase />
       {screensaver ? <ScreensaverSwitch /> : null}
     </Section>
   );
