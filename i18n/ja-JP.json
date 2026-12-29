@@ -1945,7 +1945,7 @@
   "history_notice_title": "プレイ履歴",
   "history_notice": "Deck Shelves は、シェルフの使い方をローカルの履歴として保存し、統計と毎年のRewindに使います。履歴はこの端末にのみ保存されます。",
   "history_notice_open": "「データとバックアップ」を開く",
-  "history_storage_cap": "データフォルダーがない場合、履歴は約 60 日分の日ごとの記録を、アカウントごとのサイズ上限の範囲で保存します。",
+  "history_storage_cap": "データフォルダーがない場合、履歴は約 60 日分の日ごとの記録を保存します。",
   "history_unassigned_title": "Deck Shelves 3.x の統計",
   "history_unassigned_desc": "このデバイスには、アカウントがわかる前の履歴があります。サインイン中のアカウントに統合するか、別にしておけます。",
   "history_unassigned_confirm": "以前の記録をこのアカウントに統合しますか？自分のものである場合だけにしてください。",

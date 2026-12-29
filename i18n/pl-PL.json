@@ -1945,7 +1945,7 @@
   "history_notice_title": "Twoja historia gier",
   "history_notice": "Deck Shelves prowadzi lokalną historię korzystania z półek, na potrzeby Statystyk i rocznego Rewind. Zostaje na tym urządzeniu.",
   "history_notice_open": "Otwórz Dane i kopia zapasowa",
-  "history_storage_cap": "Bez folderu danych historia przechowuje dzienne wpisy z około 60 dni, w ramach limitu rozmiaru na konto.",
+  "history_storage_cap": "Bez folderu danych historia przechowuje dzienne wpisy z około 60 dni.",
   "history_unassigned_title": "Statystyki z Deck Shelves 3.x",
   "history_unassigned_desc": "To urządzenie ma historię sprzed rozpoznania konta. Dołącz ją do zalogowanego konta albo zostaw osobno.",
   "history_unassigned_confirm": "Dołączyć wcześniejsze wpisy do tego konta? Zrób to tylko, jeśli są Twoje.",

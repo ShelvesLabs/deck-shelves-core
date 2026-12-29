@@ -1945,7 +1945,7 @@
   "history_notice_title": "Your play history",
   "history_notice": "Deck Shelves keeps a local history of how you use your shelves, for Statistics and your yearly Rewind. It stays on this device.",
   "history_notice_open": "Open Data & Backup",
-  "history_storage_cap": "Without the data folder, the history keeps the daily records of about the last 60 days, within a size limit per account.",
+  "history_storage_cap": "Without the data folder, the history keeps the daily records of about the last 60 days.",
   "history_unassigned_title": "Statistics from Deck Shelves 3.x",
   "history_unassigned_desc": "This device has a history from before the account was known. Join it to the account signed in now, or leave it apart.",
   "history_unassigned_confirm": "Join the earlier records to this account? Only do it if they are yours.",

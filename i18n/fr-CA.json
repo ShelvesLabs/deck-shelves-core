@@ -1945,7 +1945,7 @@
   "history_notice_title": "Votre historique de jeu",
   "history_notice": "Deck Shelves conserve un historique local de votre utilisation des tablettes, pour les Statistiques et votre Rewind annuel. Il reste sur cet appareil.",
   "history_notice_open": "Ouvrir Données et sauvegarde",
-  "history_storage_cap": "Sans le dossier de données, l'historique garde les enregistrements quotidiens d'environ 60 jours, dans une limite de taille par compte.",
+  "history_storage_cap": "Sans le dossier de données, l'historique garde les enregistrements quotidiens d'environ 60 jours.",
   "history_unassigned_title": "Statistiques de Deck Shelves 3.x",
   "history_unassigned_desc": "Cet appareil a un historique d'avant que le compte soit connu. Joignez-le au compte connecté ou laissez-le à part.",
   "history_unassigned_confirm": "Joindre les enregistrements antérieurs à ce compte ? Faites-le seulement s'ils sont à vous.",

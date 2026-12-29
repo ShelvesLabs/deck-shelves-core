@@ -1945,7 +1945,7 @@
   "history_notice_title": "你的遊玩歷史",
   "history_notice": "Deck Shelves 會在本機保留你使用遊戲架的歷史，用於統計和每年的 Rewind。歷史只保存在此裝置上。",
   "history_notice_open": "開啟「資料與備份」",
-  "history_storage_cap": "沒有資料資料夾時，歷史會在每個帳戶的大小上限內保留約 60 天的每日記錄。",
+  "history_storage_cap": "沒有資料資料夾時，歷史會保留約 60 天的每日記錄。",
   "history_unassigned_title": "Deck Shelves 3.x 的統計",
   "history_unassigned_desc": "此裝置上有帳戶確認之前的歷史。可以併入目前登入的帳戶，或分開保留。",
   "history_unassigned_confirm": "要將先前的記錄併入此帳戶嗎？僅在這些記錄屬於你時這麼做。",

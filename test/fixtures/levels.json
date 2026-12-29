@@ -410,7 +410,7 @@
     ["Data & Backup › Caches", "light normal advanced developer both"],
     ["Data & Backup › Total", "light normal advanced developer both"],
     ["Data & Backup › Keep a play history", "light normal advanced developer both"],
-    ["Data & Backup › Without the data folder, the history keeps the daily records of about the last 60 days, within a size limit per account.", "light normal advanced developer both"],
+    ["Data & Backup › Without the data folder, the history keeps the daily records of about the last 60 days.", "light normal advanced developer both"],
     ["Suggestions › Discover games", "normal advanced developer"],
     ["Suggestions › Discover games › Picked on this device from your library. Nothing leaves it.", "normal advanced developer"],
     ["Suggestions › Shelf ideas based on your library and usage.", "normal advanced developer"],

@@ -1945,7 +1945,7 @@
   "history_notice_title": "Tu historial de juego",
   "history_notice": "Deck Shelves guarda un historial local de cómo usas tus estantes, para las Estadísticas y tu Rewind anual. Se queda en este dispositivo.",
   "history_notice_open": "Abrir Datos y respaldo",
-  "history_storage_cap": "Sin la carpeta de datos, el historial guarda los registros diarios de unos 60 días, dentro de un límite de tamaño por cuenta.",
+  "history_storage_cap": "Sin la carpeta de datos, el historial guarda los registros diarios de unos 60 días.",
   "history_unassigned_title": "Estadísticas de Deck Shelves 3.x",
   "history_unassigned_desc": "Este dispositivo tiene un historial de antes de conocerse la cuenta. Únelo a la cuenta con la sesión iniciada o déjalo aparte.",
   "history_unassigned_confirm": "¿Unir los registros anteriores a esta cuenta? Hazlo solo si son tuyos.",

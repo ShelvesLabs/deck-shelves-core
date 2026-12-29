@@ -1945,7 +1945,7 @@
   "history_notice_title": "Dein Spielverlauf",
   "history_notice": "Deck Shelves führt einen lokalen Verlauf darüber, wie du deine Regale nutzt, für die Statistiken und deinen jährlichen Rewind. Er bleibt auf diesem Gerät.",
   "history_notice_open": "Daten & Sicherung öffnen",
-  "history_storage_cap": "Ohne den Datenordner behält der Verlauf die täglichen Einträge von etwa 60 Tagen, mit einer Größengrenze pro Konto.",
+  "history_storage_cap": "Ohne den Datenordner behält der Verlauf die täglichen Einträge von etwa 60 Tagen.",
   "history_unassigned_title": "Statistiken aus Deck Shelves 3.x",
   "history_unassigned_desc": "Dieses Gerät hat einen Verlauf aus der Zeit, bevor das Konto bekannt war. Füge ihn dem angemeldeten Konto hinzu oder lass ihn getrennt.",
   "history_unassigned_confirm": "Die früheren Einträge diesem Konto hinzufügen? Nur, wenn sie dir gehören.",

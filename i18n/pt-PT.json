@@ -1945,7 +1945,7 @@
   "history_notice_title": "O seu histórico de jogo",
   "history_notice": "O Deck Shelves guarda um histórico local de como usa as suas prateleiras, para as Estatísticas e o seu Rewind anual. Fica neste dispositivo.",
   "history_notice_open": "Abrir Dados e cópia de segurança",
-  "history_storage_cap": "Sem a pasta de dados, o histórico guarda os registos diários de cerca dos últimos 60 dias, dentro de um limite de tamanho por conta.",
+  "history_storage_cap": "Sem a pasta de dados, o histórico guarda os registos diários de cerca dos últimos 60 dias.",
   "history_unassigned_title": "Estatísticas do Deck Shelves 3.x",
   "history_unassigned_desc": "Este dispositivo tem um histórico de antes de a conta ser conhecida. Junte-o à conta com sessão iniciada ou deixe-o à parte.",
   "history_unassigned_confirm": "Juntar os registos anteriores a esta conta? Faça-o apenas se forem seus.",

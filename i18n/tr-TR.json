@@ -1945,7 +1945,7 @@
   "history_notice_title": "Oyun geçmişin",
   "history_notice": "Deck Shelves, raflarını nasıl kullandığına dair yerel bir geçmiş tutar; İstatistikler ve yıllık Rewind için. Bu cihazda kalır.",
   "history_notice_open": "Veri ve yedek'i aç",
-  "history_storage_cap": "Veri klasörü olmadan geçmiş, hesap başına bir boyut sınırı içinde yaklaşık son 60 günün günlük kayıtlarını tutar.",
+  "history_storage_cap": "Veri klasörü olmadan geçmiş, yaklaşık son 60 günün günlük kayıtlarını tutar.",
   "history_unassigned_title": "Deck Shelves 3.x istatistikleri",
   "history_unassigned_desc": "Bu cihazda hesap bilinmeden önceki bir geçmiş var. Şu an oturum açık hesaba ekle veya ayrı bırak.",
   "history_unassigned_confirm": "Önceki kayıtlar bu hesaba eklensin mi? Yalnızca senin olduklarında yap.",

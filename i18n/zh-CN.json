@@ -1945,7 +1945,7 @@
   "history_notice_title": "你的游玩历史",
   "history_notice": "Deck Shelves 会在本地保留你使用货架的历史，用于统计和每年的 Rewind。历史只保存在此设备上。",
   "history_notice_open": "打开“数据与备份”",
-  "history_storage_cap": "没有数据文件夹时，历史会在每个账户的大小上限内保留约 60 天的每日记录。",
+  "history_storage_cap": "没有数据文件夹时，历史会保留约 60 天的每日记录。",
   "history_unassigned_title": "Deck Shelves 3.x 的统计",
   "history_unassigned_desc": "此设备上有账户确认之前的历史。可以并入当前登录的账户，或单独保留。",
   "history_unassigned_confirm": "要将早先的记录并入此账户吗？仅在这些记录属于你时这样做。",

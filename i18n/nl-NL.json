@@ -1945,7 +1945,7 @@
   "history_notice_title": "Je speelgeschiedenis",
   "history_notice": "Deck Shelves houdt een lokale geschiedenis bij van hoe je je planken gebruikt, voor Statistieken en je jaarlijkse Rewind. Die blijft op dit apparaat.",
   "history_notice_open": "Gegevens en back-up openen",
-  "history_storage_cap": "Zonder de gegevensmap bewaart de geschiedenis de dagelijkse gegevens van ongeveer 60 dagen, binnen een groottelimiet per account.",
+  "history_storage_cap": "Zonder de gegevensmap bewaart de geschiedenis de dagelijkse gegevens van ongeveer 60 dagen.",
   "history_unassigned_title": "Statistieken uit Deck Shelves 3.x",
   "history_unassigned_desc": "Dit apparaat heeft een geschiedenis van voordat het account bekend was. Voeg die toe aan het aangemelde account of laat die apart.",
   "history_unassigned_confirm": "De eerdere gegevens aan dit account toevoegen? Doe dit alleen als ze van jou zijn.",

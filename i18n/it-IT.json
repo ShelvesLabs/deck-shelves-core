@@ -1945,7 +1945,7 @@
   "history_notice_title": "La tua cronologia di gioco",
   "history_notice": "Deck Shelves conserva una cronologia locale di come usi i tuoi scaffali, per le Statistiche e il tuo Rewind annuale. Resta su questo dispositivo.",
   "history_notice_open": "Apri Dati e backup",
-  "history_storage_cap": "Senza la cartella dei dati, la cronologia conserva i record giornalieri di circa 60 giorni, entro un limite di dimensione per account.",
+  "history_storage_cap": "Senza la cartella dei dati, la cronologia conserva i record giornalieri di circa 60 giorni.",
   "history_unassigned_title": "Statistiche di Deck Shelves 3.x",
   "history_unassigned_desc": "Questo dispositivo ha una cronologia di prima che l'account fosse noto. Uniscila all'account connesso o lasciala a parte.",
   "history_unassigned_confirm": "Unire i record precedenti a questo account? Fallo solo se sono tuoi.",
