@@ -55,11 +55,12 @@ import {
   showsMore,
   showsRefresh,
 } from "./look";
-import { jumpTo, type RowCards, type ShownCards, useCardWindow } from "./card-window";
+import { type RowCards, type ShownCards, useCardWindow } from "./card-window";
 import { useCentering } from "./centering";
 import { collapsedRows } from "./collapsed";
 import { observeNear } from "./near";
 import { RewindShelfCard, useRewindYear } from "./rewind-card";
+import { useSideMoves } from "./side-moves";
 import { hookOn } from "./theme-hooks";
 import { badgeModes } from "./badge";
 import { OutsideCard } from "./outside-card";
@@ -526,6 +527,7 @@ export function ShelfRow({
     timingOf(followsFocus, environment),
   );
   useMenuHold(stepRows, id, hold);
+  const side = useSideMoves(scroller, id, navigation);
   useEffect(() => hold("grab", grabbed?.toString()), [hold, grabbed]);
 
   // The search finds the games the row draws, and lands on them through the row.
@@ -645,6 +647,7 @@ export function ShelfRow({
     badgeModes: badgeModes(doc, shelf),
     language: languageOf(environment),
     step: stepIn(stepRows, id),
+    side,
     remove: (appId) => void facade.commands.removeGame(id, appId),
     toggleHidden: (appId) =>
       void facade.commands.change(id, {
@@ -752,15 +755,15 @@ export function ShelfRow({
     setFocusedItem(box.dataset.dsItem);
     const game = items.find((item) => isCard(item) && item.key === box.dataset.dsItem);
     stepRows?.entered(id, game && cardId(game));
-    const left = box.offsetLeft - (el.clientWidth - box.offsetWidth) / 2;
-    const max = Math.max(0, el.scrollWidth - el.clientWidth);
-    jumpTo(el, Math.round(Math.max(0, Math.min(max, left))));
+    side.at(box);
     focused(box.dataset.dsItem);
   };
   // The card that holds the focus stays mounted however the row is scrolled, until the focus goes
   // out of the row's cards.
   const release = (e: FocusEvent) => {
-    if (!scroller.current?.contains(e.relatedTarget as Node | null)) hold("focus", undefined);
+    if (scroller.current?.contains(e.relatedTarget as Node | null)) return;
+    hold("focus", undefined);
+    side.at(undefined);
   };
 
   const showsHero = !preview && heroShows(hero);

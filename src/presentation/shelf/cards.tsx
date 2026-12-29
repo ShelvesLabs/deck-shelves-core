@@ -50,6 +50,7 @@ import { CardActionsContext } from "./actions";
 import type { Translate } from "../texts";
 import { type BadgeModes, CardBadge, type Discounted } from "./badge";
 import { type CardAction, formatPlaytime, isNewToLibrary, ratingHere, type RowLook } from "./look";
+import type { SideMoves } from "./side-moves";
 import { hookOn } from "./theme-hooks";
 
 /** How the editor's preview marks a card it changed. */
@@ -105,13 +106,31 @@ export interface CardRow {
   readonly language: string;
   /** Moves the focus to the row above or below, at the card it last had there; true when it did. */
   readonly step?: (down: boolean) => boolean;
+  /** Moves the focus along the row; none outside the Home. */
+  readonly side?: Pick<SideMoves, "aside" | "settle">;
 }
 
-/** Up and down from a card on the Home go to the card the next row last had the focus on. */
-export function verticalSteps(row: CardRow) {
-  const { step } = row;
-  if (!step) return undefined;
-  return (dir: ShDirection) => (dir === "up" || dir === "down") && step(dir === "down");
+/** Left and right from a card on the Home slide the row to the next one; up and down go to the card
+ *  the next row last had the focus on. */
+export function moves(row: CardRow) {
+  const { step, side } = row;
+  if (!step || !side) return undefined;
+  return (dir: ShDirection) => {
+    if (dir === "left" || dir === "right") return side.aside(dir === "right");
+    side.settle();
+    return step(dir === "down");
+  };
+}
+
+/** The same from a card of the row's end or a decoration, where the place goes up and down unless
+ *  the row was still sliding from it. */
+export function movesFromEnd(row: CardRow) {
+  const { step, side } = row;
+  if (!step || !side) return undefined;
+  return (dir: ShDirection) => {
+    if (dir === "left" || dir === "right") return side.aside(dir === "right");
+    return side.settle() && step(dir === "down");
+  };
 }
 
 // Two presses within this time are one: the place can deliver A both as a press and an activation.
@@ -658,7 +677,7 @@ export function GameCard({
       {...libraryHooks(app, failed)}
       onActivate={activate}
       onPress={press}
-      onDirection={verticalSteps(row)}
+      onDirection={moves(row)}
       onContextMenu={(e) => {
         e.preventDefault();
         openMenu();
@@ -763,6 +782,7 @@ export function EndCard({
             }
           : undefined
       }
+      onDirection={movesFromEnd(row)}
     >
       <div className={cx("ds-card-art", "ds-end-card-art", row.classes?.art)}>{children}</div>
     </ShFocusable>
@@ -925,6 +945,7 @@ export function DecorationCard({
         row.openShelfMenu(typeof card.text === "string" ? card.text : "");
         return true;
       }}
+      onDirection={movesFromEnd(row)}
       secondaryLabel={row.t("card_remove")}
       optionsLabel={row.t("card_synth_toggle_size")}
       menuLabel={row.openShelfMenu ? row.t("card_options") : undefined}

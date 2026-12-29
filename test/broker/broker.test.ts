@@ -162,6 +162,29 @@ describe("the data broker", () => {
     expect(s3?.cells.get("a.x")?.get("3")?.state).toBe("unknown");
   });
 
+  it("answers with the first call asking a cell, whatever another call asking it again does", async () => {
+    const a = recording("a", [field("a.x"), field("a.y")]);
+    const { env, broker } = brokerWith([a.descriptor]);
+    const ask = (entities: string[], fields: string[]) =>
+      broker.snapshot({ scope: "game", entities, fields });
+    const first = ask(["1"], ["a.x"]);
+    await env.advance(0);
+    // Its call asks a.x of 1 again, for a.y of 1 and a.x of 2.
+    const wider = ask(["1", "2"], ["a.x", "a.y"]);
+    await env.advance(0);
+    expect(a.calls[1]).toMatchObject({ entities: ["1", "2"], fields: ["a.x", "a.y"] });
+    let read: unknown;
+    void ask(["1"], ["a.x"]).then((s) => {
+      read = s.cells.get("a.x")?.get("1");
+    });
+    await env.advance(0);
+    a.held[0]?.(each(a.calls[0] as DataQuery, () => 7));
+    await env.advance(0);
+    expect(read).toEqual({ state: "known", value: 7 });
+    a.held[1]?.(each(a.calls[1] as DataQuery, () => 8));
+    await settled(env, Promise.all([first, wider]));
+  });
+
   it("reads a cell it answered as it was while another call asks it again", async () => {
     const a = recording("a", [field("a.x"), field("a.y"), field("a.z")]);
     const { env, broker } = brokerWith([a.descriptor]);
@@ -335,6 +358,15 @@ describe("the data broker", () => {
       broker.snapshot({ scope: "game", entities: ["1"], fields: ["z.none"] }),
     );
     expect(absent.cells.get("z.none")?.get("1")?.state).toBe("absent");
+  });
+
+  it("reads any truthy offline mark, as a plugin without types may send", async () => {
+    const answer = { cells: {}, complete: true, offline: "yes" } as unknown as DataEnvelope;
+    const a = recording("a", [field("a.x")], () => answer);
+    const { env, broker } = brokerWith([a.descriptor]);
+    const query = { scope: "game" as const, entities: ["1"], fields: ["a.x"] };
+    const snap = await settled(env, broker.snapshot(query));
+    expect(snap.cells.get("a.x")?.get("1")?.state).toBe("offline");
   });
 
   it("keeps a held provider's cells loading with no call until released, then tells its readers", async () => {
