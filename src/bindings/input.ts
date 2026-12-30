@@ -20,6 +20,7 @@ const SAME_PRESS_MS = 60;
 // The order one press picks among the card's actions, which are taken before the others.
 const CARD_ORDER = ["cardQuickLaunch", "cardHideRemove", "cardHighlightToggle"] as const;
 const ORDER: readonly BindingAction[] = [...CARD_ORDER, ...NAV_ACTIONS];
+const isCardAction = (action: BindingAction) => ORDER.indexOf(action) < CARD_ORDER.length;
 const MODIFIERS: Readonly<Record<string, "ctrl" | "shift" | "alt">> = {
   ControlLeft: "ctrl",
   ControlRight: "ctrl",
@@ -61,17 +62,24 @@ interface Press {
   readonly before?: number;
 }
 
+/** A press taken: when each button was pressed before it, and whether it was told already. */
+interface Taken extends Earlier {
+  readonly told: boolean;
+}
+
 /** The presses of the buttons, each counted once when the port and the card both tell it. */
 export function buttonPresses() {
   const heard = new Map<string, Press>();
   return {
-    /** Takes a press; the answer is when each button was last pressed before it. */
-    take(name: string, now: number, by: Press["by"]): Earlier {
+    take(name: string, now: number, by: Press["by"]): Taken {
       const last = heard.get(name);
       const told = last !== undefined && last.by !== by && now - last.at < SAME_PRESS_MS;
       const press = told ? last : { at: now, by, before: last?.at };
       heard.set(name, press);
-      return { get: (button) => (button === name ? press.before : heard.get(button)?.at) };
+      return {
+        told,
+        get: (button) => (button === name ? press.before : heard.get(button)?.at),
+      };
     },
   };
 }
@@ -114,8 +122,13 @@ export function listenBindings(options: BindingListenOptions): () => void {
     if (event.device === "controller") {
       if (!event.name) return;
       const name = buttonName(event.name);
-      const completed = completedBy(doc, name, now, presses.take(name, now, "port"));
-      ORDER.find((action) => completed(action) && options.act(action, "controller"));
+      const taken = presses.take(name, now, "port");
+      const completed = completedBy(doc, name, now, taken);
+      // The card that told the press already ran its own action.
+      const ran = (action: BindingAction) => taken.told && isCardAction(action);
+      ORDER.find(
+        (action) => completed(action) && (ran(action) || options.act(action, "controller")),
+      );
       return;
     }
     if (event.repeat || options.typing?.()) return;
