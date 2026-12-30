@@ -129,6 +129,15 @@ describe("the Home with the Appearance port", () => {
     expect(motion.heard.size).toBe(0);
   });
 
+  it("draws as with no answer from a place that throws", async () => {
+    const throws = () => {
+      throw new Error("not read");
+    };
+    const h = await draw({ reducedMotion: { current: throws, subscribe: throws } });
+    expect(rules()).toEqual([SCREEN_CSS]);
+    expect(await slides(h)).toBe(true);
+  });
+
   it("draws the same with a theme on, and asks nothing of it", async () => {
     const plain = (await draw()).shelfOf("a").outerHTML;
     await home?.close();

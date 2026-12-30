@@ -3,8 +3,24 @@
 import { useCallback, useSyncExternalStore } from "react";
 import type { AppearancePort } from "../ports";
 
-const askedOf = (place: AppearancePort | undefined) => place?.reducedMotion?.current() === true;
 const nothing = () => {};
+
+// A place that throws has not said, so the screens still draw.
+function askedOf(place: AppearancePort | undefined): boolean {
+  try {
+    return place?.reducedMotion?.current() === true;
+  } catch {
+    return false;
+  }
+}
+
+function heardFrom(motion: AppearancePort["reducedMotion"], heard: () => void): () => void {
+  try {
+    return motion?.subscribe(heard) ?? nothing;
+  } catch {
+    return nothing;
+  }
+}
 
 /** Whether to draw nothing moving in this window now. */
 export const lessMotion = (view: Window, place: AppearancePort | undefined): boolean =>
@@ -13,10 +29,7 @@ export const lessMotion = (view: Window, place: AppearancePort | undefined): boo
 /** Whether the place says less motion was asked for, drawn again when that changes. */
 export function useLessMotionAsked(place: AppearancePort | undefined): boolean {
   const motion = place?.reducedMotion;
-  const subscribe = useCallback(
-    (heard: () => void) => motion?.subscribe(heard) ?? nothing,
-    [motion],
-  );
+  const subscribe = useCallback((heard: () => void) => heardFrom(motion, heard), [motion]);
   const read = () => askedOf(place);
   return useSyncExternalStore(subscribe, read, read);
 }
