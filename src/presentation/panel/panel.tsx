@@ -128,11 +128,11 @@ export function Panel() {
         disabled={failure !== undefined}
       />
       <PlaceLine />
+      <LevelRow />
       <ColumnRow />
       {failure !== undefined ? <MountFailureNotice error={failure} /> : null}
       <SafeModeNotice />
       <NativeIntegrations />
-      <LevelRow />
       <RewindPanelRow />
       {!hidden("profiles") && shelves.length + smartShelves.length > 0 ? <Profiles /> : null}
       {hidden("behavior") ? null : (

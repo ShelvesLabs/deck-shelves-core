@@ -116,6 +116,7 @@ import { type Measures, measures } from "./diagnostics/measures";
 import { type PackCommands, packCommands } from "./editor/packs";
 import { type SeenSuggestions, seenSuggestions } from "./usage/seen";
 import { type UsageCounts, usageCounts } from "./usage/usage";
+import { steadyLibrary } from "./steady-library";
 import { type Version, versionOf } from "./version";
 
 /** How this activation of the plugin began. */
@@ -688,6 +689,7 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
     onBoundary: (ids) => activation.live.turnHour(ids),
     recents,
   });
+  activation.live.placeBy(() => home.order().map((row) => row.id));
   const updates = updateChecks();
   const mounts = mountFailures();
   // The earlier line's device records, once: the counts read after their copy.
@@ -1132,7 +1134,8 @@ const copiesRead = (copies: CopiesRead) => ({ self: copies.self(), others: copie
  */
 export function startCore(bindings: CoreBindings, options: StartOptions): CoreStart {
   const missing = unavailable(bindings);
-  const { lifecycle, environment, library, backend } = bindings;
+  const { lifecycle, environment, backend } = bindings;
+  const library = steadyLibrary(bindings.library);
   const version = versionOf(options.pluginVersion ?? "");
   const now = () => environment?.clock.now() ?? 0;
   const book = logBook({ now });

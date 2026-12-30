@@ -19,6 +19,7 @@ import { levelDraws } from "../../settings/controls";
 import { kindOf, openEditor } from "../editor/open";
 import { PLUGIN_ID, SCREEN_CSS, type Screen, useScreen, useTexts } from "../screen";
 import { collapsedRows } from "../shelf/collapsed";
+import { recommendationEntries, SNOOZE_ENTRIES, whyHereEntry } from "./recommendation-entries";
 import type { Stored } from "../../settings/values";
 
 /** What the Home tells the menus: the rows it draws, the lists once they are in. */
@@ -380,12 +381,14 @@ function gameEntries(screen: Screen, home: HomeState, shelf: Stored, card: MenuC
   const t = screen.texts.current();
   const others = rowsOf(doc, "shelves").filter((s) => s.id !== card.shelfId);
   return [
+    ...recommendationEntries(screen, shelf, card.appId),
     ...highlightEntry(screen, shelf, card),
     ...hideEntry(screen, shelf, card),
     ...(levelDraws(doc, "editor", "shelf:manualOrder")
       ? addRemove(screen, others, card.appId, "ds-card-")
       : []),
     ...sub("ds-lists", t("menu_lists"), listEntries(screen, home, card.appId)),
+    ...whyHereEntry(screen, card.shelfId, card.appId),
   ];
 }
 
@@ -407,7 +410,11 @@ export function cardEntries(screen: Screen, home: HomeState, card: MenuCard): Ap
 }
 
 // The entries that take the card off the Home, and whether its row goes with it.
-const LEAVING: Readonly<Record<string, boolean>> = { "ds-card-hide": false, "ds-hide": true };
+const LEAVING: Readonly<Record<string, boolean>> = {
+  "ds-card-hide": false,
+  "ds-hide": true,
+  ...Object.fromEntries(SNOOZE_ENTRIES.map((id) => [id, false])),
+};
 
 function focusAfter(entry: string, home: HomeState, card: MenuCard) {
   if (card.appId <= 0) return;
@@ -437,14 +444,11 @@ export function refocusing(
   }));
 }
 
-// The library's own menu takes one level of submenu: a deeper one opens inline, under a line.
-function asActions(entries: readonly AppMenuEntry[], prefix = "", group?: string): ShMenuAction[] {
-  return entries.flatMap((e): ShMenuAction[] => {
-    const label = prefix ? `${prefix} › ${e.label}` : e.label;
-    if (!e.children)
-      return [{ id: e.id, label, disabled: e.disabled, onSelect: e.onSelect, group }];
-    if (prefix || group !== undefined) return asActions(e.children, label, e.id);
-    return [{ id: e.id, label, disabled: e.disabled, actions: asActions(e.children, "", "") }];
+function asActions(entries: readonly AppMenuEntry[]): ShMenuAction[] {
+  return entries.map((e): ShMenuAction => {
+    const { id, label, disabled, initial } = e;
+    if (!e.children) return { id, label, disabled, initial, onSelect: e.onSelect };
+    return { id, label, disabled, initial, actions: asActions(e.children) };
   });
 }
 

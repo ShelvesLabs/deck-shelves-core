@@ -61,6 +61,7 @@ export const RULE_CATEGORIES: readonly RuleCategory[] = [
     id: "display",
     kinds: [
       { kind: "externalDisplay", inverse: true },
+      { kind: "docked", inverse: true },
       { kind: "ultrawide", inverse: true },
       { kind: "resolution", defaults: { minWidth: 1920 } },
     ],
@@ -71,6 +72,7 @@ export const RULE_CATEGORIES: readonly RuleCategory[] = [
       { kind: "highCpu", defaults: { above: 80 }, inverse: true },
       { kind: "lowMemory", defaults: { below: 15 }, inverse: true },
       { kind: "lowFrameBudget", defaults: { belowFps: 45 }, inverse: true },
+      { kind: "lowStorage", defaults: { below: 10 }, inverse: true },
     ],
   },
   {
@@ -101,6 +103,7 @@ export const BATTERY_LEVELS = [10, 15, 20, 25, 30, 40, 50];
 export const CPU_LEVELS = [50, 60, 70, 80, 90];
 export const MEMORY_LEVELS = [5, 10, 15, 20, 25, 30];
 export const FPS_LEVELS = [30, 40, 45, 50, 60];
+export const STORAGE_LEVELS = [5, 10, 15, 20, 25];
 export const RESOLUTIONS: readonly (readonly [number, string])[] = [
   [1280, "HD"],
   [1600, "HD+"],

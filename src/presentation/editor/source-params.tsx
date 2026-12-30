@@ -1,4 +1,5 @@
-// A row for each parameter of a plugin's source, in the order the plugin declares them.
+// A row for each parameter of a plugin's source or option of its filter type, in the order the
+// plugin declares them.
 import type { ShelfSourceParameter, ShelfSourceParameterValue } from "@deck-shelves/api";
 import { ShDropdownRow, ShSliderRow, ShTextField, ShTickRow, ShToggleRow } from "@shelveslabs/ui";
 import { type ReactNode, useId } from "react";
@@ -82,18 +83,18 @@ const ROWS: { readonly [T in Type]: (p: RowProps<T>) => ReactNode } = {
 export const parametersIn = (sources: readonly SourceChoice[], id: string) =>
   sources.find((source) => source.id === id)?.parameters;
 
-/** Each row starts at the value the source is asked with. */
-export function SourceParams(p: {
+/** Each row starts at the value in use: the stored one it takes, else the default. Labels and
+ *  values translate under `integration_<id>.<name>`. */
+export function ParameterRows(p: {
   id: string;
-  sources: readonly SourceChoice[];
+  parameters: readonly ShelfSourceParameter[];
   stored: unknown;
   line: "thick" | "none";
   onChange: (name: string, value: ShelfSourceParameterValue) => void;
 }) {
   const t = useTexts();
-  const parameters = parametersIn(p.sources, p.id) ?? [];
-  const values = valuesInUse(parameters, p.stored);
-  return parameters.map((parameter) => {
+  const values = valuesInUse(p.parameters, p.stored);
+  return p.parameters.map((parameter) => {
     const { name, label } = parameter;
     const key = `${p.id}.${name}`;
     const Row = ROWS[parameter.type] as (row: RowProps<Type>) => ReactNode;
@@ -109,4 +110,15 @@ export function SourceParams(p: {
       />
     );
   });
+}
+
+/** The rows of a source's parameters; none while its plugin is away. */
+export function SourceParams(p: {
+  id: string;
+  sources: readonly SourceChoice[];
+  stored: unknown;
+  line: "thick" | "none";
+  onChange: (name: string, value: ShelfSourceParameterValue) => void;
+}) {
+  return <ParameterRows {...p} parameters={parametersIn(p.sources, p.id) ?? []} />;
 }

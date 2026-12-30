@@ -129,6 +129,7 @@ export function mountHome(home: HomePort, screen: Screen, facade: Presentation):
   const cards = new Map<string, readonly number[]>();
   const focuser = cardFocus({
     navigation,
+    ui: screen.ui,
     timers: facade.ports.environment?.timers,
     reveals,
     cards,

@@ -567,6 +567,7 @@ function GlobalVisual() {
       <PositionRow field="globalGameNamePosition" label={t("game_name_position_label")} perShelf />
       <PositionRow field="globalPlaytimePosition" label={t("playtime_position_label")} perShelf />
       <Toggle field="globalFullPageShelf" label={t("full_page_shelves_label")} />
+      <Toggle field="globalSingleHero" label={t("single_hero_label")} />
       <VisualReset />
     </Section>
   );

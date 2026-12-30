@@ -1,12 +1,12 @@
 {
   "panel": [
     ["Enable shelves on Home", "light normal advanced developer both"],
+    ["Interface level", "light normal advanced developer both"],
     ["Show or hide settings", "light normal advanced developer both"],
     ["Native integrations", "normal advanced developer"],
     ["Manage integrations", "normal advanced developer"],
     ["Manage integrations › Quick Settings", "normal advanced developer"],
     ["Manage integrations › Keep only in the client's tab", "normal advanced developer"],
-    ["Interface level", "light normal advanced developer both"],
     ["Profiles", "light normal advanced developer both"],
     ["Profiles › Active profile", "light normal advanced developer both"],
     ["Profiles › Enable trigger-based switching", "advanced developer both"],
@@ -131,6 +131,7 @@
     ["Global Visual › Friends playing", "normal advanced developer"],
     ["Global Visual › Include last 14 days", "normal advanced developer"],
     ["Global Visual › Full-page shelves", "advanced developer both"],
+    ["Global Visual › One background art, from the focused game", "advanced developer both"],
     ["Saved filters", "normal advanced developer"],
     ["Saved smart filters", "normal advanced developer"]
   ],
@@ -240,6 +241,7 @@
     ["Global Visual › Game name position", "advanced developer both"],
     ["Global Visual › Playtime row position", "advanced developer both"],
     ["Global Visual › Full-page shelves", "advanced developer both"],
+    ["Global Visual › One background art, from the focused game", "advanced developer both"],
     ["Saved filters", "normal advanced developer"],
     ["Saved smart filters", "normal advanced developer"]
   ],
@@ -259,6 +261,7 @@
     ["Integrations › Shelf sources › Play historyBuilt-in", "normal advanced developer both"],
     ["Integrations › Shelf sources › Session queueBuilt-in", "normal advanced developer both"],
     ["Integrations › Shelf sources › Temporary queueBuilt-in", "normal advanced developer both"],
+    ["Integrations › Shelf sources › RecommendedBuilt-in", "normal advanced developer both"],
     ["Integrations › Shelf sources › WishlistBuilt-in", "normal advanced developer both"],
     ["Integrations › Shelf sources › StoreBuilt-in", "normal advanced developer both"],
     ["Integrations › Smart shelves", "normal advanced developer both"],
@@ -384,6 +387,10 @@
     ["Integrations › Statistics providers", "normal advanced developer both"],
     ["Integrations › Statistics providers › Library statistics", "normal advanced developer both"],
     ["Integrations › Statistics providers › Shelf statistics", "normal advanced developer both"],
+    ["Integrations › Recommendations", "normal advanced developer both"],
+    ["Integrations › Recommendations › Why on the focused card", "normal advanced developer both"],
+    ["Integrations › Recommendations › Why in the game menu", "normal advanced developer both"],
+    ["Integrations › Recommendations › Why in the hero", "normal advanced developer both"],
     ["Shortcuts › Card actions", "normal advanced developer"],
     ["Shortcuts › Card actions › Enable card action shortcuts", "normal advanced developer"],
     ["Shortcuts › Card actions › Change the button combos for Deck Shelves actions. Reserved buttons (A, B, Menu, Steam…) can't be used, even in a combo. Each action can also have a keyboard key, and either one works. Some bindings can be turned off with “Disable”.", "normal advanced developer"],

@@ -101,7 +101,9 @@ export function Behavior({
             failedOff
             indent={1}
           />
-          <Note of="recentsReplaceSource">{t("recents_replace_source_desc")}</Note>
+          <Note of="recentsReplaceSource" indent={1}>
+            {t("recents_replace_source_desc")}
+          </Note>
         </>
       ) : null}
       <Toggle field="hideHomeTabs" label={t("hide_home_tabs")} />
@@ -275,7 +277,9 @@ export function Online() {
             indent={1}
           />
           <Toggle field="onlineMetadataEnabled" label={t("online_metadata")} indent={1} />
-          <Note of="onlineMetadataEnabled">{t("online_metadata_desc")}</Note>
+          <Note of="onlineMetadataEnabled" indent={1}>
+            {t("online_metadata_desc")}
+          </Note>
           <Toggle
             field="onlinePriceSortEnabled"
             label={t("online_price_sort")}

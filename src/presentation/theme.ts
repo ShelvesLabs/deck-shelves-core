@@ -87,9 +87,13 @@ export const themeCss = `
   gap: 6px;
   align-items: flex-start;
   padding: 0 8px 4px 16px;
+  padding-inline-start: calc(16px + var(--ds-note-indent, 0) * var(--sh-indent-step));
   font-size: 11px;
   line-height: 1.4;
   color: var(--ds-text-dim);
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-note[data-sh-indent="1"] {
+  --ds-note-indent: 1;
 }
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-target {
   display: contents;

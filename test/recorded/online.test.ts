@@ -24,7 +24,11 @@ vi.mock("@santojon/resolver", async (original) => {
     asked.push(request);
     return engine.resolve(request, ...rest);
   };
-  return { ...engine, resolve };
+  const resolveGradually: typeof engine.resolveGradually = (request, ...rest) => {
+    asked.push(request);
+    return engine.resolveGradually(request, ...rest);
+  };
+  return { ...engine, resolve, resolveGradually };
 });
 
 interface OnlineCase {

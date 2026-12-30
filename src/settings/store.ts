@@ -15,6 +15,7 @@ export const LAST_SAVE_KEY = "settings-last-save-ok";
 export const FIXTURE_TAG = "fixtureData";
 
 const FIRST_READ_MS = 8_000;
+const KEPT_READ_MS = 2_000;
 const BACKGROUND_READ_MS = 5_000;
 const SAVE_MS = 8_000;
 const EARLY_SAVE_WAIT_MS = 10_000;
@@ -103,6 +104,19 @@ export function createSettingsStore(options: SettingsStoreOptions): SettingsStor
       cancels.delete(cancel);
       cancel();
     };
+  }
+
+  // The cache is only a shortcut: a read that fails, throws or has no answer within its limit
+  // counts as nothing kept, and the file read decides.
+  function kept(key: string): Promise<unknown> {
+    if (!storage) return Promise.resolve(undefined);
+    return new Promise((settle) => {
+      const cancel = environment.timers.set(KEPT_READ_MS, () => settle(undefined));
+      Promise.resolve()
+        .then(() => storage.read(key))
+        .then(settle, () => settle(undefined))
+        .finally(cancel);
+    });
   }
 
   function within<T>(work: Promise<T>, ms: number): Promise<T> {
@@ -316,8 +330,7 @@ export function createSettingsStore(options: SettingsStoreOptions): SettingsStor
       return () => listeners.delete(listener);
     },
     async start() {
-      const cached = await storage?.read(CACHE_KEY);
-      const lastSaveOk = await storage?.read(LAST_SAVE_KEY);
+      const [cached, lastSaveOk] = await Promise.all([kept(CACHE_KEY), kept(LAST_SAVE_KEY)]);
       if (stopped) return;
       const usable = cached != null && (fixture || (cached as Doc)[FIXTURE_TAG] !== true);
       if (usable) return startFromCache(parse(cached), lastSaveOk);

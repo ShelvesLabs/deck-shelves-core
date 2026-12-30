@@ -46,6 +46,7 @@ import { InternalDriveIcon, NetworkDriveIcon, SdCardIcon } from "../icons";
 import { useScreen } from "../screen";
 import type { Translate } from "../texts";
 import { GameLanguageFields } from "./game-language";
+import { ParameterRows } from "./source-params";
 
 type Doc = Record<string, unknown>;
 
@@ -668,19 +669,29 @@ function GameLanguage(c: Ctx) {
   return <GameLanguageFields {...c} language={language} onlineFeaturesOn={onlineFeaturesOn} />;
 }
 
-/** The fields under a row's type list: the official type's, a plugin field's row, or none. */
+/** The fields under a row's type list: the official type's, a plugin field's row, the options a
+ *  plugin's type declares, or none. */
 export function ConditionFields(p: { condition: Condition; onChange: (next: Condition) => void }) {
-  const { t } = useEditing();
+  const { t, pluginFilters } = useEditing();
   const type = rowType(p.condition);
   if (type.kind === "field")
     return <FieldRow condition={p.condition as FieldCondition} onChange={p.onChange} />;
   if (type.kind !== "type") return null;
-  const draw = FIELDS[type.id];
-  if (!draw) return null;
   const o = optionsOf(p.condition);
   const patch = (options: Doc) =>
     p.onChange({ ...p.condition, options: { ...o, ...options } } as Condition);
-  return <>{draw({ t, o, patch, condition: p.condition })}</>;
+  const draw = FIELDS[type.id];
+  if (draw) return <>{draw({ t, o, patch, condition: p.condition })}</>;
+  const declared = pluginFilters.find((f) => f.id === type.id)?.options ?? [];
+  return (
+    <ParameterRows
+      id={type.id}
+      parameters={declared}
+      stored={o}
+      line="none"
+      onChange={(name, value) => patch({ [name]: value })}
+    />
+  );
 }
 
 function CollectionPicker({ t, o, patch }: Ctx) {

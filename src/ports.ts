@@ -183,6 +183,8 @@ export interface DeviceReadings {
   readonly bluetoothPaired?: readonly { readonly address: string; readonly name: string }[];
   /** Headphones are connected. */
   readonly headphones?: boolean;
+  /** Space still free on the drive the library is on, from 0 to 100. */
+  readonly storageFreePercent?: number;
   /** Whether the device reaches a network now. */
   readonly networkUp?: boolean;
 }
@@ -1157,6 +1159,8 @@ export interface AppMenuEntry {
   readonly onSelect?: () => void;
   /** The entries of a submenu, when this one opens one. */
   readonly children?: readonly AppMenuEntry[];
+  /** The focus starts on this entry when its submenu opens; on the first when none says so. */
+  readonly initial?: boolean;
 }
 
 /** The menu asked for: an app's, and the card it opened from when it did. */

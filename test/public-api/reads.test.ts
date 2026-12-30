@@ -125,7 +125,7 @@ describe("the public API's reads", () => {
   it("list the rule kinds and the templates as copies of the screens' tables", () => {
     const { api } = start();
     const kinds = api.listTriggerCatalog();
-    expect(kinds).toHaveLength(23);
+    expect(kinds).toHaveLength(25);
     expect(new Set(kinds.map((k) => k.category)).size).toBe(8);
     expect(kinds[0]).toEqual({
       kind: "timeWindow",
@@ -285,9 +285,9 @@ describe("the public API's reads", () => {
     g.register(integration("bravo"));
     await settle();
     expect(h.api.getIntegrations()).toEqual([
-      { id: "acme", displayName: "Acme Ratings", installed: true, enabled: true },
-      { id: "bravo", displayName: "bravo", installed: true, enabled: true },
-      { id: "old", displayName: "old", installed: false, enabled: true },
+      { id: "acme", displayName: "Acme Ratings", installed: true, enabled: true, status: "ready" },
+      { id: "bravo", displayName: "bravo", installed: true, enabled: true, status: "ready" },
+      { id: "old", displayName: "old", installed: false, enabled: true, status: "absent" },
     ]);
 
     const heard: { id: string; enabled: boolean }[][] = [];

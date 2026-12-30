@@ -31,6 +31,44 @@ def smart(shelf_id: str, **fields):
 
 
 class Sanitizer(unittest.TestCase):
+    def test_decoration_cards_keep_a_link_only_with_content(self):
+        cards = [
+            {"position": "x", "text": "a"},
+            {"text": "t", "link": {"type": "app", "value": "440"}},
+            {"image": "i.png", "text": "no"},
+            {"position": 2, "link": {"type": "app", "value": "1"}},
+            "nope",
+        ]
+        read = sanitize({"shelves": [shelf("s", syntheticCards=cards)]})["shelves"][0]
+        self.assertEqual(
+            read["syntheticCards"],
+            [
+                {
+                    "position": 0,
+                    "size": "normal",
+                    "text": "t",
+                    "link": {"type": "app", "value": "440"},
+                },
+                {"position": 0, "size": "normal", "image": "i.png"},
+                {"position": 2, "size": "normal"},
+            ],
+        )
+
+    def test_a_composite_child_keeps_only_its_readable_sort(self):
+        children = [
+            {"type": "tab", "tab": "a", "sort": "recent", "sortReverse": True},
+            {"type": "tab", "tab": "b", "sort": 5, "sortReverse": "no"},
+        ]
+        source = {"type": "composite", "combine": "union", "sources": children}
+        read = sanitize({"shelves": [shelf("s", source=source)]})["shelves"][0]["source"]
+        self.assertEqual(
+            read["sources"],
+            [
+                {"type": "tab", "tab": "a", "sort": "recent", "sortReverse": True},
+                {"type": "tab", "tab": "b"},
+            ],
+        )
+
     def test_defaults_come_from_the_one_table(self):
         table = {name: rule["default"] for name, rule in FIELDS.items() if "default" in rule}
         self.assertEqual(sanitize({}), table)

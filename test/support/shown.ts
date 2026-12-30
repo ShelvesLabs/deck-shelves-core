@@ -6,6 +6,7 @@ import type { LibraryApp, LibraryList } from "../../src/ports";
 import { defaultSettings, migrate } from "../../src/settings/model";
 import type { Doc, Stored } from "../../src/settings/values";
 import type { CanonicalShelf } from "../../src/shelves/canonical";
+import { JOIN_MS } from "../../src/shelves/live";
 import { manualEnvironment, memoryStorage } from "./fakes";
 import { fakeHost } from "./host";
 import { fakeLibrary } from "./library";
@@ -113,7 +114,7 @@ export function shownWorld(extra: Doc = {}, world: World = {}) {
     // The global's own API, which no mount owns.
     global: core.runtime.global.api,
     count: (id: string) => calls.filter((call) => call === id).length,
-    settle: () => env.advance(0),
+    settle: () => env.advance(JOIN_MS),
     // The timers set and the document's listeners now.
     costs: () => ({ timers: env.pending, document: documentTold.count() }),
     // Puts a shelf on show as a row does.

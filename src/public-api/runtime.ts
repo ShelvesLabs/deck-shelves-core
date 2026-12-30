@@ -74,6 +74,8 @@ export interface RuntimeOptions {
   readonly changed?: () => void;
   /** The reads of one mount, by its owner and its integration's name; `reads` without it. */
   readonly mountReads?: (owner: string, name: string) => Reads;
+  /** Each owner's integration name, which the public lists tell; each mount adds its own. */
+  readonly ownerNames?: Map<string, string>;
 }
 
 export interface Runtime {
@@ -114,7 +116,9 @@ export function startRuntime(options: RuntimeOptions): Runtime {
   const timers = environment.timers;
   const judged = new Set<Entry>();
   const mounts = new Map<Entry, Mount>();
-  const ownApi = ownedApi("activation", registry, reads);
+  const names = options.ownerNames ?? new Map<string, string>();
+  const nameOf = (owner: string) => names.get(owner);
+  const ownApi = ownedApi("activation", registry, reads, nameOf);
   let ended = false;
   let installed = false;
 
@@ -212,7 +216,8 @@ export function startRuntime(options: RuntimeOptions): Runtime {
   function mount(entry: Entry) {
     const i = entry.integration;
     const owner = `mount:${journal.next}`;
-    const owned = ownedApi(owner, registry, options.mountReads?.(owner, i.name) ?? reads);
+    names.set(owner, String(i.name));
+    const owned = ownedApi(owner, registry, options.mountReads?.(owner, i.name) ?? reads, nameOf);
     const r = record(i, "mounting");
     let failure: string | undefined;
     const settled = new Promise<boolean>((resolve) => {

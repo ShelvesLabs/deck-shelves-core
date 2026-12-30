@@ -136,6 +136,16 @@ export interface PackRecord {
   readonly prevSettings: Readonly<Doc>;
 }
 
+function draftsOf(preview: PackPreview, titles: PackTitles, random: () => number): Doc[] {
+  const drafts: Doc[] = [];
+  for (const entry of preview.shelves) {
+    const tpl = templateById(entry.templateId);
+    if (entry.already || !tpl) continue;
+    drafts.push(shelfDraftOf(titles.template(tpl), tpl.source, random, tpl.sort));
+  }
+  return drafts;
+}
+
 export function applyPack(
   doc: Doc,
   pack: Pack,
@@ -150,15 +160,10 @@ export function applyPack(
     prevSettings[change.key] = change.from;
     next[change.key] = change.to;
   }
-  let shelves = shelvesOf(doc);
-  const addedShelfIds: string[] = [];
-  for (const entry of preview.shelves) {
-    const tpl = templateById(entry.templateId);
-    if (entry.already || !tpl) continue;
-    const shelf = shelfDraftOf(titles.template(tpl), tpl.source, random, tpl.sort);
-    shelves = [shelf, ...shelves];
-    addedShelfIds.push(String(shelf.id));
-  }
+  // The new shelves go on top, in the order the review showed them.
+  const drafts = draftsOf(preview, titles, random);
+  const shelves = [...drafts, ...shelvesOf(doc)];
+  const addedShelfIds = drafts.map((shelf) => String(shelf.id));
   const added = preview.recipes
     .filter((r) => !r.already)
     .map((r) => smartDraftOf(r.recipe, titles.recipe(r.recipe), random));

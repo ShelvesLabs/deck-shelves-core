@@ -376,6 +376,29 @@ describe("the whole start", () => {
     await start.teardown();
   });
 
+  it("resolves nothing when the library tells a change that moved nothing", async () => {
+    const s = await started();
+    const resolve = s.activation.shelves.resolve;
+    let resolved = 0;
+    Object.assign(s.activation.shelves, {
+      resolve: (...args: Parameters<typeof resolve>) => {
+        resolved += 1;
+        return resolve(...args);
+      },
+    });
+    s.activation.live.subscribe("installed", () => {});
+    await s.env.advance(1_000);
+    const shown = resolved;
+    s.library.change();
+    await s.env.advance(1_000);
+    expect(resolved).toBe(shown);
+    s.library.replace(s.library.apps().map((a) => ({ ...a, installed: !a.installed })));
+    await s.env.advance(1_000);
+    expect(resolved).toBe(shown + 1);
+    expect(s.activation.live.current("installed")?.ids).toEqual([20]);
+    await s.start.teardown();
+  });
+
   it("keeps the shelves loading while a loaded library lists no app yet, and reads one with none as empty 10 s on", async () => {
     expect(await statesOver([{ appId: 10, name: "Alpha", kind: "game", installed: true }])).toEqual(
       ["loading ", "ready 10"],
@@ -406,6 +429,18 @@ describe("the whole start", () => {
     expect(ids).toEqual([]);
     await start.teardown();
     expect(k.env.pending).toBe(0);
+  });
+
+  it("starts from the file when every read of the place's storage fails", async () => {
+    const k = kit();
+    k.bindings.storage.read = () => Promise.reject(new Error("unavailable"));
+    const start = startCore(k.bindings, { host: fakeHost() });
+    const features = start.features;
+    if (!features) throw new Error("no features");
+    await settled(k.env, features.started, 1_000);
+    expect(features.store.current()?.shelves).toEqual(FILE.shelves);
+    expect((await features.gameLists).list("pinned_games")).toEqual([10, 30]);
+    await start.teardown();
   });
 
   it("starts only the domain without a backend", async () => {

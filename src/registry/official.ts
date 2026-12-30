@@ -45,6 +45,8 @@ export const OFFICIAL_RECIPES: readonly string[] = [
 ];
 
 export const OFFICIAL_LISTS: readonly string[] = [...BUILT_IN_LISTS];
+/** The source that joins the recommendation providers' games. */
+export const RECOMMENDED_SOURCE = "recommended";
 /** The wishlist and the store, the sources of the online feature. */
 export const OFFICIAL_ONLINE: readonly string[] = ["wishlist", "store"];
 export const OFFICIAL_DATA_PROVIDERS: readonly string[] = ["game", "device", "history"];

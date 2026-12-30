@@ -340,6 +340,24 @@ describe("the panel", () => {
     await p.close();
   });
 
+  it("sets the line under a switch set in as far as the switch", async () => {
+    const p = await drawPanel({ ...EVERYTHING, recentsReplaceSource: true });
+    await p.openAll();
+    for (const [row, note] of [
+      ["online_metadata", "online_metadata_desc"],
+      ["recents_replace_source", "recents_replace_source_desc"],
+    ]) {
+      const line = Array.from(p.container.querySelectorAll(".ds-note")).find(
+        (shown) => shown.textContent === t(note),
+      );
+      const level = p.row(t(row)).closest("[data-sh-indent]");
+      expect(line?.getAttribute("data-sh-indent")).toBe(level?.getAttribute("data-sh-indent"));
+      expect(line?.getAttribute("data-sh-indent")).toBe("1");
+    }
+    expect(themeCss).toContain('.ds-note[data-sh-indent="1"]');
+    await p.close();
+  });
+
   it("keeps only the latest copy by default and cleans now, where the place removes a copy", async () => {
     const DAY = 86_400_000;
     const held = new Map<string, string>();

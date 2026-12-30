@@ -545,6 +545,12 @@ export const CONTROLS: Readonly<Record<string, Control>> = {
     label: "full_page_shelves_label",
     section: "visual_global",
   },
+  globalSingleHero: {
+    panel: "advanced",
+    column: "advanced",
+    label: "single_hero_label",
+    section: "visual_global",
+  },
   globalVisualReset: { panel: "normal", column: "normal", section: "visual_global" },
 
   "section:saved_filters": { panel: "normal", column: "normal" },
@@ -569,6 +575,32 @@ export const CONTROLS: Readonly<Record<string, Control>> = {
   },
 
   "tab:integrations": { pages: "normal-or-advanced", label: "settings_card_integrations_title" },
+  "group:integ-recommendations": {
+    pages: "normal-or-advanced",
+    label: "section_recommendations",
+    tab: "integrations",
+  },
+  recommendationWhyOnCard: {
+    pages: "normal-or-advanced",
+    label: "recommendation_why_on_card",
+    description: "recommendation_why_on_card_desc",
+    tab: "integrations",
+    group: "integ-recommendations",
+  },
+  recommendationWhyInMenu: {
+    pages: "normal-or-advanced",
+    label: "recommendation_why_in_menu",
+    description: "recommendation_why_in_menu_desc",
+    tab: "integrations",
+    group: "integ-recommendations",
+  },
+  recommendationWhyInHero: {
+    pages: "normal-or-advanced",
+    label: "recommendation_why_in_hero",
+    description: "recommendation_why_in_hero_desc",
+    tab: "integrations",
+    group: "integ-recommendations",
+  },
 
   "tab:bindings": { pages: "normal", label: "settings_card_bindings_title" },
   "group:bindings-card": {
@@ -757,6 +789,7 @@ export const CONTROLS: Readonly<Record<string, Control>> = {
     "shelf:hideRefreshCard",
     "shelf:editionSwitches",
     "shelf:hiddenAppIds",
+    "card:whyHere",
   ),
   ...inEditor(
     "advanced",

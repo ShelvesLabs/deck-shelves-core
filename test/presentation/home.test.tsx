@@ -368,6 +368,7 @@ describe("the game menu", () => {
       "ds-card-hide",
       ["ds-card-add-shelf", ["ds-card-add-c"]],
       ["ds-card-remove-shelf", ["ds-card-rm-b"]],
+      "ds-card-why",
       [
         "ds-shelf-root",
         [
@@ -475,6 +476,7 @@ describe("the game menu", () => {
       "ds-card-highlight",
       "ds-card-hide",
       "ds-card-remove-shelf",
+      "ds-card-why",
       "ds-shelf-root",
     ]);
     expect(find(normal, "ds-compose")).toBeDefined();
@@ -613,6 +615,18 @@ describe("the game menu", () => {
     });
     await opened.press(opened.card("a", 101), "START");
     expect(opened.container.querySelectorAll('[role="menuitem"]')).toHaveLength(0);
+  });
+
+  it("nests the shelf's submenus in its own menu, as in the place's", async () => {
+    const h = await draw(home(byName("a")), { ports: { appMenu: undefined } });
+    await h.press(h.card("a", 101), "START");
+    const branch = (id: string) =>
+      h.container.querySelector<HTMLElement>(`[data-sh-branch="${id}"]`);
+    const root = branch("ds-shelf-root");
+    if (root) await h.press(root, "OK");
+    for (const id of ["ds-mgmt", "ds-display", "ds-visual"]) expect(branch(id)).not.toBeNull();
+    const items = Array.from(h.container.querySelectorAll('[role="menuitem"]'));
+    expect(items.filter((el) => el.textContent?.includes("›"))).toEqual([]);
   });
 
   it("draws its own menu in a root of its own on a stack that frames its dialogs", async () => {

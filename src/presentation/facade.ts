@@ -26,6 +26,11 @@ import type { PluginTexts } from "../public-api/translations";
 import type { Preferences } from "../settings/preferences";
 import type { SavedFilters } from "../shelves/saved-filters";
 import { CORE } from "../registry/official";
+import { statisticsChanges } from "../usage/statistics-changes";
+import type { CardBadges } from "../badges/badges";
+import type { ShelfExplain } from "../public-api/explain";
+import type { Recommended } from "../recommendations/recommended";
+import type { Snoozes } from "../recommendations/snoozes";
 import type { Descriptor, Entry, Kind } from "../registry/registry";
 import type { SettingsDocument } from "../settings/model";
 import { isOnlineSource } from "../settings/sources";
@@ -253,6 +258,16 @@ export interface Presentation {
   readonly discoveries: Discoveries;
   /** Every registered statistics provider's entries; one that fails gives none. */
   statistics(): Promise<readonly StatisticsGroup[]>;
+  /** Hears a statistics provider tell its entries changed; returns its cancel. */
+  statisticsChanges(listener: () => void): () => void;
+  /** Why a game is or is not on a shelf. */
+  readonly explain: ShelfExplain;
+  /** The Recommended source's games and why each is there. */
+  readonly recommended: Recommended;
+  /** The recommendations put off with "Not now". */
+  readonly snoozes: Snoozes;
+  /** The badges plugins put on the cards. */
+  readonly badges: CardBadges;
   /** The cache groups whose records are the core's own. */
   readonly caches: Partial<Record<CacheGroupId, CacheGroup>>;
   /** A game's descriptions for the hero, the cards and the screensaver: the place's, else the
@@ -557,6 +572,11 @@ export function presentation(start: CoreStart, ports: CoreBindings): Presentatio
           };
         }),
       ),
+    statisticsChanges: (listener) => statisticsChanges(registry, listener),
+    explain: activation.explain,
+    recommended: activation.recommended,
+    snoozes: activation.snoozes,
+    badges: activation.badges,
     caches: {
       images: { size: () => images.size(), clear: () => images.clear() },
       ...storeArtGroups(features.storeArt ?? ports.images),

@@ -26,14 +26,21 @@ function scrollingList(row: HTMLElement): HTMLElement | undefined {
   return undefined;
 }
 
+// How far the list moves to bring the row to its middle; a row taller than the list, as a
+// full-page one, to its end instead, where its cards sit, so focusing a card there scrolls nothing
+// more.
+function offsetOf(list: HTMLElement, box: DOMRect, view: DOMRect): number {
+  const height = list.clientHeight;
+  if (box.height > height) return box.top + box.height - (view.top + height);
+  return box.top - view.top - (height - box.height) / 2;
+}
+
 // From the row's own box, never the focused card's, so its art and margins weigh the same on
 // every card.
 function centeredTop(list: HTMLElement, row: HTMLElement): number | undefined {
-  const box = row.getBoundingClientRect();
-  const view = list.getBoundingClientRect();
-  const off = box.top + box.height / 2 - (view.top + view.height / 2);
+  const off = offsetOf(list, row.getBoundingClientRect(), list.getBoundingClientRect());
   if (Math.abs(off) <= TOLERANCE) return undefined;
-  const wanted = list.scrollTop + box.top - view.top - (list.clientHeight - box.height) / 2;
+  const wanted = list.scrollTop + off;
   const top = Math.round(Math.max(0, Math.min(list.scrollHeight - list.clientHeight, wanted)));
   return top === Math.round(list.scrollTop) ? undefined : top;
 }

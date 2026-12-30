@@ -24,6 +24,10 @@ import { keptSources, type OwnedOptions, registerOnlineSources } from "./online/
 import { deviceSession } from "./providers/device";
 import { type OfficialSources, registerOfficial } from "./providers/official";
 import { ownedApi } from "./public-api/api";
+import { type CardBadges, cardBadges } from "./badges/badges";
+import { type ShelfExplain, shelfExplanations } from "./public-api/explain";
+import { type Recommended, recommended, registerRecommended } from "./recommendations/recommended";
+import { type Snoozes, snoozes } from "./recommendations/snoozes";
 import { mountReads } from "./public-api/mount-reads";
 import { contractVersionOf } from "./public-api/range";
 import {
@@ -169,6 +173,14 @@ export interface Activation {
   readonly art: ArtBook;
   /** The texts plugins gave, which the screens look up after their own. */
   readonly texts: PluginTexts;
+  /** Why a game is or is not on a shelf, as the public API tells it. */
+  readonly explain: ShelfExplain;
+  /** The Recommended source's games and why each is there. */
+  readonly recommended: Recommended;
+  /** The recommendations put off with "Not now". */
+  readonly snoozes: Snoozes;
+  /** The badges plugins put on the cards. */
+  readonly badges: CardBadges;
   /** Readings a developer simulates over the device's, for this activation. */
   readonly simulation: {
     current(): Partial<DeviceReadings>;
@@ -176,6 +188,28 @@ export interface Activation {
   };
   /** Stops everything the activation started; a second call does nothing. */
   teardown(): Promise<void>;
+}
+
+// "Not now" stays for the session where the place keeps nothing.
+const NO_STORAGE: StoragePort = {
+  read: () => Promise.resolve(undefined),
+  write: () => Promise.resolve(),
+  remove: () => Promise.resolve(),
+};
+
+// The Recommended source with its put off games, and the cards' badges, each reading only the
+// integrations left on.
+function pluginMarks(o: ActivationOptions, registry: Registry, on: (owner: string) => boolean) {
+  const putOff = snoozes({
+    storage: o.storage ?? NO_STORAGE,
+    clock: o.environment.clock,
+    account: o.account,
+  });
+  return {
+    snoozes: putOff,
+    recommendations: recommended({ registry, snoozes: putOff, on }),
+    badges: cardBadges({ registry, timers: o.environment.timers, on }),
+  };
 }
 
 function withGameLists(o: ActivationOptions): ActivationOptions {
@@ -357,6 +391,7 @@ export function activate(options: ActivationOptions): Activation {
     appEvents: o.appEvents,
     listChanges: o.listChanges,
     answers,
+    draws,
     fieldsInUse: inUse,
     stopped,
     released: released.add,
@@ -368,6 +403,11 @@ export function activate(options: ActivationOptions): Activation {
   const texts = pluginTexts();
   const journal = journalOf(o.journal);
   const judged = heardBy();
+  const explanations = shelfExplanations({
+    document: () => document.current(),
+    shelves,
+    focusedAppid: () => focused.current()?.appid ?? null,
+  });
   const results = shelfResults({ document, held: live.held, follow: live.follow });
   const reads = documentReads({
     document,
@@ -387,17 +427,29 @@ export function activate(options: ActivationOptions): Activation {
     art,
     texts,
     integrations: { records: () => journal.records, subscribe: judged.add },
+    explain: explanations,
   });
+  // Who stands behind each owner in the public lists: Deck Shelves, or a mount's integration.
+  const ownerNames = new Map<string, string>([[CORE, "deck-shelves"]]);
   const session = deviceSession({
     offlineMode: () => document.current()?.offlineModeEnabled === true,
     onDocument: (listener) => document.subscribe(listener),
     appEvents: o.appEvents,
     library: o.library,
   });
-  const official = ownedApi(CORE, registry, reads);
+  const official = ownedApi(CORE, registry, reads, (owner) => ownerNames.get(owner));
   const now = () => o.environment.clock.now();
   registerOfficial(official.api, { ...o, ...gameOnline(o.onlineData, now), gather, seed, session });
   registerOnlineSources(official.api, online);
+  const marks = pluginMarks(o, registry, (owner) => {
+    const name = ownerNames.get(owner);
+    return owner === CORE || name === undefined || integrationOn(document.current(), name);
+  });
+  const { snoozes: putOff, recommendations, badges } = marks;
+  stops.push(
+    registerRecommended(official.api, recommendations, (id) => live.refreshSource("source", id)),
+    badges.end,
+  );
   registerStatistics(official.api, { ...o, document });
   official.api.registerHistoryProvider(historyProvider(o.history, now));
   const search = shelfSearch({
@@ -427,6 +479,7 @@ export function activate(options: ActivationOptions): Activation {
     journal,
     held: o.publicApi,
     changed: judged.tell,
+    ownerNames,
     mountReads: (owner, name) =>
       mountReads({
         owner,
@@ -457,6 +510,10 @@ export function activate(options: ActivationOptions): Activation {
     focusedCard: focused,
     art,
     texts,
+    explain: explanations,
+    recommended: recommendations,
+    snoozes: putOff,
+    badges,
     simulation: {
       current: () => session.simulated(),
       set: (readings) => session.simulate(readings),

@@ -11,7 +11,7 @@ import {
 } from "../../src/providers/definitions";
 import { GAME_FIELDS } from "../../src/providers/game";
 import { OFFICIAL_RULE_KINDS } from "../../src/providers/rules";
-import { OFFICIAL_LISTS, OFFICIAL_RECIPES } from "../../src/registry/official";
+import { OFFICIAL_LISTS, OFFICIAL_RECIPES, RECOMMENDED_SOURCE } from "../../src/registry/official";
 import { createRegistry } from "../../src/registry/registry";
 import { manualEnvironment } from "../support/fakes";
 import { fakeHost } from "../support/host";
@@ -135,6 +135,15 @@ describe("the public registry", () => {
           },
         ],
       }),
+      provider("b", {
+        aliases: [
+          {
+            filterType: "ext.options",
+            condition: { field: "b.length", operator: "greaterThan", value: 1 },
+            options: "max",
+          },
+        ],
+      }),
     ];
     for (const d of bad) registry.register("dataProvider", "b", d);
     expect(registry.list("dataProvider").map((d) => d.id)).toEqual(["acme"]);
@@ -158,6 +167,7 @@ describe("the public registry", () => {
       "alias-invalid",
       "alias-invalid",
       "alias-invalid",
+      "parameter-list",
     ]);
   });
 });
@@ -190,7 +200,10 @@ describe("the official providers", () => {
       "deck-shelves.rows",
       "deck-shelves.saved-filters",
     ]);
-    expect(core.registry.list("source").map((d) => d.id)).toEqual(OFFICIAL_LISTS);
+    expect(core.registry.list("source").map((d) => d.id)).toEqual([
+      ...OFFICIAL_LISTS,
+      RECOMMENDED_SOURCE,
+    ]);
     expect(core.registry.list("smartSource").map((d) => d.id)).toEqual(OFFICIAL_RECIPES);
     expect(core.registry.list("dataProvider").map((d) => d.id)).toEqual([
       "game",
@@ -214,7 +227,7 @@ describe("the official providers", () => {
     ]);
     const device = core.registry.find<DataProviderDescriptor>("dataProvider", "device")?.descriptor;
     expect((device?.aliases ?? []).map(idOf)).toEqual(OFFICIAL_RULE_KINDS);
-    expect(OFFICIAL_RULE_KINDS).toHaveLength(23);
+    expect(OFFICIAL_RULE_KINDS).toHaveLength(25);
     await core.teardown();
     expect(core.registry.owned("core")).toEqual([]);
   });
@@ -257,7 +270,7 @@ describe("the official providers", () => {
     });
     const fields = core.broker.fields();
     const of = (id: string) => fields.get(id)?.descriptor;
-    expect(fields.size).toBe(92);
+    expect(fields.size).toBe(93);
     expect(of("game.name")?.uses).toEqual(["filter"]);
     expect(of("game.inLibrary")).toMatchObject({ type: "boolean", uses: ["filter"] });
     expect(of("game.sortName")?.uses).toEqual(["sort"]);

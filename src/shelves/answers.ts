@@ -21,6 +21,8 @@ export interface RecipeAnswers {
   /** Settles once the stored answers are read. */
   readonly ready: Promise<void>;
   reuse(key: AnswerKey, maxAge: number): readonly ItemId[] | undefined;
+  /** When the answer kept for the key was given, if one is kept. */
+  keptAt(key: AnswerKey): number | undefined;
   keep(key: AnswerKey, apps: readonly ItemId[]): void;
   /** Drops every answer of a shelf, its recipes' included. */
   drop(shelfId: string): void;
@@ -150,6 +152,7 @@ export function recipeAnswers(o: {
       else misses++;
       return fresh;
     },
+    keptAt: (key) => kept.get(textOf(key))?.at,
     reuses: () => ({ hits, misses }),
     keep(key, apps) {
       if (ended) return;

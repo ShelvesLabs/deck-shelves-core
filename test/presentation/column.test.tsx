@@ -66,7 +66,8 @@ describe("the column beside the panel", () => {
     ]);
     const row = p.button(t("qam_sidecar_toggle"), p.container);
     const order = labels(p.container);
-    expect(order.indexOf(t("qam_sidecar_toggle"))).toBe(order.indexOf(t("enabled")) + 1);
+    expect(order.indexOf(t("interface_level"))).toBe(order.indexOf(t("enabled")) + 1);
+    expect(order.indexOf(t("qam_sidecar_toggle"))).toBe(order.indexOf(t("interface_level")) + 1);
     await p.click(row);
     await p.click(row);
     expect(p.columnCalls).toEqual(["open general", "close"]);

@@ -40,6 +40,8 @@ export interface Choice {
 /** A plugin's choice, with the data provider it comes from when it is a field. */
 export interface PluginChoice extends Choice {
   readonly provider?: ProviderName;
+  /** The options a plugin's filter type declares, which the editor draws under its row. */
+  readonly options?: readonly ShelfSourceParameter[];
 }
 
 export interface SortChoice extends Choice {
@@ -53,6 +55,7 @@ export const BUILT_IN_LISTS: readonly Choice[] = [
   { id: "history_source", label: { text: "source_v3_history" } },
   { id: "session_queue_source", label: { text: "source_v3_session_queue" } },
   { id: "temporary_queue_source", label: { text: "source_v3_temporary_queue" } },
+  { id: "recommended", label: { text: "source_v3_recommended" } },
 ];
 
 const sort = (id: string, text: string, online?: SortChoice["online"]): SortChoice =>
@@ -328,6 +331,7 @@ interface ProviderDescriptor extends NamedDescriptor {
     readonly filterType?: string;
     readonly displayName?: string;
     readonly joined?: boolean;
+    readonly options?: readonly ShelfSourceParameter[];
   }[];
 }
 
@@ -517,7 +521,7 @@ export function editorChoices(
     pluginFilters: () =>
       foreign<ProviderDescriptor>("dataProvider").flatMap((p) =>
         (p.aliases ?? []).flatMap((a) =>
-          a.filterType ? [aliasChoice(a.filterType, a.displayName)] : [],
+          a.filterType ? [{ ...aliasChoice(a.filterType, a.displayName), options: a.options }] : [],
         ),
       ),
     conditionFields: () => [

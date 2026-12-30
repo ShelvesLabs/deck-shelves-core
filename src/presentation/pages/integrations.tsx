@@ -7,10 +7,11 @@ import { TYPE_TEXTS } from "../../editor/conditions";
 import { CORE } from "../../registry/official";
 import type { Descriptor, Kind } from "../../registry/registry";
 import type { Presentation } from "../facade";
-import { PuzzleIcon } from "../icons";
+import { WHY_DEFAULTS, type WhyPlace } from "../recommendation-why";
+import { PuzzleIcon, SparkleIcon } from "../icons";
 import { useScreen, useTexts } from "../screen";
 import type { Translate } from "../texts";
-import { PageSection, useDoc } from "./page";
+import { PageSection, PrefToggle, useDoc } from "./page";
 
 interface Named extends Descriptor {
   readonly displayName?: string;
@@ -204,6 +205,36 @@ export function IntegrationsTab() {
           ))}
         </PageSection>
       ))}
+      <RecommendationWhy />
     </>
+  );
+}
+
+const WHY_PLACES: readonly (readonly [WhyPlace, string])[] = [
+  ["recommendationWhyOnCard", "recommendation_why_on_card"],
+  ["recommendationWhyInMenu", "recommendation_why_in_menu"],
+  ["recommendationWhyInHero", "recommendation_why_in_hero"],
+];
+
+// Where the Recommended source says why a game is there.
+function RecommendationWhy() {
+  const t = useTexts();
+  return (
+    <PageSection
+      id="integ-recommendations"
+      title={t("section_recommendations")}
+      icon={<SparkleIcon size={14} />}
+      initialOpen={false}
+    >
+      {WHY_PLACES.map(([field, label]) => (
+        <PrefToggle
+          key={field}
+          field={field}
+          label={t(label)}
+          description={t(`${label}_desc`)}
+          absent={WHY_DEFAULTS[field]}
+        />
+      ))}
+    </PageSection>
   );
 }

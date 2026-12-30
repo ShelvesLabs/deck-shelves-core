@@ -613,6 +613,41 @@ describe("plugins' conditions", () => {
     await p.close();
   });
 
+  it("draws a row for each option of a plugin's filter type, and stores what it sets", async () => {
+    const p = await withFilters({ match: "all", conditions: [{ filter: "installed" }] });
+    const capped = {
+      ...provider(FIELDS),
+      aliases: [
+        {
+          filterType: "acme.capped",
+          displayName: "Capped",
+          condition: { field: "acme.minutes", operator: "lessThan", value: 60 },
+          options: [
+            { name: "finished", label: "Finished only", type: "boolean", default: false },
+            {
+              name: "tier",
+              label: "Tier",
+              type: "enum",
+              values: ["gold", "silver"],
+              default: "gold",
+            },
+          ],
+        },
+      ],
+    };
+    p.start.activation?.runtime.global.api.registerDataProvider(capped as never);
+    await p.flush();
+    await p.click(p.headers()[0] as HTMLElement);
+    await p.choose(t("filter_condition_type"), "Capped");
+    expect(p.dialog().textContent).toContain("Finished only");
+    await p.click(p.row("Finished only"));
+    await p.choose("Tier", "silver");
+    expect((await p.save()).conditions).toEqual([
+      { filter: "acme.capped", options: { finished: true, tier: "silver" } },
+    ]);
+    await p.close();
+  });
+
   it("names a plugin's filter type by its alias's label, stored and on offer", async () => {
     const p = await withFilters({ match: "all", conditions: [{ filter: "acme.short" }] });
     const labelled = provider(FIELDS, "Short games");

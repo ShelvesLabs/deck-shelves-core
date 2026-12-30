@@ -93,7 +93,8 @@ function parameterReason(given: unknown, seen: Set<unknown>): string | undefined
   return rulesOf(p).reason(p) ?? (takesDefault(p) ? undefined : "parameter-default");
 }
 
-function parametersReason(given: unknown): string | undefined {
+/** Why a list of parameters, or of a filter type's options, is refused, or nothing. */
+export function parametersReason(given: unknown): string | undefined {
   if (!Array.isArray(given)) return "parameter-list";
   if (given.length > maxParams) return "parameter-count";
   const seen = new Set<unknown>();

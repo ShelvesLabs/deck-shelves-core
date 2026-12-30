@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { HostUiPort } from "@shelveslabs/ui";
 import { describe, expect, it, vi } from "vitest";
 import { cardFocus } from "../../src/presentation/home/focus";
 import { manualEnvironment } from "../support/fakes";
@@ -257,5 +258,47 @@ describe("a place that answers whether the card took the focus", () => {
       ["b", 4],
       ["b", 5],
     ]);
+  });
+});
+
+describe("up and down where the place has no Navigation port", () => {
+  function home(ui: HostUiPort) {
+    const env = manualEnvironment();
+    const root = document.createElement("div");
+    const row = (id: string, ids: number[]) =>
+      `<div class="ds-shelf" data-shelfid="${id}">${ids
+        .map((n) => `<div class="ds-card" role="listitem" tabindex="0" data-appid="${n}"></div>`)
+        .join("")}</div>`;
+    root.innerHTML = row("a", [1, 2]) + row("b", [3, 4]);
+    document.body.replaceChildren(root);
+    const f = cardFocus({
+      ui,
+      timers: env.timers,
+      reveals: new Map(),
+      cards: new Map(Object.entries({ a: [1, 2], b: [3, 4] })),
+      root: () => root,
+      rows: () => ["a", "b"],
+    });
+    const card = (n: number) => root.querySelector(`[data-appid="${n}"]`);
+    return { f, env, card };
+  }
+
+  it("focus the next row's card itself", async () => {
+    const { f, env, card } = home({});
+    expect(f.step("a", true)).toBe(true);
+    await env.advance(500);
+    expect(document.activeElement).toBe(card(3));
+    f.entered("b", 4);
+    expect(f.step("b", false)).toBe(true);
+    await env.advance(500);
+    expect(document.activeElement).toBe(card(1));
+  });
+
+  it("ask the place's own focus request for the card when it has one", async () => {
+    const moveTo = vi.fn((_: Element) => true);
+    const { f, env, card } = home({ focus: { moveTo } } as HostUiPort);
+    f.step("a", true);
+    await env.advance(500);
+    expect(moveTo).toHaveBeenCalledWith(card(3));
   });
 });

@@ -36,6 +36,7 @@ import {
   type RuleList,
   ruleList,
   SEASONS,
+  STORAGE_LEVELS,
   WEEKDAYS,
   withRules,
 } from "../../editor/rules";
@@ -86,11 +87,13 @@ const KIND_ICONS: Readonly<Record<string, Glyph>> = {
   offline: OnlineIcon,
   libraryAvailable: OnlineIcon,
   externalDisplay: MonitorIcon,
+  docked: MonitorIcon,
   ultrawide: MonitorIcon,
   resolution: MonitorIcon,
   highCpu: GaugeIcon,
   lowMemory: GaugeIcon,
   lowFrameBudget: GaugeIcon,
+  lowStorage: GaugeIcon,
   controllerConnected: GamepadIcon,
   headphonesConnected: HeadphonesIcon,
   bluetoothConnected: BluetoothIcon,
@@ -368,6 +371,14 @@ const BODIES: Readonly<
       label={t("visibility_mem_below")}
       levels={percent(MEMORY_LEVELS)}
       value={Number(rule.below) || 15}
+      onPick={(below) => update({ below })}
+    />
+  ),
+  lowStorage: ({ rule, update, t }) => (
+    <Below
+      label={t("visibility_storage_below")}
+      levels={percent(STORAGE_LEVELS)}
+      value={Number(rule.below) || 10}
       onPick={(below) => update({ below })}
     />
   ),

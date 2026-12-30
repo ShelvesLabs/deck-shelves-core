@@ -1,5 +1,6 @@
 // A mount's own reads, over the ones every view shares: it refreshes the sources it registered,
-// and neither refreshes, reads nor follows a result while the user has its integration off.
+// and neither refreshes, reads, follows nor explains a result while the user has its integration
+// off.
 import type { Registry } from "../registry/registry";
 import type { SourceKind } from "../shelves/named-source";
 import type { Reads } from "./api";
@@ -31,5 +32,7 @@ export function mountReads(o: MountReadsOptions): Reads {
     },
     getShelfResult: (shelfId, page) => (o.on() ? o.reads.getShelfResult(shelfId, page) : null),
     subscribeShelfResult: (shelfId, listener) => o.followResult(shelfId, listener, o.on),
+    explainShelfGame: (shelfId, appid, signal) =>
+      o.on() ? o.reads.explainShelfGame(shelfId, appid, signal) : Promise.resolve(null),
   };
 }

@@ -54,6 +54,7 @@ const COUNTED = [
   "globalFriendsPlayingOverlay",
   "globalFriendsPlayingOverlayRecent",
   "globalFullPageShelf",
+  "globalSingleHero",
   "globalHideShelfTitle",
   "globalHideGameNames",
   "globalHideStatusLine",
@@ -343,6 +344,7 @@ export function GlobalVisual() {
         />
       ) : null}
       <Toggle field="globalFullPageShelf" label={t("full_page_shelves_label")} failedOff />
+      <Toggle field="globalSingleHero" label={t("single_hero_label")} failedOff />
       <VisualReset />
     </Section>
   );

@@ -113,6 +113,15 @@ describe("rows in the middle of the Home", () => {
     expect(list.scrolls).toEqual([200, 600, 200]);
   });
 
+  it("bring a row taller than the list to its end, where its cards are", async () => {
+    const h = await draw(home({ globalFullPageShelf: true, globalHeroEnabled: true }));
+    const list = inList(h, (id) => (id === "b" ? 1000 : ROW_HEIGHT));
+    const cards = h.cards("b");
+    await move(h, h.cards("a")[0], cards[0] as HTMLElement);
+    await move(h, cards[0], cards[1] as HTMLElement);
+    expect(list.scrolls).toEqual([650]);
+  });
+
   it("keep the first row under plain hiding at the top", async () => {
     const h = await draw(home({ hideRecents: true }));
     const list = inList(h);

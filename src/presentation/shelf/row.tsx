@@ -65,6 +65,8 @@ import { hookOn } from "./theme-hooks";
 import { badgeModes } from "./badge";
 import { OutsideCard } from "./outside-card";
 import type { Presentation } from "../facade";
+import { recommendationWhy } from "../recommendation-why";
+import type { Translate } from "../texts";
 
 /** How the Home opens its cards' menus; none outside the Home. */
 export interface RowMenus {
@@ -319,6 +321,22 @@ function discountsOf(facade: Presentation, shelf: Doc, preview: boolean, look: R
     ? (appId: number) => facade.online.discount(appId)
     : undefined;
 }
+
+// What plugins add to the cards; the editor's preview shows none of it.
+function pluginParts(facade: Presentation, doc: Doc, shelf: Doc, preview: boolean, t: Translate) {
+  if (preview) return {};
+  const why = recommendationWhy(facade.recommended, doc, shelf, "recommendationWhyOnCard", t);
+  return { badges: facade.badges, why };
+}
+
+// The hero's status line says why a recommended game is there, where the user turned that on.
+const statusOrWhy =
+  (
+    why: ((appId: number) => string | undefined) | undefined,
+    status: (app: LibraryApp) => string | undefined,
+  ) =>
+  (app: LibraryApp) =>
+    why?.(app.appId) ?? status(app);
 
 const languageOf = (environment: EnvironmentPort | undefined) =>
   environment?.locale?.current() ?? "en";
@@ -645,6 +663,7 @@ export function ShelfRow({
     heard: onHome ? homeRows?.heard : undefined,
     discount: discountsOf(facade, shelf, preview, look),
     badgeModes: badgeModes(doc, shelf),
+    ...pluginParts(facade, doc, shelf, preview, t),
     language: languageOf(environment),
     step: stepIn(stepRows, id),
     side,
@@ -785,6 +804,10 @@ export function ShelfRow({
     "left";
   const friendsOf = (appId: number) =>
     look.friendsOverlay ? (library?.friendsIn?.(appId, look.friendsOverlayRecent).length ?? 0) : 0;
+  const heroStatus = statusOrWhy(
+    recommendationWhy(facade.recommended, doc, shelf, "recommendationWhyInHero", t),
+    (app) => statusText(app, look, t, friendsOf(app.appId)),
+  );
 
   const style = {
     ...vars,
@@ -815,7 +838,7 @@ export function ShelfRow({
           place={place}
           labelOf={(app) => ({
             name: app.name,
-            status: statusText(app, look, t, friendsOf(app.appId)),
+            status: heroStatus(app),
           })}
           labelAlign={labelAlign}
           descriptionWidth={measures.width * 4 + measures.gap * 3}

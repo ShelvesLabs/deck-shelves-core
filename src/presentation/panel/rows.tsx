@@ -346,24 +346,29 @@ function KeptSection(p: SectionProps) {
   );
 }
 
-/** A short line under a row, with an optional icon before it; `of` leaves it out with that row. */
+/**
+ * A short line under a row, with an optional icon before it; `of` leaves it out with that row,
+ * and `indent` lines it up with a row set in by as many levels.
+ */
 export function Note({
   icon,
   center,
   of,
   hideKey,
+  indent,
   children,
 }: {
   icon?: ReactNode;
   center?: boolean;
   of?: string;
   hideKey?: string;
+  indent?: number;
   children: ReactNode;
 }) {
   const view = useContext(ViewContext);
   if (of && !view?.draws(of, hideKey)) return null;
   return (
-    <div className={center ? "ds-note ds-note--center" : "ds-note"}>
+    <div className={center ? "ds-note ds-note--center" : "ds-note"} data-sh-indent={indent}>
       {icon}
       <span>{children}</span>
     </div>

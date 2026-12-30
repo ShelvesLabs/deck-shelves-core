@@ -19,6 +19,7 @@ import {
   type Request,
   type Result,
   resolve,
+  resolveGradually,
   type Schema,
   type Snapshot,
   type Sort,
@@ -45,6 +46,7 @@ import { type CanonicalShelf, canonicalShelf, requestParts } from "./canonical";
 import { schemaOf } from "./schema";
 import type { AnswerKey, RecipeAnswers } from "./answers";
 import { type DrawAsk, holdOf, keptOrder, type RandomDraws } from "./draws";
+import type { HeldAnswer } from "./held-answers";
 import { passEmptyGroups } from "./empty-groups";
 import { clientTab, tabKey } from "./library-tabs";
 import { type Prepared, prepared } from "./prepared";
@@ -96,6 +98,7 @@ export interface ShelfResolverOptions {
 }
 
 export interface ResolveOptions {
+  /** Ends the resolution once aborted: the promise rejects with the signal's reason. */
   readonly signal?: AbortSignal;
   readonly focusedAppid?: number | null;
   /** The document's option that removes same-name duplicates on every shelf. */
@@ -104,12 +107,24 @@ export interface ResolveOptions {
   readonly draft?: boolean;
   /** Asks the store nothing: the online sources give what their records hold, of any age. */
   readonly kept?: boolean;
+  /** Hears the request and the snapshot the result is resolved from, before it is. */
+  readonly inspect?: (request: Request, snapshot: Snapshot) => void;
 }
 
 export interface ShelfResult extends Result {
   /** Set when games may be missing: a source or a recipe gave as many as it was asked for, or an
    *  online source gave what an outdated record held, or had none. */
   readonly partial?: true;
+  /** The recipes' answers and the draw the result rests on, when each of them is kept. */
+  readonly held?: readonly HeldAnswer[];
+}
+
+// A resolution its caller aborted ends with nothing; any other error goes on.
+export function unlessAborted(signal: AbortSignal | undefined) {
+  return (error: unknown): undefined => {
+    if (signal?.aborted) return undefined;
+    throw error;
+  };
 }
 
 export interface ShelfResolver {
@@ -481,6 +496,25 @@ const OFFLINE: Answer = { items: [], state: "offline" };
 const offline = (error: unknown) =>
   error instanceof NetworkError && (error.reason === "offline" || error.reason === "timed-out");
 
+const HOUR = 3_600_000;
+
+// A result says where games may be missing, and the kept answers it rests on.
+function withPass(result: Result, pass: { partial: boolean; held?: HeldAnswer[] }): ShelfResult {
+  const held = pass.held?.length ? { held: pass.held } : {};
+  return pass.partial ? { ...result, partial: true, ...held } : { ...result, ...held };
+}
+
+// The resolver reads a shelf a part at a time, and the screen draws between parts.
+async function inParts<T>(
+  parts: Generator<void, T, void>,
+  timers: EnvironmentPort["timers"],
+): Promise<T> {
+  for (let next = parts.next(); ; next = parts.next()) {
+    if (next.done) return next.value;
+    await new Promise<void>((done) => timers.set(0, done));
+  }
+}
+
 // Waits for a provider's answer, which may come at once, as a promise, or throw.
 async function answerOf(call: () => unknown): Promise<Answer> {
   try {
@@ -586,6 +620,8 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
     /** What asks the store for the data the shelf reads. */
     readonly store: Pick<ShelfResolverOptions, "prefetch" | "beforeSort">;
     partial: boolean;
+    /** The kept answers the result rests on; none once it rests on one that is not kept. */
+    held?: HeldAnswer[];
   }
 
   const fetchOf = (limit: number | undefined) =>
@@ -606,6 +642,7 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
       draft: o.draft === true,
       store: kept ? {} : options,
       partial: false,
+      held: [],
     };
   }
 
@@ -712,6 +749,13 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
     return answer;
   }
 
+  // The answer a recipe gave, when it is the one kept for its key.
+  function noteHeld(ask: RecipeAsk) {
+    const at = NEVER_KEPT.has(ask.recipe.d.id) ? undefined : options.answers?.keptAt(ask.key);
+    if (at === undefined) ask.pass.held = undefined;
+    else ask.pass.held?.push({ kind: "answer", key: ask.key, at, until: at + ask.maxAge });
+  }
+
   // An unlimited shelf asks for the library past its end, so the answer never looks cut.
   const recipeLimit = (mode: string, limit: number, pass: Pass) =>
     mode === WHOLE_LIBRARY && pass.limit === undefined ? library.apps().length + 1 : limit;
@@ -732,8 +776,10 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
         params: paramsOf(recipe, stored),
       };
       const context = { focusedAppid: pass.focusedAppid, shelfId };
-      return askRecipe({ recipe, key, maxAge, context, pass }).then((answer) => {
+      const ask = { recipe, key, maxAge, context, pass };
+      return askRecipe(ask).then((answer) => {
         noteBound(pass, key.limit, answer);
+        noteHeld(ask);
         return answer;
       });
     });
@@ -866,9 +912,11 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
 
   // A shelf's random orders take its kept draw; with a hold of 0, the activation's seed. A shelf
   // with no random order draws nothing.
-  async function drawn(request: Request, asked: DrawAsk, keys: string[]): Promise<Request> {
+  async function drawn(request: Request, asked: DrawAsk, keys: string[], pass: Pass) {
     if (!options.draws || asked.holdHours === 0 || !keys.includes("random")) return request;
     const draw = await options.draws.current(asked);
+    const until = draw.at + asked.holdHours * HOUR;
+    pass.held?.push({ kind: "draw", shelfId: asked.shelfId, at: draw.at, until });
     const seeded = { ...request, seed: draw.seed };
     return draw.order ? keptOrder(seeded, draw.order) : seeded;
   }
@@ -940,9 +988,12 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
     );
     const alone = randomAlone(order.sort, source);
     const asked = drawAsk(shelf, request, sorted, alone, o.draft === true);
-    const result = resolve(await drawn(request, asked, keys), sorted);
+    const final = await drawn(request, asked, keys, pass);
+    o.inspect?.(final, sorted);
+    const parts = resolveGradually(final, sorted, { signal: o.signal });
+    const result = await inParts(parts, environment.timers);
     askLanguages(reads, request, sorted, result);
-    return pass.partial ? { ...result, partial: true } : result;
+    return withPass(result, pass);
   }
 
   const resolveCanonical: ShelfResolver["resolve"] = (canonical, o) => {

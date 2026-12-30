@@ -179,8 +179,8 @@ importers:
         specifier: link:../game-criteria
         version: link:../game-criteria
       '@santojon/resolver':
-        specifier: 0.2.0
-        version: 0.2.0
+        specifier: link:../resolver
+        version: link:../resolver
       '@shelveslabs/data':
         specifier: link:../data
         version: link:../data
@@ -600,9 +600,6 @@ packages:
 
   '@rolldown/pluginutils@1.1.1':
     resolution: {integrity: sha512-glFIJDvLNDtJhT9qrMFWLPbvS+skxgt4L0K8Ei2YtnhPysAJnsI7nyxSJxKj4ADeKX0OLjC4ntRkwpLOoS3rwA==}
-
-  '@santojon/resolver@0.2.0':
-    resolution: {integrity: sha512-+x+B7chU2AVAS8FLH4gHT48Y19hMcY4YY8KErqXL4CUMv8f8953cKrhHcljRBmDuA3Y7q8ITZhi4ftS5dCP/Xw==}
 
   '@sindresorhus/is@4.6.0':
     resolution: {integrity: sha512-t09vSN3MdfsyCHoFcTRCH/iUtG7OJ0CsjzB8cjAmKc/va/kIgeDI/TxsigdncE/4be734m0cvIYwNaV4i2XqAw==}
@@ -1770,8 +1767,6 @@ snapshots:
     optional: true
 
   '@rolldown/pluginutils@1.1.1': {}
-
-  '@santojon/resolver@0.2.0': {}
 
   '@sindresorhus/is@4.6.0': {}
 

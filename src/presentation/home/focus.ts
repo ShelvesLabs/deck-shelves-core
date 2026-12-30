@@ -3,7 +3,9 @@
 // put back yet, draws it a moment later. A place that says the card did not take the focus is
 // asked again within the same wait. Up and down go to the card the next row last had the focus on,
 // or to its first game, picked again if the row's games change meanwhile; the focus stays where it
-// is when that card never shows.
+// is when that card never shows. Without the Navigation port the card's element takes the focus
+// itself, as on a move along the row.
+import { focusElement, type HostUiPort } from "@shelveslabs/ui";
 import type { EnvironmentPort, NavigationPort } from "../../ports";
 
 const WAIT_MS = 100;
@@ -21,6 +23,7 @@ interface Wanted {
 
 export interface CardFocusOptions {
   readonly navigation?: NavigationPort;
+  readonly ui?: HostUiPort;
   readonly timers?: EnvironmentPort["timers"];
   readonly reveals: ReadonlyMap<string, (appId: number) => boolean>;
   readonly cards: ReadonlyMap<string, readonly number[]>;
@@ -29,11 +32,14 @@ export interface CardFocusOptions {
   readonly rows: () => Iterable<string>;
 }
 
-function onPage(root: HTMLElement | undefined, wanted: Wanted): boolean {
+function cardOf(root: HTMLElement | undefined, wanted: Wanted): Element | undefined {
   const rows = Array.from(root?.querySelectorAll(".ds-shelf[data-shelfid]") ?? []);
   const row = rows.find((el) => el.getAttribute("data-shelfid") === wanted.shelfId);
-  return row?.querySelector(`.ds-card[data-appid="${wanted.appId}"]`)?.isConnected === true;
+  return row?.querySelector(`.ds-card[data-appid="${wanted.appId}"]`) ?? undefined;
 }
+
+const onPage = (root: HTMLElement | undefined, wanted: Wanted) =>
+  cardOf(root, wanted)?.isConnected === true;
 
 function neighbour(rows: readonly string[], shelfId: string, down: boolean): string | undefined {
   const at = rows.indexOf(shelfId);
@@ -65,7 +71,10 @@ export function cardFocus(o: CardFocusOptions) {
   }
 
   // A place that does not say where the focus went has done its part.
-  const landed = (w: Wanted) => o.navigation?.focusApp(w.shelfId, w.appId) !== false;
+  function landed(w: Wanted): boolean {
+    if (o.navigation) return o.navigation.focusApp(w.shelfId, w.appId) !== false;
+    return o.ui !== undefined && focusElement(o.ui, cardOf(o.root(), w));
+  }
 
   const ready = (w: Wanted, last: boolean) => !o.timers || (last && !w.step) || onPage(o.root(), w);
 

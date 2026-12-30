@@ -194,6 +194,8 @@ describe("the rule lists", () => {
       { kind: "bluetoothConnected" },
       { kind: "acme.dock" },
       { kind: "libraryAvailable", category: "internal" },
+      { kind: "docked" },
+      { kind: "lowStorage", below: 10 },
     ];
     const p = await draw(
       { shelves: [shelf({ autoPin: { mode: "any", rules: kinds } })] },
@@ -215,6 +217,9 @@ describe("the rule lists", () => {
       t("visibility_bt_device"),
       "acme.dock",
       t("filter_storage_internal"),
+      t("visibility_rule_docked"),
+      t("visibility_storage_below"),
+      "10%",
     ])
       expect(text).toContain(shown);
     expect(text).not.toContain("filter_storage_internal");

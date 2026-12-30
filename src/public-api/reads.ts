@@ -21,8 +21,9 @@ import type { Stored } from "../settings/values";
 import type { ArtBook } from "../shelves/art";
 import { type CanonicalShelf, canonicalShelves } from "../shelves/canonical";
 import type { Reads } from "./api";
+import { capabilitiesOf } from "./capabilities";
 import { keyboardShortcuts, shelfTemplates, shortcuts, triggerCatalog } from "./catalogs";
-import type { RegistrationRecord } from "./runtime";
+import type { RegistrationRecord, RegistrationState } from "./runtime";
 import type { PluginTexts } from "./translations";
 
 type Doc = Readonly<Record<string, unknown>>;
@@ -184,6 +185,15 @@ const standing = (r: RegistrationRecord) => r.state === "mounting" || r.state ==
 export const integrationOn = (doc: SettingsDocument, name: string): boolean =>
   flagMap(doc.integrationsEnabled)[name] !== false;
 
+// A name none of whose registrations stands takes the state of its last one.
+const STATUS: Readonly<Record<RegistrationState, IntegrationInfo["status"]>> = {
+  mounting: "ready",
+  mounted: "ready",
+  failed: "failing",
+  refused: "absent",
+  unmounted: "absent",
+};
+
 // One entry per name, in the order first received, installed while any of them stands.
 function integrationsOf(
   records: readonly RegistrationRecord[],
@@ -194,7 +204,7 @@ function integrationsOf(
   for (const r of records.filter((record) => record.name)) {
     const installed = byName.get(r.name)?.installed === true || standing(r);
     const entry = { id: r.name, displayName: nameOf(r.name), enabled: on(r.name) };
-    byName.set(r.name, { ...entry, installed });
+    byName.set(r.name, { ...entry, installed, status: installed ? "ready" : STATUS[r.state] });
   }
   return [...byName.values()];
 }
@@ -211,6 +221,8 @@ export interface DocumentReadsOptions {
   readonly art: ArtBook;
   readonly texts: PluginTexts;
   readonly integrations: IntegrationsSource;
+  /** Why a game is or is not on a shelf; none answered without it. */
+  readonly explain?: Reads["explainShelfGame"];
 }
 
 export function documentReads(o: DocumentReadsOptions): Reads {
@@ -273,6 +285,8 @@ export function documentReads(o: DocumentReadsOptions): Reads {
     getSettingsSnapshot: () => settingsOf(doc()),
     subscribeSettingsSnapshot: subscribeTo(() => settingsOf(doc())),
     getEnvironment: o.environment,
+    getCapabilities: () => capabilitiesOf(o.environment().contractVersion),
+    explainShelfGame: o.explain ?? (() => Promise.resolve(null)),
     registerTranslations: (locale, dict) => o.texts.add(locale, dict),
   };
 }

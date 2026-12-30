@@ -111,13 +111,21 @@ function useStatistics(): readonly StatisticsGroup[] | undefined {
   const [groups, setGroups] = useState<readonly StatisticsGroup[]>();
   useEffect(() => {
     let alive = true;
-    // Off the first draw: the library walk is the heavy part.
-    const stop = facade.ports.environment?.timers.set(60, () => {
-      void facade.statistics().then((found) => alive && setGroups(found));
-    });
+    let stop: (() => void) | undefined;
+    // Off the first draw: reading the library is the heavy part. A burst of changes reads once.
+    const read = () => {
+      stop?.();
+      stop = facade.ports.environment?.timers.set(60, () => {
+        stop = undefined;
+        void facade.statistics().then((found) => alive && setGroups(found));
+      });
+    };
+    read();
+    const stopChanges = facade.statisticsChanges(read);
     return () => {
       alive = false;
       stop?.();
+      stopChanges();
     };
   }, [facade]);
   return groups;

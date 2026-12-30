@@ -55,9 +55,11 @@ function number(global: unknown, own: unknown, low: number, high: number, fallba
 /** The hero's look fields; `first` is the first visible row under plain hiding. */
 export function heroLook(shelf: Doc, doc: Doc, look: RowLook, first: boolean): HeroLook {
   const light = doc.lightModeEnabled === true;
-  const art = light
+  const own = light
     ? first
     : on(doc.globalHeroEnabled, shelf.heroEnabled) || (first && doc.shelfHeroBackground === true);
+  // One art behind the whole Home takes the place of every shelf's own.
+  const art = own && doc.globalSingleHero !== true;
   return {
     art,
     label: look.infoAbove,
@@ -143,7 +145,7 @@ interface Shown {
 }
 
 // The art of one choice, over two art places: the hidden one loads, then takes the front.
-function useArt(
+export function useArt(
   target: { key: string; appId?: number; decoration?: string } | undefined,
   book: ArtBook | undefined,
 ) {
@@ -292,7 +294,7 @@ function useDrawn(address: string, book: ArtBook): string {
 }
 
 // One of the two art places: they crossfade, and the image inside shows on its own once loaded.
-function ArtPlace({
+export function ArtPlace({
   address,
   book,
   front,
