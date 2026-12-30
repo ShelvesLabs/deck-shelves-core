@@ -14,6 +14,9 @@ const TELL_EVERY = 5_000;
 const RETRY_AFTER = 60_000;
 // Lists that lack a language of the place's summary are asked again once they are this old.
 const BEHIND_FOR = DAY;
+// A game asked again that no group brought is answered by the lists kept of it, and asked no sooner
+// than this: a store that lists nothing anymore and a network that failed look the same here.
+const STANDS_FOR = DAY;
 
 /** The lists as the record keeps them; the cache holds when the store gave them. */
 type Kept = Omit<LanguageLists, "at">;
@@ -90,6 +93,7 @@ export function storeLanguages(o: StoreLanguagesOptions) {
   const now = () => o.environment.clock.now();
   const asking = new Set<number>();
   const failed = new Map<number, number>();
+  const stood = new Map<number, number>();
   const heard = new Set<() => void>();
   const moved = new Set<() => void>();
   // The provider first, so a shelf that resolves again for the change reads the lists that came.
@@ -103,16 +107,20 @@ export function storeLanguages(o: StoreLanguagesOptions) {
   const changed = () => {
     for (const listener of [...heard]) listener();
   };
+  // Complete lists with no language are the store's answer, whatever the summary says.
   const behind = (id: number, kept: Kept) => {
     const listed = new Set([...kept.interface, ...kept.audio, ...kept.subtitles]);
+    if (kept.complete && listed.size === 0) return false;
     return (o.library?.languages?.of(id) ?? []).some((language) => !listed.has(language));
   };
   const outdated = (id: number, held: Cached<Kept>) =>
     held.stale || (now() - held.at >= BEHIND_FOR && behind(id, held.value));
-  const failedLately = (id: number) =>
-    now() - (failed.get(id) ?? Number.NEGATIVE_INFINITY) < RETRY_AFTER;
+  const within = (asked: ReadonlyMap<number, number>, id: number, time: number) =>
+    now() - (asked.get(id) ?? Number.NEGATIVE_INFINITY) < time;
+  const triedLately = (id: number) =>
+    within(failed, id, RETRY_AFTER) || within(stood, id, STANDS_FOR);
   const due = (id: number) => {
-    if (asking.has(id) || failedLately(id)) return false;
+    if (asking.has(id) || triedLately(id)) return false;
     const held = space.get(String(id));
     return !held || outdated(id, held);
   };
@@ -134,6 +142,7 @@ export function storeLanguages(o: StoreLanguagesOptions) {
     left.delete(id);
     asking.delete(id);
     failed.delete(id);
+    stood.delete(id);
   };
 
   function keep(group: ReadonlyMap<number, LanguageLists>, left: Set<number>) {
@@ -146,11 +155,11 @@ export function storeLanguages(o: StoreLanguagesOptions) {
   }
 
   const fail = (ids: ReadonlySet<number>) => {
-    for (const id of ids) failed.set(id, now());
+    for (const id of ids) (space.get(String(id)) ? stood : failed).set(id, now());
   };
 
-  // The games no group brought count as failed, unless the asking was ended here: the record
-  // keeps what it held of them.
+  // The games no group brought keep what the record held of them; those it held nothing of count
+  // as failed. Neither when the asking was ended here.
   function settle(left: ReadonlySet<number>, asked: number, ended: boolean) {
     for (const id of left) asking.delete(id);
     if (!ended) fail(left);
@@ -197,6 +206,7 @@ export function storeLanguages(o: StoreLanguagesOptions) {
     async clear() {
       await o.cache.clear(SPACE);
       failed.clear();
+      stood.clear();
       changed();
       tell();
     },

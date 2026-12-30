@@ -336,6 +336,44 @@ describe("the asks for the languages' lists", () => {
     await p.end();
   });
 
+  // What a shelf that resolves every minute asks of the game after its lists aged.
+  async function askedEachMinute(minutes: number, world: Partial<World>, failing = false) {
+    const storage = memoryStorage();
+    const old = { apps: games(1), summaries: spoken(1), store: { 1: listed(SPOKEN, SPOKEN) } };
+    await kept(storage, { ...old, at: NOW - 15 * DAY });
+    const p = start({ ...old, ...world, storage });
+    if (failing) p.languages.failing.add(1);
+    const drawn: (readonly number[])[] = [];
+    for (let i = 0; i < minutes; i++) {
+      drawn.push(await p.by(DUBBED));
+      await p.env.advance(60_000);
+    }
+    return { p, drawn };
+  }
+
+  it("keep the lists of a game no group brings anymore as its answer, and ask it again a day later", async () => {
+    const { p, drawn } = await askedEachMinute(30, {}, true);
+    expect(p.languages.asked).toEqual([[1]]);
+    expect(drawn.at(-1)).toEqual([1]);
+    expect(p.online.languages.unanswered()).toBe(0);
+    await p.env.advance(DAY);
+    await p.by(DUBBED);
+    expect(p.languages.asked).toEqual([[1], [1]]);
+    await p.end();
+  });
+
+  it("take complete lists with no language as the answer for as long as any other", async () => {
+    const { p } = await askedEachMinute(2, { store: { 1: listed([]) } });
+    expect(await p.by(DUBBED)).toEqual([]);
+    await p.env.advance(13 * DAY);
+    await p.by(DUBBED);
+    expect(p.languages.asked).toEqual([[1]]);
+    await p.env.advance(DAY);
+    await p.by(DUBBED);
+    expect(p.languages.asked).toEqual([[1], [1]]);
+    await p.end();
+  });
+
   it("stop asking once the online features are turned off, keeping what came", async () => {
     const p = start({ apps: games(...ROW), summaries: spoken(...ROW), store, groupSize: 2 });
     expect(await p.by(DUBBED)).toEqual([]);
