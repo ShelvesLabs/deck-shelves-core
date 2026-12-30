@@ -350,7 +350,6 @@
     ["Integrations › Filter types › AchievementsBuilt-in", "normal advanced developer both"],
     ["Integrations › Filter types › Achievement percentageBuilt-in", "normal advanced developer both"],
     ["Integrations › Filter types › Never completedBuilt-in", "normal advanced developer both"],
-    ["Integrations › Filter types › seasonalThemeBuilt-in", "normal advanced developer both"],
     ["Integrations › Filter types › Weighted filterBuilt-in", "normal advanced developer both"],
     ["Integrations › Filter types › Priority filterBuilt-in", "normal advanced developer both"],
     ["Integrations › Filter types › Exclusion groupBuilt-in", "normal advanced developer both"],

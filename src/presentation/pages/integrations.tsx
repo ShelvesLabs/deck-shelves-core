@@ -56,6 +56,15 @@ export function integrationGroups(facade: Presentation, t: Translate): Integrati
   const plain = (kind: Kind, meta: (d: Named) => string | undefined = versioned) =>
     of(kind).map((d) => ({ id: d.id, name: nameOf(t, d), builtIn: false, meta: meta(d) }));
   const providers = of("dataProvider").map((p) => ({ p, own: owned("dataProvider", p.id) }));
+  type Texts = ReadonlyMap<string, string | undefined>;
+  // One of the core's own that no screen names yet is not offered anywhere either.
+  const offered = (id: string | undefined, own: boolean, texts: Texts): id is string =>
+    id !== undefined && (!own || texts.has(id));
+  const aliasEntry = (id: string, own: boolean, texts: Texts) => ({
+    id,
+    name: nameOf(t, { id }, own ? texts.get(id) : undefined),
+    builtIn: own,
+  });
   const aliases = (
     field: "filterType" | "sortKey",
     texts: ReadonlyMap<string, string | undefined>,
@@ -63,9 +72,7 @@ export function integrationGroups(facade: Presentation, t: Translate): Integrati
     providers.flatMap(({ p, own }) =>
       (p.aliases ?? []).flatMap((a) => {
         const id = a[field];
-        return id
-          ? [{ id, name: nameOf(t, { id }, own ? texts.get(id) : undefined), builtIn: own }]
-          : [];
+        return offered(id, own, texts) ? [aliasEntry(id, own, texts)] : [];
       }),
     );
   const groups: [string, IntegrationEntry[]][] = [
