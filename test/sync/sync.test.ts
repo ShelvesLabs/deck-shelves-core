@@ -170,8 +170,8 @@ function harness(given: Given = {}) {
     failReads(fail: (key: string, writes: number) => boolean) {
       fails.read = fail;
     },
-    failEarlier() {
-      earlierFails = true;
+    failEarlier(fails = true) {
+      earlierFails = fails;
     },
     changeAccount() {
       round = undefined;
@@ -305,6 +305,7 @@ describe("the copies earlier versions left in the account", () => {
     h.settle();
     await h.environment.advance(1_000);
     expect(removed(h)).toEqual([]);
+    h.failEarlier(false);
     await h.environment.advance(3 * 60_000);
     expect(removed(h)).toEqual([`remove ${V2}`]);
     for (const key of [SYNC_KEY, V1, V2]) {
@@ -651,6 +652,32 @@ describe("the payload", () => {
       "Docked",
     );
     expect(payload).toEqual({ shelves: [], syncActiveProfile: "Docked" });
+  });
+
+  it("writes nothing over a copy it could not read, and merges it at the next pass", async () => {
+    const theirs = copy(payloadOf(doc({ shelves: [shelf("only-there", 5)] }), null));
+    for (const [which, given] of [
+      ["all", { cloud: theirs }],
+      ["earlier", { earlier: theirs }],
+    ] as const) {
+      const h = harness(given);
+      h.failReads(() => which === "all");
+      h.failEarlier(which === "earlier");
+      h.sync.start();
+      h.settle();
+      await h.environment.advance(1);
+      await h.edit({ shelves: [shelf("a"), shelf("made-meanwhile", 9)] });
+      await h.environment.advance(10_000);
+      expect(h.calls.filter((call) => call.startsWith("write"))).toEqual([]);
+      expect(h.synced()).toBe(0);
+      h.failReads(() => false);
+      h.failEarlier(false);
+      await h.environment.advance(3 * 60_000);
+      const all = ["a", "made-meanwhile", "only-there"];
+      const ids = (settings: Doc) => (settings.shelves as Doc[]).map((s) => s.id as string).sort();
+      expect(ids(h.shown())).toEqual(all);
+      expect(ids(h.cloud().settings)).toEqual(all);
+    }
   });
 
   it("counts a copy that is not one, or a fixture build's, as no copy", async () => {

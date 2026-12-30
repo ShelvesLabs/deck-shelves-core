@@ -200,14 +200,11 @@ const isReal = (doc: SettingsDocument) =>
 type Read = {
   cloud?: CloudCopy;
   earlier?: CloudCopy;
-  /** The earlier line's copy was asked for and did not come, so it may not be in this pass. */
-  missed?: boolean;
 };
 type Planned = ReturnType<typeof plan> & {
   local: SettingsDocument;
   remote: Remote;
   cloud?: CloudCopy;
-  missed?: boolean;
   mergedJson: string;
   adopted: boolean;
 };
@@ -219,8 +216,8 @@ function planFor(local: SettingsDocument | undefined, read: Read, now: number) {
   if (!isReal(p.merged)) return undefined;
   const mergedJson = toldJson(p.merged);
   const adopted = mergedJson !== toldJson(local);
-  const { cloud, missed } = read;
-  const planned: Planned = { ...p, local, remote, cloud, missed, mergedJson, adopted };
+  const { cloud } = read;
+  const planned: Planned = { ...p, local, remote, cloud, mergedJson, adopted };
   return planned;
 }
 
@@ -335,25 +332,25 @@ export function cloudSync(options: SyncOptions) {
     !account.syncHeld() &&
     enabled(store.current());
 
-  async function readCloud(): Promise<CloudCopy | undefined> {
-    try {
-      return cloudOf(await roaming?.read(SYNC_KEY));
-    } catch {
-      return undefined;
-    }
-  }
+  // Rejects when the account's storage was not read, which says nothing of what it holds.
+  const readCloud = async () => cloudOf(await roaming?.read(SYNC_KEY));
 
   // The earlier line's copy is read once, as the remote, while this line's key holds nothing.
-  async function readRemote(): Promise<Read> {
+  async function remoteNow(): Promise<Read> {
     const cloud = await readCloud();
     if (cloud || earlierRead || !options.earlierCopy) return { cloud };
+    const earlier = cloudOf(await options.earlierCopy());
     earlierRead = true;
-    try {
-      return { earlier: cloudOf(await options.earlierCopy()) };
-    } catch {
-      return { missed: true };
-    }
+    return { earlier };
   }
+
+  // Undefined when a copy was not read: the pass ends there, so none is written over, and the next
+  // one reads again.
+  const readRemote = (): Promise<Read | undefined> =>
+    remoteNow().catch((error) => {
+      log?.debug("sync: the account's copy was not read", { error: String(error) });
+      return undefined;
+    });
 
   async function writeCloud(
     doc: SettingsDocument,
@@ -454,11 +451,10 @@ export function cloudSync(options: SyncOptions) {
   }
 
   // With this line's copy in sync, the earlier ones it holds whole go where the user chose so on
-  // this device, unless a device keeps them or the pass missed one, and only while the pass may
-  // still run for its account. Once an activation is enough: only an earlier version elsewhere
-  // writes one again.
-  async function tidy({ missed }: Planned, still: () => boolean) {
-    if (tidied || missed || !still() || !keepsLatest(store.current())) return;
+  // this device, unless a device keeps them, and only while the pass may still run for its account.
+  // Once an activation is enough: only an earlier version elsewhere writes one again.
+  async function tidy(still: () => boolean) {
+    if (tidied || !still() || !keepsLatest(store.current())) return;
     tidied = true;
     await copies.removeHeld();
   }
@@ -479,7 +475,7 @@ export function cloudSync(options: SyncOptions) {
     if (!at || !still()) return;
     await told(made);
     await recordSync(at, planned, still);
-    await tidy(planned, () => made !== undefined && still());
+    await tidy(() => made !== undefined && still());
   }
 
   // The merge is built from the shown document once the read answers and adopted before any other
@@ -496,7 +492,8 @@ export function cloudSync(options: SyncOptions) {
   async function pass(): Promise<void> {
     const round = account.round();
     const still = () => round !== undefined && canSync() && account.round() === round;
-    if (still()) await merge(await readRemote(), still);
+    const read = still() ? await readRemote() : undefined;
+    if (read) await merge(read, still);
   }
 
   // One pass at a time: the triggers that come while one runs make a single pass after it.
