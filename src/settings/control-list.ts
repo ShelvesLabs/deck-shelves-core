@@ -772,6 +772,7 @@ export const CONTROLS: Readonly<Record<string, Control>> = {
     "shelf:laterKeys",
     "shelf:combinedRecipes",
     "shelf:dayHours",
+    "shelf:visibility",
     "shelf:gameInfoAbove",
     "shelf:logoPosition",
     "shelf:logoSize",

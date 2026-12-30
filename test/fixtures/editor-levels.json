@@ -201,7 +201,7 @@
    ],
    [
     "Smart › Advanced visibility rules",
-    "light normal advanced"
+    "advanced"
    ],
    [
     "Extra › Combine filters withAll must match (AND)Any must match (OR)",
@@ -589,6 +589,10 @@
    ],
    [
     "Smart › Allow per-day schedule · Mon 09:00–17:00 · Available in Advanced",
+    "light normal"
+   ],
+   [
+    "Smart › Advanced visibility rules · Time of day · Available in Advanced",
     "light normal"
    ],
    [

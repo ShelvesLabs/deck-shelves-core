@@ -106,6 +106,7 @@ const fullSmart: Doc = {
     { start: 9, end: 17, days: [1] },
   ],
   visibleDaysOfWeek: [1, 2],
+  visibility: rules,
 };
 const saved: Doc = { id: "g", name: "Kept", mode: "quick_play", limit: 20 };
 
@@ -211,6 +212,22 @@ describe("the editor's rows by interface level", () => {
     const p = await edit(c, level);
     expect(await eachTab(p, linesOf)).toEqual(at(expected.lines, name, level));
     await p.close();
+  });
+});
+
+describe("the Smart tab by interface level", () => {
+  const drawnAt = async (shelf: Doc, level: string) => {
+    const p = await edit([shelf, { kind: "smart", mode: "edit" }], level);
+    const names = p.tabs().map(textOf);
+    await p.close();
+    return names.includes(t("edit_tab_smart_short"));
+  };
+
+  it("goes at Light with nothing in use to tell, and draws with a rule", async () => {
+    for (const level of VIEWED) {
+      expect(await drawnAt(smart, level)).toBe(level !== "light");
+      expect(await drawnAt({ ...smart, visibility: rules }, level)).toBe(true);
+    }
   });
 });
 

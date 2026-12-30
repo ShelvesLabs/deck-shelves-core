@@ -20,8 +20,10 @@ import {
   REFRESH_MINUTES_MAX,
 } from "../../editor/choices";
 import { reordered } from "../../editor/preview";
+import { ruleList } from "../../editor/rules";
 import { primarySortKey } from "../../editor/shelf-draft";
 import {
+  changedParams,
   type HourRange,
   NEW_RANGE,
   type SmartDraft,
@@ -67,7 +69,7 @@ import {
   saveShelf,
   visualTab,
 } from "./kind";
-import { RuleListEditor } from "./rules";
+import { RuleListEditor, toldRules } from "./rules";
 
 type Doc = Record<string, unknown>;
 
@@ -645,16 +647,22 @@ function DaysRows({ e }: { e: SmartEditing }) {
 }
 
 function VisibilityRules({ e }: { e: SmartEditing }) {
-  const { t, update } = e;
-  return (
-    <>
-      <ShRow label={t("visibility_rules_label")} description={t("visibility_rules_desc")} />
-      <RuleListEditor
-        value={e.draft.visibility}
-        onChange={(visibility) => update((d) => ({ ...d, visibility }))}
-        prefix="vis"
-      />
-    </>
+  const { t, draft, update } = e;
+  return e.levels.row(
+    "shelf:visibility",
+    () => (
+      <>
+        <ShRow label={t("visibility_rules_label")} description={t("visibility_rules_desc")} />
+        <RuleListEditor
+          value={draft.visibility}
+          onChange={(visibility) => update((d) => ({ ...d, visibility }))}
+          prefix="vis"
+        />
+      </>
+    ),
+    toldRules(t, "visibility_rules_label", draft.visibility, () =>
+      update((d) => ({ ...d, visibility: undefined })),
+    ),
   );
 }
 
@@ -750,6 +758,14 @@ const shelfOnly = (tab: KindTab<SmartDraft, SmartOwn>): KindTab<SmartDraft, Smar
   shows: ofShelf,
 });
 
+// The tab holds something at its first level, and below it only the lines of what the draft uses.
+const showsSmartTab = ({ draft, levels, own, screen }: SmartEditing) =>
+  levels.shows("shelf:recipe") ||
+  draft.visibleHoursEnabled ||
+  draft.visibleDaysOfWeek.length < DAYS.length ||
+  ruleList(draft.visibility).rules.length > 0 ||
+  Object.keys(changedParams(draft, own.paramKeys, screen.facade.choices)).length > 0;
+
 const SMART_TABS: readonly KindTab<SmartDraft, SmartOwn>[] = [
   {
     id: "source",
@@ -761,7 +777,7 @@ const SMART_TABS: readonly KindTab<SmartDraft, SmartOwn>[] = [
     id: "smart_filters",
     label: key("edit_tab_smart_short"),
     icon: <SparkleIcon />,
-    shows: always,
+    shows: showsSmartTab,
     content: (e) => <SmartTab e={e} />,
   },
   {

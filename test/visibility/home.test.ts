@@ -63,6 +63,21 @@ describe("the Home's rules", () => {
     expect(h.view.pinned({ id: "plain" } as Doc)).toBe(false);
   });
 
+  it.each([{ lightModeEnabled: true }, {}, { advancedModeEnabled: true }])(
+    "judges a smart shelf's rules the same at every interface level: %o",
+    async (level) => {
+      const smartShelves = [
+        { id: "couch", enabled: true, visibility: docked },
+        { id: "always", enabled: true },
+      ];
+      const doc = { smartShelvesEnabled: true, smartShelves, ...level };
+      const h = await home(doc, { externalDisplay: false });
+      expect([...h.view.smartShown()]).toEqual(["always"]);
+      await h.set({ externalDisplay: true });
+      expect([...h.view.smartShown()]).toEqual(["couch", "always"]);
+    },
+  );
+
   it("turns at the next hour a smart shelf can change, with one timer, telling which shelves read the clock", async () => {
     const doc = {
       smartShelvesEnabled: true,
