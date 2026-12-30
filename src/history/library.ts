@@ -3,8 +3,9 @@
 // is observed until what the account holds is read: before that, every game would look new.
 import type { Clock, Data } from "@shelveslabs/data";
 import { localDay, queryRange } from "@shelveslabs/data/history";
+import { nextDay } from "../local-time";
 import type { LibraryApp, LibraryPort } from "../ports";
-import type { Collector } from "./collector";
+import type { Collector, DocumentWrite } from "./collector";
 import {
   GAMES,
   type Games,
@@ -14,7 +15,7 @@ import {
   PLAYTIME_FIRST,
   PLAYTIME_LATER,
 } from "./datasets";
-import { dayAfter, itemsOf, numbersOf, queryParts } from "./reads";
+import { itemsOf, numbersOf, queryParts } from "./reads";
 
 const SINCE = "2000-01-01";
 const COMPAT = ["verified", "playable", "unsupported"] as const;
@@ -90,9 +91,9 @@ export function libraryRecords(o: LibraryOptions) {
     loaded = false;
     const account = o.collector.account();
     if (!account) return;
-    const range = { from: SINCE, to: dayAfter(today()) };
+    const range = { from: SINCE, to: nextDay(today()) };
     const [time, library] = await Promise.all([
-      storedPlaytimes(o.data, account, dayAfter(today())),
+      storedPlaytimes(o.data, account, nextDay(today())),
       queryRange(o.data, LIBRARY, { account, range, metrics: [...LIBRARY_COUNTS] }),
     ]);
     if (!time || !library.ok) return;
@@ -147,14 +148,13 @@ export function libraryRecords(o: LibraryOptions) {
     return { apps };
   }
 
-  async function writeNames(account: string) {
+  async function writeNames(account: string): ReturnType<DocumentWrite> {
     const day = today();
     const held = await o.data.readDocument(GAMES, { account });
-    if (held.ok && dueApps(held.value?.value, day).length === 0) return true;
-    const saved = await o.data.transaction((t) =>
+    if (held.ok && dueApps(held.value?.value, day).length === 0) return { ok: true };
+    return o.data.transaction((t) =>
       t.update(GAMES, (current) => refreshed(current, day), { account }),
     );
-    return saved.ok;
   }
 
   // Asks for one change at a time; the change reads the library itself and writes only when a

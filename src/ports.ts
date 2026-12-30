@@ -183,6 +183,8 @@ export interface DeviceReadings {
   readonly bluetoothPaired?: readonly { readonly address: string; readonly name: string }[];
   /** Headphones are connected. */
   readonly headphones?: boolean;
+  /** Space still free on the drive the library is on, from 0 to 100. */
+  readonly storageFreePercent?: number;
   /** Whether the device reaches a network now. */
   readonly networkUp?: boolean;
 }
@@ -203,6 +205,12 @@ export interface EnvironmentPort {
   readonly system?: SystemName;
   /** The user's language as a BCP 47 tag, and its changes. */
   readonly locale?: {
+    current(): string | undefined;
+    subscribe(listener: () => void): () => void;
+  };
+  /** The language the client's interface is in, as a BCP 47 tag, and its changes; undefined when
+   *  the client does not name it. The user's own choice for the plugin is `locale`. */
+  readonly clientLanguage?: {
     current(): string | undefined;
     subscribe(listener: () => void): () => void;
   };
@@ -423,6 +431,37 @@ export interface LibraryFolder {
   readonly mounted: boolean;
 }
 
+/** The store's lists of the languages an app comes in, by kind of support. */
+export interface LanguageLists {
+  /** When the store gave them, in milliseconds since the epoch. */
+  readonly at: number;
+  /** Whether a language a list leaves out is one the app does not have that way. */
+  readonly complete: boolean;
+  /** The languages of its interface, as the game criteria's tags. */
+  readonly interface: readonly string[];
+  /** The languages of its audio. */
+  readonly audio: readonly string[];
+  /** The languages of its subtitles. */
+  readonly subtitles: readonly string[];
+}
+
+/** The languages apps come in, as the place and the store tell them. */
+export interface AppLanguages {
+  /** The languages an app comes in with any support, as the game criteria's tags; undefined when
+   *  the place says nothing of it, never an empty list. It asks no network. */
+  of(appId: number): readonly string[] | undefined;
+  /** Asks the store for the lists of these apps, in the library or not. `arrived` hears each group
+   *  as it comes, the signal ends the call, and it settles with no failure. The core calls it only
+   *  with the online features on. */
+  lists(
+    appIds: readonly number[],
+    options: {
+      arrived(lists: ReadonlyMap<number, LanguageLists>): void;
+      readonly signal?: AbortSignal;
+    },
+  ): Promise<void>;
+}
+
 /**
  * The user's library as the place lists it: apps, collections, tabs, friends and art. Optional
  * members are left out where the place cannot give them.
@@ -455,6 +494,8 @@ export interface LibraryPort {
   quickAction?(appId: number): QuickAction | undefined;
   /** The library folders, listed again on each call. */
   folders?(): Promise<readonly LibraryFolder[]>;
+  /** Whether the place tells which apps the user hid; it does without the member. */
+  tellsHidden?(): boolean;
   /** The client's own names of the Steam features, by the store's id. */
   featureNames?(): Readonly<Record<string, string>>;
   /** The client's recent games, newest first. */
@@ -466,10 +507,16 @@ export interface LibraryPort {
   screenshotsAllowed?(appIds: readonly number[]): readonly number[];
   /** Opens the store at an app's page, at the user's wishlist or at its specials. */
   openStore?(at: number | "wishlist" | "specials"): void;
+  /** The languages apps come in. */
+  readonly languages?: AppLanguages;
   /** Hears the library load and change, friends' activity included; `apps` names the apps that
    *  changed, all when left out. An empty `apps` tells that every app's art was renewed. */
   subscribe(listener: (change: { readonly apps?: readonly number[] }) => void): () => void;
 }
+
+/** Whether the place leaves the hidden apps out of what it tells. */
+export const hiddenLeftOut = (library: LibraryPort | undefined): boolean =>
+  library?.tellsHidden?.() === false;
 
 /** The signed-in account, as the place knows it. */
 export interface AccountPort {
@@ -487,12 +534,124 @@ export interface EarlierRecordsPort {
 
 /** Text values under keys in the user's per-account storage that follows them across devices. */
 export interface RoamingStoragePort {
-  /** The value under `key`, or undefined when there is none. */
+  /** The value under `key`; undefined when there is none, as after `remove`. It rejects only when
+   *  the place could not read, and the core then takes nothing of the account as known. */
   read(key: string): Promise<string | undefined>;
   /** Stores a value under `key`. */
   write(key: string, value: string): Promise<void>;
+  /** Removes `key` and its value; left out where the place cannot. */
+  remove?(key: string): Promise<void>;
   /** The longest value, in characters, the place stores intact, when it knows. */
   readonly ceiling?: number;
+}
+
+/** Why the place left a collection as it was. */
+export type SteamCollectionRefusal =
+  | "unconfirmed-build"
+  | "account-changed"
+  | "not-offered"
+  | "not-ready"
+  | "not-found"
+  | "clients"
+  | "partners"
+  | "dynamic"
+  | "not-editable"
+  | "bad-name"
+  | "name-taken"
+  | "bad-apps"
+  | "bad-filter"
+  | "not-exact"
+  | "failed";
+
+/** What a change to a collection came to; `left` names the apps that stayed as they were. */
+export type SteamCollectionChange =
+  | { readonly ok: true; readonly result: "done" | "no-effect"; readonly id: string }
+  | {
+      readonly ok: true;
+      readonly result: "partial";
+      readonly id: string;
+      readonly left: readonly number[];
+    }
+  | { readonly ok: false; readonly reason: SteamCollectionRefusal };
+
+/** What the place offers of the changes now. */
+export interface SteamCollectionsReport {
+  /** The client's collections are there to change. */
+  readonly store: boolean;
+  /** The collections are loaded. */
+  readonly ready: boolean;
+  /** The client is one the changes were checked on; left out until the place knows. */
+  readonly confirmed?: boolean;
+  /** The client is one the dynamic collections were checked on; left out until the place knows. */
+  readonly confirmedDynamic?: boolean;
+  /** Each change, by its member's name: true when the client takes it. */
+  readonly create: boolean;
+  readonly createDynamic?: boolean;
+  readonly rename: boolean;
+  readonly add: boolean;
+  readonly remove: boolean;
+  readonly delete: boolean;
+}
+
+/** Every one of the values, or any one of them. */
+export type SteamCollectionChoice<T> =
+  | { readonly all: readonly T[] }
+  | { readonly any: readonly T[] };
+
+/** Where an app is, or whether it was ever played, as a dynamic collection asks it. */
+export type SteamCollectionState = "installed" | "ready" | "played" | "never-played";
+
+/** A feature a dynamic collection asks of an app; a rating also takes the ratings above it. */
+export type SteamCollectionFeature =
+  | "controller"
+  | "local-multiplayer"
+  | "deck-verified"
+  | "deck-playable"
+  | "deck-not-unsupported"
+  | "steamos-compatible"
+  | "steamos-not-unsupported"
+  | "machine-verified"
+  | "machine-playable"
+  | "machine-not-unsupported"
+  | "frame-verified"
+  | "frame-playable"
+  | "frame-not-unsupported";
+
+/** What a dynamic collection holds: every app of the library that passes each part given. */
+export interface SteamCollectionFilter {
+  readonly states?: SteamCollectionChoice<SteamCollectionState>;
+  readonly features?: SteamCollectionChoice<SteamCollectionFeature>;
+  /** The store's tags, by id. */
+  readonly tags?: SteamCollectionChoice<number>;
+  /** The languages the store lists, as language tags such as `pt-BR`. */
+  readonly languages?: SteamCollectionChoice<string>;
+  /** The store's categories, by id. */
+  readonly categories?: SteamCollectionChoice<number>;
+}
+
+/**
+ * The changes to the user's own collections. Each goes to the user's account, so the core calls
+ * one only on the user's press; the place asks no confirmation and repeats nothing.
+ */
+export interface SteamCollectionsPort {
+  /** Makes a collection of `appIds`; a name another one has, in any letter case, is refused. */
+  create(name: string, appIds?: readonly number[]): Promise<SteamCollectionChange>;
+  /**
+   * Makes a collection the client fills by `filter`; one it cannot keep to the letter is refused.
+   * The client fills it from its whole library, so a place offers this only when its Library port
+   * lists every app the client's library holds, of every kind.
+   */
+  createDynamic?(name: string, filter: SteamCollectionFilter): Promise<SteamCollectionChange>;
+  /** Gives the collection another name. */
+  rename(id: string, name: string): Promise<SteamCollectionChange>;
+  /** Puts the apps in the collection. */
+  add(id: string, appIds: readonly number[]): Promise<SteamCollectionChange>;
+  /** Takes the apps out of the collection. */
+  remove(id: string, appIds: readonly number[]): Promise<SteamCollectionChange>;
+  /** Deletes the collection; its games stay in the library. */
+  delete(id: string): Promise<SteamCollectionChange>;
+  /** What the place offers now, read again each time. */
+  report(): SteamCollectionsReport;
 }
 
 /** Something that happened to the device or an app, with the time it was seen. */
@@ -643,6 +802,23 @@ export interface ClientSettingsPort {
   screensaverShown?(): boolean;
 }
 
+/** What the place answers now, and its changes; undefined while it cannot tell. */
+export interface PlaceAnswer {
+  current(): boolean | undefined;
+  subscribe(listener: () => void): () => void;
+}
+
+/**
+ * How the client looks and moves beyond its own defaults. An answer left out or undefined is never
+ * read as a no: the screens stay as they are without the port.
+ */
+export interface AppearancePort {
+  /** Whether a visual theme other than the client's own look is on. */
+  readonly theme?: PlaceAnswer;
+  /** Whether the user asked for less motion, in the client or in the system. */
+  readonly reducedMotion?: PlaceAnswer;
+}
+
 /** The client's own Quick Access tabs, in the strip's order. */
 export const QAM_TABS = [
   "notifications",
@@ -656,16 +832,16 @@ export const QAM_TABS = [
 /** One of the client's Quick Access tabs, by name. */
 export type QamTab = (typeof QAM_TABS)[number];
 
-/** A place among a tab's rows: below what the tab keeps in place, after the control that sets the
- *  performance overlay's level, or after the last row. */
-export type QamSectionAnchor = "top" | "after-overlay-level" | "end";
+/** A place among a tab's rows: below what the tab keeps in place, before or after the control that
+ *  sets the performance overlay's level, or after the last row. */
+export type QamSectionAnchor = "top" | "before-overlay-level" | "after-overlay-level" | "end";
 
 /** Each tab's anchors in on-screen order. */
 export const QAM_SECTION_ANCHORS: Readonly<Record<QamTab, readonly QamSectionAnchor[]>> = {
   notifications: ["top", "end"],
   friends: ["top", "end"],
   "quick-settings": ["top", "end"],
-  performance: ["top", "after-overlay-level", "end"],
+  performance: ["top", "before-overlay-level", "after-overlay-level", "end"],
   soundtrack: ["top", "end"],
   help: ["top", "end"],
 };
@@ -983,6 +1159,8 @@ export interface AppMenuEntry {
   readonly onSelect?: () => void;
   /** The entries of a submenu, when this one opens one. */
   readonly children?: readonly AppMenuEntry[];
+  /** The focus starts on this entry when its submenu opens; on the first when none says so. */
+  readonly initial?: boolean;
 }
 
 /** The menu asked for: an app's, and the card it opened from when it did. */
@@ -1061,8 +1239,10 @@ export interface RecentsPort {
 export interface NavigationPort {
   /** Moves the focus to a Home row, or to an app's card inside it. */
   focusRow(rowId: string): void;
-  /** Moves the focus to an app's card inside a Home row. */
-  focusApp(rowId: string, appId: number): void;
+  /** Moves the focus to an app's card inside a Home row. An answer of `false` says the card did not
+   *  take it, and the core may ask again; any other answer, none included, that there is no more
+   *  to ask. */
+  focusApp(rowId: string, appId: number): unknown;
   /** Puts the focus back where it was before a navigation or a reload. */
   restore(): void;
   /** Closes the client's open menus. */
@@ -1072,3 +1252,89 @@ export interface NavigationPort {
   /** Whether the Quick Access menu or another of the client's side menus is open now. */
   menusOpen?(): boolean;
 }
+
+/** An image's bytes as the place holds them. */
+interface ArtImage {
+  readonly size: number;
+  /** The media type, such as `image/jpeg`. */
+  readonly type: string;
+}
+
+/** A response, read for whether it succeeded, its headers and its body. */
+interface ArtResponse {
+  readonly ok: boolean;
+  readonly headers: { get(name: string): string | null };
+  blob(): Promise<ArtImage>;
+}
+
+/** One box of responses on disk, by address. */
+interface ArtBox {
+  match(address: string): Promise<ArtResponse | undefined>;
+  put(address: string, response: ArtResponse): Promise<void>;
+  delete(address: string): Promise<boolean>;
+  keys(): Promise<readonly { readonly url: string }[]>;
+}
+
+/**
+ * What a place gives the art cache the core opens: its download, its object addresses and its
+ * responses, and where it has them its boxes on disk and a timer. A page's own `fetch`, `URL`,
+ * `Response`, `caches` and `setTimeout` do each part.
+ */
+export interface ArtPlatform {
+  /** Downloads an image, without credentials. */
+  readonly fetch: (address: string, init: { readonly credentials: "omit" }) => Promise<ArtResponse>;
+  /** Gives an address to an image held in memory, and frees it. */
+  readonly urls: {
+    createObjectURL(image: ArtImage): string;
+    revokeObjectURL(address: string): void;
+  };
+  /** Makes a response that carries an image and headers, to keep in a box. */
+  readonly respond: (image: ArtImage, headers: Readonly<Record<string, string>>) => ArtResponse;
+  /** The named boxes on disk; without them the art is held in memory only. */
+  readonly boxes?: {
+    open(name: string): Promise<ArtBox>;
+    delete(name: string): Promise<boolean>;
+  };
+  /** Calls a function after a delay; without it an address is freed as soon as its image goes. */
+  readonly later?: (call: () => void, milliseconds: number) => void;
+}
+
+/** What a call of an art cache answers: its value, or that it failed. */
+type ArtAnswer<T = undefined> = { readonly ok: true; readonly value: T } | { readonly ok: false };
+
+/** An open cache of the store's art: images held in memory and kept on the device. */
+export interface ArtCache {
+  /** The address that draws an image held in memory, at once; none while it is not held. */
+  peek(address: string): string | undefined;
+  /** The address to draw an image by: its copy's once the cache holds one, else the address
+   *  itself. Never rejects. */
+  ask(address: string): Promise<string>;
+  /** Keeps an image in the background. */
+  keep(address: string): void;
+  /** Holds the newest kept images in memory, up to `count`; answers how many. */
+  warm(count?: number): Promise<number>;
+  /** Removes the kept images that are too old or past the cache's limits; answers how many. */
+  expire(): Promise<ArtAnswer<number>>;
+  /** Lets go of every image, in memory and on the device. */
+  clear(): Promise<ArtAnswer>;
+  /** How many images the cache holds in memory and keeps on the device, and their bytes. */
+  measure(): Promise<
+    ArtAnswer<{
+      readonly held: number;
+      readonly heldBytes: number;
+      readonly kept: number;
+      readonly keptBytes: number;
+    }>
+  >;
+  /** Lets go of the memory and stops: every later call gives the address back. */
+  end(): void;
+}
+
+/**
+ * The store's art kept on the device, in one of two forms: the origins its images come from, such
+ * as `https://images.example.com`, with the place's platform or none where the place holds nothing,
+ * for the core to open the cache itself; or a cache the place already opened.
+ */
+export type ArtCachePort =
+  | { readonly origins: readonly string[]; readonly platform: ArtPlatform | undefined }
+  | { readonly cache: ArtCache };

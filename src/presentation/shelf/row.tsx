@@ -16,9 +16,10 @@ import {
   useSyncExternalStore,
 } from "react";
 import type { CardAppearance, EnvironmentPort, LibraryApp, LibraryPort } from "../../ports";
-import { type CardWindow, cardWindow, centeredScroll, sameWindow } from "../../shelves/card-window";
+import { inWindow } from "../../shelves/card-window";
 import { searchable } from "../../home/search";
 import { shelfYear } from "../../rewind/shelf";
+import { isUnlimited } from "../../settings/shelves";
 import { isOnlineSource, storeOf } from "../../settings/sources";
 import { useReading, useScreen, useTexts } from "../screen";
 import {
@@ -54,14 +55,18 @@ import {
   showsMore,
   showsRefresh,
 } from "./look";
+import { type RowCards, type ShownCards, useCardWindow } from "./card-window";
 import { useCentering } from "./centering";
 import { collapsedRows } from "./collapsed";
 import { observeNear } from "./near";
 import { RewindShelfCard, useRewindYear } from "./rewind-card";
+import { useSideMoves } from "./side-moves";
 import { hookOn } from "./theme-hooks";
 import { badgeModes } from "./badge";
 import { OutsideCard } from "./outside-card";
 import type { Presentation } from "../facade";
+import { recommendationWhy } from "../recommendation-why";
+import type { Translate } from "../texts";
 
 /** How the Home opens its cards' menus; none outside the Home. */
 export interface RowMenus {
@@ -72,10 +77,13 @@ export interface RowMenus {
 export const RowMenusContext = createContext<RowMenus | undefined>(undefined);
 
 /** What the Home's rows share with the overlays: their cards' presses, the way each row brings a
- *  game's card into its window, each row's cards in order, and the move to the row above or below. */
+ *  game's card into its window and holds the one whose menu is open, each row's cards in order, and
+ *  the move to the row above or below. */
 export interface HomeRows {
   heard(button: ShPressButton): void;
   readonly reveals: Map<string, (appId: number) => boolean>;
+  /** Keeps a game's card mounted while its menu is open; none lets it go. */
+  readonly holds: Map<string, (appId?: number) => void>;
   readonly cards: Map<string, readonly number[]>;
   /** A card of the row took the focus; without an app, one that is not a game's. */
   entered(shelfId: string, appId?: number): void;
@@ -169,6 +177,28 @@ function useStepTargets(
   }, [rows, id, items, open]);
 }
 
+// The row keeps the card whose menu is open.
+function useMenuHold(rows: HomeRows | undefined, id: string, hold: ShownCards["hold"]) {
+  useEffect(() => {
+    if (!rows) return;
+    const keep = (appId?: number) => hold("menu", appId === undefined ? undefined : String(appId));
+    rows.holds.set(id, keep);
+    return () => {
+      if (rows.holds.get(id) === keep) rows.holds.delete(id);
+    };
+  }, [rows, id, hold]);
+}
+
+// A featured decoration makes the row one of wide and plain cards where the window follows the
+// focus, so the window stands around the focused card however many of them come before it.
+const wideCard = (followsFocus: boolean, shelf: Doc) =>
+  followsFocus &&
+  Array.isArray(shelf.syntheticCards) &&
+  shelf.syntheticCards.some((card: Doc) => card.size === "featured");
+
+const timingOf = (followsFocus: boolean, environment: EnvironmentPort | undefined) =>
+  followsFocus ? environment : undefined;
+
 const homeOnly = (rows: HomeRows | undefined, preview: boolean) => (preview ? undefined : rows);
 
 // Whether the row's cards are on the page: open, held open, or collapsed without a title to show.
@@ -201,13 +231,6 @@ const drawnResult = (result: Result | undefined, count: number) =>
 
 // A row on the Home with its cards drawn comes to the middle when the focus comes into it.
 const centers = (onHome: boolean, near: boolean, cards: number) => onHome && near && cards > 0;
-
-// The row's moves, the focused card to the middle and a card brought back, are there at once, so
-// the focus ring lands where the card stays and never gets ahead of the row.
-function jumpTo(el: HTMLElement, left: number) {
-  if (typeof el.scrollTo === "function") el.scrollTo({ left, behavior: "instant" });
-  else el.scrollLeft = left;
-}
 
 // Under plain hiding the first row stays at the top, unless it fills the page.
 const pinnedTop = (place: HeroPlace, hero: HeroLook) => place === "first" && !hero.fullPage;
@@ -279,16 +302,17 @@ function gameItem(
 const cardId = (item: Item) => (item.kind === "game" ? item.app.appId : Number(item.key));
 const isCard = (item: Item) => item.kind === "game" || item.kind === "outside";
 
-/** Asks the names and prices of the outside games the row draws, and draws again as they come. */
-function useOutsideGames(facade: Presentation, items: readonly Item[]): void {
+/** Asks the names and prices of the outside games the row draws, unless it keeps to the records,
+ *  and draws again as they come. */
+function useOutsideGames(facade: Presentation, items: readonly Item[], kept: boolean): void {
   useSyncExternalStore(facade.online.subscribe, facade.online.version, facade.online.version);
   const outside = useMemo(
     () => items.flatMap((item) => (item.kind === "outside" ? [item.appId] : [])),
     [items],
   );
   useEffect(() => {
-    if (outside.length) facade.online.show(outside);
-  }, [facade, outside]);
+    if (outside.length && !kept) facade.online.show(outside);
+  }, [facade, outside, kept]);
 }
 
 /** Where the row draws the discount badge on every card: the preview of an online shelf. */
@@ -297,6 +321,22 @@ function discountsOf(facade: Presentation, shelf: Doc, preview: boolean, look: R
     ? (appId: number) => facade.online.discount(appId)
     : undefined;
 }
+
+// What plugins add to the cards; the editor's preview shows none of it.
+function pluginParts(facade: Presentation, doc: Doc, shelf: Doc, preview: boolean, t: Translate) {
+  if (preview) return {};
+  const why = recommendationWhy(facade.recommended, doc, shelf, "recommendationWhyOnCard", t);
+  return { badges: facade.badges, why };
+}
+
+// The hero's status line says why a recommended game is there, where the user turned that on.
+const statusOrWhy =
+  (
+    why: ((appId: number) => string | undefined) | undefined,
+    status: (app: LibraryApp) => string | undefined,
+  ) =>
+  (app: LibraryApp) =>
+    why?.(app.appId) ?? status(app);
 
 const languageOf = (environment: EnvironmentPort | undefined) =>
   environment?.locale?.current() ?? "en";
@@ -315,6 +355,11 @@ function endCards(shelf: Doc, doc: Doc, total: number | undefined, id: string): 
   if (showsRefresh(shelf, doc)) ends.push({ kind: "refresh", key: `${id}__refresh` });
   if (showsMore(shelf, doc, total)) ends.push({ kind: "more", key: `${id}__more` });
   return ends;
+}
+
+function rowLimit(shelf: Doc): number {
+  if (isUnlimited(shelf)) return Number.POSITIVE_INFINITY;
+  return typeof shelf.limit === "number" ? shelf.limit : SMART_LIMIT;
 }
 
 function itemsOf(
@@ -350,6 +395,12 @@ function itemsOf(
   return items;
 }
 
+// An online draft without games keeps the Refresh card alone, as its way to ask the store.
+const orRefresh = (items: Item[], shelf: Doc, preview: boolean): Item[] =>
+  items.length === 0 && preview && isOnlineSource(shelf.source)
+    ? [{ kind: "refresh", key: `${String(shelf.id)}__refresh` }]
+    : items;
+
 // The recap's card closes the row, after its decorations; a row with no game has none.
 const withRewind = (items: Item[], id: string, year: number | undefined): Item[] =>
   year === undefined || items.length === 0
@@ -372,10 +423,14 @@ export interface ShelfRowProps {
   readonly locked?: boolean;
   /** The editor's preview: smaller cards, and no button but A, which toggles the selection mark. */
   readonly preview?: boolean;
+  /** Draws the games outside the library from what is kept, asking the store nothing. */
+  readonly kept?: boolean;
   readonly selections?: ReadonlyMap<number, SelectionMark>;
   readonly onToggleSelection?: (appId: number) => void;
   /** The preview's Refresh card, which draws the draft again. */
   readonly onRefresh?: () => void;
+  /** The card the user is moving, kept mounted wherever the row is scrolled. */
+  readonly grabbed?: number;
   /** Moves a grabbed card one place; true when it took the press. */
   readonly onMove?: (appId: number, step: -1 | 1) => boolean;
   /** The first visible row under plain hiding, or the row right after it. */
@@ -391,14 +446,16 @@ export function ShelfRow({
   eager = true,
   locked = false,
   preview = false,
+  kept: fromKept = false,
   selections,
   onToggleSelection,
   onRefresh,
+  grabbed,
   onMove,
   place = "plain",
   layer,
 }: ShelfRowProps) {
-  const { facade } = useScreen();
+  const { facade, edition } = useScreen();
   const t = useTexts();
   const stored = (useReading(facade.document) ?? {}) as Doc;
   // The preview draws the shelf's own look, as the editor holds it, without the global fields.
@@ -417,7 +474,7 @@ export function ShelfRow({
   const apps = useApps(library);
   const appearance = useAppearance();
   const id = String(shelf.id);
-  const limit = typeof shelf.limit === "number" ? shelf.limit : SMART_LIMIT;
+  const limit = rowLimit(shelf);
   const look = rowLook(shelf, doc);
   const measures = preview
     ? PREVIEW_MEASURES
@@ -437,11 +494,11 @@ export function ShelfRow({
   const outer = useRef<HTMLDivElement>(null);
 
   const rewindYear = useRewindYear(shelf);
-  const items = useMemo(
-    () => withRewind(result ? itemsOf(shelf, doc, result, apps, limit) : [], id, rewindYear),
-    [shelf, doc, result, apps, limit, id, rewindYear],
-  );
-  useOutsideGames(facade, items);
+  const items = useMemo(() => {
+    const drawn = result ? orRefresh(itemsOf(shelf, doc, result, apps, limit), shelf, preview) : [];
+    return withRewind(drawn, id, rewindYear);
+  }, [shelf, doc, result, apps, limit, id, rewindYear, preview]);
+  useOutsideGames(facade, items, fromKept);
   const stepRows = homeOnly(homeRows, preview);
   useStepTargets(
     stepRows,
@@ -462,12 +519,16 @@ export function ShelfRow({
           (look.highlightAll || (look.highlightFirst && index === 0) || featured.has(cardId(item))),
     [look.highlightAll, look.highlightFirst, featured],
   );
-  const anyWide = look.highlightAll || look.highlightFirst || featured.size > 0;
+  const followsFocus = edition.adaptiveWindow === true;
+  const anyWide =
+    look.highlightAll || look.highlightFirst || featured.size > 0 || wideCard(followsFocus, shelf);
 
-  const slots = useMemo(
-    () => ({
+  const cards = useMemo(
+    (): RowCards => ({
+      keys: items.map((item) => item.key),
       gap: measures.gap,
       slotWidth: measures.width + measures.gap,
+      overscan: anyWide ? 9 : 6,
       ...(anyWide
         ? {
             wideSlotWidth: measures.featuredWidth + measures.gap,
@@ -477,19 +538,15 @@ export function ShelfRow({
     }),
     [items, measures.width, measures.gap, measures.featuredWidth, anyWide, wide],
   );
-  const windowAt = useCallback(
-    (scrollLeft: number, width: number): CardWindow =>
-      cardWindow({
-        ...slots,
-        scrollLeft,
-        viewportWidth: width || 1280,
-        count: items.length,
-        overscan: anyWide ? 9 : 6,
-      }),
-    [slots, items.length, anyWide],
+  const { shown, bring, hold, focused } = useCardWindow(
+    scroller,
+    cards,
+    [near, result, collapsedByUser],
+    timingOf(followsFocus, environment),
   );
-  const [shown, setShown] = useState<CardWindow>(() => windowAt(0, 0));
-  const shownRef = useRef(shown);
+  useMenuHold(stepRows, id, hold);
+  const side = useSideMoves(scroller, id, navigation);
+  useEffect(() => hold("grab", grabbed?.toString()), [hold, grabbed]);
 
   // The search finds the games the row draws, and lands on them through the row.
   const title = typeof shelf.title === "string" ? shelf.title : "";
@@ -510,43 +567,14 @@ export function ShelfRow({
       const at = items.findIndex((item) => isCard(item) && cardId(item) === appId);
       if (at < 0) return false;
       setNear(true);
-      const el = scroller.current;
-      const width = el?.clientWidth || 1280;
-      const left = centeredScroll({ ...slots, viewportWidth: width }, at);
-      if (el) jumpTo(el, left);
-      const next = windowAt(left, width);
-      shownRef.current = next;
-      setShown(next);
+      bring(at);
       return true;
     };
     homeRows.reveals.set(id, reveal);
     return () => {
       if (homeRows.reveals.get(id) === reveal) homeRows.reveals.delete(id);
     };
-  }, [homeRows, preview, items, id, slots, windowAt]);
-  useEffect(() => {
-    const el = scroller.current;
-    const apply = () => {
-      const next = windowAt(el?.scrollLeft ?? 0, el?.clientWidth ?? 0);
-      if (sameWindow(shownRef.current, next)) return;
-      shownRef.current = next;
-      setShown(next);
-    };
-    apply();
-    if (!el) return;
-    let frame: number | undefined;
-    const onScroll = () => {
-      frame ??= requestAnimationFrame(() => {
-        frame = undefined;
-        apply();
-      });
-    };
-    el.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      el.removeEventListener("scroll", onScroll);
-      if (frame !== undefined) cancelAnimationFrame(frame);
-    };
-  }, [windowAt, near, result, collapsedByUser]);
+  }, [homeRows, preview, items, id, bring]);
   useEffect(() => {
     const height = outer.current?.offsetHeight ?? 0;
     if (height > 0) heights.set(id, Math.round(height));
@@ -635,8 +663,10 @@ export function ShelfRow({
     heard: onHome ? homeRows?.heard : undefined,
     discount: discountsOf(facade, shelf, preview, look),
     badgeModes: badgeModes(doc, shelf),
+    ...pluginParts(facade, doc, shelf, preview, t),
     language: languageOf(environment),
     step: stepIn(stepRows, id),
+    side,
     remove: (appId) => void facade.commands.removeGame(id, appId),
     toggleHidden: (appId) =>
       void facade.commands.change(id, {
@@ -663,8 +693,7 @@ export function ShelfRow({
 
   const card = (item: Item, index: number): ReactNode => {
     const isWide = wide(item, index);
-    if (index < shown.start || index >= shown.end)
-      return <CardSlot key={item.key} featured={isWide} />;
+    if (!inWindow(shown, index)) return <CardSlot key={item.key} featured={isWide} />;
     switch (item.kind) {
       case "game":
         return (
@@ -734,24 +763,26 @@ export function ShelfRow({
     }
   };
 
-  const entered = (item: Item | undefined) => {
-    if (!item) return;
-    setFocusedItem(item.key);
-    stepRows?.entered(id, isCard(item) ? cardId(item) : undefined);
-  };
   // The focused card goes to the middle of the row, and the row to the middle of the Home.
   const center = (e: FocusEvent) => {
     const el = scroller.current;
-    const target = (e.target as HTMLElement).closest?.(".ds-card") as HTMLElement | null;
-    if (!el || !target || !el.contains(target)) return;
-    // One box per item, in order: the focused one is the hero's chosen card, and its box is where
+    const card = (e.target as HTMLElement).closest?.(".ds-card");
+    // Each item's box names it: the focused item is the hero's chosen card, and its box is where
     // the card sits in the row.
-    const at = Array.from(el.children).findIndex((child) => child.contains(target));
-    entered(items[at]);
-    const box = el.children[at] as HTMLElement;
-    const left = box.offsetLeft - (el.clientWidth - box.offsetWidth) / 2;
-    const max = Math.max(0, el.scrollWidth - el.clientWidth);
-    jumpTo(el, Math.round(Math.max(0, Math.min(max, left))));
+    const box = card?.closest<HTMLElement>(".ds-card-box");
+    if (!el || !box || !el.contains(box)) return;
+    setFocusedItem(box.dataset.dsItem);
+    const game = items.find((item) => isCard(item) && item.key === box.dataset.dsItem);
+    stepRows?.entered(id, game && cardId(game));
+    side.at(box);
+    focused(box.dataset.dsItem);
+  };
+  // The card that holds the focus stays mounted however the row is scrolled, until the focus goes
+  // out of the row's cards.
+  const release = (e: FocusEvent) => {
+    if (scroller.current?.contains(e.relatedTarget as Node | null)) return;
+    hold("focus", undefined);
+    side.at(undefined);
   };
 
   const showsHero = !preview && heroShows(hero);
@@ -773,6 +804,10 @@ export function ShelfRow({
     "left";
   const friendsOf = (appId: number) =>
     look.friendsOverlay ? (library?.friendsIn?.(appId, look.friendsOverlayRecent).length ?? 0) : 0;
+  const heroStatus = statusOrWhy(
+    recommendationWhy(facade.recommended, doc, shelf, "recommendationWhyInHero", t),
+    (app) => statusText(app, look, t, friendsOf(app.appId)),
+  );
 
   const style = {
     ...vars,
@@ -803,7 +838,7 @@ export function ShelfRow({
           place={place}
           labelOf={(app) => ({
             name: app.name,
-            status: statusText(app, look, t, friendsOf(app.appId)),
+            status: heroStatus(app),
           })}
           labelAlign={labelAlign}
           descriptionWidth={measures.width * 4 + measures.gap * 3}
@@ -846,9 +881,10 @@ export function ShelfRow({
           aria-label={title}
           flow="horizontal"
           onFocus={center}
+          onBlur={release}
         >
           {items.map((item, index) => (
-            <div key={item.key} className="ds-card-box">
+            <div key={item.key} className="ds-card-box" data-ds-item={item.key}>
               {card(item, index)}
             </div>
           ))}

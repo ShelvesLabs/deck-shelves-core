@@ -37,6 +37,8 @@ export interface RandomDraws {
   readonly ready: Promise<void>;
   /** The shelf's draw while it holds, else a new one: the earlier line's when it still holds. */
   current(ask: DrawAsk): Promise<Draw>;
+  /** When the shelf's kept draw was drawn, if one is kept. */
+  keptAt(shelfId: string): number | undefined;
   /** Drops the shelf's draw, so its next order is drawn again. */
   drop(shelfId: string): void;
   teardown(): void;
@@ -151,6 +153,7 @@ export function randomDraws(o: {
       const found = kept.get(ask.shelfId);
       return holds(found, ask.holdHours) ? found : fresh(ask);
     },
+    keptAt: (shelfId) => kept.get(shelfId)?.at,
     drop(shelfId) {
       drops?.add(shelfId);
       if (kept.delete(shelfId)) persist();

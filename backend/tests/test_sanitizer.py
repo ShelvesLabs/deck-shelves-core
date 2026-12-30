@@ -31,6 +31,44 @@ def smart(shelf_id: str, **fields):
 
 
 class Sanitizer(unittest.TestCase):
+    def test_decoration_cards_keep_a_link_only_with_content(self):
+        cards = [
+            {"position": "x", "text": "a"},
+            {"text": "t", "link": {"type": "app", "value": "440"}},
+            {"image": "i.png", "text": "no"},
+            {"position": 2, "link": {"type": "app", "value": "1"}},
+            "nope",
+        ]
+        read = sanitize({"shelves": [shelf("s", syntheticCards=cards)]})["shelves"][0]
+        self.assertEqual(
+            read["syntheticCards"],
+            [
+                {
+                    "position": 0,
+                    "size": "normal",
+                    "text": "t",
+                    "link": {"type": "app", "value": "440"},
+                },
+                {"position": 0, "size": "normal", "image": "i.png"},
+                {"position": 2, "size": "normal"},
+            ],
+        )
+
+    def test_a_composite_child_keeps_only_its_readable_sort(self):
+        children = [
+            {"type": "tab", "tab": "a", "sort": "recent", "sortReverse": True},
+            {"type": "tab", "tab": "b", "sort": 5, "sortReverse": "no"},
+        ]
+        source = {"type": "composite", "combine": "union", "sources": children}
+        read = sanitize({"shelves": [shelf("s", source=source)]})["shelves"][0]["source"]
+        self.assertEqual(
+            read["sources"],
+            [
+                {"type": "tab", "tab": "a", "sort": "recent", "sortReverse": True},
+                {"type": "tab", "tab": "b"},
+            ],
+        )
+
     def test_defaults_come_from_the_one_table(self):
         table = {name: rule["default"] for name, rule in FIELDS.items() if "default" in rule}
         self.assertEqual(sanitize({}), table)
@@ -174,6 +212,37 @@ class Sanitizer(unittest.TestCase):
         ]
         self.assertEqual(read, [(m, m) for m in modes] + [(None, None)])
         self.assertEqual(out["smartShelves"][0]["discountBadgeMode"], "half")
+
+    def test_both_kinds_keep_the_unlimited_flag_beside_the_limit(self):
+        given = [True, False, 1, 0, "yes", 2, None]
+        for name, make in (("shelves", shelf), ("smartShelves", smart)):
+            rows = [make("unset", limit=30)]
+            rows += [make(f"e{i}", limit=30, unlimited=v) for i, v in enumerate(given)]
+            out = sanitize({name: rows})[name]
+            flags = [row.get("unlimited") for row in out]
+            self.assertEqual(flags, [None, True, False, True, False, None, None, None])
+            self.assertEqual([row["limit"] for row in out], [30] * len(rows))
+            self.assertNotIn("unlimited", out[0])
+
+    def test_a_plugin_s_source_keeps_its_values_within_the_bounds(self):
+        def params_of(params, **fields):
+            source = {"type": "external", "sourceId": "acme.picks", "params": params, **fields}
+            return sanitize({"shelves": [shelf("s", source=source)]})["shelves"][0]["source"]
+
+        kept = {"flag": False, "few": 2.5, "text": "", "set": ["a", "b"], "none": []}
+        bad = {"record": {"a": 1}, "null": None, "mixed": ["a", 1], "nan": float("nan"), "": 1}
+        bad |= {"__proto__": 1, "n" * 41: 1, "long": "x" * 257, "many": ["a"] * 33}
+        bad |= {"wide": ["x" * 65]}
+        self.assertEqual(params_of(kept | bad)["params"], kept)
+        for empty in ({}, bad, None, [], "x", 3):
+            self.assertNotIn("params", params_of(empty))
+        self.assertNotIn("params", params_of(kept, type="builtin"))
+
+    def test_the_first_sixteen_values_are_the_ones_the_renderer_holds_first(self):
+        names = [f"p{i}" for i in range(14)] + ["01", "4294967295", "20", "3", "4294967294"]
+        source = {"type": "external", "sourceId": "a", "params": {name: 1 for name in names}}
+        out = sanitize({"shelves": [shelf("s", source=source)]})["shelves"][0]["source"]["params"]
+        self.assertEqual(list(out), ["3", "20", "4294967294", *names[:13]])
 
     def test_the_recap_s_shelf_keeps_its_type_and_year(self):
         shelves = [

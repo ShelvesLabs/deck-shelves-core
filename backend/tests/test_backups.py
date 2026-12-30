@@ -253,6 +253,16 @@ class Files(BackupsCase):
             self.call("read_json_file", str(self.home / "Downloads" / "none.json")), {"ok": False}
         )
 
+    def test_refuses_a_path_no_file_can_have(self):
+        for name in ("a\0.json", "\0/a.json", "\ud800.json"):
+            path = str(self.home / "Downloads") + "/" + name
+            self.assertFalse(self.call("write_json_file", path, "{}"))
+            self.assertFalse(self.call("export_settings", path))
+            self.assertEqual(self.call("read_json_file", path), {"ok": False})
+            self.assertFalse(self.call("import_backup", path)["ok"])
+            image = path.replace(".json", ".png")
+            self.assertEqual(UserFiles(self.host, []).read_image(image), {"ok": False})
+
     def test_reads_writes_and_imports_files_of_up_to_16_mib(self):
         folder = self.home / "Downloads"
         fits, over = document(16 * MIB), document(16 * MIB + 1)

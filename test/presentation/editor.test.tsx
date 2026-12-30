@@ -42,7 +42,10 @@ const installed = {
 const manualFilter = { type: "filter", filter: { ...installed.filter, sort: "manual" } };
 
 async function withEditor(fields: Doc, more: Doc = {}) {
-  const p = await drawPanel({ ...BASE, ...fields }, { ports: { library: library() }, ...more });
+  const p = await drawPanel(
+    { ...BASE, advancedModeEnabled: true, ...fields },
+    { ports: { library: library() }, ...more },
+  );
   const resolve = async () => {
     await act(async () => {
       await p.env.advance(500);
@@ -97,6 +100,19 @@ describe("the shelf editor", () => {
     await p.close();
   });
 
+  it("says the library is not available where the place gives none, in place of no match", async () => {
+    const fields = { shelves: [shelf("a", { source: { type: "tab", tab: "all" } })] };
+    const countWith = async (lib: object | undefined) => {
+      const p = await withEditor(fields, { ports: { library: lib } });
+      await openEdit(p);
+      const count = p.dialog().querySelector(".ds-editor-count")?.textContent;
+      await p.close();
+      return count;
+    };
+    expect(await countWith(undefined)).toBe(`⚠️ ${t("place_without_library")}`);
+    expect(await countWith(fakeLibrary([]))).toBe(`⚠️ ${t("preview_empty")}`);
+  });
+
   it("tells the place what the open preview reads, and resolves again when the place loads it", async () => {
     const told: string[][] = [];
     const lib = Object.assign(library(), {
@@ -129,6 +145,28 @@ describe("the shelf editor", () => {
     expect(cards()).toBe(1);
     await p.click(p.button(t("cancel"), p.dialog()));
     expect(told.at(-1)).toEqual([]);
+    await p.close();
+  });
+
+  it("resolves the open preview again when a plugin refreshes the source it is on", async () => {
+    const source = { type: "external", sourceId: "acme.picks" };
+    const p = await withEditor({ shelves: [shelf("a", { source })] });
+    let picks = [101];
+    let refresh = () => {};
+    p.start.activation?.runtime.global.register({
+      name: "acme",
+      apiRange: ">=5.0.0-0 <6.0.0",
+      onMount(api) {
+        api.registerShelfSource({ id: "acme.picks", resolve: () => picks });
+        refresh = () => api.refreshShelfSource("acme.picks");
+      },
+    });
+    await openEdit(p);
+    expect(p.cards()).toEqual([101]);
+    picks = [101, 102];
+    await act(async () => refresh());
+    await p.resolve();
+    expect(p.cards()).toEqual([101, 102]);
     await p.close();
   });
 
@@ -369,6 +407,65 @@ describe("adding a shelf", () => {
     ]);
     expect(p.toasts.at(-1)).toMatchObject({ body: t("toast_shelf_created") });
     await p.close();
+  });
+
+  it("offers the shelf in my language, the dubbed and subtitled ones while online is on, and opens its draft", async () => {
+    const offline = await withEditor({ shelves: [] });
+    await offline.click(offline.button(t("add_shelf")));
+    expect(offline.dialog().textContent).toContain(t("template_my_language"));
+    expect(offline.dialog().textContent).not.toContain(t("template_my_language_audio"));
+    await offline.close();
+    const p = await withEditor({ shelves: [], onlineFeaturesEnabled: true });
+    await p.click(p.button(t("add_shelf")));
+    expect(p.dialog().textContent).toContain(t("template_my_language_subtitles"));
+    await p.click(p.button(t("template_my_language_audio"), p.dialog()));
+    await p.resolve();
+    await p.click(p.button(t("save"), p.dialog()));
+    expect((p.saved().shelves as Doc[])[0]?.source).toEqual({
+      type: "filter",
+      filter: {
+        sort: "alphabetical",
+        condition: {
+          match: "all",
+          conditions: [{ filter: "gameLanguage", options: { language: "current", audio: true } }],
+        },
+      },
+    });
+    await p.close();
+  });
+
+  it("keeps Save off on a blank shelf until a library section is picked", async () => {
+    const p = await withEditor({ shelves: [shelf("a", { source: installed })] });
+    await p.click(p.button(t("add_shelf")));
+    await p.click(p.button(t("template_blank"), p.dialog()));
+    await p.resolve();
+    const save = () => p.button(t("save"), p.dialog());
+    expect(p.dialog().textContent).toContain(t("source_tab_to_pick"));
+    expect(save().getAttribute("aria-disabled")).toBe("true");
+    await p.click(save());
+    expect(p.written).toHaveLength(0);
+    await p.choose(t("source_tab"), "All Games");
+    expect(p.dialog().textContent).not.toContain(t("source_tab_to_pick"));
+    await p.click(save());
+    expect((p.saved().shelves as Doc[])[0]?.source).toEqual({ type: "tab", tab: "all" });
+    await p.close();
+  });
+
+  it("says under the Hidden section that the place leaves the hidden games out", async () => {
+    const fields = { shelves: [shelf("a", { source: { type: "tab", tab: "hidden" } })] };
+    const said = (p: { dialog(): HTMLElement }) =>
+      (p.dialog().textContent ?? "").includes(t("filter_hidden_unavailable"));
+    const leftOut = Object.assign(library(), { tellsHidden: () => false });
+    const p = await withEditor(fields, { ports: { library: leftOut } });
+    await openEdit(p);
+    expect(said(p)).toBe(true);
+    await p.choose(t("source_tab"), "All Games");
+    expect(said(p)).toBe(false);
+    await p.close();
+    const told = await withEditor(fields);
+    await openEdit(told);
+    expect(said(told)).toBe(false);
+    await told.close();
   });
 
   it("adds a smart shelf first from the smart list, on the Smart tab", async () => {

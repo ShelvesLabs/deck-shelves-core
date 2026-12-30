@@ -7,6 +7,7 @@ import {
   OFFICIAL_ONLINE,
   OFFICIAL_RECIPES,
   OFFICIAL_SORTS,
+  RECOMMENDED_SOURCE,
 } from "./official";
 
 export type Kind =
@@ -26,7 +27,8 @@ export type Kind =
   | "widgetProvider"
   | "shelfRenderer"
   | "statisticsProvider"
-  | "recommendationProvider";
+  | "recommendationProvider"
+  | "badgeProvider";
 
 export interface Descriptor {
   readonly id: string;
@@ -43,6 +45,8 @@ export interface Refusal {
   readonly id: string;
   readonly owner: string;
   readonly reason: string;
+  /** What was registered under the id then, and goes on. */
+  readonly standing?: Entry;
 }
 
 /** Answers why a descriptor cannot register, or nothing when it can. */
@@ -69,7 +73,7 @@ const NAMESPACE: Partial<Record<Kind, string>> = { contextSource: "source" };
 const namespaceOf = (kind: Kind) => NAMESPACE[kind] ?? kind;
 
 const OFFICIAL: Readonly<Record<string, ReadonlySet<string>>> = {
-  source: new Set([...OFFICIAL_LISTS, ...OFFICIAL_ONLINE]),
+  source: new Set([...OFFICIAL_LISTS, ...OFFICIAL_ONLINE, RECOMMENDED_SOURCE]),
   smartSource: new Set(OFFICIAL_RECIPES),
   orderProvider: OFFICIAL_SORTS,
   dataProvider: new Set(OFFICIAL_DATA_PROVIDERS),
@@ -108,7 +112,8 @@ export function createRegistry(validate: Partial<Record<Kind, Validate>> = {}): 
     register(kind, owner, descriptor) {
       const reason = reasonFor(kind, owner, descriptor);
       if (reason) {
-        refused.push({ kind, id: String(descriptor?.id ?? ""), owner, reason });
+        const id = String(descriptor?.id ?? "");
+        refused.push({ kind, id, owner, reason, standing: table(kind).get(id) });
         return () => {};
       }
       const entries = table(kind);

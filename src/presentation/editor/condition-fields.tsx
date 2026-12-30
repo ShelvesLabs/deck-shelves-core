@@ -41,10 +41,12 @@ import {
   withBounds,
 } from "../../editor/conditions";
 import { STATUS_GROUPS } from "../../providers/game";
-import type { LibraryFolder, LibraryList } from "../../ports";
+import { hiddenLeftOut, type LibraryFolder, type LibraryList } from "../../ports";
 import { InternalDriveIcon, NetworkDriveIcon, SdCardIcon } from "../icons";
 import { useScreen } from "../screen";
 import type { Translate } from "../texts";
+import { GameLanguageFields } from "./game-language";
+import { ParameterRows } from "./source-params";
 
 type Doc = Record<string, unknown>;
 
@@ -72,6 +74,8 @@ export function useEditing(): Editing {
 interface Ctx {
   readonly t: Translate;
   readonly o: Doc;
+  /** The row's condition, for a type whose fields read more than its options. */
+  readonly condition: Condition;
   patch(options: Doc): void;
 }
 
@@ -311,16 +315,19 @@ const FIELDS: Readonly<Record<string, (c: Ctx) => ReactNode>> = {
     </>
   ),
   hidden: ({ t, o, patch }) => (
-    <Choice
-      label={t("filter_type_hidden")}
-      options={[
-        { value: "any", label: t("filter_hidden_any") },
-        { value: "only", label: t("filter_hidden_only") },
-        { value: "exclude", label: t("filter_hidden_exclude") },
-      ]}
-      value={String(o.mode ?? "exclude")}
-      onChange={(mode) => patch({ mode })}
-    />
+    <>
+      <Choice
+        label={t("filter_type_hidden")}
+        options={[
+          { value: "any", label: t("filter_hidden_any") },
+          { value: "only", label: t("filter_hidden_only") },
+          { value: "exclude", label: t("filter_hidden_exclude") },
+        ]}
+        value={String(o.mode ?? "exclude")}
+        onChange={(mode) => patch({ mode })}
+      />
+      <HiddenLeftOut />
+    </>
   ),
   collection: (c) => <CollectionPicker {...c} />,
   deckCompatibility: compatibility,
@@ -654,21 +661,37 @@ const FIELDS: Readonly<Record<string, (c: Ctx) => ReactNode>> = {
     </>
   ),
   familySharing: ({ t }) => <Dim>{t("filter_family_sharing_info")}</Dim>,
+  gameLanguage: (c) => <GameLanguage {...c} />,
 };
 
-/** The fields under a row's type list: the official type's, a plugin field's row, or none. */
+function GameLanguage(c: Ctx) {
+  const { language, onlineFeaturesOn } = useEditing();
+  return <GameLanguageFields {...c} language={language} onlineFeaturesOn={onlineFeaturesOn} />;
+}
+
+/** The fields under a row's type list: the official type's, a plugin field's row, the options a
+ *  plugin's type declares, or none. */
 export function ConditionFields(p: { condition: Condition; onChange: (next: Condition) => void }) {
-  const { t } = useEditing();
+  const { t, pluginFilters } = useEditing();
   const type = rowType(p.condition);
   if (type.kind === "field")
     return <FieldRow condition={p.condition as FieldCondition} onChange={p.onChange} />;
   if (type.kind !== "type") return null;
-  const draw = FIELDS[type.id];
-  if (!draw) return null;
   const o = optionsOf(p.condition);
   const patch = (options: Doc) =>
     p.onChange({ ...p.condition, options: { ...o, ...options } } as Condition);
-  return <>{draw({ t, o, patch })}</>;
+  const draw = FIELDS[type.id];
+  if (draw) return <>{draw({ t, o, patch, condition: p.condition })}</>;
+  const declared = pluginFilters.find((f) => f.id === type.id)?.options ?? [];
+  return (
+    <ParameterRows
+      id={type.id}
+      parameters={declared}
+      stored={o}
+      line="none"
+      onChange={(name, value) => patch({ [name]: value })}
+    />
+  );
 }
 
 function CollectionPicker({ t, o, patch }: Ctx) {
@@ -792,6 +815,13 @@ const FOLDER_ICONS = {
   external: SdCardIcon,
   network: NetworkDriveIcon,
 } as const;
+
+/** Says so where the place does not tell the hidden apps: the filter is kept and finds none. */
+function HiddenLeftOut() {
+  const { facade } = useScreen();
+  const { t } = useEditing();
+  return hiddenLeftOut(facade.ports.library) ? <Dim>{t("filter_hidden_unavailable")}</Dim> : null;
+}
 
 function FolderPicker(p: { picked: readonly string[]; onChange: (next: string[]) => void }) {
   const { facade } = useScreen();

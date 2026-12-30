@@ -3,7 +3,11 @@
 import type { Dependencies } from "@santojon/resolver";
 import { recipeReads } from "../providers/recipes";
 import { OFFICIAL_LISTS } from "../registry/official";
+import { isUnlimited } from "../settings/shelves";
 import type { Stored } from "../settings/values";
+import type { CanonicalShelf } from "./canonical";
+import { CURRENT_LANGUAGE } from "./client-language";
+import { LANGUAGE_TYPE } from "./language-asks";
 
 export interface ShelfReads {
   /** Data no declaration names, so any change may move it. */
@@ -20,6 +24,9 @@ export interface ShelfReads {
   /** The play history or a recency order, which a launch moves. */
   launches: boolean;
   time: boolean;
+  /** Set for a condition on the languages of games, whose lists the store gives after the
+   *  shelf resolved. */
+  languages?: true;
 }
 
 const LISTS = new Set<string>(OFFICIAL_LISTS);
@@ -62,6 +69,7 @@ function readRequest(read: Dependencies, r: ShelfReads) {
   for (const name of named) r.named.add(name);
   if (named.length > 0) r.library = true;
   if (read.clock.length > 0) r.time = true;
+  if (read.filters.includes(LANGUAGE_TYPE)) r.languages = true;
 }
 
 /** The recipes a smart source names. */
@@ -141,8 +149,8 @@ export function readsOf(shelf: Stored, source: Stored | undefined, read: Depende
   return r;
 }
 
-const REQUEST_KEYS = [
-  "source",
+// The fields of its own a shelf's request reads, beside its source.
+const REQUEST_FIELDS = [
   "limit",
   "sort",
   "sortReverse",
@@ -151,12 +159,6 @@ const REQUEST_KEYS = [
   "manualBaseSortReverse",
   "hiddenAppIds",
   "dedupeByExactName",
-  "mode",
-  "smartParams",
-  "condition",
-  "compositeModes",
-  "compositeCombine",
-  "refreshIntervalMinutes",
   "randomHoldHours",
 ] as const;
 
@@ -171,8 +173,22 @@ function canonical(value: unknown): unknown {
   );
 }
 
-/** Equal for two requests only when every input of the result is equal. */
-export function requestKey(shelf: Stored, globalDedupe: boolean, account: string): string {
-  const inputs = Object.fromEntries(REQUEST_KEYS.map((k) => [k, shelf[k]]));
-  return JSON.stringify(canonical({ ...inputs, id: shelf.id, globalDedupe, account }));
+// A condition on the client's language, as the key writes it.
+const ON_CLIENT_LANGUAGE = `"language":"${CURRENT_LANGUAGE}"`;
+
+/** Equal for two requests only when every input of the result is equal: the client's language is
+ *  one for a shelf with a condition on it. */
+export function requestKey(
+  shelf: CanonicalShelf,
+  globalDedupe: boolean,
+  account: string,
+  language = "",
+): string {
+  const { id, stored, source, refreshIntervalMinutes } = shelf;
+  const own = Object.fromEntries(REQUEST_FIELDS.map((k) => [k, shelf.fields[k]]));
+  // Off is the same request as unset.
+  const fields = { ...own, unlimited: isUnlimited(shelf.fields) || undefined };
+  const inputs = { id, stored, source, refreshIntervalMinutes, fields, globalDedupe, account };
+  const key = JSON.stringify(canonical(inputs));
+  return key.includes(ON_CLIENT_LANGUAGE) ? `${key} ${language}` : key;
 }

@@ -22,6 +22,7 @@ import {
 } from "@santojon/resolver";
 import { CORE, OFFICIAL_FILTERS, OFFICIAL_RULES, OFFICIAL_SORTS } from "../registry/official";
 import type { Descriptor, Registry } from "../registry/registry";
+import { parametersReason } from "../shelves/source-parameters";
 
 const SCOPES = new Set(["game", "device"]);
 const USES = new Set(["filter", "sort", "widget"]);
@@ -114,8 +115,21 @@ function aliasRequest(aliases: readonly Alias[]): Request {
 // option stops there; every branch of one must still name only the provider's fields.
 const needsOption = (d: Diagnostic) => d.code === "filter.unreadable" && d.path.includes("options");
 
+// A filter type's options are declared as a source's parameters are.
+const optionsReason = (provider: DataProviderDescriptor) =>
+  (provider.aliases ?? [])
+    .flatMap((a) =>
+      "options" in a && a.options !== undefined ? [parametersReason(a.options)] : [],
+    )
+    .find(Boolean);
+
 function aliasesReason(provider: DataProviderDescriptor): string | undefined {
   if (!provider.aliases?.length) return undefined;
+  return optionsReason(provider) ?? definitionsReason(provider);
+}
+
+// Every definition reads only the provider's own fields, and reads as the engine takes it.
+function definitionsReason(provider: DataProviderDescriptor): string | undefined {
   const request = aliasRequest(provider.aliases ?? []);
   const schema: Schema = {
     fields: Object.fromEntries(provider.fields.map((f) => [f.id, engineType(f)])),

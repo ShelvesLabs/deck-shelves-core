@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { parseSettings } from "../../src/settings/model";
+import { canonical, stamp } from "../../src/settings/stamp";
 import { mergeSettings } from "../../src/sync/merge";
 import { fixture } from "../support/reference";
 import type { Doc } from "../../src/settings/values";
@@ -103,5 +105,83 @@ describe("the merge", () => {
         .map((e: Doc) => e.appId)
         .sort(),
     ).toEqual([1, 2]);
+  });
+});
+
+describe("a merge after an entity comes back", () => {
+  const DAY = 86_400_000;
+  // A device that saves what each merge gives, against a cloud copy that takes every merge too.
+  function passes(local: Doc, cloud: Doc, count: number) {
+    let changes = 0;
+    let doc = parseSettings(local).document as Doc;
+    let held = cloud;
+    for (let pass = 1; pass <= count; pass++) {
+      const merged = mergeSettings(doc, held, { now: NOW + pass * 4000 }) as Doc;
+      if (JSON.stringify(merged) !== JSON.stringify(doc)) changes += 1;
+      doc = stamp(doc, merged, NOW + pass * 4000, "0123456789abcdef");
+      held = mergeSettings(held, doc, { now: NOW + pass * 4000 }) as Doc;
+    }
+    return { changes, doc, held };
+  }
+
+  it("settles when a shelf the cloud holds as deleted comes back with its id", () => {
+    const cloud: Doc = { shelves: [shelf("kept", 1)], syncTombstones: { back: NOW - 2 * DAY } };
+    const before: Doc = { shelves: [shelf("kept", 1)] };
+    const restored = stamp(
+      before,
+      { shelves: [shelf("kept", 1), { id: "back", title: "Back" }] },
+      NOW,
+      "d",
+    );
+    const { changes, doc, held } = passes(restored, cloud, 3);
+    expect(changes).toBe(0);
+    expect((doc.shelves as Doc[]).map((s) => s.id)).toEqual(["kept", "back"]);
+    expect(held.syncTombstones).toEqual({});
+  });
+
+  it("settles when a pin the cloud holds as removed comes back", () => {
+    const pin = { id: "pin:7", appId: 7, rank: 1, deviceId: "0123456789abcdef" };
+    const cloud: Doc = { syncTombstones: { "pin:7": NOW - DAY } };
+    const restored = stamp({}, { pinnedGames: [pin] }, NOW, "0123456789abcdef");
+    const { changes, held } = passes(restored, cloud, 3);
+    expect(changes).toBe(0);
+    expect((held.pinnedGames as Doc[]).map((e) => e.appId)).toEqual([7]);
+  });
+
+  it("still leaves out a shelf deleted after its last edit, and keeps the tombstone", () => {
+    const local: Doc = { shelves: [shelf("gone", NOW - DAY)] };
+    const merged = mergeSettings(
+      local,
+      { syncTombstones: { gone: NOW - 1000 } },
+      { now: NOW },
+    ) as Doc;
+    expect(merged.shelves).toEqual([]);
+    expect(merged.syncTombstones).toEqual({ gone: NOW - 1000 });
+  });
+
+  it("keeps this device's copy of an entity another wrote with its keys in another order", () => {
+    const parsed: Doc = parseSettings({
+      shelves: [
+        { id: "r", title: "Rediscover", updatedAt: 9, source: { type: "tab", tab: "all" } },
+      ],
+    }).document;
+    const mine = parsed.shelves as Doc[];
+    const reversed = (value: unknown): unknown =>
+      value && typeof value === "object" && !Array.isArray(value)
+        ? Object.fromEntries(
+            Object.entries(value)
+              .reverse()
+              .map(([k, v]) => [k, reversed(v)]),
+          )
+        : value;
+    const theirs = mine.map(reversed) as Doc[];
+    const { changes, doc } = passes({ shelves: mine }, { shelves: theirs }, 3);
+    expect(changes).toBe(0);
+    expect(JSON.stringify(doc.shelves)).toBe(JSON.stringify(mine));
+    const either = (a: Doc[], b: Doc[]) => {
+      const [x, y]: Doc[] = [{ shelves: a }, { shelves: b }];
+      return canonical(mergeSettings(x, y, { now: NOW }).shelves);
+    };
+    expect(either(mine, theirs)).toBe(either(theirs, mine));
   });
 });

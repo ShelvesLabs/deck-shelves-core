@@ -241,3 +241,44 @@ describe("the hero on the Home", () => {
     expect(root?.dataset.dsIdle).toBeUndefined();
   });
 });
+
+describe("one art behind the whole Home", () => {
+  const single = (...shelves: Doc[]): Doc => ({ ...home(...shelves), globalSingleHero: true });
+  const loaded = async (img: HTMLImageElement) => {
+    Object.defineProperty(img, "naturalWidth", { value: 1920 });
+    Object.defineProperty(img, "naturalHeight", { value: 620 });
+    await act(async () => img.dispatchEvent(new Event("load")));
+  };
+
+  it("takes the place of every shelf's own art", () => {
+    expect(lookOf({ heroEnabled: true }, { globalSingleHero: true }).art).toBe(false);
+    expect(lookOf({}, { shelfHeroBackground: true, globalSingleHero: true }, true).art).toBe(false);
+    expect(lookOf({ enableLogo: true }, { globalSingleHero: true }).logo).toBe(true);
+  });
+
+  it("shows the focused game's art, keeps it past a non-game card, none when off", async () => {
+    const h = await draw(single(byName("a", { heroEnabled: true }), byName("b")), {
+      apps: games(4),
+    });
+    const backdrop = h.container.querySelector<HTMLElement>(".ds-backdrop");
+    expect(h.shelfOf("a").querySelector(".ds-hero-box")).toBeNull();
+    expect(backdrop?.querySelector("img")).toBeNull();
+    await act(async () => {
+      h.card("b", 102).dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    });
+    await h.flush();
+    const img = backdrop?.querySelector<HTMLImageElement>("img") as HTMLImageElement;
+    expect(img.getAttribute("src")).toBe("art:102/hero");
+    await loaded(img);
+    expect(backdrop?.dataset.dsShown).toBe("true");
+    await act(async () => {
+      h.shelfOf("a").dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    });
+    expect(backdrop?.querySelector(".ds-hero-art--front img")?.getAttribute("src")).toBe(
+      "art:102/hero",
+    );
+
+    const plain = await draw(home(byName("a", { heroEnabled: true })), { apps: games(4) });
+    expect(plain.container.querySelector(".ds-backdrop")).toBeNull();
+  });
+});

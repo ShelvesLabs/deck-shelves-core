@@ -6,6 +6,8 @@ import type {
   DeckShelvesPublicAPI,
   PublicShelf,
   PublicSmartShelf,
+  ShelfSourceParameter,
+  ShelfSourceParameterValue,
 } from "@deck-shelves/api";
 
 interface Window {
@@ -13,9 +15,35 @@ interface Window {
   addEventListener?(type: string, listener: () => void): void;
 }
 
-/** Game lengths in hours and co-op support, by app id. */
-export const LENGTHS: Readonly<Record<string, number>> = { 1: 4, 2: 12, 3: 30, 4: 8 };
+/** Places in a game club and co-op support, by app id. */
+export const PLACES: Readonly<Record<string, number>> = { 1: 4, 2: 2, 3: 1, 4: 3 };
 export const COOP = new Set(["2", "4"]);
+
+const CLUB: readonly ShelfSourceParameter[] = [
+  { name: "coop", label: "Co-op only", type: "boolean", default: false },
+  { name: "last", label: "Down to place", type: "number", min: 1, max: 4, step: 1, default: 4 },
+  { name: "order", label: "Order", type: "enum", values: ["best", "worst"], default: "best" },
+  { name: "first", label: "Shown first, by app id", type: "string", maxLength: 10, default: "" },
+  {
+    name: "skipped",
+    label: "Places left out",
+    type: "set",
+    values: ["1", "2", "3", "4"],
+    default: [],
+  },
+];
+
+// A core of an earlier contract gives no values, which leaves each at its default.
+function clubGames(params: Readonly<Record<string, ShelfSourceParameterValue>> = {}): number[] {
+  const { coop = false, last = 4, order = "best", first = "", skipped = [] } = params;
+  const left = new Set(skipped as readonly string[]);
+  const games = Object.entries(PLACES)
+    .filter(([id, place]) => place <= Number(last) && (!coop || COOP.has(id)))
+    .filter(([, place]) => !left.has(String(place)))
+    .sort(([, a], [, b]) => (order === "best" ? a - b : b - a))
+    .map(([id]) => id);
+  return [...games.filter((id) => id === first), ...games.filter((id) => id !== first)].map(Number);
+}
 
 export interface ConsumerA {
   readonly heard: string[];
@@ -23,10 +51,21 @@ export interface ConsumerA {
   smartShelves: readonly PublicSmartShelf[];
   api?: DeckShelvesPublicAPI;
   stop?: () => void;
+  // Says its picks moved, then that a source it never registered did.
+  sourcesMoved(): void;
 }
 
 export function startConsumerA(window: Window): ConsumerA {
-  const seen: ConsumerA = { heard: [], shelves: [], smartShelves: [] };
+  const seen: ConsumerA = {
+    heard: [],
+    shelves: [],
+    smartShelves: [],
+    // A core of an earlier contract has no source refresh, so the plugin looks for it first.
+    sourcesMoved() {
+      seen.api?.refreshShelfSource?.("refa.picks");
+      seen.api?.refreshShelfSource?.("refb.trending");
+    },
+  };
   // Registered once: the runtime keeps the registration across its own restarts.
   const join = () => {
     if (!seen.stop && window.deckShelves) seen.stop = window.deckShelves.register(integration);
@@ -43,13 +82,19 @@ export function startConsumerA(window: Window): ConsumerA {
     onMount(api) {
       seen.api = api;
       api.registerShelfSource({ id: "refa.picks", displayName: "Picks", resolve: () => [3, 1] });
+      api.registerShelfSource({
+        id: "refa.club",
+        displayName: "The club's games",
+        parameters: CLUB,
+        resolve: (limit, params) => clubGames(params).slice(0, limit),
+      });
       api.registerSmartShelfSource({
-        id: "refa.short",
-        displayName: "Short games",
-        defaultParams: { maxHours: 10 },
+        id: "refa.clubRest",
+        displayName: "The rest of the club",
+        defaultParams: { from: 2 },
         resolve: (limit, params) =>
-          Object.entries(LENGTHS)
-            .filter(([, hours]) => hours <= (params?.maxHours ?? 10))
+          Object.entries(PLACES)
+            .filter(([, place]) => place >= (params?.from ?? 2))
             .map(([id]) => Number(id))
             .slice(0, limit),
       });
@@ -60,33 +105,32 @@ export function startConsumerA(window: Window): ConsumerA {
           context?.focusedAppid ? [context.focusedAppid, 4] : [4],
       });
       api.registerDataProvider({
-        id: "refalen",
-        displayName: "Lengths",
+        id: "club",
+        displayName: "Game club",
         fields: [
           {
-            id: "refalen.hours",
+            id: "club.place",
             scope: "game",
-            type: "duration",
-            unit: "hours",
-            displayName: "Length",
+            type: "number",
+            displayName: "Club place",
             uses: ["filter", "sort"],
             dependsOnAccount: false,
           },
         ],
         aliases: [
           {
-            filterType: "refa.longGames",
-            displayName: "Long games",
+            filterType: "refa.clubTop",
+            displayName: "Top of the club",
             condition: {
-              field: "refalen.hours",
-              operator: "greaterThanOrEqual",
-              value: { option: "hours" },
+              field: "club.place",
+              operator: "lessThanOrEqual",
+              value: { option: "places" },
             },
           },
           {
-            sortKey: "refa.longestFirst",
-            displayName: "Longest first",
-            parts: [{ field: "refalen.hours", descending: true, unknownAs: 0 }],
+            sortKey: "refa.lastPlaceFirst",
+            displayName: "Last place first",
+            parts: [{ field: "club.place", descending: true, unknownAs: 0 }],
           },
         ],
         async resolve(query) {
@@ -94,9 +138,9 @@ export function startConsumerA(window: Window): ConsumerA {
             query.entities.map((e) => [
               e,
               {
-                "refalen.hours":
-                  e in LENGTHS
-                    ? { known: true as const, value: LENGTHS[e] as number }
+                "club.place":
+                  e in PLACES
+                    ? { known: true as const, value: PLACES[e] as number }
                     : { known: false as const },
               },
             ]),
@@ -134,9 +178,9 @@ export function startConsumerA(window: Window): ConsumerA {
         },
       });
       api.registerOrderProvider({
-        id: "refa.byLength",
-        displayName: "By length",
-        order: async (ids) => [...ids].sort((a, b) => (LENGTHS[b] ?? 0) - (LENGTHS[a] ?? 0)),
+        id: "refa.clubOrder",
+        displayName: "Club order",
+        order: async (ids) => [...ids].sort((a, b) => (PLACES[a] ?? 99) - (PLACES[b] ?? 99)),
       });
       seen.shelves = api.getShelves();
       seen.smartShelves = api.getSmartShelves();

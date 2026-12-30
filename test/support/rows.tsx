@@ -73,7 +73,11 @@ function FocusTarget(props: Handed) {
   const dom = Object.fromEntries(
     Object.entries(props).filter(
       ([k]) =>
-        k.startsWith("data-") || k.startsWith("aria-") || k === "onFocus" || k === "onContextMenu",
+        k.startsWith("data-") ||
+        k.startsWith("aria-") ||
+        k === "onFocus" ||
+        k === "onBlur" ||
+        k === "onContextMenu",
     ),
   );
   return (

@@ -5,7 +5,9 @@
 import { localClock } from "../local-time";
 import type { EnvironmentPort } from "../ports";
 import type { DocumentSource } from "../public-api/reads";
-import type { SmartEntry, Visibility } from "./visibility";
+import type { Stored } from "../settings/values";
+import { type CanonicalShelf, canonicalShelves, type StoredKind } from "../shelves/canonical";
+import { judgedEntry, type Visibility } from "./visibility";
 
 type Doc = Record<string, unknown>;
 /** A shelf or smart shelf as stored, with its pin and collapse rules. */
@@ -106,8 +108,14 @@ export function homeVisibility(o: HomeVisibilityOptions): HomeVisibility {
   let cancelTimer: (() => void) | undefined;
   let ended = false;
 
-  const smartList = () => (o.document.current().smartShelves ?? []) as readonly SmartEntry[];
-  const shelfList = () => (o.document.current().shelves ?? []) as readonly SmartEntry[];
+  // The document's shelves, read once for each document: a change brings another one.
+  let read: { readonly doc: unknown; readonly shelves: readonly CanonicalShelf[] } | undefined;
+  function shelves(): readonly CanonicalShelf[] {
+    const doc = o.document.current();
+    if (read?.doc !== doc) read = { doc, shelves: canonicalShelves(doc as Stored) };
+    return read.shelves;
+  }
+  const stored = (kind: StoredKind) => shelves().filter((s) => s.stored === kind);
   const notify = () => {
     for (const listener of [...listeners]) listener();
   };
@@ -124,13 +132,13 @@ export function homeVisibility(o: HomeVisibilityOptions): HomeVisibility {
     };
     const clocked: string[] = [];
     if (doc.smartShelvesEnabled === true)
-      for (const entry of smartList()) {
-        const next = o.rules.nextShowChange(entry, true);
+      for (const shelf of stored("smart")) {
+        const next = o.rules.nextShowChange(judgedEntry(shelf), true);
         if (next === undefined) continue;
-        clocked.push(String((entry as Doc).id));
+        clocked.push(String(shelf.id));
         sooner(next);
       }
-    for (const shelf of shelfList()) sooner(o.rules.nextShowChange(shelf));
+    for (const shelf of stored("shelf")) sooner(o.rules.nextShowChange(judgedEntry(shelf)));
     if (earliest === undefined) return;
     const wait = Math.max(SHORTEST_WAIT_MS, earliest - o.environment.clock.now());
     cancelTimer = o.environment.timers.set(wait, () => {
@@ -153,10 +161,10 @@ export function homeVisibility(o: HomeVisibilityOptions): HomeVisibility {
     const surprised = drawn.join() !== surprise.join();
     surprise = drawn;
     const next = new Set(
-      smartList()
-        .filter((s) => (s as Doc).enabled !== false && (s as Doc).hidden !== true)
-        .filter((s) => o.rules.shows(s, true))
-        .map((s) => String((s as Doc).id)),
+      stored("smart")
+        .filter((s) => s.fields.enabled !== false && s.fields.hidden !== true)
+        .filter((s) => o.rules.shows(judgedEntry(s), true))
+        .map((s) => String(s.id)),
     );
     const changed = next.size !== shown.size || [...next].some((id) => !shown.has(id));
     shown = next;
@@ -176,19 +184,19 @@ export function homeVisibility(o: HomeVisibilityOptions): HomeVisibility {
 
   function order(): HomeRow[] {
     const doc = o.document.current() as Doc;
-    const all = [...((doc.shelves ?? []) as Doc[]), ...((doc.smartShelves ?? []) as Doc[])];
-    const byId = new Map(all.map((s) => [String(s.id), s]));
+    const byId = new Map(shelves().map((s) => [String(s.id), s.fields as Ruled]));
     const inRecents = o.recents?.inUse() ? o.recents.shelf() : undefined;
-    const regular: HomeRow[] = ((doc.shelves ?? []) as Doc[])
-      .filter((s) => s.enabled !== false && s.hidden !== true && String(s.id) !== inRecents)
-      .filter((s) => o.rules.shows(s as SmartEntry))
+    const regular: HomeRow[] = stored("shelf")
+      .filter((s) => s.fields.enabled !== false && s.fields.hidden !== true)
+      .filter((s) => String(s.id) !== inRecents)
+      .filter((s) => o.rules.shows(judgedEntry(s)))
       .map((s) => ({ id: String(s.id), smart: false }));
     let smart: HomeRow[] = [];
     if (doc.smartShelvesEnabled === true)
       smart = surprise.length
         ? surprise.map((mode) => ({ id: `${SURPRISE_PREFIX}${mode}`, smart: true, mode }))
-        : smartList()
-            .map((s) => String((s as Doc).id))
+        : stored("smart")
+            .map((s) => String(s.id))
             .filter((id) => shown.has(id))
             .map((id) => ({ id, smart: true }));
     let rows: HomeRow[];

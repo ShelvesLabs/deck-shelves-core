@@ -11,14 +11,19 @@ import {
   ShToggleRow,
 } from "@shelveslabs/ui";
 import { createContext, type ReactNode, useContext, useState } from "react";
+import { placeGives } from "../../panel/place";
+import { levelDraws } from "../../settings/controls";
 import { hiddenRowKeys } from "../../settings/level";
+import { TABLE } from "../../settings/table";
 import type { ColumnControl } from "../column/column";
 import type { Presentation } from "../facade";
-import { Target, useOpenedBySeek } from "../search-field";
+import { InUse, InUseRow, LevelPlaceProvider, onOff } from "../in-use";
+import { type Landing, type Seek, SeekContext, Target, useOpenedBySeek } from "../search-field";
 import { EyeIcon, EyeOffIcon } from "../icons";
 import { useKeptOpen, useReading, useScreen, useTexts } from "../screen";
 import type { Translate } from "../texts";
-import { isRowTarget, rowTarget, sectionTarget } from "./targets";
+import { useStaying } from "./staying";
+import { landingOf, rowTarget, sectionTarget } from "./targets";
 
 type Doc = Record<string, unknown>;
 
@@ -139,16 +144,41 @@ export interface PanelView {
   readonly doc: Doc;
   /** The Home failed to mount. */
   readonly failed: boolean;
-  readonly light: boolean;
-  readonly advanced: boolean;
   /** The column beside the panel, where every row and section shows with its eye. */
   readonly column: boolean;
   isHidden(key: string): boolean;
+  /** Whether a control drawn for being on stays, turned off since, until the user leaves. */
+  stays(id: string): boolean;
+  /** Whether the place gives what a control acts through and the interface level draws it here,
+   *  or it stays. */
+  shows(id: string): boolean;
+  /** Whether the place gives what a row acts through and the user lets it show here: the column
+   *  has every row the place gives. */
+  lets(hideKey: string): boolean;
+  /** Whether a row draws here: its level does, and in the panel the user did not hide it. */
+  draws(field: string, hideKey?: string): boolean;
   set(field: string, value: unknown): void;
 }
 
 const ViewContext = createContext<PanelView | undefined>(undefined);
-export const ViewProvider = ViewContext.Provider;
+
+/** What the rows of the panel or of the column draw in: the view, and the pick on its way. */
+export function ViewProvider(p: {
+  value: PanelView;
+  seek: Seek | undefined;
+  land: (landing: Landing) => void;
+  children: ReactNode;
+}) {
+  const { column, doc } = p.value;
+  const surface = column ? "column" : "panel";
+  return (
+    <ViewContext.Provider value={p.value}>
+      <LevelPlaceProvider value={{ surface, doc, landing: landingOf, land: p.land }}>
+        <SeekContext.Provider value={p.seek}>{p.children}</SeekContext.Provider>
+      </LevelPlaceProvider>
+    </ViewContext.Provider>
+  );
+}
 
 export function usePanelView(): PanelView {
   const view = useContext(ViewContext);
@@ -166,17 +196,28 @@ export function usePanelDocument(column = false): PanelView | undefined {
     current: () => facade.mounts.failure("home"),
     subscribe: facade.mounts.subscribe,
   });
+  const surface = column ? "column" : "panel";
+  const staying = useStaying(doc, surface);
   if (!doc) return undefined;
   const hidden = hiddenRowKeys(Array.isArray(doc.qamHiddenToggles) ? doc.qamHiddenToggles : []);
+  const isHidden = (key: string) =>
+    column ? hidden.includes(key) : hiddenWithParents(key, hidden);
+  const stays = (id: string) => staying.has(id);
+  const leveled = (id: string) => stays(id) || levelDraws(doc, surface, id);
+  const shows = (id: string) => placeGives(facade.ports, id) && leveled(id);
+  const lets = (hideKey: string) =>
+    placeGives(facade.ports, hideKey) && (column || !isHidden(hideKey));
   return {
     facade,
     t,
     doc,
     failed: failure !== undefined,
-    light: doc.lightModeEnabled === true,
-    advanced: doc.advancedModeEnabled === true,
     column,
-    isHidden: column ? (key) => hidden.includes(key) : (key) => hiddenWithParents(key, hidden),
+    isHidden,
+    stays,
+    shows,
+    lets,
+    draws: (field, hideKey = field) => shows(field) && lets(hideKey),
     set: (field, value) => void facade.preferences.set(field, value),
   };
 }
@@ -200,22 +241,29 @@ export function RowEye({ hideKey }: { hideKey: string }) {
   return <Eye hidden={hidden} onToggle={() => void facade.preferences.hideRow(hideKey, !hidden)} />;
 }
 
+/** The declared control of the eyes. */
+export const EYES = "panelEyes";
+
 function SectionEye({ id }: { id: string }) {
   const { facade, doc } = usePanelView();
   const hidden = Array.isArray(doc.qamHiddenSections) && doc.qamHiddenSections.includes(id);
   return <Eye hidden={hidden} onToggle={() => void facade.preferences.hideSection(id, !hidden)} />;
 }
 
+// The eyes are in the column alone, from their level up.
+const hasEyes = ({ column, shows }: PanelView) => column && shows(EYES);
+
 /** The eye a row takes in the column; none in the panel. */
 export function useEye(hideKey: string): ReactNode {
-  return usePanelView().column ? <RowEye hideKey={hideKey} /> : undefined;
+  return hasEyes(usePanelView()) ? <RowEye hideKey={hideKey} /> : undefined;
 }
 
 /** Rows hidden together by one key: left out of the panel while hidden, with one eye in the
  *  column. */
 export function Hideable({ hideKey, children }: { hideKey: string; children: ReactNode }) {
   const view = usePanelView();
-  if (!view.column) return view.isHidden(hideKey) ? null : children;
+  if (!view.draws(hideKey)) return null;
+  if (!hasEyes(view)) return children;
   return (
     <div className="ds-hide-row">
       <div className="ds-hide-row__rows">{children}</div>
@@ -223,6 +271,23 @@ export function Hideable({ hideKey, children }: { hideKey: string; children: Rea
     </div>
   );
 }
+
+// An edition's row, in the edition's words: below its level it still draws while it is on.
+function EditionRow({ field, children }: { field: string; children: ReactNode }) {
+  const view = usePanelView();
+  if (view.shows(field))
+    return (
+      <Target id={rowTarget(field)}>
+        <Hideable hideKey={field}>{children}</Hideable>
+      </Target>
+    );
+  const told = view.doc[field] === true && view.lets(field);
+  return told ? <InUseRow id={field}>{children}</InUseRow> : null;
+}
+
+/** Whether a place's row draws: from its level up, or while it is on. */
+export const placeDraws = ({ shows, doc }: PanelView, field: string) =>
+  shows(field) || doc[field] === true;
 
 /** The rows a place of the edition draws with. */
 export function usePlaceRows(): PlaceRows {
@@ -232,23 +297,33 @@ export function usePlaceRows(): PlaceRows {
     column: view.column,
     confirm: (question) => screen.confirm(question),
     row: (key, node) => (
-      <Hideable key={key} hideKey={key}>
+      <EditionRow key={key} field={key}>
         {node}
-      </Hideable>
+      </EditionRow>
     ),
   };
 }
 
-export function Section(p: {
+interface SectionProps {
   id: string;
   icon: ReactNode;
   title: string;
   count: number;
   initialOpen?: boolean;
+  /** Whether something in it is in use, which draws the section below its level too. */
+  inUse?: boolean;
   children: ReactNode;
-}) {
+}
+
+/** A section with its header, where its interface level draws it or something in it is in use. */
+export function Section(p: SectionProps) {
+  const { shows } = usePanelView();
+  return shows(sectionTarget(p.id)) || p.inUse ? <KeptSection {...p} /> : null;
+}
+
+function KeptSection(p: SectionProps) {
   const { sections } = useContext(PanelContext);
-  const column = useContext(ViewContext)?.column === true;
+  const eyes = hasEyes(usePanelView());
   // Until the user chooses, the section opens as its count was when it was first drawn.
   const [byDefault] = useState(() => p.initialOpen ?? p.count > 0);
   const open = useKeptOpen(sections, p.id, byDefault);
@@ -263,7 +338,7 @@ export function Section(p: {
         title={p.title}
         count={p.count > 0 ? p.count : undefined}
         countOnlyClosed
-        after={column ? <SectionEye id={p.id} /> : undefined}
+        after={eyes ? <SectionEye id={p.id} /> : undefined}
       >
         {p.children}
       </ShKeptSection>
@@ -271,34 +346,79 @@ export function Section(p: {
   );
 }
 
-/** A short line under a row, with an optional icon before it. */
+/**
+ * A short line under a row, with an optional icon before it; `of` leaves it out with that row,
+ * and `indent` lines it up with a row set in by as many levels.
+ */
 export function Note({
   icon,
   center,
+  of,
+  hideKey,
+  indent,
   children,
 }: {
   icon?: ReactNode;
   center?: boolean;
+  of?: string;
+  hideKey?: string;
+  indent?: number;
   children: ReactNode;
 }) {
+  const view = useContext(ViewContext);
+  if (of && !view?.draws(of, hideKey)) return null;
   return (
-    <div className={center ? "ds-note ds-note--center" : "ds-note"}>
+    <div className={center ? "ds-note ds-note--center" : "ds-note"} data-sh-indent={indent}>
       {icon}
       <span>{children}</span>
     </div>
   );
 }
 
-interface ToggleProps {
+interface RowProps {
   field: string;
   label: string;
   /** The key the column hides it by, when it is not the field. */
   hideKey?: string;
+  indent?: number;
+}
+
+/** A row over one field: drawn where its level and the user's eye let it, told by a line below its
+ *  level while `inUse`, marked for a pick to land on. */
+export function FieldRow(
+  p: RowProps & {
+    inUse: boolean;
+    shown: string;
+    back: () => void;
+    backLabel?: string;
+    children: (eye: ReactNode) => ReactNode;
+  },
+) {
+  const view = usePanelView();
+  const hideKey = p.hideKey ?? p.field;
+  const eye = useEye(hideKey);
+  if (!view.lets(hideKey)) return null;
+  if (view.shows(p.field)) return <Target id={rowTarget(p.field)}>{p.children(eye)}</Target>;
+  if (!p.inUse) return null;
+  return (
+    <InUse
+      id={p.field}
+      label={p.label}
+      value={p.shown}
+      back={p.back}
+      backLabel={p.backLabel}
+      indent={p.indent}
+    />
+  );
+}
+
+interface ToggleProps extends RowProps {
   checked?: boolean;
   disabled?: boolean;
   /** Disabled while the Home failed to mount. */
   failedOff?: boolean;
-  indent?: number;
+  /** Whether it is on until the user turns it off, where the field's default does not say it. */
+  startsOn?: boolean;
   /** The library's own row even where the client lends its switch. */
   own?: boolean;
   onChange?: (value: boolean) => void;
@@ -307,93 +427,113 @@ interface ToggleProps {
 const failedOffNow = (p: ToggleProps, view: PanelView) =>
   p.failedOff === true && view.failed && !view.column;
 
-function ToggleRow({ p, eye }: { p: ToggleProps; eye: ReactNode }) {
+export function Toggle(p: ToggleProps) {
   const view = usePanelView();
+  const checked = p.checked ?? view.doc[p.field] === true;
+  const start = p.startsOn ?? TABLE.fields[p.field]?.default === true;
+  const change = p.onChange ?? ((value: boolean) => view.set(p.field, value));
   return (
-    <ShToggleRow
-      own={p.own}
-      label={p.label}
-      checked={p.checked ?? view.doc[p.field] === true}
-      disabled={p.disabled || failedOffNow(p, view)}
-      indent={p.indent}
-      after={eye}
-      onChange={p.onChange ?? ((value) => view.set(p.field, value))}
-    />
+    <FieldRow
+      {...p}
+      inUse={checked !== start}
+      shown={onOff(view.t, checked)}
+      back={() => change(start)}
+      backLabel={view.t(start ? "alert_turn_on" : "alert_turn_off")}
+    >
+      {(eye) => (
+        <ShToggleRow
+          own={p.own}
+          label={p.label}
+          checked={checked}
+          disabled={p.disabled || failedOffNow(p, view)}
+          indent={p.indent}
+          after={eye}
+          onChange={change}
+        />
+      )}
+    </FieldRow>
   );
 }
 
-export function Toggle(p: ToggleProps) {
+export function Slider(
+  p: RowProps & { min: number; max: number; step?: number; unit?: string; fallback: number },
+) {
   const view = usePanelView();
-  const key = p.hideKey ?? p.field;
-  const eye = useEye(key);
-  if (!view.column && view.isHidden(key)) return null;
-  const row = <ToggleRow p={p} eye={eye} />;
-  return isRowTarget(p.field) ? <Target id={rowTarget(p.field)}>{row}</Target> : row;
+  const stored = view.doc[p.field];
+  const value = typeof stored === "number" ? stored : p.fallback;
+  const worded = (v: number) => `${v}${p.unit ?? ""}`;
+  return (
+    <FieldRow
+      {...p}
+      inUse={value !== p.fallback}
+      shown={worded(value)}
+      back={() => view.set(p.field, p.fallback)}
+      backLabel={view.t("binding_reset")}
+    >
+      {(eye) => (
+        <ShSliderRow
+          label={p.label}
+          value={value}
+          min={p.min}
+          max={p.max}
+          step={p.step ?? 1}
+          indent={p.indent}
+          after={eye}
+          formatValue={worded}
+          onChange={(v) => view.set(p.field, v)}
+        />
+      )}
+    </FieldRow>
+  );
 }
 
-export function Slider(p: {
-  field: string;
-  label: string;
-  hideKey?: string;
-  min: number;
-  max: number;
-  step?: number;
-  unit?: string;
-  fallback: number;
-  indent?: number;
-}) {
+/** One of a few choices, kept in a field; one without a value reads as `fallback`. */
+export function Choice<T extends string | null>(
+  p: RowProps & { options: readonly ShChoiceOption<T>[]; fallback: T; disabled?: boolean },
+) {
   const view = usePanelView();
-  const key = p.hideKey ?? p.field;
-  const eye = useEye(key);
-  if (!view.column && view.isHidden(key)) return null;
-  const value = view.doc[p.field];
+  const chosen = p.options.find((o) => o.value === view.doc[p.field]);
+  const value = chosen ? chosen.value : p.fallback;
   return (
-    <ShSliderRow
-      label={p.label}
-      value={typeof value === "number" ? value : p.fallback}
-      min={p.min}
-      max={p.max}
-      step={p.step ?? 1}
-      indent={p.indent}
-      after={eye}
-      formatValue={(v) => `${v}${p.unit ?? ""}`}
-      onChange={(v) => view.set(p.field, v)}
-    />
+    <FieldRow
+      {...p}
+      inUse={value !== p.fallback}
+      shown={String(chosen?.label)}
+      back={() => view.set(p.field, p.fallback)}
+      backLabel={view.t("binding_reset")}
+    >
+      {(eye) => (
+        <ShDropdownRow<T>
+          label={p.label}
+          menuTitle={p.label}
+          options={[...p.options]}
+          value={value}
+          disabled={p.disabled}
+          indent={p.indent}
+          after={eye}
+          onChange={(v) => view.set(p.field, v)}
+        />
+      )}
+    </FieldRow>
   );
 }
 
 export type Position = "left" | "center" | "right";
 
 /** Left, center and right, and with `perShelf` a first choice that leaves it to each shelf. */
-export function PositionRow(p: {
-  field: string;
-  label: string;
-  hideKey?: string;
-  perShelf?: boolean;
-  fallback?: Position;
-  indent?: number;
-}) {
-  const view = usePanelView();
-  const { t } = view;
-  const key = p.hideKey ?? p.field;
-  const eye = useEye(key);
-  if (!view.column && view.isHidden(key)) return null;
-  const options: ShChoiceOption<Position | null>[] = [
+export function PositionRow(p: RowProps & { perShelf?: boolean }) {
+  const { t } = usePanelView();
+  const places: ShChoiceOption<Position | null>[] = [
     { value: "left", label: t("logo_position_left") },
     { value: "center", label: t("logo_position_center") },
     { value: "right", label: t("logo_position_right") },
   ];
-  if (p.perShelf) options.unshift({ value: null, label: t("per_shelf_option") });
-  const shown = view.doc[p.field] as Position | null | undefined;
+  const shared = { value: null, label: t("per_shelf_option") };
   return (
-    <ShDropdownRow<Position | null>
-      label={p.label}
-      menuTitle={p.label}
-      options={options}
-      value={shown ?? (p.perShelf ? null : (p.fallback ?? "left"))}
-      indent={p.indent}
-      after={eye}
-      onChange={(v) => view.set(p.field, v)}
+    <Choice<Position | null>
+      {...p}
+      options={p.perShelf ? [shared, ...places] : places}
+      fallback={p.perShelf ? null : "left"}
     />
   );
 }

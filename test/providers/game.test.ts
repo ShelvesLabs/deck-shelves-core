@@ -63,6 +63,84 @@ describe("the game and device providers", () => {
     await core.teardown();
   });
 
+  it("give a game's languages from the place's summary and the store's lists", async () => {
+    const env = manualEnvironment();
+    const read: number[] = [];
+    const languages = {
+      of(appId: number) {
+        read.push(appId);
+        return appId === 3 ? undefined : ["en", "pt-BR"];
+      },
+      lists: async () => {},
+    };
+    const library = fakeLibrary(
+      [
+        { appId: 1, name: "Summary alone" },
+        { appId: 2, name: "With the store's lists" },
+        { appId: 3, name: "Nothing said" },
+      ],
+      { languages },
+    );
+    const lists = { complete: true, interface: ["en", "pt-BR"], audio: ["en"], subtitles: ["en"] };
+    const core = activate({
+      host: fakeHost(),
+      environment: env,
+      library,
+      journal: journal(),
+      languageLists: (appId) => (appId === 2 || appId === 9 ? lists : undefined),
+    });
+    const fields = [
+      "game.languages",
+      "game.interfaceLanguages",
+      "game.audioLanguages",
+      "game.subtitleLanguages",
+      "game.audioLanguagesComplete",
+    ];
+    const entities = ["1", "2", "3", "9"];
+    const snap = await settled(env, core.broker.snapshot({ scope: "game", entities, fields }));
+    const at = (field: string, app: string) => snap.cells.get(field)?.get(app);
+    const known = (value: unknown) => ({ state: "known", value });
+    expect(at("game.languages", "1")).toEqual(known(["en", "pt-BR"]));
+    expect(at("game.audioLanguages", "1")?.state).toBe("unknown");
+    expect(at("game.audioLanguagesComplete", "1")?.state).toBe("unknown");
+    expect(at("game.interfaceLanguages", "2")).toEqual(known(["en", "pt-BR"]));
+    expect(at("game.audioLanguages", "2")).toEqual(known(["en"]));
+    expect(at("game.audioLanguagesComplete", "2")).toEqual(known(true));
+    expect(fields.map((field) => at(field, "3")?.state)).toEqual(fields.map(() => "unknown"));
+    // A game the library does not list has what the store's lists say.
+    expect(at("game.languages", "9")).toEqual(known(["en", "pt-BR"]));
+    expect(at("game.subtitleLanguages", "9")).toEqual(known(["en"]));
+    // Each game's languages are worked out once, whatever the number of fields.
+    expect(read.sort()).toEqual([1, 2, 3, 9]);
+    await core.teardown();
+  });
+
+  it("know no language where the place gives none", async () => {
+    const env = manualEnvironment();
+    const library = fakeLibrary([{ appId: 1, name: "A" }]);
+    const core = activate({ host: fakeHost(), environment: env, library, journal: journal() });
+    const query = { scope: "game" as const, entities: ["1"], fields: ["game.languages"] };
+    const snap = await settled(env, core.broker.snapshot(query));
+    expect(snap.cells.get("game.languages")?.get("1")?.state).toBe("unknown");
+    const shelf = (negate: boolean) => ({
+      id: "s",
+      title: "S",
+      source: {
+        type: "filter",
+        filter: {
+          condition: {
+            filter: "gameLanguage",
+            options: { language: "pt-BR", interface: true, subtitles: true, audio: true },
+            negate,
+          },
+        },
+      },
+    });
+    expect((await settled(env, core.shelves.resolveShelf(shelf(false)))).ids).toEqual([]);
+    expect((await settled(env, core.shelves.resolveShelf(shelf(true)))).ids).toEqual([]);
+    await core.teardown();
+  });
+
   it("keeps the library's cells loading until its first listing", async () => {
     const env = manualEnvironment();
     const library = fakeLibrary([{ appId: 1, name: "A" }], {}, false);

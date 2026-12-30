@@ -125,7 +125,7 @@ describe("the public API's reads", () => {
   it("list the rule kinds and the templates as copies of the screens' tables", () => {
     const { api } = start();
     const kinds = api.listTriggerCatalog();
-    expect(kinds).toHaveLength(23);
+    expect(kinds).toHaveLength(25);
     expect(new Set(kinds.map((k) => k.category)).size).toBe(8);
     expect(kinds[0]).toEqual({
       kind: "timeWindow",
@@ -141,7 +141,7 @@ describe("the public API's reads", () => {
       invertible: true,
     });
     const templates = api.listShelfTemplates();
-    expect(templates).toHaveLength(23);
+    expect(templates).toHaveLength(26);
     expect(templates[0]).toEqual({
       id: "favorites",
       titleKey: "template_favorites",
@@ -151,12 +151,15 @@ describe("the public API's reads", () => {
     });
     const online = templates.filter((t) => t.requiresOnline);
     expect(online.map((t) => t.id)).toEqual([
+      "my_language_audio",
+      "my_language_subtitles",
       "wishlist",
       "wishlist_on_sale",
       "free_wishlist",
       "free_now",
     ]);
-    expect(templates.slice(0, 19).every((t) => !t.requiresOnline)).toBe(true);
+    expect(templates.slice(0, 20).every((t) => !t.requiresOnline)).toBe(true);
+    expect(templates[19]?.id).toBe("my_language");
     expect(templates.flatMap((t) => (t.defaultSort ? [t.defaultSort] : []))).toEqual([
       "discount_high",
       "original_price_high",
@@ -282,9 +285,9 @@ describe("the public API's reads", () => {
     g.register(integration("bravo"));
     await settle();
     expect(h.api.getIntegrations()).toEqual([
-      { id: "acme", displayName: "Acme Ratings", installed: true, enabled: true },
-      { id: "bravo", displayName: "bravo", installed: true, enabled: true },
-      { id: "old", displayName: "old", installed: false, enabled: true },
+      { id: "acme", displayName: "Acme Ratings", installed: true, enabled: true, status: "ready" },
+      { id: "bravo", displayName: "bravo", installed: true, enabled: true, status: "ready" },
+      { id: "old", displayName: "old", installed: false, enabled: true, status: "absent" },
     ]);
 
     const heard: { id: string; enabled: boolean }[][] = [];
@@ -343,5 +346,54 @@ describe("the public API's reads", () => {
     expect(shelves).toHaveLength(1);
     expect(snapshots).toHaveLength(1);
     expect(snapshots[0]).toMatchObject({ lightModeEnabled: true });
+  });
+
+  it("answer the two lists from the document's shelves, and tell each list's subscription alone", () => {
+    const source = { type: "tab", tab: "favorites" };
+    const shelf = { id: "a", title: "A", enabled: true, limit: 5, source };
+    const smart = {
+      id: "m",
+      title: "M",
+      hidden: true,
+      mode: "quick_play",
+      smartParams: { maxMinutes: 20 },
+      condition: { filter: "installed" },
+      sort: ["playtime"],
+      visibleHours: [{ start: 9, end: 17 }],
+    };
+    const twin = { id: "a", mode: "on_deck" };
+    const h = start({ doc: { shelves: [shelf], smartShelves: [smart, twin] } });
+    expect(h.api.getShelves()).toEqual([
+      { id: "a", title: "A", enabled: true, hidden: false, source, limit: 5 },
+    ]);
+    expect(h.api.getSmartShelves()).toEqual([
+      {
+        id: "m",
+        title: "M",
+        mode: "quick_play",
+        enabled: true,
+        hidden: true,
+        sort: ["playtime"],
+        smartParams: { maxMinutes: 20 },
+      },
+      { id: "a", title: "", mode: "on_deck", enabled: true, hidden: false },
+    ]);
+    h.document.set({
+      shelves: [{ ...shelf, unlimited: true }],
+      smartShelves: [{ ...smart, unlimited: false }],
+    });
+    expect(h.api.getShelves()[0]).toMatchObject({ limit: 5, unlimited: true });
+    expect(h.api.getSmartShelves()[0].unlimited).toBe(false);
+    h.document.set({ shelves: [shelf], smartShelves: [smart, twin] });
+    const told = { shelves: 0, smart: 0 };
+    h.api.subscribeShelves(() => told.shelves++);
+    h.api.subscribeSmartShelves(() => told.smart++);
+    const renamed = { ...shelf, title: "B" };
+    h.document.set({ shelves: [renamed], smartShelves: [smart, twin] });
+    expect(told).toEqual({ shelves: 1, smart: 0 });
+    h.document.set({ shelves: [renamed], smartShelves: [{ ...smart, title: "N" }, twin] });
+    expect(told).toEqual({ shelves: 1, smart: 1 });
+    h.document.set({ shelves: [renamed], smartShelves: [{ ...smart, title: "N" }, twin, null] });
+    expect(told).toEqual({ shelves: 1, smart: 1 });
   });
 });

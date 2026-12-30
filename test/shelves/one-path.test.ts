@@ -225,7 +225,21 @@ describe("one path for the official ids and a plugin's aliases", () => {
       cpuPercent: 85,
       framesPerSecond: 31.25,
       bluetoothConnected: ["AA:BB:CC:DD:EE:01"],
+      storageFreePercent: 12,
     };
+    // Kinds the reference does not have.
+    const newer = [
+      { tree: { mode: "any", rules: [{ kind: "docked" }] } },
+      {
+        tree: {
+          mode: "all",
+          rules: [
+            { kind: "lowStorage", below: 20 },
+            { kind: "docked", not: true },
+          ],
+        },
+      },
+    ];
     const live = await liveRules(readings, { now: Date.parse(inputs.now) });
     const device = live.core.registry.find<DataProviderDescriptor>(
       "dataProvider",
@@ -254,7 +268,7 @@ describe("one path for the official ids and a plugin's aliases", () => {
       ),
     });
     const covered = new Set<string>();
-    for (const c of inputs.cases)
+    for (const c of [...inputs.cases, { trees: newer }])
       for (const { tree } of c.trees ?? []) {
         for (const r of tree.rules ?? []) covered.add(r.kind);
         for (const at of (c.at ?? [inputs.now]).map((t) => Date.parse(t))) {

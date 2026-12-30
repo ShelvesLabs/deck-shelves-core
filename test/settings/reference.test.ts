@@ -38,6 +38,9 @@ const CORRECTED = [
   "nativeIntegrationsConsented",
   "nativeIntegrationsEnabled",
   "pinnedGames",
+  "recommendationWhyInHero",
+  "recommendationWhyInMenu",
+  "recommendationWhyOnCard",
 ];
 // And past the bounds the backend keeps, unknown fields and an empty visibility tree left out.
 const BOUNDED = [

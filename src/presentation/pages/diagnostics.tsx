@@ -131,6 +131,7 @@ async function diagnosticLines(screen: Screen, hw: HardwareInfo | undefined, sys
     safeModeLine(safeModeState(facade.safeMode), safeModeWords(t)),
     `${t("diag_data")}: ${dataLine(t, await facade.backups.full.state())}`,
     ...copyLines(facade.copies.others()),
+    ...refusedLines(facade, t),
     ...extra,
     ...performanceLines(measured, t, facade.stoppedShelves().length),
     ...bootLines(measured, await bootFacts(facade), bootLabels(t)),
@@ -231,11 +232,8 @@ export function askReport(screen: Screen, error: string): void {
   });
 }
 
-/** The other running copies of the plugin, one line each; nothing for a copy alone. */
-function OtherCopies({ facade }: { facade: Presentation }) {
-  const [others, setOthers] = useState(() => facade.copies.others());
-  useEffect(() => facade.copies.subscribe(() => setOthers(facade.copies.others())), [facade]);
-  const lines = copyLines(others);
+// One line each in the software block; nothing without any.
+function Lines({ lines }: { lines: readonly string[] }) {
   if (lines.length === 0) return null;
   return (
     <div className="ds-diag-config">
@@ -245,6 +243,19 @@ function OtherCopies({ facade }: { facade: Presentation }) {
     </div>
   );
 }
+
+/** The other running copies of the plugin, one line each; nothing for a copy alone. */
+function OtherCopies({ facade }: { facade: Presentation }) {
+  const [others, setOthers] = useState(() => facade.copies.others());
+  useEffect(() => facade.copies.subscribe(() => setOthers(facade.copies.others())), [facade]);
+  return <Lines lines={copyLines(others)} />;
+}
+
+// The plugins' sources refused for the parameters they declare, with the reason.
+const refusedLines = (facade: Presentation, t: Translate) =>
+  facade
+    .diagnostics()
+    .refusedSources.map(({ id, reason }) => `${id}: ${t("diag_plugin_refused")} (${reason})`);
 
 /** The software block's Safe Mode row, drawn again when Safe Mode turns on or off. */
 function SafeModeRow({ facade }: { facade: Presentation }) {
@@ -392,6 +403,7 @@ export function DiagnosticsSection() {
         <DataRow facade={facade} />
         {places.diagnosticsSoftware?.(facade, tick)}
         <OtherCopies facade={facade} />
+        <Lines lines={refusedLines(facade, t)} />
       </div>
       {places.diagnostics?.(facade, tick)}
       <div className="ds-diag-card">

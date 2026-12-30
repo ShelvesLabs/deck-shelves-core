@@ -36,6 +36,7 @@ import {
   type RuleList,
   ruleList,
   SEASONS,
+  STORAGE_LEVELS,
   WEEKDAYS,
   withRules,
 } from "../../editor/rules";
@@ -54,7 +55,9 @@ import {
   XIcon,
 } from "../icons";
 import { type Screen, useScreen, useTexts } from "../screen";
+import { onOff } from "../in-use";
 import type { Translate } from "../texts";
+import type { Levels } from "./levels";
 
 type Glyph = (p: { size?: number }) => ReactNode;
 type Update = (patch: Record<string, unknown>) => void;
@@ -84,11 +87,13 @@ const KIND_ICONS: Readonly<Record<string, Glyph>> = {
   offline: OnlineIcon,
   libraryAvailable: OnlineIcon,
   externalDisplay: MonitorIcon,
+  docked: MonitorIcon,
   ultrawide: MonitorIcon,
   resolution: MonitorIcon,
   highCpu: GaugeIcon,
   lowMemory: GaugeIcon,
   lowFrameBudget: GaugeIcon,
+  lowStorage: GaugeIcon,
   controllerConnected: GamepadIcon,
   headphonesConnected: HeadphonesIcon,
   bluetoothConnected: BluetoothIcon,
@@ -369,6 +374,14 @@ const BODIES: Readonly<
       onPick={(below) => update({ below })}
     />
   ),
+  lowStorage: ({ rule, update, t }) => (
+    <Below
+      label={t("visibility_storage_below")}
+      levels={percent(STORAGE_LEVELS)}
+      value={Number(rule.below) || 10}
+      onPick={(below) => update({ below })}
+    />
+  ),
   lowFrameBudget: ({ rule, update, t }) => (
     <Below
       label={t("visibility_fps_below")}
@@ -410,11 +423,21 @@ const BODIES: Readonly<
   ),
 };
 
+/** A rule in the user's words; a kind nothing names by its id. */
+const ruleName = (t: Translate, rule: Rule) =>
+  isNamedKind(rule.kind) ? t(`visibility_rule_${rule.kind}${rule.not ? "_not" : ""}`) : rule.kind;
+
+/** The line of a stored rule list; none without a rule. */
+export function toldRules(t: Translate, label: string, value: unknown, back: () => void) {
+  const { rules } = ruleList(value);
+  if (rules.length === 0) return false;
+  const names = rules.map((rule) => ruleName(t, rule)).join(", ");
+  return { label: t(label), value: names, back, backLabel: t("remove") };
+}
+
 function RuleRow(p: { rule: Rule; update: Update; remove: () => void; t: Translate }) {
   const { rule, t } = p;
-  const label = isNamedKind(rule.kind)
-    ? t(rule.not ? `visibility_rule_${rule.kind}_not` : `visibility_rule_${rule.kind}`)
-    : rule.kind;
+  const label = ruleName(t, rule);
   const Body = BODIES[rule.kind];
   return (
     <div className="ds-rule">
@@ -600,9 +623,15 @@ export interface AutoFields {
   readonly autoCollapseWhenEmpty: boolean;
 }
 
+/** Whether the Auto tab holds anything to tell. */
+export const hasAutoRules = (fields: AutoFields) =>
+  fields.autoCollapseWhenEmpty ||
+  [fields.autoPin, fields.autoCollapse].some((value) => ruleList(value).rules.length > 0);
+
 /** The Auto tab: the pin rules, then the collapse rules after "Collapse when the shelf is empty". */
 export function AutoTab(p: {
   fields: AutoFields;
+  levels: Levels;
   update: (patch: {
     autoPin?: RuleList;
     autoCollapse?: RuleList;
@@ -610,28 +639,63 @@ export function AutoTab(p: {
   }) => void;
 }) {
   const t = useTexts();
+  const { fields, levels, update } = p;
+  const whenEmpty = t("visibility_autocollapse_empty");
   return (
     <>
-      <ShRow label={t("visibility_autopin_label")} description={t("visibility_autopin_desc")} />
-      <RuleListEditor
-        value={p.fields.autoPin}
-        onChange={(autoPin) => p.update({ autoPin })}
-        prefix="pin"
-      />
-      <ShRow
-        label={t("visibility_autocollapse_label")}
-        description={t("visibility_autocollapse_desc")}
-      />
-      <ShToggleRow
-        label={t("visibility_autocollapse_empty")}
-        checked={p.fields.autoCollapseWhenEmpty}
-        onChange={(autoCollapseWhenEmpty) => p.update({ autoCollapseWhenEmpty })}
-      />
-      <RuleListEditor
-        value={p.fields.autoCollapse}
-        onChange={(autoCollapse) => p.update({ autoCollapse })}
-        prefix="col"
-      />
+      {levels.row(
+        "shelf:autoPin",
+        () => (
+          <>
+            <ShRow
+              label={t("visibility_autopin_label")}
+              description={t("visibility_autopin_desc")}
+            />
+            <RuleListEditor
+              value={fields.autoPin}
+              onChange={(autoPin) => update({ autoPin })}
+              prefix="pin"
+            />
+          </>
+        ),
+        toldRules(t, "visibility_autopin_label", fields.autoPin, () =>
+          update({ autoPin: undefined }),
+        ),
+      )}
+      {levels.row(
+        "shelf:autoCollapseWhenEmpty",
+        () => (
+          <>
+            <ShRow
+              label={t("visibility_autocollapse_label")}
+              description={t("visibility_autocollapse_desc")}
+            />
+            <ShToggleRow
+              label={whenEmpty}
+              checked={fields.autoCollapseWhenEmpty}
+              onChange={(autoCollapseWhenEmpty) => update({ autoCollapseWhenEmpty })}
+            />
+          </>
+        ),
+        fields.autoCollapseWhenEmpty && {
+          label: whenEmpty,
+          value: onOff(t, true),
+          back: () => update({ autoCollapseWhenEmpty: false }),
+        },
+      )}
+      {levels.row(
+        "shelf:autoCollapse",
+        () => (
+          <RuleListEditor
+            value={fields.autoCollapse}
+            onChange={(autoCollapse) => update({ autoCollapse })}
+            prefix="col"
+          />
+        ),
+        toldRules(t, "visibility_autocollapse_label", fields.autoCollapse, () =>
+          update({ autoCollapse: undefined }),
+        ),
+      )}
     </>
   );
 }

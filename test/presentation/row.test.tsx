@@ -18,6 +18,12 @@ const NOW = Date.parse("2026-10-15T15:00:00Z");
 
 const home = (...shelves: Doc[]): Doc => ({ enabled: true, shelves });
 const boxOf = (card: HTMLElement) => card.closest(".ds-card-box") as HTMLElement;
+// A decoration and an end card read by their text, a game by its id, the row's end by its class.
+function kindOf(placed: Element) {
+  if (placed.classList.contains("ds-card--decoration")) return `deco:${placed.textContent}`;
+  if (placed.classList.contains("ds-card--end")) return placed.textContent;
+  return placed.getAttribute("data-appid") ?? placed.className;
+}
 let open: { close(): Promise<void> }[] = [];
 async function draw(fields: Doc, options: Parameters<typeof drawHome>[1] = {}) {
   const h = await drawHome(fields, options);
@@ -75,14 +81,7 @@ describe("the row", () => {
     const row = h.shelfOf("a").querySelector(".ds-row-scroll") as HTMLElement;
     // Each card in its box, then the row's end.
     const placed = [...row.children].map((box) => box.firstElementChild ?? box);
-    const kinds = placed.map((c) =>
-      c.classList.contains("ds-card--decoration")
-        ? `deco:${c.textContent}`
-        : c.classList.contains("ds-card--end")
-          ? c.textContent
-          : (c.getAttribute("data-appid") ?? c.className),
-    );
-    expect(kinds).toEqual([
+    expect(placed.map(kindOf)).toEqual([
       "deco:Start",
       "101",
       "102",
@@ -209,6 +208,52 @@ describe("the row", () => {
     expect(asked).toEqual([{ left: Math.round(1100 - (600 - 134) / 2), behavior: "instant" }]);
   });
 
+  it("finds a focused card by its own box, without reading the row's other cards", async () => {
+    const h = await draw(home(byName("a")));
+    const scroller = h.shelfOf("a").querySelector(".ds-row-scroll") as HTMLElement;
+    const card = h.card("a", 108);
+    const boxes = scroller.children;
+    let reads = 0;
+    Object.defineProperties(scroller, {
+      clientWidth: { value: 600 },
+      scrollWidth: { value: 3000 },
+      children: {
+        get() {
+          reads += 1;
+          return boxes;
+        },
+      },
+    });
+    Object.defineProperties(boxOf(card), {
+      offsetLeft: { value: 1100 },
+      offsetWidth: { value: 134 },
+    });
+    await act(async () => card.dispatchEvent(new FocusEvent("focusin", { bubbles: true })));
+    expect(scroller.scrollLeft).toBe(Math.round(1100 - (600 - 134) / 2));
+    expect(reads).toBe(0);
+  });
+
+  it("centers a decoration and an end card as it does a game's", async () => {
+    const h = await draw(
+      home(byName("a", { limit: 5, syntheticCards: [{ position: 0, text: "Start" }] })),
+    );
+    const scroller = h.shelfOf("a").querySelector(".ds-row-scroll") as HTMLElement;
+    Object.defineProperties(scroller, {
+      clientWidth: { value: 600 },
+      scrollWidth: { value: 3000 },
+    });
+    const places = { ".ds-card--decoration": 700, ".ds-card--end": 1500 };
+    for (const [selector, left] of Object.entries(places)) {
+      const card = h.shelfOf("a").querySelector(selector) as HTMLElement;
+      Object.defineProperties(boxOf(card), {
+        offsetLeft: { value: left },
+        offsetWidth: { value: 134 },
+      });
+      await act(async () => card.dispatchEvent(new FocusEvent("focusin", { bubbles: true })));
+      expect(scroller.scrollLeft).toBe(Math.round(left - (600 - 134) / 2));
+    }
+  });
+
   it("keeps each card in a box of its own, straight in the row", async () => {
     const h = await draw(home(byName("a")));
     const scroller = h.shelfOf("a").querySelector(".ds-row-scroll") as HTMLElement;
@@ -262,6 +307,54 @@ describe("the row", () => {
     const none = await draw(home(byName("a")));
     expect(none.shelfOf("a").getAttribute("style")).not.toContain("--ds-card-radius");
     expect(none.cards("a")[0]?.className).toBe("sh-focusable ds-card");
+  });
+});
+
+describe("the card that holds the focus", () => {
+  const ids = (cards: Element[]) => cards.map((card) => Number(card.getAttribute("data-appid")));
+  const firstSixteen = Array.from({ length: 16 }, (_, i) => 101 + i);
+
+  // Fifty cards, the fortieth focused where the row was scrolled to it, then the row back at its
+  // start.
+  async function focusedFar() {
+    const h = await draw(home(byName("a", { limit: 50 })), { apps: games(50) });
+    const scroller = h.shelfOf("a").querySelector(".ds-row-scroll") as HTMLElement;
+    const scrollTo = (index: number) =>
+      act(async () => {
+        scroller.scrollLeft = index * 146;
+        scroller.dispatchEvent(new Event("scroll"));
+        await new Promise((done) => setTimeout(done, 50));
+      });
+    await scrollTo(39);
+    const card = h.card("a", 140);
+    await act(async () => card.dispatchEvent(new FocusEvent("focusin", { bubbles: true })));
+    await scrollTo(0);
+    return { h, card, scrollTo };
+  }
+
+  it("stays mounted with the card on each side of it when the row scrolls away", async () => {
+    const { h, card } = await focusedFar();
+    expect(ids(h.cards("a"))).toEqual([...firstSixteen, 139, 140, 141]);
+    expect(h.shelfOf("a").querySelectorAll(".ds-card-slot")).toHaveLength(31);
+    expect(h.card("a", 140)).toBe(card);
+  });
+
+  it("stays held while the focus moves between the row's own cards", async () => {
+    const { h, card, scrollTo } = await focusedFar();
+    const beside = h.card("a", 141);
+    await act(async () =>
+      card.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: beside })),
+    );
+    await scrollTo(1);
+    expect(ids(h.cards("a"))).toEqual([...firstSixteen, 117, 139, 140, 141]);
+  });
+
+  it("is let go at the row's next scroll once the focus leaves the row's cards", async () => {
+    const { h, card, scrollTo } = await focusedFar();
+    await act(async () => card.dispatchEvent(new FocusEvent("focusout", { bubbles: true })));
+    expect(ids(h.cards("a"))).toEqual([...firstSixteen, 139, 140, 141]);
+    await scrollTo(1);
+    expect(ids(h.cards("a"))).toEqual([...firstSixteen, 117]);
   });
 });
 

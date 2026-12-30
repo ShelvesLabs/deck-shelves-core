@@ -3,7 +3,9 @@
 // sync waiting for the account and, once, what the play history keeps.
 import { ShBanner, ShButton, ShButtonSet } from "@shelveslabs/ui";
 import { useEffect, useState } from "react";
+import { sizeText } from "../../diagnostics/caches";
 import { isUpdatePending } from "../../panel/notice";
+import type { Cleaned, CopiesFound } from "../../sync/copies";
 import { confirmAction } from "../dialogs";
 import { openExportAndReset } from "../files";
 import { hostPageOpener } from "../host-page";
@@ -12,7 +14,8 @@ import { openSettings } from "../pages/page";
 import { leaveSafeMode, recoveryEntries } from "../recovery";
 import { type Screen, useReading, useScreen } from "../screen";
 import { openRestore, openSnapshotPicker, useSnapshots } from "../snapshots";
-import { usePanelView } from "./rows";
+import type { Translate } from "../texts";
+import { Toggle, usePanelView } from "./rows";
 
 const ERROR_LENGTH = 140;
 
@@ -228,14 +231,79 @@ export function SmartFirstRunNotice({ onAdd }: { onAdd?: () => void }) {
   );
 }
 
+function useSyncHeld(): boolean {
+  const { facade } = usePanelView();
+  return useReading({
+    current: facade.accounts.syncHeld,
+    subscribe: facade.accounts.onSyncResumed,
+  });
+}
+
+/** Under the sync's row, where the place can remove a copy and the sync runs: the switch that
+ *  keeps only the latest copy in the account, and the cleaning at once. */
+export function SyncCopies() {
+  const { facade, t, doc, draws, lets } = usePanelView();
+  const held = useSyncHeld();
+  const syncs = doc.cloudSyncEnabled === true && !held;
+  if (!syncs || !facade.syncCopies.available || !lets("cloudSyncEnabled")) return null;
+  return (
+    <>
+      <Toggle
+        field="cloudSyncKeepLatestOnly"
+        label={t("cloud_sync_keep_latest")}
+        checked={doc.cloudSyncKeepLatestOnly === true}
+        indent={1}
+      />
+      {draws("cloudSyncKeepLatestOnly") ? <CleanCopies /> : null}
+    </>
+  );
+}
+
+const QUESTIONS = { recent: "cloud_sync_clean_in_use", unsure: "cloud_sync_clean_unsure" } as const;
+
+// The cleaning, with what the account held before and holds after. A copy that may be in use, or
+// hold what this device does not, is asked about first; nothing goes when one cannot be read.
+function CleanCopies() {
+  const screen = useScreen();
+  const { facade, t } = usePanelView();
+  const [cleaned, setCleaned] = useState<Cleaned | "unread">();
+  const clean = (found: CopiesFound) =>
+    void found.clean().then((sizes) => setCleaned(sizes ?? "unread"));
+  const ask = (found: CopiesFound, question: string) =>
+    confirmAction(screen, {
+      title: t("cloud_sync_clean_title"),
+      body: t(question),
+      okText: t("cloud_sync_clean_now"),
+      cancelText: t("cancel"),
+      onConfirm: () => clean(found),
+    });
+  const answer = (found: CopiesFound | undefined) => {
+    if (!found) return setCleaned("unread");
+    return found.question ? ask(found, QUESTIONS[found.question]) : clean(found);
+  };
+  const press = () => void facade.syncCopies.find().then(answer);
+  return (
+    <div className="ds-note">
+      <span>{cleanedText(t, cleaned)}</span>
+      <ShButtonSet align="start">
+        <ShButton onActivate={press}>{t("cloud_sync_clean_now")}</ShButton>
+      </ShButtonSet>
+    </div>
+  );
+}
+
+function cleanedText(t: Translate, cleaned: Cleaned | "unread" | undefined): string {
+  if (!cleaned) return t("cloud_sync_keep_latest_desc");
+  if (cleaned === "unread") return t("cloud_sync_clean_unread");
+  const sizes = { before: sizeText(cleaned.before), after: sizeText(cleaned.after) };
+  return t("cloud_sync_clean_result", sizes);
+}
+
 /** The sync held back for a new account, with the way to let it run. */
 export function SyncHold() {
   const screen = useScreen();
   const { facade, t } = usePanelView();
-  const held = useReading({
-    current: facade.accounts.syncHeld,
-    subscribe: facade.accounts.onSyncResumed,
-  });
+  const held = useSyncHeld();
   if (!held) return null;
   const ask = () =>
     confirmAction(screen, {

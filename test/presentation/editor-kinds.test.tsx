@@ -390,7 +390,10 @@ const CASES: readonly Case[] = [
 ];
 
 async function open(c: Case) {
-  const p = await drawPanel({ ...BASE, ...c.doc }, { ports: { library: library() } });
+  const p = await drawPanel(
+    { ...BASE, advancedModeEnabled: true, ...c.doc },
+    { ports: { library: library() } },
+  );
   const resolve = async () => {
     await act(async () => {
       await p.env.advance(500);
@@ -429,7 +432,10 @@ describe("one editor for every shelf kind", () => {
   });
 
   it("opens on the tab it is asked for", async () => {
-    const p = await drawPanel({ ...BASE, shelves: [manual] }, { ports: { library: library() } });
+    const p = await drawPanel(
+      { ...BASE, advancedModeEnabled: true, shelves: [manual] },
+      { ports: { library: library() } },
+    );
     await act(async () =>
       openEditor(p.screen(), manual, { kind: "shelf", mode: "edit", tab: "decoration" }),
     );

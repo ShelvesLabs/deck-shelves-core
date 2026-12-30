@@ -20,7 +20,7 @@ import {
 import { historyKeeping } from "../../src/history/keeping";
 import { answerPeriod } from "../../src/history/metrics";
 import { historyProvider } from "../../src/history/provider";
-import { dayAfter } from "../../src/history/reads";
+import { nextDay } from "../../src/local-time";
 import type { LibraryApp } from "../../src/ports";
 import { ownedApi } from "../../src/public-api/api";
 import { CORE } from "../../src/registry/official";
@@ -74,7 +74,7 @@ export interface Seed {
 
 export function daysOf(spans: readonly Span[]): string[] {
   const out: string[] = [];
-  for (const span of spans) for (let d = span.from; d < span.to; d = dayAfter(d)) out.push(d);
+  for (const span of spans) for (let d = span.from; d < span.to; d = nextDay(d)) out.push(d);
   return out;
 }
 
@@ -159,7 +159,7 @@ async function put(
     clock: UTC,
   });
   for (const entry of entries) writer.record(entry);
-  for (const day of days) writer.cover({ from: day, to: dayAfter(day) });
+  for (const day of days) writer.cover({ from: day, to: nextDay(day) });
   await writer.close();
 }
 

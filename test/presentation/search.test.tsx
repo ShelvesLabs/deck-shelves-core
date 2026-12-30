@@ -7,6 +7,7 @@ import english from "../../i18n/en-US.json";
 import { panelTargets } from "../../src/presentation/panel/targets";
 import { themeCss } from "../../src/presentation/theme";
 import { BASE as FIRST_RUN, drawPanel as drawFirst } from "../support/screens";
+import { levelFields } from "../../src/settings/level";
 import type { Doc } from "../../src/settings/values";
 
 const t = (key: string) => (english as Record<string, string>)[key] ?? key;
@@ -66,6 +67,19 @@ describe("the panel's search", () => {
       expect(labelsOf(p)[0]).toBe(portuguese.settings_profile_triggers_label);
     }
     await p.close();
+  });
+
+  it("finds no row the place leaves out for lack of what it acts through", async () => {
+    const p = await drawPanel(BASE, { ports: { home: undefined, appMenu: undefined } });
+    await search(p, "recent");
+    expect(labelsOf(p)).not.toContain(t("hide_recents"));
+    await search(p, "game menu");
+    expect(labelsOf(p)).not.toContain(t("game_context_menu_enabled"));
+    await p.close();
+    const whole = await drawPanel(BASE);
+    await search(whole, "recent");
+    expect(labelsOf(whole)).toContain(t("hide_recents"));
+    await whole.close();
   });
 
   it("draws the field first once the document is read, Enabled off too", async () => {
@@ -164,17 +178,39 @@ describe("the panel's search", () => {
     await p.close();
   });
 
-  it("marks the rows of a section only Advanced draws, and a pick switches to it", async () => {
-    const p = await drawPanel(BASE);
-    await search(p, t("showcase_mode_enabled"));
-    const [showcase] = results(p);
-    expect(showcase?.textContent).toContain(
-      t("search_available_in").replace("{{level}}", t("interface_level_advanced")),
-    );
-    await p.click(showcase as HTMLElement);
-    expect(p.saved().advancedModeEnabled).toBe(true);
-    expect(focusedTarget()).toBe("row:showcaseModeEnabled");
+  it("finds the online details at Light while they are on, with the level kept", async () => {
+    const online = { onlineFeaturesEnabled: true, onlinePrivacyAccepted: true };
+    const on = { ...online, lightModeEnabled: true, onlineMetadataEnabled: true };
+    const p = await drawPanel({ ...BASE, schemaVersion: 3, ...on });
+    await search(p, t("online_metadata"));
+    const [metadata] = results(p);
+    expect(metadata?.textContent).not.toContain(t("search_available_in").split("{{")[0]);
+    await p.click(metadata as HTMLElement);
+    expect(focusedTarget()).toBe("row:onlineMetadataEnabled");
+    await p.click(p.row(t("online_metadata")));
+    expect(p.saved()).toMatchObject({ lightModeEnabled: true, onlineMetadataEnabled: false });
+    await search(p, t("online_metadata"));
+    expect(results(p)[0]?.textContent).not.toContain(t("search_available_in").split("{{")[0]);
     await p.close();
+  });
+
+  it("names the level of each row of a section, not the section's", async () => {
+    const showcase = { ...BASE, schemaVersion: 3, showcaseModeEnabled: true };
+    for (const [fields, key, row, level] of [
+      [{ lightModeEnabled: true }, "showcase_mode_enabled", "showcaseModeEnabled", "normal"],
+      [{}, "showcase_pan_cards_label", "showcasePanCards", "advanced"],
+    ] as const) {
+      const p = await drawPanel({ ...showcase, ...fields });
+      await search(p, t(key));
+      const [found] = results(p);
+      expect(found?.textContent).toContain(
+        t("search_available_in").replace("{{level}}", t(`interface_level_${level}`)),
+      );
+      await p.click(found as HTMLElement);
+      expect(p.saved()).toMatchObject(levelFields(level));
+      expect(focusedTarget()).toBe(`row:${row}`);
+      await p.close();
+    }
   });
 
   it("takes a row the level and a switch both hold back to that switch once the level is on", async () => {
@@ -188,6 +224,28 @@ describe("the panel's search", () => {
     expect(p.saved().contextSearchEnabled).not.toBe(true);
     expect(focusedTarget()).toBe("row:contextSearchEnabled");
     await p.close();
+  });
+
+  it("leads to the switch before the level for the rows that say so", async () => {
+    for (const [fields, key, lands, needed] of [
+      [{}, "online_metadata", "onlineFeaturesEnabled", "online_features"],
+      [
+        { lightModeEnabled: true },
+        "smart_surprise_me",
+        "smartShelvesEnabled",
+        "smart_shelves_enabled",
+      ],
+    ] as const) {
+      const off = { onlineFeaturesEnabled: false, smartShelvesEnabled: false };
+      const p = await drawPanel({ ...BASE, ...off, ...fields });
+      await search(p, t(key));
+      const [found] = results(p);
+      expect(found?.textContent).toContain(t("search_needs").replace("{{row}}", t(needed)));
+      await p.click(found as HTMLElement);
+      expect(p.written).toHaveLength(0);
+      expect(focusedTarget()).toBe(`row:${lands}`);
+      await p.close();
+    }
   });
 
   it("finds the level's row by the old modes' names, and lands on the chosen level", async () => {

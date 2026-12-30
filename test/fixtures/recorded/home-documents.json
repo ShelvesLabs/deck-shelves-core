@@ -1,0 +1,293 @@
+[
+ {
+  "name": "invalid-field",
+  "order": [
+   {
+    "id": "s-1",
+    "smart": false
+   },
+   {
+    "id": "s-2",
+    "smart": false
+   },
+   {
+    "id": "s-3",
+    "smart": false
+   },
+   {
+    "id": "s-4",
+    "smart": false
+   },
+   {
+    "id": "s-5",
+    "smart": false
+   }
+  ],
+  "shown": [
+   "m-1",
+   "m-2",
+   "m-3"
+  ],
+  "pinned": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "collapsed": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "turns": []
+ },
+ {
+  "name": "malformed-group",
+  "order": [
+   {
+    "id": "s-1",
+    "smart": false
+   }
+  ],
+  "shown": [
+   "m-ok",
+   "m-bad"
+  ],
+  "pinned": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "collapsed": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "turns": []
+ },
+ {
+  "name": "not-an-object",
+  "order": [],
+  "shown": [],
+  "pinned": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "collapsed": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "turns": []
+ },
+ {
+  "name": "nulls-from-backend",
+  "order": [
+   {
+    "id": "s-1",
+    "smart": false
+   }
+  ],
+  "shown": [
+   "m-1"
+  ],
+  "pinned": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "collapsed": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "turns": []
+ },
+ {
+  "name": "profiles-and-filters",
+  "order": [],
+  "shown": [],
+  "pinned": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "collapsed": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "turns": []
+ },
+ {
+  "name": "sanitizer-ranges",
+  "order": [
+   {
+    "id": "s-iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii",
+    "smart": false
+   },
+   {
+    "id": "s-obj",
+    "smart": false
+   },
+   {
+    "id": "s-long",
+    "smart": false
+   },
+   {
+    "id": "s-clock",
+    "smart": false
+   },
+   {
+    "id": "s-vis",
+    "smart": false
+   }
+  ],
+  "shown": [
+   "m-true"
+  ],
+  "pinned": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "collapsed": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "turns": []
+ },
+ {
+  "name": "unknown-fields",
+  "order": [
+   {
+    "id": "s-1",
+    "smart": false
+   }
+  ],
+  "shown": [
+   "m-1"
+  ],
+  "pinned": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "collapsed": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "turns": []
+ },
+ {
+  "name": "v0-flat",
+  "order": [
+   {
+    "id": "m-quick",
+    "smart": true
+   },
+   {
+    "id": "m-or",
+    "smart": true
+   },
+   {
+    "id": "s-recent",
+    "smart": false
+   },
+   {
+    "id": "s-couch",
+    "smart": false
+   },
+   {
+    "id": "s-filter",
+    "smart": false
+   }
+  ],
+  "shown": [
+   "m-quick",
+   "m-or"
+  ],
+  "pinned": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "collapsed": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "turns": []
+ },
+ {
+  "name": "v1-wrapped",
+  "order": [
+   {
+    "id": "m-plain",
+    "smart": true
+   },
+   {
+    "id": "m-nested",
+    "smart": true
+   },
+   {
+    "id": "m-or",
+    "smart": true
+   },
+   {
+    "id": "s-weekend",
+    "smart": false
+   }
+  ],
+  "shown": [
+   "m-plain",
+   "m-nested",
+   "m-or"
+  ],
+  "pinned": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "collapsed": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "turns": []
+ },
+ {
+  "name": "v2-per-account",
+  "order": [
+   {
+    "id": "s-pinned",
+    "smart": false
+   },
+   {
+    "id": "s-backlog",
+    "smart": false
+   },
+   {
+    "id": "m-deck",
+    "smart": true
+   }
+  ],
+  "shown": [
+   "m-deck"
+  ],
+  "pinned": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "collapsed": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "turns": []
+ },
+ {
+  "name": "v3-newer",
+  "order": [
+   {
+    "id": "s-a",
+    "smart": false
+   }
+  ],
+  "shown": [
+   "m-a"
+  ],
+  "pinned": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "collapsed": {
+   "shelves": [],
+   "smartShelves": []
+  },
+  "turns": []
+ }
+]

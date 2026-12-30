@@ -1,0 +1,602 @@
+[
+ {
+  "id": "wishlist",
+  "requests": [
+   {
+    "source": {
+     "kind": "provided",
+     "id": "wishlist",
+     "family": "online",
+     "items": [
+      2005,
+      1002,
+      2006,
+      2001
+     ]
+    },
+    "limit": 20
+   }
+  ],
+  "state": "ready",
+  "ids": [
+   2005,
+   1002,
+   2006,
+   2001
+  ]
+ },
+ {
+  "id": "store",
+  "requests": [
+   {
+    "source": {
+     "kind": "provided",
+     "id": "store",
+     "family": "online",
+     "items": [
+      2001,
+      2002,
+      1001,
+      2003,
+      2004
+     ]
+    },
+    "limit": 20
+   }
+  ],
+  "state": "ready",
+  "ids": [
+   2001,
+   2002,
+   1001,
+   2003,
+   2004
+  ]
+ },
+ {
+  "id": "wishlist-exclude-owned",
+  "requests": [
+   {
+    "source": {
+     "kind": "provided",
+     "id": "wishlist",
+     "family": "online",
+     "items": [
+      2005,
+      2006,
+      2001
+     ]
+    },
+    "limit": 20
+   }
+  ],
+  "state": "ready",
+  "ids": [
+   2005,
+   2006,
+   2001
+  ]
+ },
+ {
+  "id": "store-exclude-owned",
+  "requests": [
+   {
+    "source": {
+     "kind": "provided",
+     "id": "store",
+     "family": "online",
+     "items": [
+      2001,
+      2002,
+      2003,
+      2004
+     ]
+    },
+    "limit": 20
+   }
+  ],
+  "state": "ready",
+  "ids": [
+   2001,
+   2002,
+   2003,
+   2004
+  ]
+ },
+ {
+  "id": "wishlist-hide-owned-setting",
+  "requests": [
+   {
+    "source": {
+     "kind": "provided",
+     "id": "wishlist",
+     "family": "online",
+     "items": [
+      2005,
+      2006,
+      2001
+     ]
+    },
+    "limit": 20
+   }
+  ],
+  "state": "ready",
+  "ids": [
+   2005,
+   2006,
+   2001
+  ]
+ },
+ {
+  "id": "wishlist-discount",
+  "requests": [
+   {
+    "source": {
+     "kind": "provided",
+     "id": "wishlist",
+     "family": "online",
+     "items": [
+      2005,
+      1002,
+      2006,
+      2001
+     ],
+     "childFilter": {
+      "match": "all",
+      "conditions": [
+       {
+        "filter": "discount",
+        "options": {
+         "minDiscount": 40
+        }
+       }
+      ]
+     }
+    },
+    "limit": 20
+   }
+  ],
+  "state": "ready",
+  "ids": [
+   2005,
+   2001
+  ]
+ },
+ {
+  "id": "wishlist-installed-and-discount",
+  "requests": [
+   {
+    "source": {
+     "kind": "provided",
+     "id": "wishlist",
+     "family": "online",
+     "items": [
+      2005,
+      1002,
+      2006,
+      2001
+     ],
+     "childFilter": {
+      "match": "all",
+      "conditions": [
+       {
+        "match": "any",
+        "conditions": [
+         {
+          "filter": "installed"
+         },
+         {
+          "field": "game.inLibrary",
+          "operator": "equals",
+          "value": false
+         }
+        ]
+       },
+       {
+        "filter": "discount",
+        "options": {
+         "minDiscount": 40
+        }
+       }
+      ]
+     }
+    },
+    "limit": 20
+   }
+  ],
+  "state": "ready",
+  "ids": [
+   2005,
+   2001
+  ]
+ },
+ {
+  "id": "wishlist-installed-or-discount",
+  "requests": [
+   {
+    "source": {
+     "kind": "provided",
+     "id": "wishlist",
+     "family": "online",
+     "items": [
+      2005,
+      1002,
+      2006,
+      2001
+     ],
+     "childFilter": {
+      "match": "any",
+      "conditions": [
+       {
+        "match": "all",
+        "conditions": [
+         {
+          "filter": "installed"
+         },
+         {
+          "field": "game.inLibrary",
+          "operator": "equals",
+          "value": true
+         }
+        ]
+       },
+       {
+        "filter": "discount",
+        "options": {
+         "minDiscount": 40
+        }
+       }
+      ]
+     }
+    },
+    "limit": 20
+   }
+  ],
+  "state": "ready",
+  "ids": [
+   2005,
+   1002,
+   2001
+  ]
+ },
+ {
+  "id": "wishlist-installed-only",
+  "requests": [
+   {
+    "source": {
+     "kind": "provided",
+     "id": "wishlist",
+     "family": "online",
+     "items": [
+      2005,
+      1002,
+      2006,
+      2001
+     ],
+     "childFilter": {
+      "match": "all",
+      "conditions": [
+       {
+        "match": "any",
+        "conditions": [
+         {
+          "filter": "installed"
+         },
+         {
+          "field": "game.inLibrary",
+          "operator": "equals",
+          "value": false
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "limit": 20
+   }
+  ],
+  "state": "ready",
+  "ids": [
+   2005,
+   1002,
+   2006,
+   2001
+  ]
+ },
+ {
+  "id": "wishlist-genres",
+  "requests": [
+   {
+    "source": {
+     "kind": "provided",
+     "id": "wishlist",
+     "family": "online",
+     "items": [
+      2005,
+      1002,
+      2006,
+      2001
+     ],
+     "childFilter": {
+      "match": "all",
+      "conditions": [
+       {
+        "filter": "genres",
+        "options": {
+         "genres": [
+          "puzzle"
+         ]
+        }
+       }
+      ]
+     }
+    },
+    "limit": 20
+   }
+  ],
+  "state": "ready",
+  "ids": [
+   2005
+  ]
+ },
+ {
+  "id": "store-discount-sort",
+  "requests": [
+   {
+    "source": {
+     "kind": "provided",
+     "id": "store",
+     "family": "online",
+     "items": [
+      2001,
+      2002,
+      1001,
+      2003,
+      2004
+     ]
+    },
+    "limit": 3,
+    "sort": {
+     "keys": "discount_high"
+    }
+   }
+  ],
+  "state": "ready",
+  "ids": [
+   2001,
+   1001,
+   2002
+  ]
+ },
+ {
+  "id": "friends-playing",
+  "requests": [
+   {
+    "source": {
+     "kind": "provided",
+     "id": "friends_playing",
+     "family": "smart",
+     "items": [
+      1015,
+      1001,
+      1002,
+      9001,
+      9003,
+      9002,
+      9004
+     ]
+    },
+    "limit": 20
+   }
+  ],
+  "state": "ready",
+  "ids": [
+   1015,
+   1001,
+   1002,
+   9001,
+   9003,
+   9002,
+   9004
+  ]
+ },
+ {
+  "id": "friends-playing-now",
+  "requests": [
+   {
+    "source": {
+     "kind": "provided",
+     "id": "friends_playing",
+     "family": "smart",
+     "items": [
+      1015,
+      1001,
+      9001,
+      9003
+     ]
+    },
+    "limit": 20
+   }
+  ],
+  "state": "ready",
+  "ids": [
+   1015,
+   1001,
+   9001,
+   9003
+  ]
+ },
+ {
+  "id": "friends-playing-limit",
+  "requests": [
+   {
+    "source": {
+     "kind": "provided",
+     "id": "friends_playing",
+     "family": "smart",
+     "items": [
+      1015,
+      1001,
+      1002
+     ]
+    },
+    "limit": 3
+   }
+  ],
+  "state": "ready",
+  "ids": [
+   1015,
+   1001,
+   1002
+  ]
+ },
+ {
+  "id": "friends-playing-condition",
+  "requests": [
+   {
+    "source": {
+     "kind": "provided",
+     "id": "friends_playing",
+     "family": "smart",
+     "items": [
+      1015,
+      1001,
+      1002
+     ],
+     "condition": {
+      "match": "all",
+      "conditions": [
+       {
+        "filter": "hidden",
+        "options": {
+         "mode": "exclude"
+        }
+       }
+      ]
+     }
+    },
+    "limit": 20
+   }
+  ],
+  "state": "ready",
+  "ids": [
+   1015,
+   1001,
+   1002
+  ]
+ },
+ {
+  "id": "friends-playing-empty-group",
+  "requests": [
+   {
+    "source": {
+     "kind": "provided",
+     "id": "friends_playing",
+     "family": "smart",
+     "items": [
+      1015,
+      1001,
+      1002,
+      9001,
+      9003,
+      9002,
+      9004
+     ]
+    },
+    "limit": 20
+   }
+  ],
+  "state": "ready",
+  "ids": [
+   1015,
+   1001,
+   1002,
+   9001,
+   9003,
+   9002,
+   9004
+  ]
+ },
+ {
+  "id": "online-off",
+  "requests": [
+   {
+    "source": {
+     "kind": "provided",
+     "id": "store",
+     "family": "online",
+     "items": []
+    },
+    "limit": 20
+   }
+  ],
+  "state": "empty",
+  "ids": []
+ },
+ {
+  "id": "wishlist-off",
+  "requests": [
+   {
+    "source": {
+     "kind": "provided",
+     "id": "wishlist",
+     "family": "online",
+     "items": []
+    },
+    "limit": 20
+   }
+  ],
+  "state": "empty",
+  "ids": []
+ },
+ {
+  "id": "offline-mode",
+  "requests": [
+   {
+    "source": {
+     "kind": "provided",
+     "id": "store",
+     "family": "online",
+     "items": []
+    },
+    "limit": 20
+   }
+  ],
+  "state": "empty",
+  "ids": []
+ },
+ {
+  "id": "wishlist-down",
+  "requests": [
+   {
+    "source": {
+     "kind": "provided",
+     "id": "wishlist",
+     "family": "online",
+     "items": [],
+     "state": "offline"
+    },
+    "limit": 20
+   }
+  ],
+  "state": "offline",
+  "ids": []
+ },
+ {
+  "id": "store-down",
+  "requests": [
+   {
+    "source": {
+     "kind": "provided",
+     "id": "store",
+     "family": "online",
+     "items": [],
+     "state": "offline"
+    },
+    "limit": 20
+   }
+  ],
+  "state": "offline",
+  "ids": []
+ }
+]

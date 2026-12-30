@@ -58,6 +58,8 @@ export interface PanelOptions {
   readonly failWrites?: boolean;
   /** The client's language, which `setLocale` changes. */
   readonly locale?: string;
+  /** The language the place says Steam is in, which `setSteamLanguage` changes. */
+  readonly steamLanguage?: string;
   /** The device's readings, which `setReadings` changes. */
   readonly readings?: DeviceReadings;
   /** More backend methods, or others in place of the panel's. */
@@ -74,8 +76,46 @@ export interface PanelOptions {
   readonly focus?: boolean;
 }
 
+/** A Home, a recents row and an app menu that do nothing: what the panel's rows act through. A
+ *  test of a place without one leaves it out through `ports`. */
+export const inertPlace = () => ({
+  home: {
+    mount: () => ({ ready() {}, remove() {} }),
+    hideNative: () => () => {},
+    overlay: () => undefined,
+  },
+  recents: {
+    claim: () => true as const,
+    holder: { current: () => "self" as const, subscribe: () => () => {}, release() {} },
+    provide: () => () => {},
+    statuses: () => () => {},
+    requestRender: () => true,
+  },
+  appMenu: { entries: () => () => {} },
+});
+
 // The place's components: none, or focus targets whose handlers a test reads.
 const uiOf = (focus?: boolean) => ({ components: focus ? hostComponents : {}, react: React });
+
+// The Environment port's client language, a member only when a test names one.
+function steamLanguageOf(first: string | undefined) {
+  let language = first;
+  const heard = new Set<() => void>();
+  const clientLanguage = {
+    current: () => language,
+    subscribe(listener: () => void) {
+      heard.add(listener);
+      return () => heard.delete(listener);
+    },
+  };
+  return {
+    member: first ? { clientLanguage } : {},
+    set(next: string | undefined) {
+      language = next;
+      for (const listener of [...heard]) listener();
+    },
+  };
+}
 
 export async function drawPanel(fields: Doc = BASE, options: PanelOptions = {}) {
   const k = kit();
@@ -158,19 +198,22 @@ export async function drawPanel(fields: Doc = BASE, options: PanelOptions = {}) 
   const marks: (PanelMark | undefined)[] = [];
   const toasts: Toast[] = [];
   const log = recordingLog();
+  const shownHeard = new Set<(shown: boolean) => void>();
   const quickAccess = {
     panel(panel: QuickAccessPanel) {
       panels.push(panel);
       return () => removed.push(panel);
     },
     subscribeShown(listener: (shown: boolean) => void) {
+      shownHeard.add(listener);
       if (options.shown) listener(true);
-      return () => {};
+      return () => shownHeard.delete(listener);
     },
     ...(options.markMember ? { mark: (mark: PanelMark | undefined) => marks.push(mark) } : {}),
   };
   let language = options.locale;
   const languageHeard = new Set<() => void>();
+  const steam = steamLanguageOf(options.steamLanguage);
   let readings = options.readings ?? {};
   const readingsHeard = new Set<() => void>();
   const environment = {
@@ -186,6 +229,7 @@ export async function drawPanel(fields: Doc = BASE, options: PanelOptions = {}) 
           },
         }
       : {}),
+    ...steam.member,
     ...(options.readings
       ? {
           device: {
@@ -223,6 +267,7 @@ export async function drawPanel(fields: Doc = BASE, options: PanelOptions = {}) 
   };
   const bindings = {
     ...k.bindings,
+    ...inertPlace(),
     environment,
     backend,
     ui: uiOf(options.focus),
@@ -246,15 +291,13 @@ export async function drawPanel(fields: Doc = BASE, options: PanelOptions = {}) 
   const container = document.body.appendChild(document.createElement("div"));
   const root = createRoot(container);
   const panel = panels[0];
-  if (panel)
-    await act(async () => {
-      root.render(
-        <>
-          {panel.titleRow() as React.ReactNode}
-          {panel.content() as React.ReactNode}
-        </>,
-      );
-    });
+  const content = panel && (
+    <>
+      {panel.titleRow() as React.ReactNode}
+      {panel.content() as React.ReactNode}
+    </>
+  );
+  await act(async () => root.render(content));
 
   written.length = 0;
   const flush = async () => {
@@ -272,7 +315,14 @@ export async function drawPanel(fields: Doc = BASE, options: PanelOptions = {}) 
     if (pageScreen) return pageScreen;
     const facade = presentation(start, bindings);
     if (!facade) throw new Error("no facade");
-    pageScreen = screenOf(facade, liveTexts(undefined), {});
+    pageScreen = screenOf(
+      facade,
+      liveTexts(undefined),
+      {},
+      options.screens?.places,
+      undefined,
+      options.screens,
+    );
     const made = pageScreen;
     act(() => {
       pageRoot.render(
@@ -297,6 +347,23 @@ export async function drawPanel(fields: Doc = BASE, options: PanelOptions = {}) 
     await act(async () => {
       for (const listener of [...inputHeard]) listener(event);
     });
+  };
+  /** Closes the panel and the column, and draws the panel again. */
+  const reopen = async () => {
+    await act(async () => {
+      root.render(null);
+      columnRoot.render(null);
+    });
+    await act(async () => root.render(content));
+    await flush();
+  };
+  /** The panel or the column goes away and comes back, still drawn. */
+  const hideAndShow = async (surface: "container" | "column") => {
+    const heard = [...(surface === "column" ? columnHeard : shownHeard)];
+    await act(async () => {
+      for (const shown of [false, true]) heard.forEach((listener) => void listener(shown));
+    });
+    await flush();
   };
   /** Draws the column's last tab beside the panel. */
   const drawColumn = async () => {
@@ -370,10 +437,16 @@ export async function drawPanel(fields: Doc = BASE, options: PanelOptions = {}) 
     columnCalls,
     column,
     drawColumn,
+    reopen,
+    hideAndShow,
     screen,
     async setLocale(next: string) {
       language = next;
       for (const listener of [...languageHeard]) listener();
+      await flush();
+    },
+    async setSteamLanguage(next: string | undefined) {
+      steam.set(next);
       await flush();
     },
     async setReadings(next: DeviceReadings) {

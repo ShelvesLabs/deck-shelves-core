@@ -1,5 +1,6 @@
 // Shelf sources. A known kind is rebuilt from its declared fields; a kind this model does not know,
 // or a known one without the fields it needs, is kept as it is.
+import { readParams } from "./source-params";
 import { readReverse, readSortKeys } from "./sorting";
 import { TABLE } from "./table";
 import type { Trees } from "./trees";
@@ -86,6 +87,14 @@ function readComposite(raw: Doc, context: Context): Doc | undefined {
   return source;
 }
 
+function readExternal(raw: Doc, { at, issues }: Context): Doc | undefined {
+  if (!text(raw.sourceId)) return undefined;
+  const source: Doc = { type: "external", sourceId: raw.sourceId };
+  const params = readParams(raw.params, `${at}.params`, issues);
+  if (params !== undefined) source.params = params;
+  return source;
+}
+
 const KINDS: Readonly<Record<string, KindRead>> = {
   collection: (raw, context) =>
     text(raw.collectionId, 0)
@@ -97,8 +106,7 @@ const KINDS: Readonly<Record<string, KindRead>> = {
     type: "filter",
     filter: trees.filter(raw.filter ?? {}, `${at}.filter`, issues),
   }),
-  external: (raw) =>
-    text(raw.sourceId) ? { type: "external", sourceId: raw.sourceId } : undefined,
+  external: readExternal,
   builtin: (raw) => (text(raw.sourceId) ? { type: "builtin", sourceId: raw.sourceId } : undefined),
   smart: (raw) =>
     text(raw.mode) && cut(raw.mode, TABLE.limits.idLength) === raw.mode

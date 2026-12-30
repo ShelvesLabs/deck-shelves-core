@@ -1,6 +1,8 @@
 // What an item names outside itself: the collections it reads, and the plugins' sources, recipes,
 // filter types and fields.
 
+import { childrenOf, isParams } from "../settings/source-params";
+
 /** A source, recipe, filter type or field provider an item names. */
 export interface Ref {
   readonly kind: "source" | "recipe" | "filter" | "field";
@@ -29,11 +31,6 @@ function collectionOf(record: Doc): string | undefined {
     ? options.collectionId
     : undefined;
 }
-
-const childrenOf = (value: unknown): unknown[] => {
-  if (Array.isArray(value)) return value;
-  return isRecord(value) ? Object.values(value) : [];
-};
 
 // Every record of a value, depth first.
 function recordsIn(value: unknown, out: Doc[] = []): Doc[] {
@@ -64,5 +61,7 @@ const swapped = (key: string, value: unknown, from: string, to: string): unknown
 export function withCollection(value: unknown, from: string, to: string): unknown {
   if (Array.isArray(value)) return value.map((v) => withCollection(v, from, to));
   if (!isRecord(value)) return value;
-  return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, swapped(k, v, from, to)]));
+  return Object.fromEntries(
+    Object.entries(value).map(([k, v]) => [k, isParams(value, k) ? v : swapped(k, v, from, to)]),
+  );
 }

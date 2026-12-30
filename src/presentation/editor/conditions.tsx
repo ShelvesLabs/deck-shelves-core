@@ -38,6 +38,7 @@ import {
   isFilled,
   isField,
   isGroup,
+  isLanguageRow,
   isOnlineType,
   type ListChange,
   officialOffered,
@@ -54,6 +55,7 @@ import { AddIcon, CheckIcon, NegateIcon, OnlineIcon, TrashIcon, XIcon } from "..
 import { useReading, useScreen, useTexts } from "../screen";
 import { ConditionFields, type Editing, EditingContext, useEditing } from "./condition-fields";
 import { Hint, nameOf, pluginName, SavedFilterBar } from "./fields";
+import { EditorPlace, type Levels, useLevels } from "./levels";
 
 type Doc = Record<string, unknown>;
 type Match = "all" | "any";
@@ -81,8 +83,13 @@ export function useEditingValue(): Editing {
   useEffect(() => facade.registrations.subscribe(() => setRegistered((n) => n + 1)), [facade]);
   const language = facade.ports.environment?.locale?.current() ?? "en-US";
   const online = doc.onlineFeaturesEnabled === true;
+  // A row on the client's language reads again when it changes.
+  const spoken = useReading(facade.languages.client);
   return useMemo(() => {
     void registered;
+    void spoken;
+    // Where the place gives no languages of games, a condition on them reads nothing.
+    const unread = (c: Condition) => !facade.languages.available && isLanguageRow(c);
     const fields = new Map(
       facade.choices
         .conditionFields()
@@ -96,9 +103,10 @@ export function useEditingValue(): Editing {
       pluginFilters: facade.choices.pluginFilters(),
       fields,
       knows: (type: string) => facade.choices.knowsFilter(type),
-      reads: (condition: Condition) => facade.choices.rowFindings(condition).length === 0,
+      reads: (condition: Condition) =>
+        !unread(condition) && facade.choices.rowFindings(condition).length === 0,
     };
-  }, [facade, t, language, online, collections, registered]);
+  }, [facade, t, language, online, collections, registered, spoken]);
 }
 
 /** A filter area's tree as a condition list joined by all or any; a list emptied keeps the way. */
@@ -108,19 +116,24 @@ export function ConditionEditor(p: {
   allowOnlineFilters?: boolean;
   /** Offers only these types. */
   only?: readonly string[];
+  /** The area's name, for a line that tells of it among others. */
+  name?: string;
 }) {
   const editing = useEditingValue();
   const list = asList(p.tree);
   return (
     <EditingContext.Provider value={editing}>
-      <ConditionList
-        conditions={list.conditions}
-        match={list.match === "any" ? "any" : "all"}
-        onChange={(conditions, _change, match) =>
-          p.onChange({ match: match ?? (list.match === "any" ? "any" : "all"), conditions })
-        }
-        gates={{ allowOnlineFilters: p.allowOnlineFilters === true, only: p.only }}
-      />
+      <EditorPlace>
+        <ConditionList
+          conditions={list.conditions}
+          match={list.match === "any" ? "any" : "all"}
+          name={p.name}
+          onChange={(conditions, _change, match) =>
+            p.onChange({ match: match ?? (list.match === "any" ? "any" : "all"), conditions })
+          }
+          gates={{ allowOnlineFilters: p.allowOnlineFilters === true, only: p.only }}
+        />
+      </EditorPlace>
     </EditingContext.Provider>
   );
 }
@@ -145,6 +158,29 @@ function useConditionKeys() {
 }
 
 const ADD = "add";
+
+/** The way a list joins its conditions. */
+function MatchRow({
+  match,
+  name,
+  onChange,
+}: {
+  match: Match;
+  name?: string;
+  onChange: (match: Match) => void;
+}) {
+  const { t } = useEditing();
+  return useLevels().row(
+    "filter:match",
+    () => <MatchChoice match={match} onChange={onChange} />,
+    match === "any" && {
+      label: [name, t("filter_group_mode_label")].filter(Boolean).join(": "),
+      value: t("filter_group_mode_or"),
+      back: () => onChange("all"),
+      backLabel: t("binding_reset"),
+    },
+  );
+}
 
 function MatchChoice({ match, onChange }: { match: Match; onChange: (match: Match) => void }) {
   const { t } = useEditing();
@@ -173,6 +209,7 @@ function MatchChoice({ match, onChange }: { match: Match; onChange: (match: Matc
 function ConditionList(p: {
   conditions: readonly Condition[];
   match?: Match;
+  name?: string;
   onChange: (next: Condition[], change?: ListChange, match?: Match) => void;
   gates: Gates;
 }) {
@@ -235,8 +272,9 @@ function ConditionList(p: {
   return (
     <div className="ds-conditions">
       {p.match ? (
-        <MatchChoice
+        <MatchRow
           match={p.match}
+          name={p.name}
           onChange={(match) => p.onChange([...p.conditions], undefined, match)}
         />
       ) : null}
@@ -386,20 +424,26 @@ function typeChoices(editing: Editing, condition: Condition, gates: Gates): Type
   ];
 }
 
+// An official type goes by its own level, a field and a plugin's type by the others'.
+const offersType = (levels: Levels, key: string) => levels.offersFilter(key.replace(/^type:/, ""));
+
 function TypePicker(p: {
   condition: Condition;
   onChange: (next: Condition) => void;
   gates: Gates;
 }) {
   const editing = useEditing();
-  const choices = typeChoices(editing, p.condition, p.gates);
+  const levels = useLevels();
+  const key = typeKey(rowType(p.condition));
+  const choices = typeChoices(editing, p.condition, p.gates).filter(
+    (c) => c.key === key || offersType(levels, c.key),
+  );
   const options: ShChoiceOption<string>[] = choices.map((c) => ({
     value: c.key,
     label: c.name,
     icon: c.online ? <OnlineIcon size={14} /> : undefined,
   }));
   const label = editing.t("filter_condition_type");
-  const key = typeKey(rowType(p.condition));
   return (
     <ShDropdownRow
       label={label}

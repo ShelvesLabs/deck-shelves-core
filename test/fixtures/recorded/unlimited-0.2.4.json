@@ -1,0 +1,104 @@
+{
+ "release": "0.2.4",
+ "shown": {
+  "wall": 12,
+  "mix": 15
+ },
+ "saved": {
+  "shelves": [
+   {
+    "id": "wall",
+    "updatedAt": 1792076400000,
+    "title": "The wall, renamed",
+    "enabled": true,
+    "hidden": false,
+    "limit": 12,
+    "matchNativeSize": false,
+    "highlightFirst": false,
+    "highlightAll": false,
+    "hideStatusLine": false,
+    "hideNewBadge": false,
+    "hideDiscountBadge": false,
+    "hideCompatIcons": false,
+    "hideNonSteamBadge": false,
+    "hideShelfTitle": false,
+    "hideGameNames": false,
+    "hideInstallIndicator": false,
+    "hideSeeMore": false,
+    "hideRefreshCard": false,
+    "source": {
+     "type": "collection",
+     "collectionId": "all"
+    },
+    "unlimited": true
+   }
+  ],
+  "smartShelves": [
+   {
+    "id": "mix",
+    "updatedAt": 1792076400000,
+    "title": "The mix, renamed",
+    "enabled": true,
+    "hidden": false,
+    "limit": 15,
+    "mode": "random_pick",
+    "refreshIntervalMinutes": 10,
+    "unlimited": true,
+    "condition": {
+     "match": "all",
+     "conditions": [
+      {
+       "filter": "hidden",
+       "options": {
+        "mode": "exclude"
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "sanitized": {
+  "shelves": [
+   {
+    "id": "wall",
+    "updatedAt": 1791990000000,
+    "title": "The wall",
+    "enabled": true,
+    "hidden": false,
+    "limit": 12,
+    "matchNativeSize": false,
+    "highlightFirst": false,
+    "highlightAll": false,
+    "hideStatusLine": false,
+    "hideNewBadge": false,
+    "hideDiscountBadge": false,
+    "hideCompatIcons": false,
+    "hideNonSteamBadge": false,
+    "hideShelfTitle": false,
+    "hideGameNames": false,
+    "hideInstallIndicator": false,
+    "hideSeeMore": false,
+    "hideRefreshCard": false,
+    "source": {
+     "type": "collection",
+     "collectionId": "all"
+    },
+    "unlimited": true
+   }
+  ],
+  "smartShelves": [
+   {
+    "id": "mix",
+    "updatedAt": 1791990000000,
+    "title": "The mix",
+    "enabled": true,
+    "hidden": false,
+    "limit": 15,
+    "mode": "random_pick",
+    "refreshIntervalMinutes": 10,
+    "unlimited": true
+   }
+  ]
+ }
+}

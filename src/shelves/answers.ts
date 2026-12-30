@@ -21,9 +21,13 @@ export interface RecipeAnswers {
   /** Settles once the stored answers are read. */
   readonly ready: Promise<void>;
   reuse(key: AnswerKey, maxAge: number): readonly ItemId[] | undefined;
+  /** When the answer kept for the key was given, if one is kept. */
+  keptAt(key: AnswerKey): number | undefined;
   keep(key: AnswerKey, apps: readonly ItemId[]): void;
   /** Drops every answer of a shelf, its recipes' included. */
   drop(shelfId: string): void;
+  /** Drops every shelf's answers of a recipe. */
+  dropRecipe(mode: string): void;
   /** The size of the kept answers as they are written, in characters. */
   size(): number;
   /** How often a recipe found its answer kept, and how often it did not. */
@@ -41,29 +45,41 @@ const textOf = (k: AnswerKey) => {
     .map((name) => [name, k.params[name]]);
   return JSON.stringify([k.account, k.shelfId, k.mode, k.limit, params]);
 };
-const shelfOf = (text: string) => (JSON.parse(text) as [string, string])[1];
-const belongsTo = (text: string, shelfId: string) => {
-  const shelf = shelfOf(text);
-  return shelf === shelfId || shelf.startsWith(`${shelfId}:`);
-};
+
+// Whether a kept answer, by its key as text, is one to drop.
+type Dropped = (text: string) => boolean;
+
+const namedIn = (text: string) =>
+  JSON.parse(text) as [account: string, shelf: string, mode: string];
+
+function ofShelf(shelfId: string): Dropped {
+  return (text) => {
+    const [, shelf] = namedIn(text);
+    return shelf === shelfId || shelf.startsWith(`${shelfId}:`);
+  };
+}
+
+function ofRecipe(mode: string): Dropped {
+  return (text) => namedIn(text)[2] === mode;
+}
 
 // A stored entry, taken unless a newer answer or a drop made before the read already decided it.
-function takeStored(kept: Map<string, Kept>, entry: unknown, drops: readonly string[]): void {
+function takeStored(kept: Map<string, Kept>, entry: unknown, drops: readonly Dropped[]): void {
   if (!Array.isArray(entry) || typeof entry[0] !== "string") return;
   const [text, at, apps] = entry;
-  const dropped = drops.some((id) => belongsTo(text, id));
+  const dropped = drops.some((gone) => gone(text));
   if (typeof at === "number" && Array.isArray(apps) && !kept.has(text) && !dropped)
     kept.set(text, { at, apps: apps.filter(Number.isFinite) });
 }
 
-function loadStored(kept: Map<string, Kept>, stored: unknown, drops: readonly string[]): void {
+function loadStored(kept: Map<string, Kept>, stored: unknown, drops: readonly Dropped[]): void {
   if (!Array.isArray(stored)) return;
   for (const entry of stored) takeStored(kept, entry, drops);
 }
 
-/** Removes a shelf's answers, its recipes' included; true when there were some. */
-function dropShelf(kept: Map<string, Kept>, shelfId: string): boolean {
-  const gone = [...kept.keys()].filter((text) => belongsTo(text, shelfId));
+// Removes the answers to drop; true when there were some.
+function dropKept(kept: Map<string, Kept>, dropped: Dropped): boolean {
+  const gone = [...kept.keys()].filter(dropped);
   for (const text of gone) kept.delete(text);
   return gone.length > 0;
 }
@@ -78,7 +94,7 @@ export function recipeAnswers(o: {
   let misses = 0;
   let cancelWrite: (() => void) | undefined;
   // Drops and a forget made before the stored answers come back win over them.
-  let drops: Set<string> | undefined = new Set();
+  let drops: Dropped[] | undefined = [];
   let forgotten = false;
   // Writes and removals land one after another, so a forget is never undone by an earlier write.
   let storing: Promise<unknown> = Promise.resolve();
@@ -87,7 +103,7 @@ export function recipeAnswers(o: {
   };
 
   function load(stored: unknown): void {
-    if (!ended && !forgotten) loadStored(kept, stored, [...(drops ?? [])]);
+    if (!ended && !forgotten) loadStored(kept, stored, drops ?? []);
   }
 
   const ready = (async () => {
@@ -122,6 +138,11 @@ export function recipeAnswers(o: {
     cancelWrite ??= o.environment.timers.set(0, write);
   }
 
+  function drop(dropped: Dropped) {
+    drops?.push(dropped);
+    if (dropKept(kept, dropped)) persist();
+  }
+
   return {
     ready,
     reuse(key, maxAge) {
@@ -131,16 +152,15 @@ export function recipeAnswers(o: {
       else misses++;
       return fresh;
     },
+    keptAt: (key) => kept.get(textOf(key))?.at,
     reuses: () => ({ hits, misses }),
     keep(key, apps) {
       if (ended) return;
       kept.set(textOf(key), { at: o.environment.clock.now(), apps: [...apps] });
       persist();
     },
-    drop(shelfId) {
-      drops?.add(shelfId);
-      if (dropShelf(kept, shelfId)) persist();
-    },
+    drop: (shelfId) => drop(ofShelf(shelfId)),
+    dropRecipe: (mode) => drop(ofRecipe(mode)),
     size: () => (kept.size ? JSON.stringify(trimmed()).length : 0),
     clear() {
       forgotten = true;

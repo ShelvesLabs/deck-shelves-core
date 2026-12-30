@@ -7,10 +7,11 @@ import { TYPE_TEXTS } from "../../editor/conditions";
 import { CORE } from "../../registry/official";
 import type { Descriptor, Kind } from "../../registry/registry";
 import type { Presentation } from "../facade";
-import { PuzzleIcon } from "../icons";
+import { WHY_DEFAULTS, type WhyPlace } from "../recommendation-why";
+import { PuzzleIcon, SparkleIcon } from "../icons";
 import { useScreen, useTexts } from "../screen";
 import type { Translate } from "../texts";
-import { PageSection, useDoc } from "./page";
+import { PageSection, PrefToggle, useDoc } from "./page";
 
 interface Named extends Descriptor {
   readonly displayName?: string;
@@ -56,6 +57,15 @@ export function integrationGroups(facade: Presentation, t: Translate): Integrati
   const plain = (kind: Kind, meta: (d: Named) => string | undefined = versioned) =>
     of(kind).map((d) => ({ id: d.id, name: nameOf(t, d), builtIn: false, meta: meta(d) }));
   const providers = of("dataProvider").map((p) => ({ p, own: owned("dataProvider", p.id) }));
+  type Texts = ReadonlyMap<string, string | undefined>;
+  // One of the core's own that no screen names yet is not offered anywhere either.
+  const offered = (id: string | undefined, own: boolean, texts: Texts): id is string =>
+    id !== undefined && (!own || texts.has(id));
+  const aliasEntry = (id: string, own: boolean, texts: Texts) => ({
+    id,
+    name: nameOf(t, { id }, own ? texts.get(id) : undefined),
+    builtIn: own,
+  });
   const aliases = (
     field: "filterType" | "sortKey",
     texts: ReadonlyMap<string, string | undefined>,
@@ -63,9 +73,7 @@ export function integrationGroups(facade: Presentation, t: Translate): Integrati
     providers.flatMap(({ p, own }) =>
       (p.aliases ?? []).flatMap((a) => {
         const id = a[field];
-        return id
-          ? [{ id, name: nameOf(t, { id }, own ? texts.get(id) : undefined), builtIn: own }]
-          : [];
+        return offered(id, own, texts) ? [aliasEntry(id, own, texts)] : [];
       }),
     );
   const groups: [string, IntegrationEntry[]][] = [
@@ -143,30 +151,6 @@ export function integrationGroups(facade: Presentation, t: Translate): Integrati
     .map(([title, entries]) => ({ id: title, title: t(title), entries }));
 }
 
-const ALL_KINDS: readonly Kind[] = [
-  "source",
-  "contextSource",
-  "smartSource",
-  "orderProvider",
-  "dataProvider",
-  "importType",
-  "searchProvider",
-  "sideMenuProvider",
-  "contextProvider",
-  "widgetProvider",
-  "shelfRenderer",
-  "statisticsProvider",
-  "recommendationProvider",
-];
-
-/** Whether a plugin registered anything. */
-export function hasPluginRegistrations(facade: Presentation): boolean {
-  const { registrations } = facade;
-  return ALL_KINDS.some((kind) =>
-    registrations.list(kind).some((d) => registrations.find(kind, d.id)?.owner !== CORE),
-  );
-}
-
 /** Draws again as registrations come and go. */
 export function useRegistrations(facade: Presentation): number {
   return useSyncExternalStore(
@@ -221,6 +205,36 @@ export function IntegrationsTab() {
           ))}
         </PageSection>
       ))}
+      <RecommendationWhy />
     </>
+  );
+}
+
+const WHY_PLACES: readonly (readonly [WhyPlace, string])[] = [
+  ["recommendationWhyOnCard", "recommendation_why_on_card"],
+  ["recommendationWhyInMenu", "recommendation_why_in_menu"],
+  ["recommendationWhyInHero", "recommendation_why_in_hero"],
+];
+
+// Where the Recommended source says why a game is there.
+function RecommendationWhy() {
+  const t = useTexts();
+  return (
+    <PageSection
+      id="integ-recommendations"
+      title={t("section_recommendations")}
+      icon={<SparkleIcon size={14} />}
+      initialOpen={false}
+    >
+      {WHY_PLACES.map(([field, label]) => (
+        <PrefToggle
+          key={field}
+          field={field}
+          label={t(label)}
+          description={t(`${label}_desc`)}
+          absent={WHY_DEFAULTS[field]}
+        />
+      ))}
+    </PageSection>
   );
 }

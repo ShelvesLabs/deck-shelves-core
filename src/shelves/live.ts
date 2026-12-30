@@ -1,5 +1,7 @@
 // Live shelves: each shelf someone shows is resolved again when its request or the data it reads
-// changes, the triggers of one turn joined, and its listeners hear only a result that moved.
+// changes, the triggers of one turn joined, and its listeners hear only a result that moved. A
+// shelf no one shows any more keeps its last result and follows what it reads, so showing it again
+// reuses that result unless a change it reads came meanwhile.
 import type { Result } from "@santojon/resolver";
 import type { Broker } from "../broker/broker";
 import { localClock, nextMidnight } from "../local-time";
@@ -8,10 +10,20 @@ import type { DocumentSource } from "../public-api/reads";
 import type { Registry } from "../registry/registry";
 import { SURPRISE_MODES, SURPRISE_PREFIX } from "../visibility/home";
 import { definitionsOf } from "./aliases";
+import { type CanonicalShelf, canonicalShelf, requestParts, shelfOf } from "./canonical";
 import type { RecipeAnswers } from "./answers";
+import type { RandomDraws } from "./draws";
 import type { FieldsInUse } from "./fields-in-use";
+import { namesSource, type SourceKind } from "./named-source";
+import { restsOnHeldAnswers, stillHeld } from "./held-answers";
 import { readsOf, requestKey, type ShelfReads } from "./reads";
-import { type ShelfResolver, shelfDependencies } from "./resolve";
+import {
+  requestLimit,
+  type ShelfResolver,
+  type ShelfResult,
+  shelfDependencies,
+  unlessAborted,
+} from "./resolve";
 import { schemaOf } from "./schema";
 import type { StoppedShelves } from "./stopped";
 import type { Stored } from "../settings/values";
@@ -30,13 +42,26 @@ export interface LiveShelvesOptions {
   /** Names the shelf a command changed; the document's other changes come through `document`. */
   readonly shelfChanges?: (listener: (shelfId: string) => void) => () => void;
   readonly answers?: RecipeAnswers;
+  readonly draws?: RandomDraws;
   /** Hears what each shelf on show reads. */
   readonly fieldsInUse?: FieldsInUse;
   /** Where a shelf that resolves too often is stopped, and brought back by its refresh. */
   readonly stopped?: StoppedShelves;
   /** Hears the library's games let go once it lists them, or once it is taken as empty. */
   readonly released?: (listener: () => void) => () => void;
+  /** Hears the lists of the games' languages change. */
+  readonly languageChanges?: (listener: () => void) => () => void;
   readonly log?: Logger;
+}
+
+/** What is held of a shelf on show. */
+export interface Held {
+  /** Its last result for the current account. */
+  readonly result: ShelfResult;
+  /** The limit the request of that result carried, none on an unlimited shelf. */
+  readonly limit?: number;
+  /** Whether the shelf is to resolve again, or already is. */
+  readonly stale: boolean;
 }
 
 export interface LiveShelves {
@@ -44,35 +69,52 @@ export interface LiveShelves {
   subscribe(shelfId: string, listener: (result: Result) => void): () => void;
   /** The last result of a subscribed shelf for the current account. */
   current(shelfId: string): Result | undefined;
+  /** What is held of a subscribed shelf; none before its first result. */
+  held(shelfId: string): Held | undefined;
+  /** Keeps a shelf resolved as `subscribe` does, and hears whenever what is held of it may have
+   *  moved. */
+  follow(shelfId: string, listener: () => void): () => void;
   /** Drops the shelf's kept recipe answers and resolves it again. */
   refresh(shelfId: string): void;
+  /** Resolves again each shelf on show that names the registered source, as when data it reads
+   *  changes; a recipe's kept answers are dropped first. */
+  refreshSource(kind: SourceKind, id: string): void;
+  /** Hears each source refresh, for a shelf shown outside the rows. */
+  sourceRefreshed(listener: SourceRefreshed): () => void;
   /** At an hour the Home's smart shelves can change: drops those shelves' kept answers and
    *  resolves again them and the shelves that read the time. */
   turnHour(shelfIds: readonly string[]): void;
+  /** The order the Home shows its rows in, by id: the shelves to resolve go in it. Without it, they
+   *  go as the document lists them. */
+  placeBy(order: () => readonly string[]): void;
   teardown(): void;
 }
 
 interface Live {
   readonly id: string;
   readonly listeners: Set<(result: Result) => void>;
+  readonly followers: Set<() => void>;
   key?: string;
   reads?: ShelfReads;
   /** The collections and tabs it reads, as their apps were. */
   lists?: string;
   fields?: string;
   stopFields?: () => void;
-  result?: Result;
+  result?: ShelfResult;
+  /** The generation `result` came from, and the limit its request carried. */
+  from?: { readonly generation: number; readonly limit?: number };
   generation: number;
   controller?: AbortController;
   /** When it last resolved, within the window below. */
   runs: number[];
   /** It was stopped once and came back after the window. */
   retried?: boolean;
-}
-
-interface Found {
-  readonly shelf: Stored;
-  readonly smart: boolean;
+  /** No one shows it; it keeps its result and what it follows. */
+  parked?: boolean;
+  /** A change it reads came while it was parked. */
+  stale?: boolean;
+  /** When it was parked. */
+  parkedAt?: number;
 }
 
 // A shelf that keeps resolving, from data that changes with every answer or a cost that grows,
@@ -80,6 +122,21 @@ interface Found {
 // stop lasts one window, so a burst of changes at the start does not hold it until a restart.
 const MAX_RUNS = 20;
 const RUNS_MS = 10_000;
+
+// A parked shelf is let go once it has been parked this long, or when more than this many are,
+// the longest parked first; shown again, it resolves from nothing. A visit to the Library or a game
+// comes back well within the time, and the count holds a large Home's shelves, so what goes is
+// what nobody comes back to, and what parked shelves hold stays bounded.
+const PARKED_MS = 30 * 60_000;
+const MOST_PARKED = 60;
+
+const ids = (list: unknown) => (Array.isArray(list) ? list.map((s) => String(s?.id)) : []);
+
+// The document's shelves, then its smart shelves, each in its own order.
+const documentOrder = (doc: Stored) => [...ids(doc.shelves), ...ids(doc.smartShelves)];
+
+// A kept result in another state (loading, failed, offline) is resolved again when shown again.
+const SETTLED = new Set(["ready", "empty", "absent"]);
 
 // A shelf resolved while its data was suspended or held has nothing but loading cells to show.
 const stillLoading = (_: ShelfReads, live: Live) => live.result?.state === "loading";
@@ -91,64 +148,90 @@ function countRun(live: Live, now: number): number {
   return live.runs.length;
 }
 
-function deliver(live: Live, result: Result): void {
-  live.controller = undefined;
-  if (result.revision === live.result?.revision) return;
-  live.result = result;
-  for (const listener of [...live.listeners]) {
+function tell<A extends unknown[]>(listeners: Iterable<(...args: A) => void>, ...args: A): void {
+  for (const listener of [...listeners]) {
     try {
-      listener(result);
+      listener(...args);
     } catch {
       // A listener that throws stops only itself.
     }
   }
 }
 
-function smartSource(smart: Stored): Stored {
+function deliver(live: Live, result: ShelfResult, limit: number | undefined): void {
+  live.controller = undefined;
+  live.from = { generation: live.generation, limit };
+  if (result.revision !== live.result?.revision) {
+    live.result = result;
+    tell(live.listeners, result);
+  }
+  tell(live.followers);
+}
+
+function heldOf(live: Live | undefined, pending: boolean): Held | undefined {
+  if (!live?.result || !live.from || live.parked) return undefined;
+  const { generation, limit } = live.from;
+  return { result: live.result, limit, stale: pending || generation !== live.generation };
+}
+
+// A Surprise Me row: its recipe with the recipe's defaults, as a smart shelf stores one.
+function surpriseRow(id: string): CanonicalShelf | undefined {
+  const mode = id.startsWith(SURPRISE_PREFIX) ? id.slice(SURPRISE_PREFIX.length) : "";
+  if (!SURPRISE_MODES.includes(mode)) return undefined;
+  return canonicalShelf({ id, mode, limit: 20, enabled: true }, "smart");
+}
+
+type SourceRefreshed = (kind: SourceKind, id: string) => void;
+
+function sourceListeners() {
+  const listeners = new Set<SourceRefreshed>();
   return {
-    type: "smart",
-    mode: smart.mode,
-    smartParams: smart.smartParams,
-    condition: smart.condition,
-    compositeModes: smart.compositeModes,
-    compositeCombine: smart.compositeCombine,
-    sort: smart.sort,
+    add(listener: SourceRefreshed) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    tell(kind: SourceKind, id: string) {
+      for (const listener of [...listeners]) listener(kind, id);
+    },
+    clear: () => listeners.clear(),
   };
 }
+
+// A change to the data shelves read resolves at once; the ones that follow within this long of it
+// are joined, and each shelf they touch resolves once more when it ends.
+export const JOIN_MS = 200;
 
 export function liveShelves(o: LiveShelvesOptions): LiveShelves {
   const lives = new Map<string, Live>();
   const pending = new Set<string>();
   /** What cancels the return of each shelf stopped for the first time. */
   const returns = new Map<string, () => void>();
+  const sourceHeard = sourceListeners();
   const stops: (() => void)[] = [];
   let flushTimer: (() => void) | undefined;
+  let joinedUntil = Number.NEGATIVE_INFINITY;
+  let joining = false;
+  let placeOrder: (() => readonly string[]) | undefined;
+  let places: Map<string, number> | undefined;
   let dayTimer: (() => void) | undefined;
   let ended = false;
   const accountOf = () => o.account?.current() ?? "";
+  const languageOf = () => o.environment.clientLanguage?.current() ?? "";
 
   const follow = (stop: (() => void) | undefined) => {
     if (stop) stops.push(stop);
   };
 
-  function find(id: string): { shelf: Stored; smart: boolean } | undefined {
-    const doc = o.document.current() as Stored;
-    const shelf = (doc.shelves ?? []).find((s: Stored) => s?.id === id);
-    if (shelf) return { shelf, smart: false };
-    const smart = (doc.smartShelves ?? []).find((s: Stored) => s?.id === id);
-    if (smart) return { shelf: smart, smart: true };
-    // A Surprise Me row: its recipe with the recipe's defaults.
-    const mode = id.startsWith(SURPRISE_PREFIX) ? id.slice(SURPRISE_PREFIX.length) : "";
-    return SURPRISE_MODES.includes(mode)
-      ? { shelf: { id, mode, limit: 20, enabled: true }, smart: true }
-      : undefined;
-  }
+  const find = (id: string) => shelfOf(o.document.current() as Stored, id) ?? surpriseRow(id);
+  // The shelves on show that name a registered source.
+  const naming = (kind: SourceKind, id: string) =>
+    [...lives.values()].filter((live) => namesSource(find(live.id)?.source, kind, id));
 
   function keyOf(id: string): string | undefined {
     const found = find(id);
     if (!found) return undefined;
     const doc = o.document.current() as Stored;
-    return requestKey(found.shelf, doc.globalDedupeByName === true, accountOf());
+    return requestKey(found, doc.globalDedupeByName === true, accountOf(), languageOf());
   }
 
   function listsOf(reads: ShelfReads): string {
@@ -172,7 +255,7 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
     if (text === live.fields) return;
     live.stopFields?.();
     live.fields = text;
-    const heard = () => schedule(live.id);
+    const heard = () => schedule(live.id, true);
     const subs = [
       game.length
         ? o.broker.subscribe(
@@ -195,29 +278,28 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
 
   // What the shelf reads now, and the notices it hears for it; true when the shelves share their
   // names.
-  function track(live: Live, found: Found, account: string): boolean {
+  function track(live: Live, found: CanonicalShelf, account: string): boolean {
     const doc = o.document.current() as Stored;
     const dedupe = doc.globalDedupeByName === true;
-    live.key = requestKey(found.shelf, dedupe, account);
-    const source = found.smart ? smartSource(found.shelf) : found.shelf.source;
+    live.key = requestKey(found, dedupe, account, languageOf());
+    const { shelf, source } = requestParts(found);
     const definitions = definitionsOf(o.registry);
-    const read = shelfDependencies(found.shelf, source, definitions, schemaOf(o.registry), dedupe);
-    live.reads = readsOf(found.shelf, source, read);
+    const read = shelfDependencies(shelf, source, definitions, schemaOf(o.registry), dedupe);
+    live.reads = readsOf(shelf, source, read);
     live.lists = listsOf(live.reads);
-    o.fieldsInUse?.show(live.id, found.shelf, found.smart);
+    o.fieldsInUse?.show(live.id, found);
     followFields(live);
     armDay();
     return dedupe;
   }
 
-  function resolve(live: Live, found: Found, globalDedupe: boolean): Promise<Result> {
+  // A resolution a newer one or the release aborted gives nothing.
+  function resolve(live: Live, found: CanonicalShelf, globalDedupe: boolean) {
     live.controller?.abort();
     const controller = new AbortController();
     live.controller = controller;
-    const options = { signal: controller.signal, globalDedupe };
-    return found.smart
-      ? o.resolver.resolveSmartShelf(found.shelf, options)
-      : o.resolver.resolveShelf(found.shelf, options);
+    const { signal } = controller;
+    return o.resolver.resolve(found, { signal, globalDedupe }).catch(unlessAborted(signal));
   }
 
   // A result for an earlier request, another account or an earlier activation is dropped.
@@ -234,14 +316,14 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
     const generation = ++live.generation;
     const started = o.environment.clock.now();
     const result = await resolve(live, found, globalDedupe);
-    if (!isLatest(live, generation, account)) return;
+    if (!result || !isLatest(live, generation, account)) return;
     o.log?.debug("shelves: a shelf resolved", {
       shelf: live.id,
       items: result.ids.length,
       state: result.state,
       ms: o.environment.clock.now() - started,
     });
-    deliver(live, result);
+    deliver(live, result, requestLimit(found.fields));
   }
 
   function release(live: Live) {
@@ -283,22 +365,70 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
     return false;
   }
 
-  function flush() {
-    flushTimer = undefined;
-    const ids = [...pending];
-    pending.clear();
-    for (const live of ids.flatMap((id) => lives.get(id) ?? [])) if (admitted(live)) void run(live);
+  function start(live: Live) {
+    if (admitted(live)) void run(live);
+    tell(live.followers);
   }
 
-  function schedule(id: string) {
-    if (ended || !lives.has(id) || o.stopped?.has(id)) return;
+  // One shelf starts each turn, from the top of the Home down, so the screen draws between them.
+  function flush() {
+    flushTimer = undefined;
+    joining = false;
+    // The Home's order is read once for each queue, not for each shelf.
+    places ??= placesOf();
+    const next = nextShown(places);
+    if (next) start(next);
+    if (pending.size) flushTimer = o.environment.timers.set(0, flush);
+    else places = undefined;
+  }
+
+  function placesOf(): Map<string, number> {
+    const order = placeOrder?.() ?? documentOrder(o.document.current() as Stored);
+    return new Map(order.map((id, i) => [id, i]));
+  }
+
+  const placeIn = (places: Map<string, number>, live: Live) =>
+    places.get(live.id) ?? Number.MAX_SAFE_INTEGER;
+
+  // The pending shelf highest on the Home; one the Home does not place goes after, as shown.
+  function nextShown(places: Map<string, number>): Live | undefined {
+    const asked = [...lives.values()].filter((live) => pending.has(live.id));
+    const [next] = asked.sort((a, b) => placeIn(places, a) - placeIn(places, b));
+    if (next) pending.delete(next.id);
+    else pending.clear();
+    return next;
+  }
+
+  function schedule(id: string, changed = false) {
+    const live = lives.get(id);
+    if (ended || !live || o.stopped?.has(id)) return;
+    if (live.parked) {
+      live.stale = true;
+      return;
+    }
     pending.add(id);
-    flushTimer ??= o.environment.timers.set(0, flush);
+    arm(dueIn(changed));
+  }
+
+  function dueIn(changed: boolean): number {
+    const now = o.environment.clock.now();
+    if (!changed) return 0;
+    if (now < joinedUntil) return joinedUntil - now;
+    joinedUntil = now + JOIN_MS;
+    return 0;
+  }
+
+  // A turn already set stays, unless it is held to join changes and this one is due at once.
+  function arm(due: number) {
+    if (flushTimer && (due > 0 || !joining)) return;
+    flushTimer?.();
+    joining = due > 0;
+    flushTimer = o.environment.timers.set(due, flush);
   }
 
   function scheduleWhere(test: (reads: ShelfReads, live: Live) => boolean) {
     for (const live of lives.values()) {
-      if (!live.reads || live.reads.everything || test(live.reads, live)) schedule(live.id);
+      if (!live.reads || live.reads.everything || test(live.reads, live)) schedule(live.id, true);
     }
   }
 
@@ -314,10 +444,23 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
     });
   }
 
+  // A parked shelf the document no longer has is let go.
+  function forget(live: Live) {
+    release(live);
+    lives.delete(live.id);
+  }
+
+  // A shelf whose request is another one resolves again.
+  function rekeyOne(live: Live) {
+    if (live.parked && !find(live.id)) forget(live);
+    else if (keyOf(live.id) !== live.key) schedule(live.id);
+  }
+  const rekey = () => {
+    for (const live of lives.values()) rekeyOne(live);
+  };
+  follow(o.environment.clientLanguage?.subscribe(rekey));
   stops.push(
-    o.document.subscribe(() => {
-      for (const live of lives.values()) if (keyOf(live.id) !== live.key) schedule(live.id);
-    }),
+    o.document.subscribe(rekey),
     o.library.subscribe(() => {
       scheduleWhere((r, live) => r.library || listsOf(r) !== live.lists);
       for (const live of lives.values()) followFields(live);
@@ -361,6 +504,11 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
         if (event.kind === "resume") scheduleWhere(afterResume);
       }),
     );
+  // Only a shelf with a condition on the languages moves with their lists, a recipe's too.
+  const languagesChanged = () => {
+    for (const live of lives.values()) if (live.reads?.languages) schedule(live.id, true);
+  };
+  follow(o.languageChanges?.(languagesChanged));
   // A result made for another account goes at once; one made while no account was known stays
   // on screen until the shelf resolves again.
   let lastAccount = accountOf();
@@ -374,25 +522,111 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
   };
   if (o.account) stops.push(o.account.subscribe(accountChanged));
 
+  // Its kept result is reused unless something it reads moved, or it rests on answers held for a
+  // time that are no longer the ones kept or no longer hold; else it starts again from nothing, as
+  // a shelf shown for the first time.
+  function reusable(live: Live, found: CanonicalShelf): boolean {
+    if (live.stale || !SETTLED.has(live.result?.state ?? "")) return false;
+    return keyOf(live.id) === live.key && holds(live, found);
+  }
+
+  const holds = (live: Live, found: CanonicalShelf) =>
+    !restsOnHeldAnswers(found) ||
+    stillHeld(live.result?.held, { ...o, now: o.environment.clock.now() });
+
+  // One still resolving delivers as it would have.
+  const keeps = (live: Live, found: CanonicalShelf | undefined) =>
+    found !== undefined && (live.controller !== undefined || reusable(live, found));
+
+  function unpark(live: Live) {
+    live.parked = false;
+    const found = find(live.id);
+    if (found) o.fieldsInUse?.show(live.id, found);
+    if (keeps(live, found)) return;
+    // Starting from nothing, it is counted afresh, as a shelf shown for the first time: being
+    // shown again is not a change it keeps resolving for.
+    Object.assign(live, { stale: false, result: undefined, from: undefined, runs: [] });
+    schedule(live.id);
+  }
+
+  // A shelf parked too long goes, even when no other was let go since.
+  function backFromParking(shelfId: string): Live | undefined {
+    const known = lives.get(shelfId);
+    if (!known?.parked) return known;
+    if (agedOut(known, o.environment.clock.now())) {
+      forget(known);
+      return undefined;
+    }
+    unpark(known);
+    return known;
+  }
+
+  // The shelf's record, made and resolved when the first one shows it.
+  function shown(shelfId: string): Live {
+    const known = backFromParking(shelfId);
+    if (known) return known;
+    const live = {
+      id: shelfId,
+      listeners: new Set<(result: Result) => void>(),
+      followers: new Set<() => void>(),
+      generation: 0,
+      runs: [],
+    };
+    lives.set(shelfId, live);
+    schedule(shelfId);
+    return live;
+  }
+
+  function letGo(live: Live) {
+    if (live.listeners.size || live.followers.size || lives.get(live.id) !== live) return;
+    live.parked = true;
+    live.parkedAt = o.environment.clock.now();
+    // A shelf parked before its turn resolves only once shown again.
+    if (pending.delete(live.id)) live.stale = true;
+    o.fieldsInUse?.hide(live.id);
+    letGoOld();
+  }
+
+  const agedOut = (live: Live, now: number) => now - (live.parkedAt ?? now) >= PARKED_MS;
+
+  function letGoOld() {
+    const now = o.environment.clock.now();
+    const parked = [...lives.values()].filter((l) => l.parked);
+    parked.sort((a, b) => (a.parkedAt ?? 0) - (b.parkedAt ?? 0));
+    const over = parked.length - MOST_PARKED;
+    parked.forEach((live, i) => {
+      if (i < over || agedOut(live, now)) forget(live);
+    });
+  }
+
+  // Shows the shelf for as long as the listener stays in the set picked from its record.
+  function showing<L>(shelfId: string, pick: (live: Live) => Set<L>, listener: L) {
+    const live = shown(shelfId);
+    pick(live).add(listener);
+    return () => {
+      pick(live).delete(listener);
+      letGo(live);
+    };
+  }
+
   return {
-    subscribe(shelfId, listener) {
-      let live = lives.get(shelfId);
-      if (!live) {
-        live = { id: shelfId, listeners: new Set(), generation: 0, runs: [] };
-        lives.set(shelfId, live);
-        schedule(shelfId);
-      }
-      const own = live;
-      const wrapped = (result: Result) => listener(result);
-      own.listeners.add(wrapped);
-      return () => {
-        own.listeners.delete(wrapped);
-        if (own.listeners.size || lives.get(shelfId) !== own) return;
-        release(own);
-        lives.delete(shelfId);
-      };
+    subscribe: (shelfId, listener) =>
+      showing(
+        shelfId,
+        (live) => live.listeners,
+        (result: Result) => listener(result),
+      ),
+    current: (shelfId) => {
+      const live = lives.get(shelfId);
+      return live?.parked ? undefined : live?.result;
     },
-    current: (shelfId) => lives.get(shelfId)?.result,
+    held: (shelfId) => heldOf(lives.get(shelfId), pending.has(shelfId)),
+    follow: (shelfId, listener) =>
+      showing(
+        shelfId,
+        (live) => live.followers,
+        () => listener(),
+      ),
     refresh(shelfId) {
       o.answers?.drop(shelfId);
       cancelReturn(shelfId);
@@ -400,6 +634,15 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
       const live = lives.get(shelfId);
       if (live) Object.assign(live, { runs: [], retried: false });
       schedule(shelfId);
+    },
+    refreshSource(kind, id) {
+      if (kind === "smartSource") o.answers?.dropRecipe(id);
+      for (const live of naming(kind, id)) schedule(live.id);
+      sourceHeard.tell(kind, id);
+    },
+    sourceRefreshed: sourceHeard.add,
+    placeBy(order) {
+      placeOrder = order;
     },
     turnHour(shelfIds) {
       for (const id of shelfIds) o.answers?.drop(id);
@@ -414,6 +657,7 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
       for (const live of lives.values()) release(live);
       lives.clear();
       pending.clear();
+      sourceHeard.clear();
     },
   };
 }

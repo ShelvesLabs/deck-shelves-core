@@ -138,7 +138,7 @@ export function alertSession(o: SessionOptions): Session {
   // While due or checked, an alert's request counts as a shelf on show.
   function show(id: string) {
     const planned = plan.get(id);
-    if (planned) o.fieldsInUse?.show(`alert:${id}`, planned.request.shelf, planned.request.smart);
+    if (planned) o.fieldsInUse?.show(`alert:${id}`, planned.request);
   }
 
   function markDue(ids: Iterable<string>, at = now()) {

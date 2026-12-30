@@ -2,7 +2,7 @@
 // its title row.
 import { ShButton, ShFocusable, ShNavRow } from "@shelveslabs/ui";
 import { useContext, useEffect, useState } from "react";
-import { levelDraws } from "../../settings/level";
+import { placeLine } from "../../panel/place";
 import { isVisibleShelf } from "../../settings/preferences";
 import { GearIcon, WandIcon } from "../icons";
 import { NativeIntegrations } from "../native/block";
@@ -23,8 +23,8 @@ import {
 } from "./notices";
 import { Profiles } from "./profiles";
 import { RewindPanelRow } from "../rewind/entries";
-import { type Seek, SeekContext, useSeekEnd } from "../search-field";
-import { PanelContext, Toggle, usePanelDocument, ViewProvider } from "./rows";
+import { type Landing, type Seek, seekTo, useSeekEnd } from "../search-field";
+import { Note, PanelContext, Toggle, usePanelDocument, ViewProvider } from "./rows";
 import { PanelSearch } from "./search";
 import { Additional, Behavior, Experimental, Navigation, Online } from "./sections";
 import { GlobalVisual } from "./visual";
@@ -75,14 +75,19 @@ function ColumnRow() {
   );
 }
 
+/** The one line the panel says of a place that does not give all its controls act through. */
+function PlaceLine() {
+  const { facade } = useScreen();
+  const t = useTexts();
+  const line = placeLine(facade.ports);
+  return line ? <Note>{t(line)}</Note> : null;
+}
+
+// Left out by the user's eye in the column; the section itself knows its interface level.
 const hiddenByUser = (doc: Doc, id: string, meanwhile: ReadonlySet<string>) =>
   !meanwhile.has(id) &&
   Array.isArray(doc.qamHiddenSections) &&
   (doc.qamHiddenSections as string[]).includes(id);
-
-// Left out by the user's eye in the column, or by the interface level.
-const sectionHidden = (doc: Doc, id: string, meanwhile: ReadonlySet<string>) =>
-  hiddenByUser(doc, id, meanwhile) || !levelDraws(doc, id);
 
 export function Panel() {
   const { facade } = useScreen();
@@ -108,45 +113,45 @@ export function Panel() {
   const on = doc.enabled === true;
   const shelves = Array.isArray(doc.shelves) ? doc.shelves : [];
   const smartShelves = Array.isArray(doc.smartShelves) ? doc.smartShelves : [];
-  const hidden = (id: string) => sectionHidden(doc, id, meanwhile);
+  const hidden = (id: string) => hiddenByUser(doc, id, meanwhile);
+  const land = (landing: Landing) => setSeek(seekTo(landing, () => setSeek(undefined)));
   return (
-    <ViewProvider value={view}>
-      <SeekContext.Provider value={seek}>
-        <StandingByNotice />
-        <PanelSearch onSeek={setSeek} />
-        <UpdateNotice />
-        {shelves.length === 0 && !on ? <FirstRunNotice /> : <HistoryNotice />}
-        <Toggle
-          field="enabled"
-          label={t("enabled")}
-          checked={on && failure === undefined}
-          disabled={failure !== undefined}
-        />
-        <ColumnRow />
-        {failure !== undefined ? <MountFailureNotice error={failure} /> : null}
-        <SafeModeNotice />
-        <NativeIntegrations />
-        <LevelRow />
-        <RewindPanelRow />
-        {!hidden("profiles") && shelves.length + smartShelves.length > 0 ? <Profiles /> : null}
-        {hidden("behavior") ? null : (
-          <Behavior recentsBlocked={recentsBlocked} replaceFailed={replaceError !== undefined} />
-        )}
-        {hidden("additional") ? null : <Additional />}
-        {hidden("navigation") ? null : <Navigation />}
-        {hidden("online") ? null : <Online />}
-        {hidden("experimental") ? null : <Experimental />}
-        {replaceError !== undefined ? <RecentsFailureNotice error={replaceError} /> : null}
-        <Shelves />
-        {on && !hidden("smart") && doc.unifiedListEnabled !== true ? <SmartShelves /> : null}
-        {on && !hidden("visual_global") ? <GlobalVisual /> : null}
-        {on && !hidden("saved_filters") ? <SavedFilters list="savedFilters" /> : null}
-        {on && !hidden("saved_smart_filters") ? <SavedFilters list="savedSmartFilters" /> : null}
-        <BottomToolbar />
-        <div className="ds-footer">
-          Deck Shelves · {t("about_version")} {version}
-        </div>
-      </SeekContext.Provider>
+    <ViewProvider value={view} seek={seek} land={land}>
+      <StandingByNotice />
+      <PanelSearch onSeek={setSeek} />
+      <UpdateNotice />
+      {shelves.length === 0 && !on ? <FirstRunNotice /> : <HistoryNotice />}
+      <Toggle
+        field="enabled"
+        label={t("enabled")}
+        checked={on && failure === undefined}
+        disabled={failure !== undefined}
+      />
+      <PlaceLine />
+      <LevelRow />
+      <ColumnRow />
+      {failure !== undefined ? <MountFailureNotice error={failure} /> : null}
+      <SafeModeNotice />
+      <NativeIntegrations />
+      <RewindPanelRow />
+      {!hidden("profiles") && shelves.length + smartShelves.length > 0 ? <Profiles /> : null}
+      {hidden("behavior") ? null : (
+        <Behavior recentsBlocked={recentsBlocked} replaceFailed={replaceError !== undefined} />
+      )}
+      {hidden("additional") ? null : <Additional />}
+      {hidden("navigation") ? null : <Navigation />}
+      {hidden("online") ? null : <Online />}
+      {hidden("experimental") ? null : <Experimental />}
+      {replaceError !== undefined ? <RecentsFailureNotice error={replaceError} /> : null}
+      <Shelves />
+      {on && !hidden("smart") && doc.unifiedListEnabled !== true ? <SmartShelves /> : null}
+      {on && !hidden("visual_global") ? <GlobalVisual /> : null}
+      {on && !hidden("saved_filters") ? <SavedFilters list="savedFilters" /> : null}
+      {on && !hidden("saved_smart_filters") ? <SavedFilters list="savedSmartFilters" /> : null}
+      <BottomToolbar />
+      <div className="ds-footer">
+        Deck Shelves · {t("about_version")} {version}
+      </div>
     </ViewProvider>
   );
 }

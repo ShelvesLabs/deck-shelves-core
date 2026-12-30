@@ -32,6 +32,8 @@ export interface Whole<T> {
   /** The record within `age`, or of any age without one. */
   read(now: number, age?: number): Promise<T | undefined>;
   write(data: T, now: number): Promise<void>;
+  /** Counts the record as past any age until it is written again; it stays to answer meanwhile. */
+  renew(): void;
   drop(): Promise<void>;
   size(): Promise<number>;
 }
@@ -45,18 +47,46 @@ export function whole<T>(
     const raw = await storage?.read(key).catch(() => undefined);
     return isKept(raw) ? raw : undefined;
   };
+  let renewing = false;
+  const fits = (kept: Kept<unknown>, now: number, age: number | undefined) =>
+    age === undefined || (!renewing && within(kept, now, age));
   return {
-    async read(now, age = Number.POSITIVE_INFINITY) {
+    async read(now, age) {
       const kept = await load();
-      return kept && within(kept, now, age) ? decode(kept.data) : undefined;
+      return kept && fits(kept, now, age) ? decode(kept.data) : undefined;
     },
-    write: async (data, now) => storage?.write(key, { at: now, data }).catch(() => {}),
+    async write(data, now) {
+      renewing = false;
+      await storage?.write(key, { at: now, data }).catch(() => {});
+    },
+    renew() {
+      renewing = true;
+    },
     drop: async () => storage?.remove(key).catch(() => {}),
     async size() {
       const kept = await load();
       return kept ? JSON.stringify(kept).length : 0;
     },
   };
+}
+
+/** What a source has kept: its ids, none without a record, and whether they may be out of date. */
+export interface KeptIds {
+  readonly ids: readonly number[];
+  /** The record is past its age, or there is none. */
+  readonly outdated: boolean;
+}
+
+/** The ids of a whole record of any age. */
+export async function keptIds<T>(
+  record: Whole<T>,
+  now: number,
+  age: number,
+  idsOf: (data: T) => readonly number[],
+): Promise<KeptIds> {
+  const fresh = await record.read(now, age);
+  const kept = fresh ?? (await record.read(now));
+  return { ids: kept === undefined ? [] : idsOf(kept), outdated: fresh === undefined };
 }
 
 /** One entry per game, by its id or another key, each with its own time; entries past twice the
@@ -69,6 +99,10 @@ export interface PerGame<T, K extends number | string = number> {
   put(entries: Iterable<readonly [K, T]>, now: number): Promise<void>;
   /** When an entry was written. */
   writtenAt(id: K): number | undefined;
+  /** Counts every entry as one to ask again until it is put anew; it stays to answer meanwhile. */
+  renew(): void;
+  /** Whether the entry waits to be put anew. */
+  renewing(id: K): boolean;
   drop(): Promise<void>;
   size(): number;
   /** Reads the Storage port once; every call before it settles waits for the same read. */
@@ -98,6 +132,7 @@ export function perGame<T, K extends number | string = number>(
 ): PerGame<T, K> {
   // Kept by the key as text, which is also how the stored object holds it.
   let entries = new Map<string, Kept<T>>();
+  let renewed = new Set<string>();
   let loading: Promise<void> | undefined;
   const save = () =>
     storage?.write(key, Object.fromEntries(entries)).catch(() => {}) ?? Promise.resolve();
@@ -109,11 +144,18 @@ export function perGame<T, K extends number | string = number>(
     holdsAny: () => entries.size > 0,
     writtenAt: (id) => entries.get(String(id))?.at,
     async put(given, now) {
-      for (const [id, data] of given) entries.set(String(id), { at: now, data });
+      for (const [id, data] of given) {
+        entries.set(String(id), { at: now, data });
+        renewed.delete(String(id));
+      }
       const old = [...entries].filter(([, kept]) => now - kept.at >= age * 2);
       for (const [id] of old) entries.delete(id);
       await save();
     },
+    renew() {
+      renewed = new Set(entries.keys());
+    },
+    renewing: (id) => renewed.has(String(id)),
     async drop() {
       entries = new Map();
       await storage?.remove(key).catch(() => {});

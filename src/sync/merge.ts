@@ -3,6 +3,7 @@
 // to a device always from it. Either order gives the same synced fields.
 import { mergeGameLists } from "../game-lists/merge";
 import { fieldsOf, type SettingsDocument, TABLE } from "../settings/model";
+import { canonical } from "../settings/stamp";
 
 type Doc = Record<string, unknown>;
 type Entity = { readonly id: string; readonly updatedAt?: unknown };
@@ -28,23 +29,23 @@ function isBlank(value: unknown): boolean {
 
 function blankless(e: Entity): string {
   const record = e as Doc;
-  return JSON.stringify(
-    Object.keys(record)
-      .sort()
-      .filter((key) => !isBlank(record[key]))
-      .map((key) => [key, record[key]]),
-  );
+  return canonical(Object.fromEntries(Object.entries(record).filter(([, v]) => !isBlank(v))));
 }
 
-// Between equal clocks: the shorter of two copies that say the same, else the greater text.
 function newer<T extends Entity>(a: T, b: T): T {
   const ca = clockOf(a);
   const cb = clockOf(b);
-  if (ca !== cb) return ca > cb ? a : b;
+  if (ca === cb) return tied(a, b);
+  return ca > cb ? a : b;
+}
+
+// Between equal clocks: of two copies that say the same, the shorter, or the first when only their
+// key order differs, so a copy written in another order never replaces this device's own; else the
+// greater text.
+function tied<T extends Entity>(a: T, b: T): T {
   const ja = JSON.stringify(a);
   const jb = JSON.stringify(b);
-  if (ja.length !== jb.length && blankless(a) === blankless(b))
-    return ja.length < jb.length ? a : b;
+  if (blankless(a) === blankless(b)) return jb.length < ja.length ? b : a;
   return ja >= jb ? a : b;
 }
 
@@ -96,6 +97,14 @@ const tombstonesOf = (doc: Doc): Tombstones =>
   doc.syncTombstones && typeof doc.syncTombstones === "object"
     ? (doc.syncTombstones as Tombstones)
     : {};
+
+// An entity that outlived its tombstone is back, and a save keeps no tombstone for a live id.
+function withoutLive(tombstones: Tombstones, doc: Doc): Tombstones {
+  const live = new Set(
+    fieldsOf("syncList").flatMap((field) => listOf(doc, field).map((e) => e.id)),
+  );
+  return Object.fromEntries(Object.entries(tombstones).filter(([id]) => !live.has(id)));
+}
 
 type PlaceConfig = { values: Doc; updatedAt?: Record<string, number> };
 
@@ -155,6 +164,7 @@ export function mergeSettings(
     { ...pickLists(rb), syncTombstones: tombstones },
   );
   for (const field of GAME_LISTS) out[field] = lists[field];
+  out.syncTombstones = withoutLive(tombstones, out);
   const place = mergePlaceConfig(la.hubConfig, rb.hubConfig);
   if (place) out.hubConfig = place;
   else delete out.hubConfig;

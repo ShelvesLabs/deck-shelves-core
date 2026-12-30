@@ -1,25 +1,22 @@
 // The column's General tab: the panel's sections again, in the panel's order so a row is found in
 // the same place in both, each row and section with the eye that shows or hides it in the panel.
 import { useContext } from "react";
+import { hiddenRowKeys, isLevelField } from "../../settings/level";
+import type { SavedFilterList } from "../../shelves/saved-filters";
 import { openOnlinePrivacy } from "../dialogs";
-import {
-  BookmarkIcon,
-  CloudIcon,
-  OnlineIcon,
-  SearchIcon,
-  SlidersIcon,
-  SparkleIcon,
-  WandIcon,
-} from "../icons";
-import { dateTimeOf } from "../dates";
+import { BookmarkIcon, OnlineIcon, SearchIcon, SlidersIcon, SparkleIcon, WandIcon } from "../icons";
+import { InUse } from "../in-use";
 import { useScreen } from "../screen";
+import { AREA_PLACES, areasOn, hiddenFromPanel, nativeOn } from "../../native/areas";
 import { NativeIntegrations } from "../native/block";
 import { LevelRow } from "../panel/level";
-import { SyncHold } from "../panel/notices";
+import { FilterNames } from "../panel/filters";
 import { Profiles } from "../panel/profiles";
 import {
+  EYES,
   Note,
   PanelContext,
+  placeDraws,
   PositionRow,
   Section,
   Slider,
@@ -27,7 +24,8 @@ import {
   usePanelView,
   usePlaceRows,
 } from "../panel/rows";
-import { Additional, SearchLookRow, syncStatus } from "../panel/sections";
+import { Additional, anyLet, CloudSync, SearchLookRow } from "../panel/sections";
+import { sectionTarget } from "../panel/targets";
 import {
   DESCRIPTION_SIZES,
   groupSet,
@@ -36,8 +34,27 @@ import {
   LOGO_SIZES,
   useVisualActions,
   visualCount,
+  VisualReset,
 } from "../panel/visual";
-import { ShButton, ShButtonSet } from "@shelveslabs/ui";
+
+type Doc = Record<string, unknown>;
+
+const listed = (doc: Doc, field: string): string[] =>
+  Array.isArray(doc[field]) ? (doc[field] as string[]) : [];
+
+// The sections an area of the client's tabs keeps out of the panel, which its own row tells.
+const keptOut = (doc: Doc) =>
+  areasOn(doc)
+    .filter((area) => nativeOn(doc) && hiddenFromPanel(doc, area))
+    .map((area) => AREA_PLACES[area].section);
+
+function hiddenRowsOf(doc: Doc): number {
+  const rows = hiddenRowKeys(listed(doc, "qamHiddenToggles")).filter((key) => !isLevelField(key));
+  const kept = keptOut(doc);
+  return rows.length + listed(doc, "qamHiddenSections").filter((id) => !kept.includes(id)).length;
+}
+
+const allShown = (doc: Doc) => ({ qamHiddenToggles: [], qamHiddenSections: keptOut(doc) });
 
 const counted = (...flags: unknown[]) => flags.filter(Boolean).length;
 
@@ -74,8 +91,7 @@ function Behavior() {
 }
 
 function Navigation() {
-  const { t, doc, light } = usePanelView();
-  if (light) return null;
+  const { t, doc } = usePanelView();
   const search = doc.contextSearchEnabled === true;
   return (
     <Section
@@ -91,6 +107,7 @@ function Navigation() {
             field="contextSearchKeyboardEnabled"
             label={t("context_search_keyboard")}
             checked={doc.contextSearchKeyboardEnabled !== false}
+            startsOn
             indent={1}
           />
           <Toggle field="contextSearchOnEnter" label={t("context_search_on_enter")} indent={1} />
@@ -104,7 +121,7 @@ function Navigation() {
 
 function Online() {
   const screen = useScreen();
-  const { facade, t, doc, advanced, set } = usePanelView();
+  const { facade, t, doc, set } = usePanelView();
   const online = doc.onlineFeaturesEnabled === true;
   const sync = facade.ports.roamingStorage !== undefined;
   const syncOn = doc.cloudSyncEnabled === true;
@@ -125,16 +142,7 @@ function Online() {
       count={counted(online, sync && syncOn)}
     >
       <Toggle field="onlineFeaturesEnabled" label={t("online_features")} onChange={turnOnline} />
-      {sync ? (
-        <>
-          <Toggle field="cloudSyncEnabled" label={t("cloud_sync_enabled")} />
-          <Note icon={<CloudIcon size={12} />}>{t("cloud_sync_desc")}</Note>
-          {syncOn ? (
-            <Note>{syncStatus(t, doc.cloudSyncLastSyncedAt, dateTimeOf(facade))}</Note>
-          ) : null}
-          {syncOn ? <SyncHold /> : null}
-        </>
-      ) : null}
+      <CloudSync />
       {online ? (
         <>
           <Toggle
@@ -143,9 +151,7 @@ function Online() {
             checked={doc.onlineWishlistEnabled !== false}
             indent={1}
           />
-          {advanced ? (
-            <Toggle field="onlineMetadataEnabled" label={t("online_metadata")} indent={1} />
-          ) : null}
+          <Toggle field="onlineMetadataEnabled" label={t("online_metadata")} indent={1} />
           <Toggle
             field="onlinePriceSortEnabled"
             label={t("online_price_sort")}
@@ -180,7 +186,7 @@ function Showcase() {
   return (
     <>
       <Toggle field="showcaseModeEnabled" label={t("showcase_mode_enabled")} />
-      <Note>{t("showcase_mode_desc")}</Note>
+      <Note of="showcaseModeEnabled">{t("showcase_mode_desc")}</Note>
       {on ? (
         <>
           <Slider
@@ -359,22 +365,25 @@ function Screensaver() {
 }
 
 function Experimental() {
-  const { facade, t, doc } = usePanelView();
+  const view = usePanelView();
+  const { facade, t, doc } = view;
   const { places } = useContext(PanelContext);
   const rows = usePlaceRows();
   const screensaver = facade.ports.clientSettings !== undefined;
+  const options = {
+    ownQamTabEnabled: doc.ownQamTabEnabled === true,
+    showcaseModeEnabled: doc.showcaseModeEnabled === true,
+    screensaverShelvesEnabled: screensaver && doc.screensaverShelvesEnabled === true,
+  };
   return (
     <Section
       id="experimental"
       icon={<WandIcon />}
       title={t("section_experimental")}
-      count={counted(
-        doc.ownQamTabEnabled === true,
-        doc.showcaseModeEnabled === true,
-        screensaver && doc.screensaverShelvesEnabled === true,
-      )}
+      count={counted(...Object.values(options))}
+      inUse={anyLet(view, options)}
     >
-      {places.experimental?.(facade, rows)}
+      {placeDraws(view, "ownQamTabEnabled") ? places.experimental?.(facade, rows) : null}
       <Showcase />
       {screensaver ? <Screensaver /> : null}
     </Section>
@@ -382,7 +391,7 @@ function Experimental() {
 }
 
 function Smart() {
-  const { t, doc, light } = usePanelView();
+  const { t, doc } = usePanelView();
   const smartShelves = Array.isArray(doc.smartShelves)
     ? (doc.smartShelves as { hidden?: boolean }[])
     : [];
@@ -394,10 +403,8 @@ function Smart() {
       count={doc.smartShelvesEnabled ? smartShelves.filter((s) => !s.hidden).length : 0}
     >
       <Toggle field="smartShelvesEnabled" label={t("smart_shelves_enabled")} />
-      {light ? null : (
-        <Toggle field="smartShelvesAtBottom" label={t("smart_shelves_at_bottom")} indent={1} />
-      )}
-      {light ? null : <Toggle field="smartSurpriseMe" label={t("smart_surprise_me")} indent={1} />}
+      <Toggle field="smartShelvesAtBottom" label={t("smart_shelves_at_bottom")} indent={1} />
+      <Toggle field="smartSurpriseMe" label={t("smart_surprise_me")} indent={1} />
       <Toggle field="unifiedListEnabled" label={t("unified_list_enabled")} indent={1} />
     </Section>
   );
@@ -405,8 +412,7 @@ function Smart() {
 
 // The description's switch is in the panel alone; its rows here show once it is on there.
 function Decorations() {
-  const { facade, t, doc, light } = usePanelView();
-  if (light) return null;
+  const { facade, t, doc } = usePanelView();
   const logo = doc.globalEnableLogo === true;
   const logoSizes = groupSet(doc, LOGO_SIZES);
   const description = doc.globalEnableDescription === true;
@@ -507,10 +513,11 @@ function Decorations() {
 }
 
 function GlobalVisual() {
-  const { facade, t, doc, light } = usePanelView();
+  const view = usePanelView();
+  const { facade, t, doc } = view;
   const { places } = useContext(PanelContext);
   const rows = usePlaceRows();
-  const { setTitlesHidden, setInfoAbove, reset } = useVisualActions();
+  const { setTitlesHidden, setInfoAbove } = useVisualActions();
   return (
     <Section
       id="visual_global"
@@ -533,11 +540,11 @@ function GlobalVisual() {
       <Toggle field="globalHideNewBadge" label={t("hide_new_badge")} />
       <Toggle field="globalHideDiscountBadge" label={t("hide_discount_badge")} />
       <Toggle field="globalHideCompatIcons" label={t("hide_compat_icons")} />
-      {places.afterCompatIcons?.(facade, rows)}
+      {placeDraws(view, "globalHideNonSteamBadge") ? places.afterCompatIcons?.(facade, rows) : null}
       <Toggle field="globalHideSeeMore" label={t("hide_see_more_card")} />
       <Toggle field="globalHideRefreshCard" label={t("hide_refresh_card")} />
       <Toggle field="globalDedupeByName" label={t("global_dedupe_by_name")} />
-      {light ? null : <Toggle field="globalHeroEnabled" label={t("global_hero_enabled")} />}
+      <Toggle field="globalHeroEnabled" label={t("global_hero_enabled")} />
       <Toggle
         field="globalGameInfoAbove"
         label={t("global_game_info_above")}
@@ -560,50 +567,55 @@ function GlobalVisual() {
       <PositionRow field="globalGameNamePosition" label={t("game_name_position_label")} perShelf />
       <PositionRow field="globalPlaytimePosition" label={t("playtime_position_label")} perShelf />
       <Toggle field="globalFullPageShelf" label={t("full_page_shelves_label")} />
-      <ShButtonSet fill>
-        <ShButton onActivate={reset}>{t("reset_global_visual")}</ShButton>
-      </ShButtonSet>
+      <Toggle field="globalSingleHero" label={t("single_hero_label")} />
+      <VisualReset />
     </Section>
   );
 }
 
-function SavedFilters() {
-  const { t, doc } = usePanelView();
-  const count = (field: string) =>
-    Array.isArray(doc[field]) ? (doc[field] as unknown[]).length : 0;
+function SavedFilters(p: { list: SavedFilterList; id: string; title: string }) {
+  const { doc, shows } = usePanelView();
+  if (!shows(sectionTarget(p.id))) return <FilterNames list={p.list} />;
+  const entries = doc[p.list];
   return (
-    <>
-      <Section
-        id="saved_filters"
-        icon={<BookmarkIcon />}
-        title={t("saved_filters_section")}
-        count={count("savedFilters")}
-      >
-        {null}
-      </Section>
-      <Section
-        id="saved_smart_filters"
-        icon={<BookmarkIcon />}
-        title={t("saved_smart_filters_section")}
-        count={count("savedSmartFilters")}
-      >
-        {null}
-      </Section>
-    </>
+    <Section
+      id={p.id}
+      icon={<BookmarkIcon />}
+      title={p.title}
+      count={Array.isArray(entries) ? entries.length : 0}
+    >
+      {null}
+    </Section>
+  );
+}
+
+/** How many rows and sections the panel leaves out, and the way to have them back, where the eyes
+ *  wait for a higher level. */
+function HiddenRows() {
+  const { facade, t, doc } = usePanelView();
+  const hidden = hiddenRowsOf(doc);
+  if (hidden === 0) return null;
+  return (
+    <InUse
+      id={EYES}
+      label={t("in_use_hidden")}
+      value={String(hidden)}
+      back={() => void facade.preferences.setFields(allShown(doc))}
+      backLabel={t("in_use_show_all")}
+    />
   );
 }
 
 /** The General tab: Native integrations, then every section, the Profiles one only while there is
  *  a shelf. */
 export function GeneralTab() {
-  const { doc } = usePanelView();
-  const listed = (field: string) =>
-    Array.isArray(doc[field]) ? (doc[field] as unknown[]).length : 0;
+  const { t, doc } = usePanelView();
   return (
     <div className="ds-general-tab">
       <NativeIntegrations />
       <LevelRow />
-      {listed("shelves") + listed("smartShelves") > 0 ? <Profiles /> : null}
+      <HiddenRows />
+      {listed(doc, "shelves").length + listed(doc, "smartShelves").length > 0 ? <Profiles /> : null}
       <Behavior />
       <Additional />
       <Navigation />
@@ -611,7 +623,12 @@ export function GeneralTab() {
       <Experimental />
       <Smart />
       <GlobalVisual />
-      <SavedFilters />
+      <SavedFilters list="savedFilters" id="saved_filters" title={t("saved_filters_section")} />
+      <SavedFilters
+        list="savedSmartFilters"
+        id="saved_smart_filters"
+        title={t("saved_smart_filters_section")}
+      />
     </div>
   );
 }

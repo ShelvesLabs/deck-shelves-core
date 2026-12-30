@@ -213,6 +213,22 @@ export const RULE_ALIASES: readonly RuleAlias[] = [
     unlessBlank("mac", known("bluetoothConnected"), FAILS),
   ),
   rule("headphonesConnected", is("headphones", true, true), known("headphones")),
+  // A dock both drives a screen and powers the device.
+  rule(
+    "docked",
+    all(is("externalDisplay", true, false), is("charging", true, false)),
+    known("externalDisplay"),
+  ),
+  rule(
+    "lowStorage",
+    {
+      field: "device.storageFreePercent",
+      operator: "lessThanOrEqual",
+      value: { option: "below", default: 10 },
+      ifUnknown: false,
+    },
+    known("storageFreePercent"),
+  ),
 ];
 
 export const OFFICIAL_RULE_KINDS: readonly string[] = RULE_ALIASES.map((a) => a.ruleKind);

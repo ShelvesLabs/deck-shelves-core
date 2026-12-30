@@ -3,7 +3,9 @@
 import { OFFICIAL_RECIPES } from "../registry/official";
 import { RETIRED_MODES } from "../settings/retired";
 import { BUILT_IN_LISTS } from "./choices";
-import { ONLINE_TEMPLATES, SHELF_TEMPLATES, SMART_TEMPLATES } from "./templates";
+import { offeredTemplates, SMART_TEMPLATES } from "./templates";
+
+const OFFLINE_TEMPLATES = offeredTemplates(false);
 
 /**
  * The ids the shelf editors offer, as plain lists: built-in sources, smart recipes (retired ones
@@ -15,7 +17,10 @@ export const EDITOR_IDS = {
   smartRecipes: [...OFFICIAL_RECIPES],
   /** Recipes a document may still name, read as the recipe that replaced them. */
   retiredSmartRecipes: Object.keys(RETIRED_MODES),
-  shelfTemplates: SHELF_TEMPLATES.map((template) => template.id),
-  onlineTemplates: ONLINE_TEMPLATES.map((template) => template.id),
+  shelfTemplates: OFFLINE_TEMPLATES.map((template) => template.id),
+  /** The templates offered only while the online features are on. */
+  onlineTemplates: offeredTemplates(true)
+    .filter((template) => !OFFLINE_TEMPLATES.includes(template))
+    .map((template) => template.id),
   smartTemplates: SMART_TEMPLATES.map((template) => template.recipe),
 } as const;

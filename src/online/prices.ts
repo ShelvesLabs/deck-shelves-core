@@ -97,7 +97,7 @@ export interface Prices {
   readonly record: PerGame<PriceEntry>;
   /** The entry within the price age. */
   entry(id: number): PriceEntry | undefined;
-  /** Asks the store for the ids missing from the record or kept as a hint. */
+  /** Asks the store for the ids missing from the record, kept as a hint or to be renewed. */
   load(ids: readonly number[]): Promise<number[]>;
   /** Puts a store search's hints in the record; `warm` when the search answered from its own.
    *  Gives the ids it wrote. */
@@ -121,9 +121,10 @@ export function prices(
       (warm && age < AGES.prices / 2) || (age < AGES.prices && fromStore(record.get(id, now())))
     );
   };
+  const takes = (id: number, warm: boolean) => record.renewing(id) || !keeps(id, warm);
   const wanted = (id: number) => {
     const kept = record.get(id, now());
-    return !kept || isHint(kept);
+    return !kept || isHint(kept) || record.renewing(id);
   };
 
   async function askGroup(ids: readonly number[]): Promise<boolean> {
@@ -151,7 +152,7 @@ export function prices(
       await record.ready();
       const entries = given.flatMap((h) => {
         const entry = hintEntry(h);
-        return entry && !keeps(h.id, warm) ? [[h.id, entry] as const] : [];
+        return entry && takes(h.id, warm) ? [[h.id, entry] as const] : [];
       });
       if (entries.length) await record.put(entries, now());
       return entries.map(([id]) => id);

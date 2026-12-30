@@ -72,6 +72,10 @@ export interface RuntimeOptions {
   readonly held?: { current(): boolean; subscribe(listener: () => void): () => void };
   /** Hears a registration judged or changing state. */
   readonly changed?: () => void;
+  /** The reads of one mount, by its owner and its integration's name; `reads` without it. */
+  readonly mountReads?: (owner: string, name: string) => Reads;
+  /** Each owner's integration name, which the public lists tell; each mount adds its own. */
+  readonly ownerNames?: Map<string, string>;
 }
 
 export interface Runtime {
@@ -112,7 +116,9 @@ export function startRuntime(options: RuntimeOptions): Runtime {
   const timers = environment.timers;
   const judged = new Set<Entry>();
   const mounts = new Map<Entry, Mount>();
-  const ownApi = ownedApi("activation", registry, reads);
+  const names = options.ownerNames ?? new Map<string, string>();
+  const nameOf = (owner: string) => names.get(owner);
+  const ownApi = ownedApi("activation", registry, reads, nameOf);
   let ended = false;
   let installed = false;
 
@@ -209,7 +215,9 @@ export function startRuntime(options: RuntimeOptions): Runtime {
 
   function mount(entry: Entry) {
     const i = entry.integration;
-    const owned = ownedApi(`mount:${journal.next}`, registry, reads);
+    const owner = `mount:${journal.next}`;
+    names.set(owner, String(i.name));
+    const owned = ownedApi(owner, registry, options.mountReads?.(owner, i.name) ?? reads, nameOf);
     const r = record(i, "mounting");
     let failure: string | undefined;
     const settled = new Promise<boolean>((resolve) => {
@@ -348,7 +356,7 @@ export function startRuntime(options: RuntimeOptions): Runtime {
 
   // Ends every mount and clears each entry's live unsubscribe, so the next drain judges it again.
   async function endMounts() {
-    await bounded(() => Promise.all([...mounts.keys()].map(end)), WAIT);
+    if (mounts.size > 0) await bounded(() => Promise.all([...mounts.keys()].map(end)), WAIT);
     for (const m of mounts.values()) release(m);
     mounts.clear();
     forgetUnsubscribes();

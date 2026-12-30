@@ -10,7 +10,7 @@ import {
   type SettingsDocument,
 } from "../settings/model";
 import type { Logger } from "../ports";
-import { SCHEMA_VERSION } from "../settings/model";
+import { fieldsOf, migrate, SCHEMA_VERSION } from "../settings/model";
 import { TARGET_LISTS, type TargetKind } from "../alerts/targets";
 import { withCollection } from "../sharing/refs";
 
@@ -300,6 +300,28 @@ export function unwrapPayload(payload: unknown): Doc {
   return isRecord(payload.state) ? payload.state : payload;
 }
 
+const versionOf = (doc: unknown): number | undefined =>
+  isRecord(doc) && typeof doc.schemaVersion === "number" ? doc.schemaVersion : undefined;
+
+const BOOKKEEPING = new Set(fieldsOf("bookkeeping"));
+
+// What a file of an earlier schema holds, read as its migration brings it; a file that names no
+// version is taken as it is. The bookkeeping the migration fills in is not the file's: it stays
+// out.
+function migratedPayload(raw: unknown): Doc {
+  const payload = unwrapPayload(raw);
+  const version = versionOf(payload) ?? versionOf(raw);
+  if (version === undefined || version >= SCHEMA_VERSION) return payload;
+  const migrated = migrate({ ...payload, schemaVersion: version });
+  return Object.fromEntries(
+    Object.entries(migrated).filter(([field]) => field in payload || !BOOKKEEPING.has(field)),
+  );
+}
+
+// The categories asked for, or every one the file holds.
+const chosenIn = (payload: Doc, categories?: readonly string[]) =>
+  categories ?? detectCategories(payload);
+
 const holdsList = (value: unknown) => Array.isArray(value) && value.length > 0;
 
 function holdsScope(payload: Doc, scope: FileScope): boolean {
@@ -403,16 +425,17 @@ export function settingsFiles(options: SettingsFilesOptions) {
     mergeState(state: Doc): Promise<boolean> {
       const doc = current();
       if (!doc) return Promise.resolve(false);
-      return save(mergeCategories(doc, state, detectCategories(state))).catch(() => false);
+      const payload = migratedPayload(state);
+      const merged = mergeCategories(doc, payload, detectCategories(payload));
+      return save(merged).catch(() => false);
     },
     /** Imports the chosen categories a file holds; all of them when none are chosen. */
     async importAll(path: string, categories?: readonly string[]): Promise<boolean> {
       const doc = current();
       const raw = doc ? await parsed(path) : undefined;
       if (!doc || raw === undefined) return false;
-      const payload = unwrapPayload(raw);
-      const chosen = categories ?? detectCategories(payload);
-      return importing(mergeCategories(doc, payload, chosen));
+      const payload = migratedPayload(raw);
+      return importing(mergeCategories(doc, payload, chosenIn(payload, categories)));
     },
     exportShelves(path: string): Promise<boolean> {
       const doc = current();

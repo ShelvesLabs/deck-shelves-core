@@ -2,7 +2,6 @@
 // ports the edition filled, so no screen reaches into the store, the registry or the broker. One
 // facade per activation; it goes with the teardown.
 import type { Result } from "@santojon/resolver";
-import type { ArtStore } from "@shelveslabs/data/art";
 import type { Activation } from "../activation";
 import type { FieldsInUse } from "../shelves/fields-in-use";
 import type { Accounts } from "../accounts/accounts";
@@ -13,6 +12,7 @@ import type { RestorePointQuestion } from "../backups/restore-point";
 import type { CopiesRead } from "../coexistence/copies";
 import type { SettingsFiles } from "../backups/files";
 import type { EarlierSettings } from "../earlier-line/records";
+import type { CloudSync } from "../sync/sync";
 import type { CatalogField } from "../broker/broker";
 import { type EditorChoices, editorChoices } from "../editor/choices";
 import type { GameLists } from "../game-lists/lists";
@@ -26,10 +26,19 @@ import type { PluginTexts } from "../public-api/translations";
 import type { Preferences } from "../settings/preferences";
 import type { SavedFilters } from "../shelves/saved-filters";
 import { CORE } from "../registry/official";
+import { statisticsChanges } from "../usage/statistics-changes";
+import type { CardBadges } from "../badges/badges";
+import type { ShelfExplain } from "../public-api/explain";
+import type { Recommended } from "../recommendations/recommended";
+import type { Snoozes } from "../recommendations/snoozes";
 import type { Descriptor, Entry, Kind } from "../registry/registry";
 import type { SettingsDocument } from "../settings/model";
+import { isOnlineSource } from "../settings/sources";
 import type { ArtBook } from "../shelves/art";
+import { canonicalShelf } from "../shelves/canonical";
+import { namesSource } from "../shelves/named-source";
 import type { ShelfCommands } from "../shelves/commands";
+import type { ShelfResult } from "../shelves/resolve";
 import type {
   CoreBindings,
   CoreDiagnostics,
@@ -59,12 +68,16 @@ import type { UsageCounts } from "../usage/usage";
 import { describer } from "../online/describe";
 import { type Discoveries, discoveries } from "../discovery/discovery";
 import { localNow } from "../local-time";
-import type { AppDescriptions, Logger } from "../ports";
+import type { AppDescriptions, ArtCache, Logger } from "../ports";
+import { type SteamCollections, steamCollections } from "../steam-collections/collections";
 import { type Folders, folders } from "./folders";
 import { type LocalImages, localImages } from "./images";
 import type { Discounted } from "./shelf/badge";
 
 type Doc = Record<string, unknown>;
+
+// An editor's draft as the shelf its list would store.
+const drafted = (draft: Doc, smart: boolean) => canonicalShelf(draft, smart ? "smart" : "shelf");
 
 /** A value the screens read now and hear change. */
 export interface Reading<T> {
@@ -73,6 +86,8 @@ export interface Reading<T> {
   /** Hears the value change; the result stops listening. */
   subscribe(listener: () => void): () => void;
 }
+
+const noStop = () => {};
 
 /**
  * What the screens read and call, over one start: the settings and their commands, the Home's rows,
@@ -105,12 +120,20 @@ export interface Presentation {
   /** A draft shelf or smart shelf, resolved once, as an editor previews it. */
   preview(
     draft: Doc,
-    options?: { readonly smart?: boolean; readonly signal?: AbortSignal },
-  ): Promise<Result>;
+    options?: {
+      readonly smart?: boolean;
+      readonly signal?: AbortSignal;
+      /** Asks the store nothing: online sources give what their records hold. */
+      readonly kept?: boolean;
+    },
+  ): Promise<ShelfResult>;
   /** An open preview counts as a shelf on show for the fields the place loads, and hears a
-   *  change of the data its draft reads. */
-  readonly previewing: Pick<FieldsInUse, "show" | "hide"> & {
+   *  change of the data its draft reads and a refresh of a source it names. Its refresh draws a
+   *  random order again and, on an online draft, drops the online records, then says `again`. */
+  readonly previewing: Pick<FieldsInUse, "hide"> & {
+    show(key: string, draft: Doc, smart: boolean): void;
     follow(draft: Doc, smart: boolean, listener: () => void): () => void;
+    refresh(key: string, draft: Doc, smart: boolean, again: () => void): void;
   };
   /** The Home's rows in order, and what the rules say of each shelf. */
   readonly home: Reading<readonly HomeRow[]> &
@@ -137,6 +160,8 @@ export interface Presentation {
     | "resumeSync"
     | "onSyncResumed"
   >;
+  /** The copies earlier versions left in the account's roaming storage, and their cleaning. */
+  readonly syncCopies: CloudSync["copies"];
   /** The backups and restore points of the settings. */
   readonly backups: Backups;
   /** The question whether an import or a restore goes on without a restore point. */
@@ -233,6 +258,16 @@ export interface Presentation {
   readonly discoveries: Discoveries;
   /** Every registered statistics provider's entries; one that fails gives none. */
   statistics(): Promise<readonly StatisticsGroup[]>;
+  /** Hears a statistics provider tell its entries changed; returns its cancel. */
+  statisticsChanges(listener: () => void): () => void;
+  /** Why a game is or is not on a shelf. */
+  readonly explain: ShelfExplain;
+  /** The Recommended source's games and why each is there. */
+  readonly recommended: Recommended;
+  /** The recommendations put off with "Not now". */
+  readonly snoozes: Snoozes;
+  /** The badges plugins put on the cards. */
+  readonly badges: CardBadges;
   /** The cache groups whose records are the core's own. */
   readonly caches: Partial<Record<CacheGroupId, CacheGroup>>;
   /** A game's descriptions for the hero, the cards and the screensaver: the place's, else the
@@ -247,6 +282,14 @@ export interface Presentation {
     screenshots(appIds: readonly number[]): Promise<ReadonlyMap<number, readonly string[]>>;
     version(): number;
     subscribe(listener: () => void): () => void;
+  };
+  /** The languages of games, for the editor: whether the place gives them, the client's own, how
+   *  many games' lists the store is being asked for, and how many it gave none for. */
+  readonly languages: {
+    readonly available: boolean;
+    readonly client: Reading<string | undefined>;
+    readonly pending: Reading<number>;
+    readonly unanswered: Reading<number>;
   };
   /** The operating system and the hardware, through the backend. */
   readonly system: {
@@ -265,6 +308,8 @@ export interface Presentation {
   recipeReuses(): { readonly hits: number; readonly misses: number };
   /** Readings simulated over the device's, for this activation only. */
   readonly simulation: Activation["simulation"];
+  /** Steam collections made from shelves; none unless the edition fills their port and Storage. */
+  readonly steamCollections?: SteamCollections;
   /** The ports the edition filled, for the screens to draw and act through. */
   readonly ports: CoreBindings;
 }
@@ -319,7 +364,7 @@ function rewindOf(rewind: Rewind, ports: CoreBindings): Presentation["rewind"] {
 }
 
 // Sized in bytes: the store keeps image files, the other groups keep text.
-function storeArtGroup(store: ArtStore): CacheGroup {
+function storeArtGroup(store: ArtCache): CacheGroup {
   return {
     size: async () => {
       const measured = await store.measure();
@@ -329,6 +374,18 @@ function storeArtGroup(store: ArtStore): CacheGroup {
       await store.clear();
     },
   };
+}
+
+// The group of the cache the core reads; none while there is no cache.
+function storeArtGroups(store: ArtCache | undefined): { store_art?: CacheGroup } {
+  return store ? { store_art: storeArtGroup(store) } : {};
+}
+
+function collectionsOf(ports: CoreBindings, account: () => string | undefined) {
+  const { steamCollections: port, storage, library, environment } = ports;
+  if (!port || !storage) return undefined;
+  const now = () => environment?.clock.now() ?? Date.now();
+  return steamCollections({ port, storage, library, account, now });
 }
 
 /** The facade over a start with its features; none without them. */
@@ -392,18 +449,32 @@ export function presentation(start: CoreStart, ports: CoreBindings): Presentatio
     }),
     refreshShelf: (id) => features.refreshShelf(id),
     previewing: {
-      show: activation.fieldsInUse.show,
+      show: (key, draft, smart) => activation.fieldsInUse.show(key, drafted(draft, smart)),
       hide: activation.fieldsInUse.hide,
       follow(draft, smart, listener) {
-        const fields = activation.fieldsInUse.readBy(draft, smart);
-        if (fields.length === 0) return () => {};
+        const shelf = drafted(draft, smart);
+        const refreshed = live.sourceRefreshed((kind, id) => {
+          if (namesSource(shelf.source, kind, id)) listener();
+        });
+        const fields = activation.fieldsInUse.readBy(shelf);
+        if (fields.length === 0) return refreshed;
         const entities = (ports.library?.apps() ?? []).map((a) => String(a.appId));
-        return broker.subscribe({ scope: "game", entities, fields }, () => listener());
+        const changed = broker.subscribe({ scope: "game", entities, fields }, () => listener());
+        return () => {
+          refreshed();
+          changed();
+        };
+      },
+      refresh(key, draft, smart, again) {
+        features.refreshShelf(key);
+        if (isOnlineSource(drafted(draft, smart).source))
+          void features.online.refresh().then(again);
+        else again();
       },
     },
     preview(draft, options = {}) {
       const globalDedupe = (store.current() as Doc | undefined)?.globalDedupeByName === true;
-      const asked = { signal: options.signal, globalDedupe, draft: true };
+      const asked = { signal: options.signal, kept: options.kept, globalDedupe, draft: true };
       return options.smart
         ? shelves.resolveSmartShelf(draft, asked)
         : shelves.resolveShelf(draft, asked);
@@ -423,6 +494,7 @@ export function presentation(start: CoreStart, ports: CoreBindings): Presentatio
     },
     profiles: counting(features.profiles, { apply: "profile", applyFactory: "profile" }, usage),
     accounts: features.accounts,
+    syncCopies: features.sync.copies,
     backups: features.backups,
     restorePoint: features.restorePoint,
     earlier: features.earlier,
@@ -470,7 +542,7 @@ export function presentation(start: CoreStart, ports: CoreBindings): Presentatio
       subscribe: (listener) => registry.subscribe(() => listener()),
     },
     fields: () => broker.fields(),
-    choices: editorChoices(registry),
+    choices: editorChoices(registry, () => ports.environment?.clientLanguage?.current()),
     images,
     folders: folders(ports.backend),
     diagnostics: () => start.diagnostics(),
@@ -500,9 +572,14 @@ export function presentation(start: CoreStart, ports: CoreBindings): Presentatio
           };
         }),
       ),
+    statisticsChanges: (listener) => statisticsChanges(registry, listener),
+    explain: activation.explain,
+    recommended: activation.recommended,
+    snoozes: activation.snoozes,
+    badges: activation.badges,
     caches: {
       images: { size: () => images.size(), clear: () => images.clear() },
-      ...(ports.images ? { store_art: storeArtGroup(ports.images) } : {}),
+      ...storeArtGroups(features.storeArt ?? ports.images),
       smart_shelves: {
         size: () => activation.answers.size(),
         clear: () => activation.answers.clear(),
@@ -523,6 +600,21 @@ export function presentation(start: CoreStart, ports: CoreBindings): Presentatio
       version: () => features.online.version(),
       subscribe: (listener) => features.online.subscribe(() => listener()),
     },
+    languages: {
+      available: ports.library?.languages !== undefined,
+      client: {
+        current: () => ports.environment?.clientLanguage?.current(),
+        subscribe: (listener) => ports.environment?.clientLanguage?.subscribe(listener) ?? noStop,
+      },
+      pending: {
+        current: () => features.online.languages.pending(),
+        subscribe: (listener) => features.online.languages.subscribe(listener),
+      },
+      unanswered: {
+        current: () => features.online.languages.unanswered(),
+        subscribe: (listener) => features.online.languages.subscribe(listener),
+      },
+    },
     system: {
       info: () => readSystem(ports.backend),
       hardware: () => readHardware(ports.backend),
@@ -533,6 +625,7 @@ export function presentation(start: CoreStart, ports: CoreBindings): Presentatio
     stoppedShelves: () => activation.stopped.list(),
     recipeReuses: () => activation.answers.reuses(),
     simulation: activation.simulation,
+    steamCollections: collectionsOf(ports, () => features.accounts.currentKey()),
     ports,
   };
 }

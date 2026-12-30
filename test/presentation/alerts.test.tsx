@@ -4,7 +4,7 @@
 import { act } from "react";
 import { describe, expect, it } from "vitest";
 import english from "../../i18n/en-US.json";
-import { historyLine, toastBody } from "../../src/presentation/alerts/words";
+import { historyLine, stateText, toastBody } from "../../src/presentation/alerts/words";
 import { alertTargets } from "../../src/presentation/pages/targets";
 import type { Doc } from "../../src/settings/values";
 import { fakeLibrary } from "../support/library";
@@ -164,7 +164,7 @@ describe("alerts in the panel", () => {
 });
 
 describe("the Alerts tab", () => {
-  it("comes after Profiles outside light mode, with each alert, its target and its state", async () => {
+  it("comes after Profiles, with each alert, its target and its state", async () => {
     const p = await withAlerts();
     await p.drawPage(SETTINGS);
     const tabs = Array.from(p.page.querySelectorAll('[role="tab"]')).map((x) => x.textContent);
@@ -180,13 +180,31 @@ describe("the Alerts tab", () => {
     expect(text).toContain(t("alert_state_off"));
     expect(text).toContain(t("alerts_recent_none"));
     await p.close();
-    const light = await withAlerts({ ...DOC, lightModeEnabled: true });
-    await light.drawPage(SETTINGS);
-    const lightTabs = Array.from(light.page.querySelectorAll('[role="tab"]')).map(
-      (x) => x.textContent,
-    );
-    expect(lightTabs).not.toContain(t("settings_card_alerts_title"));
-    await light.close();
+  });
+
+  it("holds at Light one line that turns the alerts off and on, none without them", async () => {
+    const tabIn = (p: Awaited<ReturnType<typeof withAlerts>>) =>
+      byText('[role="tab"]', t("settings_card_alerts_title"), p.page);
+    const p = await withAlerts({ ...DOC, lightModeEnabled: true });
+    await p.drawPage(SETTINGS);
+    await p.click(tabIn(p) as HTMLElement);
+    expect(p.page.querySelectorAll("[data-ds-in-use]")).toHaveLength(1);
+    expect(p.page.textContent).toContain("A1");
+    expect(p.page.textContent).not.toContain(t("alert_new"));
+    for (const [press, on] of [
+      ["alert_turn_off", false],
+      ["alert_turn_on", true],
+    ] as const) {
+      await p.click(byText(".sh-circle-btn", t(press), p.page) as HTMLElement);
+      expect(p.saved().alertsEnabled).toBe(on);
+      expect(p.page.querySelectorAll("[data-ds-in-use]")).toHaveLength(1);
+      expect(p.page.textContent).toContain(`${t(on ? "in_use_on" : "in_use_off")} · A1`);
+    }
+    await p.close();
+    const none = await withAlerts({ ...DOC, lightModeEnabled: true, alerts: [] });
+    await none.drawPage(SETTINGS);
+    expect(tabIn(none)).toBeUndefined();
+    await none.close();
   });
 
   it("lists Edit, Turn on, Check now, Delete and Share in an alert's menu", async () => {
@@ -234,6 +252,21 @@ describe("the alerts' words", () => {
     expect(line).toBe(
       t("alert_toast_left", { names: `A ${t("alert_toast_more_games", { count: 29 })}` }),
     );
+  });
+
+  it("say what stopped them, each reason with its own words", () => {
+    const words = {
+      switch: "alerts are off",
+      plugin: "the plugin is off",
+      safe_mode: "safe mode is on",
+      account: "the account is not known yet",
+      copy: "another copy of the plugin runs them",
+      storage: "this device cannot keep their records",
+    } as const;
+    for (const [reason, said] of Object.entries(words)) {
+      const state = { kind: "stopped", reason: reason as keyof typeof words } as const;
+      expect(stateText(t, state, () => "")).toBe(`Stopped: ${said}`);
+    }
   });
 
   it("make each named alert a target of the settings search", () => {

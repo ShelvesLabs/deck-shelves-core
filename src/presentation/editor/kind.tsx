@@ -2,15 +2,24 @@
 // the preview resolved as a save would write it, the Visual, Display and Auto tabs, and the save
 // through the shelf commands. A kind gives its draft, its own tabs and what its save writes.
 import { type ReactNode, type RefObject, useMemo, useRef, useState } from "react";
+import { previewLimit } from "../../editor/preview";
 import type { Presentation } from "../facade";
 import { EyeIcon } from "../icons";
 import { type Screen, useReading, useScreen, useTexts } from "../screen";
 import type { Translate } from "../texts";
 import { toast } from "../toast";
 import { EditorFrame, type EditorTab } from "./frame";
-import { DisplayTab, type LookDraft, type Picker, type Update, VisualTab } from "./look-tabs";
+import { EditorPlace, type Levels, levelsOf } from "./levels";
+import {
+  type DiscountModes,
+  DisplayTab,
+  type LookDraft,
+  type Picker,
+  type Update,
+  VisualTab,
+} from "./look-tabs";
 import { type DraftResult, EditorPreview, type PreviewMarks, useDraftResult } from "./preview";
-import { type AutoFields, AutoTab } from "./rules";
+import { type AutoFields, AutoTab, hasAutoRules } from "./rules";
 
 type Doc = Record<string, unknown>;
 
@@ -31,6 +40,7 @@ export interface EditorOpening {
 export interface EditedDraft extends LookDraft, AutoFields {
   readonly title: string;
   readonly limit: number;
+  readonly unlimited: boolean;
   readonly manualOrder: readonly number[];
 }
 
@@ -48,6 +58,7 @@ export interface Base<D extends EditedDraft> {
   readonly screen: Screen;
   readonly t: Translate;
   readonly doc: Doc;
+  readonly levels: Levels;
   readonly shelf: Doc;
   readonly opening: EditorOpening;
   readonly draft: D;
@@ -99,6 +110,8 @@ export interface Kind<D extends EditedDraft, X> {
   manual(draft: D): boolean;
   /** A draft that resolves to nothing without asking. */
   empty(draft: D): boolean;
+  /** A draft with a choice still to make, which no save writes. */
+  unfinished(draft: D): boolean;
   /** The source, sort and cards the preview draws the draft with. */
   drawn(draft: D, patch: Doc): Doc;
   reorder(draft: D, next: readonly number[]): D;
@@ -157,9 +170,11 @@ function useBase<D extends EditedDraft, X>(kind: Kind<D, X>, p: Opened): Base<D>
   );
   const [tab, setTab] = useState(() => firstTab(kind, p.opening.tab));
   const pickers = usePickers(p.shelf);
-  const base = { screen, t, doc, shelf: p.shelf, opening: p.opening, draft, tab, setTab, pickers };
-  const opened = { draft: first, pickers: openedPickers(pickers, p.shelf) };
-  return { ...base, opened, update: setDraft, close: p.close };
+  const { shelf, opening, close } = p;
+  const levels = levelsOf(doc);
+  const base = { screen, t, doc, levels, shelf, opening, draft, tab, setTab, pickers };
+  const opened = { draft: first, pickers: openedPickers(pickers, shelf) };
+  return { ...base, opened, update: setDraft, close };
 }
 
 // A new shelf is written whole; a stored one, only where the edit changed it.
@@ -179,11 +194,12 @@ function useEditing<D extends EditedDraft, X>(kind: Kind<D, X>, p: Opened): Edit
   const result = useDraftResult({
     saved: { ...base.shelf, ...patch },
     smart: kind.smart,
-    limit: draft.limit,
+    limit: previewLimit(draft),
     manual: kind.manual(draft),
     manualOrder: draft.manualOrder,
     hiddenPickerOpen: pickers.hidden.open,
     empty: kind.empty(draft),
+    kept: true,
   });
   return { ...base, own, patch, result };
 }
@@ -194,19 +210,21 @@ export function KindEditor<D extends EditedDraft, X>(p: Opened & { kind: Kind<D,
   const e = useEditing(kind, p);
   const preview = kind.usePreview(e, <DraftPreview kind={kind} e={e} />);
   return (
-    <EditorFrame
-      heading={kind.heading(e)}
-      title={e.draft.title}
-      onTitle={(title) => e.update((d) => ({ ...d, title }))}
-      count={e.result.count}
-      tabs={shownTabs(kind, e)}
-      active={e.tab}
-      onTab={e.setTab}
-      preview={preview}
-      onSave={() => kind.save(e)}
-      close={e.close}
-      titleNote={kind.titleNote(e)}
-    />
+    <EditorPlace>
+      <EditorFrame
+        heading={kind.heading(e)}
+        title={e.draft.title}
+        onTitle={(title) => e.update((d) => ({ ...d, title }))}
+        line={e.result.line}
+        tabs={shownTabs(kind, e)}
+        active={e.tab}
+        onTab={e.setTab}
+        preview={preview}
+        onSave={kind.unfinished(e.draft) ? undefined : () => kind.save(e)}
+        close={e.close}
+        titleNote={kind.titleNote(e)}
+      />
+    </EditorPlace>
   );
 }
 
@@ -247,7 +265,8 @@ export function useDrawn<D extends EditedDraft, X>(kind: Kind<D, X>, e: Editing<
     const look = Object.fromEntries(
       LOOK_FIELDS.map((field) => [field, (draft as unknown as Doc)[field]]),
     );
-    return { id, title, ...kind.drawn(draft, { source, sort }), limit: draft.limit, ...look };
+    const { limit, unlimited } = draft;
+    return { id, title, ...kind.drawn(draft, { source, sort }), limit, unlimited, ...look };
   }, [kind, draft, id, title, source, sort]);
 }
 
@@ -275,8 +294,10 @@ function hiddenMarks<D extends EditedDraft, X>(e: Editing<D, X>): PreviewMarks {
 
 /** A card in the preview picks a highlighted game on Visual, a hidden one on Display. */
 function marksOf<D extends EditedDraft, X>(e: Editing<D, X>): PreviewMarks {
-  if (e.tab === "visual" && e.pickers.highlight.open) return highlightMarks(e);
-  if (e.tab === "display" && e.pickers.hidden.open) return hiddenMarks(e);
+  const picks = (tab: string, picker: Picker, id: string) =>
+    e.tab === tab && picker.open && e.levels.shows(id);
+  if (picks("visual", e.pickers.highlight, "shelf:highlightedAppIds")) return highlightMarks(e);
+  if (picks("display", e.pickers.hidden, "shelf:hiddenAppIds")) return hiddenMarks(e);
   return {};
 }
 
@@ -295,7 +316,7 @@ function DraftPreview<D extends EditedDraft, X>({
     <EditorPreview
       shelf={drawn}
       result={e.result}
-      limit={draft.limit}
+      limit={previewLimit(draft)}
       manual={manual}
       manualOrder={draft.manualOrder}
       hiddenAppIds={draft.hiddenAppIds}
@@ -335,6 +356,7 @@ export function visualTab<D extends EditedDraft, X>(): KindTab<D, X> {
       <VisualTab
         draft={e.draft}
         update={e.update}
+        levels={e.levels}
         highlight={e.pickers.highlight}
         pattern={{
           mode: e.pickers.pattern,
@@ -350,11 +372,7 @@ export function visualTab<D extends EditedDraft, X>(): KindTab<D, X> {
   };
 }
 
-export interface DiscountModes {
-  readonly mode: string;
-  readonly focusMode: string | null;
-  set(mode: string, focusMode: string | null): void;
-}
+export type { DiscountModes };
 
 /** The Display tab; `discount` gives the discount badge's modes to a kind that keeps them. */
 export function displayTab<D extends EditedDraft, X>(
@@ -370,7 +388,9 @@ export function displayTab<D extends EditedDraft, X>(
       <DisplayTab
         draft={e.draft}
         update={e.update}
+        levels={e.levels}
         hidden={e.pickers.hidden}
+        switches={e.screen.places.shelfMenuDisplay?.(e.screen.facade, smart)}
         discount={discount?.(e)}
         place={e.screen.places.shelfDisplay?.(e.screen.facade, {
           smart,
@@ -386,9 +406,13 @@ export function autoTab<D extends EditedDraft, X>(): KindTab<D, X> {
   return {
     id: "behavior",
     label: key("edit_tab_auto"),
-    shows: always,
+    shows: (e) => e.levels.shows("shelf:autoPin") || hasAutoRules(e.draft),
     content: (e) => (
-      <AutoTab fields={e.draft} update={(patch) => e.update((d) => ({ ...d, ...patch }))} />
+      <AutoTab
+        fields={e.draft}
+        levels={e.levels}
+        update={(patch) => e.update((d) => ({ ...d, ...patch }))}
+      />
     ),
   };
 }

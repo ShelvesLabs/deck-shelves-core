@@ -2,6 +2,7 @@
 // profile switch, pack or sync, and one snapshot of every shelf a day.
 import type { Clock, Data } from "@shelveslabs/data";
 import { localDay } from "@shelveslabs/data/history";
+import { daysBefore } from "../local-time";
 import type { Collector } from "./collector";
 import {
   SHELVES,
@@ -10,7 +11,7 @@ import {
   type ShelvesDay,
   type ShelvesMonth,
 } from "./datasets";
-import { daysBefore, monthsBetween } from "./reads";
+import { monthsBetween } from "./reads";
 
 type Doc = Record<string, unknown>;
 
@@ -187,12 +188,10 @@ export function shelfRecords(o: ShelvesOptions) {
   const today = () => localDay(o.clock, o.clock.now());
 
   function keep(month: string, change: (current: ShelvesMonth | undefined) => ShelvesMonth) {
-    o.collector.defer(async (account) => {
-      const saved = await o.data.transaction((t) =>
-        t.update(SHELVES, change, { account, id: month }),
-      );
-      return saved.ok;
-    }, month);
+    o.collector.defer(
+      (account) => o.data.transaction((t) => t.update(SHELVES, change, { account, id: month })),
+      month,
+    );
   }
 
   function snapshot() {

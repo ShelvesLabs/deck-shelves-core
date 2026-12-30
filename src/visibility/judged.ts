@@ -1,6 +1,7 @@
 // The rule trees the core judges now, and the fields their kinds read: a shelf's visibility, pin
 // and collapse rules while the Home weighs it, and the profiles' triggers while they are on.
 import type { RuleDefinition } from "../shelves/aliases";
+import { canonicalShelves } from "../shelves/canonical";
 import { fieldsIn } from "../shelves/outside";
 
 type Doc = Readonly<Record<string, unknown>>;
@@ -8,17 +9,18 @@ type Doc = Readonly<Record<string, unknown>>;
 const listOf = (doc: Doc, key: string): Doc[] =>
   Array.isArray(doc[key]) ? (doc[key] as Doc[]).filter((item) => !!item) : [];
 
-const weighed = (shelf: Doc) => shelf.enabled !== false && shelf.hidden !== true;
-
+// The Home weighs a shelf that is on and not hidden, and a smart one while smart shelves are on.
 function shelfTrees(doc: Doc): unknown[] {
-  const smart = doc.smartShelvesEnabled === true ? listOf(doc, "smartShelves") : [];
+  const smart = doc.smartShelvesEnabled === true;
   const collapse = doc.autoCollapseEnabled === true;
-  return [...listOf(doc, "shelves"), ...smart]
-    .filter(weighed)
-    .flatMap((shelf) => [
-      shelf.visibility,
-      shelf.autoPin,
-      collapse ? shelf.autoCollapse : undefined,
+  return canonicalShelves(doc)
+    .filter((shelf) => smart || shelf.stored === "shelf")
+    .map((shelf) => shelf.fields)
+    .filter((fields) => fields.enabled !== false && fields.hidden !== true)
+    .flatMap((fields) => [
+      fields.visibility,
+      fields.autoPin,
+      collapse ? fields.autoCollapse : undefined,
     ]);
 }
 

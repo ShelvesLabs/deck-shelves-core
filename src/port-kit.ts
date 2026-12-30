@@ -3,9 +3,10 @@
 // write, Account keeps its id across two starts, Network refuses a host off its list, Coexistence
 // never lists this copy among the others and lists a copy of the earlier line acting and active,
 // the screens' ports give back what they take, Tab sections answers every tab whole and ends a
-// removed section once, and the
-// stated ports version has the core's major. Nothing here opens a page, a menu, the store or a
-// game.
+// removed section once, the Art cache gives origins alone or a whole cache, Steam collections
+// reports what it offers, the languages of an app are tags read at once, the client's language is a
+// tag, Appearance answers a yes, a no or nothing, and the stated ports version has the core's
+// major. Nothing here opens a page, a menu, the store or a game, or changes a collection.
 import { incomplete, PORTS, type PortBindings, type PortName, PORTS_VERSION } from "./port-set";
 import {
   QAM_SECTION_ANCHORS,
@@ -18,6 +19,7 @@ import {
 import type {
   AccountPort,
   AppMenuPort,
+  ArtCachePort,
   CoexistencePort,
   CopyState,
   EarlierRecordsPort,
@@ -30,12 +32,14 @@ import type {
   NotificationsPort,
   OnScreenKeyboard,
   PagesPort,
+  PlaceAnswer,
   QuickAccessPanel,
   QuickAccessPort,
   RecentsPort,
   RoamingStoragePort,
   Screenshot,
   SidecarPort,
+  SteamCollectionsPort,
   StoragePort,
   UiPort,
 } from "./ports";
@@ -74,6 +78,9 @@ const COPY_LINES = [undefined, "core", "earlier"];
 const COPY_STATES = [undefined, "active", "standing-by", "releasing"];
 const LOG_LEVELS = ["debug", "info", "warn", "error"] as const;
 const HOST_PAGES = ["plugin", "logs", "updates"];
+// A scheme and a host, with nothing after.
+const ORIGIN = /^https?:\/\/[^/?#\s]+$/;
+const PLATFORM_NEEDS = ["fetch", "urls", "respond"];
 const KIT_PANEL: QuickAccessPanel = {
   title: "port-kit-check",
   iconMarkup: "<svg></svg>",
@@ -94,6 +101,8 @@ const DATA_MEMBERS = new Set([
   "version",
   "system",
   "locale",
+  "clientLanguage",
+  "languages",
   "clock",
   "timers",
   "device",
@@ -105,6 +114,11 @@ const DATA_MEMBERS = new Set([
   "portal",
   "log",
   "pages",
+  "origins",
+  "platform",
+  "cache",
+  "theme",
+  "reducedMotion",
 ]);
 
 const isId = (value: unknown) => Number.isInteger(value);
@@ -158,9 +172,22 @@ async function keepsValue(storage: StoragePort): Promise<Outcome> {
   );
 }
 
+// The check's own key is taken back where the place can, so the account keeps nothing of it.
 async function keepsText(roaming: RoamingStoragePort): Promise<Outcome> {
   await roaming.write("port-kit-check", "text");
-  return (await roaming.read("port-kit-check")) === "text" || "the text did not come back";
+  const kept = (await roaming.read("port-kit-check")) === "text";
+  await roaming.remove?.("port-kit-check");
+  if (!kept) return "the text did not come back";
+  return !roaming.remove || readsNothing(roaming, "port-kit-check");
+}
+
+// A key the place holds nothing under is told apart from one it could not read.
+async function readsNothing(roaming: RoamingStoragePort, key: string): Promise<Outcome> {
+  const read = await roaming.read(key).then(
+    (text) => (text === undefined ? "nothing" : "a text"),
+    () => "a failure",
+  );
+  return read === "nothing" || `a key without a value reads as ${read}`;
 }
 
 function writesNothing(earlier: EarlierRecordsPort): Outcome {
@@ -201,6 +228,13 @@ function subscription([name, member]: (typeof SUBSCRIPTIONS)[number]): Check {
     if (typeof subscribe !== "function") return undefined;
     return [`${name} subscription stops`, () => stops((l) => Reflect.apply(subscribe, port, [l]))];
   };
+}
+
+function answersOrNot(answer: PlaceAnswer): Outcome {
+  const now: unknown = answer.current();
+  if (now !== undefined && typeof now !== "boolean")
+    return `neither a yes nor a no: ${String(now)}`;
+  return stops((l) => answer.subscribe(l));
 }
 
 function holderWorks(holder: RecentsPort["holder"]): Outcome {
@@ -302,6 +336,9 @@ function quickActionShaped(library: LibraryPort): Outcome {
   return typeof action.run === "function" || "no run";
 }
 
+const hiddenAnswered = (library: LibraryPort): Outcome =>
+  typeof library.tellsHidden?.() === "boolean" || "not a yes or a no";
+
 const textOrNone = (value: unknown) => value === undefined || typeof value === "string";
 
 async function descriptionsAreTexts(library: LibraryPort): Promise<Outcome> {
@@ -317,6 +354,35 @@ function takesFieldsInUse(library: LibraryPort): Outcome {
   return true;
 }
 
+// A two or three letter language, then its subtags.
+const TAG = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
+const isTag = (value: unknown) => typeof value === "string" && TAG.test(value);
+
+// Absent, or tags with one at least. A promise is a reading that went elsewhere for its answer.
+function summaryRead(value: unknown): boolean {
+  if (value instanceof Promise) value.catch(() => {});
+  return value === undefined || (listOf(value, isTag) && (value as unknown[]).length > 0);
+}
+
+function languagesRead(library: LibraryPort): Outcome {
+  const wrong = library.apps().filter((app) => !summaryRead(library.languages?.of(app.appId)));
+  return wrong.length === 0 || `${wrong.length} apps with an empty list, or no list of tags`;
+}
+
+// No app is named and the signal has ended, so the store is asked nothing.
+async function listsEnd(library: LibraryPort): Promise<Outcome> {
+  const ended = new AbortController();
+  ended.abort();
+  await library.languages?.lists([], { arrived: () => {}, signal: ended.signal });
+  return true;
+}
+
+function clientLanguageRead(language: NonNullable<EnvironmentPort["clientLanguage"]>): Outcome {
+  const now: unknown = language.current();
+  if (now !== undefined && !isTag(now)) return `not a language tag: ${String(now)}`;
+  return stops((l) => language.subscribe(l));
+}
+
 function deviceTakesFieldsInUse(device: NonNullable<EnvironmentPort["device"]>): Outcome {
   device.fieldsInUse?.([]);
   return true;
@@ -327,10 +393,20 @@ function tabsTakenBack(sidecar: SidecarPort): Outcome {
   return givesBack(sidecar.tabs([tab], { backLabel: "port-kit-check" }), "putting the tabs");
 }
 
+// A binding written for earlier ports says nothing of these, and they count as not offered.
+const LATER_ANCHORS: readonly QamSectionAnchor[] = ["before-overlay-level"];
+
+// How many times the answer speaks of the anchor: as offered, and with a reason.
+const saidOf = (answer: QamAnchors, anchor: QamSectionAnchor) =>
+  Number(answer.anchors.includes(anchor)) + Number(answer.reasons[anchor] !== undefined);
+
+const leftOut = (answer: QamAnchors, anchor: QamSectionAnchor) =>
+  LATER_ANCHORS.includes(anchor) && saidOf(answer, anchor) === 0;
+
 // Every anchor of the tab either offered or given a reason, and nothing else.
 function answeredWhole(tab: QamTab, answer: QamAnchors): boolean {
   const own = QAM_SECTION_ANCHORS[tab];
-  const once = own.every((a) => answer.anchors.includes(a) !== (answer.reasons[a] !== undefined));
+  const once = own.every((a) => saidOf(answer, a) === 1 || leftOut(answer, a));
   return once && answer.anchors.every((a) => own.includes(a));
 }
 
@@ -344,7 +420,9 @@ const KIT_SECTION = { id: "port-kit-check", label: "port-kit-check", content: ()
 function anchorWhere(sections: TabSectionsPort, offered: boolean) {
   for (const tab of QAM_TABS) {
     const answer = sections.anchors(tab);
-    const anchor = QAM_SECTION_ANCHORS[tab].find((a) => answer.anchors.includes(a) === offered);
+    const anchor = QAM_SECTION_ANCHORS[tab].find(
+      (a) => answer.anchors.includes(a) === offered && !leftOut(answer, a),
+    );
     if (anchor) return { tab, anchor };
   }
   return undefined;
@@ -462,6 +540,28 @@ function ownPages(hostPage: HostPagePort): Outcome {
   return listOf(pages, (p) => HOST_PAGES.includes(p as string)) || "a page it cannot have";
 }
 
+const isOrigin = (value: unknown) => typeof value === "string" && ORIGIN.test(value);
+
+function platformWhole(platform: unknown): Outcome {
+  if (platform === undefined) return true;
+  const given = isRecord(platform) ? platform : {};
+  const missing = PLATFORM_NEEDS.filter((member) => given[member] === undefined);
+  return missing.length === 0 || `the platform lacks ${missing.join(", ")}`;
+}
+
+// No member is called: an ask would download, and the end would stop the cache.
+function cacheWhole(cache: unknown): Outcome {
+  const given = isRecord(cache) ? cache : {};
+  const missing = PORTS.images.members.filter((member) => typeof given[member] !== "function");
+  return missing.length === 0 || `the cache lacks ${missing.join(", ")}`;
+}
+
+function artCacheFormed(port: ArtCachePort): Outcome {
+  if ("cache" in port) return cacheWhole(port.cache);
+  if (!listOf(port.origins, isOrigin)) return "an origin that is not a scheme and a host";
+  return platformWhole(port.platform);
+}
+
 async function digestsAbc(environment: EnvironmentPort): Promise<Outcome> {
   return (await environment.digest?.("abc")) === ABC || "not SHA-256 in hex";
 }
@@ -484,6 +584,21 @@ function zoneNamed(name: unknown): boolean {
   }
 }
 
+const REPORT_FLAGS = ["store", "ready", "create", "rename", "add", "remove", "delete"] as const;
+const OPTIONAL_FLAGS = ["confirmed", "confirmedDynamic", "createDynamic"] as const;
+
+const flagOrAbsent = (value: unknown) => value === undefined || typeof value === "boolean";
+
+// Only the report is read: every other member would write to the user's account.
+function reportsOffer(collections: SteamCollectionsPort): Outcome {
+  const report = collections.report();
+  const wrong = [
+    ...REPORT_FLAGS.filter((flag) => typeof report[flag] !== "boolean"),
+    ...OPTIONAL_FLAGS.filter((flag) => !flagOrAbsent(report[flag])),
+  ];
+  return wrong.length === 0 || `not true or false: ${wrong.join(", ")}`;
+}
+
 const CHECKS: readonly Check[] = [
   (_, { statedVersion }) => [
     "ports version",
@@ -501,7 +616,14 @@ const CHECKS: readonly Check[] = [
   (ports) =>
     when(ports.hostPage?.pages && ports.hostPage, "host page lists only its own pages", ownPages),
   (ports) => when(ports.roamingStorage, "roaming storage keeps a text", keepsText),
+  (ports) =>
+    when(
+      ports.roamingStorage?.remove && ports.roamingStorage,
+      "roaming storage reads a missing key as nothing",
+      (roaming) => readsNothing(roaming, "port-kit-missing"),
+    ),
   (ports) => when(ports.earlierRecords, "earlier records cannot write", writesNothing),
+  (ports) => when(ports.steamCollections, "steam collections report what they offer", reportsOffer),
   (ports, { again }) =>
     when(ports.account, "account keeps its id across two starts", (a) => keepsId(a, again)),
   ...SUBSCRIPTIONS.map(subscription),
@@ -551,6 +673,12 @@ const CHECKS: readonly Check[] = [
     ),
   (ports) =>
     when(
+      ports.library?.tellsHidden && ports.library,
+      "library says whether it tells the hidden apps",
+      hiddenAnswered,
+    ),
+  (ports) =>
+    when(
       ports.library?.descriptions && ports.library,
       "library descriptions are texts",
       descriptionsAreTexts,
@@ -563,9 +691,35 @@ const CHECKS: readonly Check[] = [
     ),
   (ports) =>
     when(
+      ports.library?.languages && ports.library,
+      "library languages of an app are tags, never an empty list",
+      languagesRead,
+    ),
+  (ports) =>
+    when(
+      ports.library?.languages && ports.library,
+      "library language lists settle once ended",
+      listsEnd,
+    ),
+  (ports) =>
+    when(
+      ports.environment?.clientLanguage,
+      "environment client language is a tag and its subscription stops",
+      clientLanguageRead,
+    ),
+  (ports) =>
+    when(
       ports.environment?.device?.fieldsInUse && ports.environment.device,
       "environment device takes the fields in use",
       deviceTakesFieldsInUse,
+    ),
+  (ports) =>
+    when(ports.appearance?.theme, "appearance theme is a yes, a no or unknown", answersOrNot),
+  (ports) =>
+    when(
+      ports.appearance?.reducedMotion,
+      "appearance reduced motion is a yes, a no or unknown",
+      answersOrNot,
     ),
   (ports) => when(ports.sidecar, "sidecar takes its tabs back", tabsTakenBack),
   (ports) =>
@@ -587,6 +741,7 @@ const CHECKS: readonly Check[] = [
     when(ports.network?.wishlist && ports.network, "network wishlist gives app ids", wishlistIds),
   (ports) =>
     when(ports.coexistence, "coexistence never lists this copy among the others", othersOnly),
+  (ports) => when(ports.artCache, "art cache gives origins alone or a whole cache", artCacheFormed),
   (ports) => when(ports.environment?.digest && ports.environment, "environment digest", digestsAbc),
   (ports) => when(ports.environment?.clock && ports.environment, "environment clock", clockReads),
 ];

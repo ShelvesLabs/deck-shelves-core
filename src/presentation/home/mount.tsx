@@ -76,6 +76,24 @@ function blockKeeper(home: HomePort) {
   };
 }
 
+// Which card's menu is open, for its row to keep it mounted. The place opens its own menu without
+// saying when it closes: the card is let go as the focus comes back to a card of the Home.
+function menuHolder(holds: HomeRows["holds"]) {
+  let row: string | undefined;
+  const release = () => {
+    if (row !== undefined) holds.get(row)?.();
+    row = undefined;
+  };
+  return {
+    release,
+    hold(shelfId: string, appId: number) {
+      release();
+      row = shelfId;
+      holds.get(shelfId)?.(appId);
+    },
+  };
+}
+
 /** Mounts the area through the Home port outside Safe Mode; the answer takes everything back. */
 export function mountHome(home: HomePort, screen: Screen, facade: Presentation): () => void {
   const { library, navigation, appMenu } = facade.ports;
@@ -111,17 +129,24 @@ export function mountHome(home: HomePort, screen: Screen, facade: Presentation):
   const cards = new Map<string, readonly number[]>();
   const focuser = cardFocus({
     navigation,
+    ui: screen.ui,
     timers: facade.ports.environment?.timers,
     reveals,
     cards,
     root: () => tracker.root(),
     rows: () => tracker.view().drawn,
   });
+  const holds: HomeRows["holds"] = new Map();
+  const menuCard = menuHolder(holds);
   const rows: HomeRows = {
     heard: (button) => overlays?.heard(button),
     reveals,
+    holds,
     cards,
-    entered: focuser.entered,
+    entered(shelfId, appId) {
+      menuCard.release();
+      focuser.entered(shelfId, appId);
+    },
     step: focuser.step,
   };
   const focusCard = focuser.focus;
@@ -187,11 +212,13 @@ export function mountHome(home: HomePort, screen: Screen, facade: Presentation):
     card(shelfId, appId, index) {
       const card = { shelfId, appId, index };
       opened = card;
+      menuCard.hold(shelfId, appId);
       if (appMenu?.openForCard && appMenu.openForCard(appId, shelfId, index) !== false) return;
       opened = undefined;
       const name = library?.apps().find((a) => a.appId === appId)?.name;
       const title = name ?? screen.texts.current()("card_options");
-      openOwnMenu(screen, title, refocusing(cardEntries(screen, state, card), state, card));
+      const entries = refocusing(cardEntries(screen, state, card), state, card);
+      openOwnMenu(screen, title, entries, menuCard.release);
     },
     shelf(shelfId, title) {
       const entries = cardEntries(screen, state, { shelfId, appId: 0, index: -1 });

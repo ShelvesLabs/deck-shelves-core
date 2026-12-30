@@ -40,6 +40,7 @@ export const DEVICE_FIELDS: readonly FieldDescriptor[] = [
   field("framesPerSecond", "number", "Frame rate"),
   field("bluetoothConnected", "set", "Bluetooth devices connected"),
   field("headphones", "boolean", "Headphones"),
+  field("storageFreePercent", "percentage", "Free storage"),
 ];
 
 /** What the device provider reads besides the Environment port. */

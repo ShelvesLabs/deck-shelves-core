@@ -1,0 +1,606 @@
+[
+ {
+  "alert": "a-shelf",
+  "request": {
+   "shelf": {
+    "id": "s-couch",
+    "title": "Couch",
+    "enabled": true,
+    "hidden": false,
+    "limit": 500,
+    "sort": "playtime",
+    "matchNativeSize": false,
+    "highlightFirst": false,
+    "highlightAll": false,
+    "hideStatusLine": false,
+    "hideNewBadge": false,
+    "hideDiscountBadge": false,
+    "hideCompatIcons": false,
+    "hideNonSteamBadge": false,
+    "hideShelfTitle": false,
+    "hideGameNames": false,
+    "hideInstallIndicator": false,
+    "hideSeeMore": false,
+    "hideRefreshCard": false,
+    "autoPin": {
+     "mode": "any",
+     "rules": [
+      {
+       "kind": "externalDisplay"
+      }
+     ]
+    },
+    "source": {
+     "type": "collection",
+     "collectionId": "uc-couch",
+     "childFilter": {
+      "filter": "installed"
+     }
+    }
+   },
+   "smart": false
+  },
+  "signature": "{\"condition\":{\"filter\":\"installed\"},\"request\":{\"autoPin\":{\"mode\":\"any\",\"rules\":[{\"kind\":\"externalDisplay\"}]},\"enabled\":true,\"hidden\":false,\"hideCompatIcons\":false,\"hideDiscountBadge\":false,\"hideGameNames\":false,\"hideInstallIndicator\":false,\"hideNewBadge\":false,\"hideNonSteamBadge\":false,\"hideRefreshCard\":false,\"hideSeeMore\":false,\"hideShelfTitle\":false,\"hideStatusLine\":false,\"highlightAll\":false,\"highlightFirst\":false,\"id\":\"s-couch\",\"limit\":500,\"matchNativeSize\":false,\"sort\":\"playtime\",\"source\":{\"childFilter\":{\"filter\":\"installed\"},\"collectionId\":\"uc-couch\",\"type\":\"collection\"},\"title\":\"Couch\"},\"smart\":false}",
+  "reads": {
+   "everything": false,
+   "library": true,
+   "libraryLists": [
+    "uc-couch"
+   ],
+   "gameLists": [],
+   "named": [
+    "installed",
+    "playtime"
+   ],
+   "fields": [],
+   "device": false,
+   "launches": false,
+   "time": false
+  },
+  "checked": {
+   "state": "ready",
+   "ids": [
+    1015,
+    3100000001,
+    1021,
+    1004
+   ],
+   "total": 4,
+   "undecided": []
+  }
+ },
+ {
+  "alert": "a-filter-shelf",
+  "request": {
+   "shelf": {
+    "id": "s-played",
+    "title": "Installed and played",
+    "enabled": true,
+    "hidden": false,
+    "limit": 500,
+    "sort": [
+     "deck_compat",
+     "alphabetical"
+    ],
+    "sortReverse": [
+     true,
+     false
+    ],
+    "matchNativeSize": false,
+    "highlightFirst": false,
+    "highlightAll": false,
+    "hideStatusLine": false,
+    "hideNewBadge": false,
+    "hideDiscountBadge": false,
+    "hideCompatIcons": false,
+    "hideNonSteamBadge": false,
+    "hideShelfTitle": false,
+    "hideGameNames": false,
+    "hideInstallIndicator": false,
+    "hideSeeMore": false,
+    "hideRefreshCard": false,
+    "hiddenAppIds": [
+     1004
+    ],
+    "autoCollapse": {
+     "mode": "any",
+     "rules": [
+      {
+       "kind": "externalDisplay"
+      }
+     ]
+    },
+    "source": {
+     "type": "filter",
+     "filter": {
+      "condition": {
+       "match": "all",
+       "conditions": [
+        {
+         "match": "all",
+         "conditions": [
+          {
+           "filter": "installed"
+          },
+          {
+           "filter": "playtimeRange",
+           "options": {
+            "minHours": 1
+           }
+          }
+         ]
+        },
+        {
+         "filter": "installed"
+        }
+       ]
+      }
+     }
+    }
+   },
+   "smart": false
+  },
+  "signature": "{\"condition\":{\"filter\":\"installed\"},\"request\":{\"autoCollapse\":{\"mode\":\"any\",\"rules\":[{\"kind\":\"externalDisplay\"}]},\"enabled\":true,\"hidden\":false,\"hiddenAppIds\":[1004],\"hideCompatIcons\":false,\"hideDiscountBadge\":false,\"hideGameNames\":false,\"hideInstallIndicator\":false,\"hideNewBadge\":false,\"hideNonSteamBadge\":false,\"hideRefreshCard\":false,\"hideSeeMore\":false,\"hideShelfTitle\":false,\"hideStatusLine\":false,\"highlightAll\":false,\"highlightFirst\":false,\"id\":\"s-played\",\"limit\":500,\"matchNativeSize\":false,\"sort\":[\"deck_compat\",\"alphabetical\"],\"sortReverse\":[true,false],\"source\":{\"filter\":{\"condition\":{\"conditions\":[{\"conditions\":[{\"filter\":\"installed\"},{\"filter\":\"playtimeRange\",\"options\":{\"minHours\":1}}],\"match\":\"all\"},{\"filter\":\"installed\"}],\"match\":\"all\"}},\"type\":\"filter\"},\"title\":\"Installed and played\"},\"smart\":false}",
+  "reads": {
+   "everything": false,
+   "library": true,
+   "libraryLists": [],
+   "gameLists": [],
+   "named": [
+    "installed",
+    "playtimeRange",
+    "alphabetical",
+    "deck_compat"
+   ],
+   "fields": [],
+   "device": false,
+   "launches": false,
+   "time": false
+  },
+  "checked": {
+   "state": "ready",
+   "ids": [
+    3100000003,
+    3100000001,
+    1002,
+    1006,
+    1021,
+    1001,
+    1008,
+    1015,
+    1016,
+    1019,
+    1020,
+    1022
+   ],
+   "total": 12,
+   "undecided": []
+  }
+ },
+ {
+  "alert": "a-smart",
+  "request": {
+   "shelf": {
+    "id": "m-every",
+    "title": "Every field",
+    "enabled": true,
+    "hidden": false,
+    "limit": 500,
+    "randomHoldHours": 4,
+    "sort": [
+     "alphabetical"
+    ],
+    "sortReverse": [
+     false
+    ],
+    "hiddenAppIds": [
+     1002
+    ],
+    "visibility": {
+     "mode": "any",
+     "rules": [
+      {
+       "kind": "dayOfWeek",
+       "days": [
+        4
+       ]
+      }
+     ]
+    },
+    "autoPin": {
+     "mode": "any",
+     "rules": [
+      {
+       "kind": "externalDisplay"
+      }
+     ]
+    },
+    "autoCollapse": {
+     "mode": "any",
+     "rules": [
+      {
+       "kind": "externalDisplay"
+      }
+     ]
+    },
+    "mode": "recently_played",
+    "condition": {
+     "match": "all",
+     "conditions": [
+      {
+       "match": "all",
+       "conditions": [
+        {
+         "filter": "nonSteam",
+         "negate": true
+        }
+       ]
+      },
+      {
+       "filter": "installed"
+      }
+     ]
+    },
+    "refreshIntervalMinutes": 30,
+    "smartParams": {
+     "withinDays": 14
+    },
+    "compositeModes": [
+     "not_started"
+    ],
+    "compositeCombine": "union",
+    "visibleHours": [
+     {
+      "start": 9,
+      "end": 17
+     }
+    ],
+    "visibleDaysOfWeek": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "laterField": "kept"
+   },
+   "smart": true
+  },
+  "signature": "{\"condition\":{\"filter\":\"installed\"},\"request\":{\"autoCollapse\":{\"mode\":\"any\",\"rules\":[{\"kind\":\"externalDisplay\"}]},\"autoPin\":{\"mode\":\"any\",\"rules\":[{\"kind\":\"externalDisplay\"}]},\"compositeCombine\":\"union\",\"compositeModes\":[\"not_started\"],\"condition\":{\"conditions\":[{\"conditions\":[{\"filter\":\"nonSteam\",\"negate\":true}],\"match\":\"all\"},{\"filter\":\"installed\"}],\"match\":\"all\"},\"enabled\":true,\"hidden\":false,\"hiddenAppIds\":[1002],\"id\":\"m-every\",\"laterField\":\"kept\",\"limit\":500,\"mode\":\"recently_played\",\"randomHoldHours\":4,\"refreshIntervalMinutes\":30,\"smartParams\":{\"withinDays\":14},\"sort\":[\"alphabetical\"],\"sortReverse\":[false],\"title\":\"Every field\",\"visibility\":{\"mode\":\"any\",\"rules\":[{\"days\":[4],\"kind\":\"dayOfWeek\"}]},\"visibleDaysOfWeek\":[1,2,3,4,5],\"visibleHours\":[{\"end\":17,\"start\":9}]},\"smart\":true}",
+  "reads": {
+   "everything": true,
+   "library": true,
+   "libraryLists": [],
+   "gameLists": [],
+   "named": [
+    "recently_played",
+    "installed",
+    "nonSteam",
+    "alphabetical"
+   ],
+   "fields": [
+    "game.playtime",
+    "game.lastPlayed",
+    "game.added",
+    "game.purchaseDate",
+    "game.deviceCompatibility",
+    "game.installed",
+    "game.nonSteam",
+    "game.kind",
+    "game.sizeOnDisk",
+    "game.sortName",
+    "game.name"
+   ],
+   "device": false,
+   "launches": false,
+   "time": false
+  },
+  "checked": {
+   "state": "ready",
+   "ids": [
+    1001,
+    1005,
+    1009,
+    1015,
+    1016,
+    1019,
+    1021,
+    1022,
+    1024,
+    1025
+   ],
+   "undecided": []
+  }
+ },
+ {
+  "alert": "a-smart-plain",
+  "request": {
+   "shelf": {
+    "id": "m-deck",
+    "title": "On Deck",
+    "enabled": true,
+    "hidden": false,
+    "limit": 500,
+    "mode": "on_deck"
+   },
+   "smart": true
+  },
+  "signature": "{\"condition\":null,\"request\":{\"enabled\":true,\"hidden\":false,\"id\":\"m-deck\",\"limit\":500,\"mode\":\"on_deck\",\"title\":\"On Deck\"},\"smart\":true}",
+  "reads": {
+   "everything": true,
+   "library": false,
+   "libraryLists": [],
+   "gameLists": [],
+   "named": [
+    "on_deck"
+   ],
+   "fields": [
+    "game.playtime",
+    "game.lastPlayed",
+    "game.added",
+    "game.purchaseDate",
+    "game.deviceCompatibility",
+    "game.installed",
+    "game.nonSteam",
+    "game.kind",
+    "game.sizeOnDisk",
+    "game.sortName",
+    "game.name"
+   ],
+   "device": false,
+   "launches": false,
+   "time": false
+  },
+  "checked": {
+   "state": "ready",
+   "ids": [
+    1015,
+    1001,
+    1025,
+    1016,
+    1005,
+    1019,
+    1022,
+    1008,
+    1020,
+    1024,
+    1021,
+    1002,
+    1006,
+    1017
+   ],
+   "undecided": []
+  }
+ },
+ {
+  "alert": "a-twin-shelf",
+  "request": {
+   "shelf": {
+    "id": "twin",
+    "title": "Twin shelf",
+    "enabled": true,
+    "hidden": false,
+    "limit": 500,
+    "matchNativeSize": false,
+    "highlightFirst": false,
+    "highlightAll": false,
+    "hideStatusLine": false,
+    "hideNewBadge": false,
+    "hideDiscountBadge": false,
+    "hideCompatIcons": false,
+    "hideNonSteamBadge": false,
+    "hideShelfTitle": false,
+    "hideGameNames": false,
+    "hideInstallIndicator": false,
+    "hideSeeMore": false,
+    "hideRefreshCard": false,
+    "source": {
+     "type": "builtin",
+     "sourceId": "pinned_games"
+    }
+   },
+   "smart": false
+  },
+  "signature": "{\"condition\":null,\"request\":{\"enabled\":true,\"hidden\":false,\"hideCompatIcons\":false,\"hideDiscountBadge\":false,\"hideGameNames\":false,\"hideInstallIndicator\":false,\"hideNewBadge\":false,\"hideNonSteamBadge\":false,\"hideRefreshCard\":false,\"hideSeeMore\":false,\"hideShelfTitle\":false,\"hideStatusLine\":false,\"highlightAll\":false,\"highlightFirst\":false,\"id\":\"twin\",\"limit\":500,\"matchNativeSize\":false,\"source\":{\"sourceId\":\"pinned_games\",\"type\":\"builtin\"},\"title\":\"Twin shelf\"},\"smart\":false}",
+  "reads": {
+   "everything": false,
+   "library": false,
+   "libraryLists": [],
+   "gameLists": [
+    "pinned_games"
+   ],
+   "named": [
+    "pinned_games"
+   ],
+   "fields": [],
+   "device": false,
+   "launches": false,
+   "time": false
+  },
+  "checked": {
+   "state": "ready",
+   "ids": [
+    3100000003,
+    1004,
+    1019
+   ],
+   "undecided": []
+  }
+ },
+ {
+  "alert": "a-twin-smart",
+  "request": {
+   "shelf": {
+    "id": "twin",
+    "title": "Twin smart shelf",
+    "enabled": true,
+    "hidden": false,
+    "limit": 500,
+    "mode": "deck_picks",
+    "compositeModes": [
+     "on_deck"
+    ],
+    "compositeCombine": "intersection"
+   },
+   "smart": true
+  },
+  "signature": "{\"condition\":null,\"request\":{\"compositeCombine\":\"intersection\",\"compositeModes\":[\"on_deck\"],\"enabled\":true,\"hidden\":false,\"id\":\"twin\",\"limit\":500,\"mode\":\"deck_picks\",\"title\":\"Twin smart shelf\"},\"smart\":true}",
+  "reads": {
+   "everything": true,
+   "library": false,
+   "libraryLists": [],
+   "gameLists": [],
+   "named": [
+    "deck_picks"
+   ],
+   "fields": [
+    "game.playtime",
+    "game.lastPlayed",
+    "game.added",
+    "game.purchaseDate",
+    "game.deviceCompatibility",
+    "game.installed",
+    "game.nonSteam",
+    "game.kind",
+    "game.sizeOnDisk",
+    "game.sortName",
+    "game.name"
+   ],
+   "device": false,
+   "launches": false,
+   "time": false
+  },
+  "checked": {
+   "state": "ready",
+   "ids": [
+    1015,
+    1001,
+    1025,
+    1016,
+    1005,
+    1019,
+    1022,
+    1008,
+    1020,
+    1024
+   ],
+   "undecided": []
+  }
+ },
+ {
+  "alert": "a-saved",
+  "request": {
+   "shelf": {
+    "id": "f-couch-filter",
+    "source": {
+     "type": "filter",
+     "filter": {
+      "sort": "alphabetical",
+      "condition": {
+       "match": "any",
+       "conditions": [
+        {
+         "filter": "collection",
+         "options": {
+          "collectionId": "uc-couch"
+         }
+        }
+       ]
+      }
+     }
+    },
+    "limit": 500
+   },
+   "smart": false
+  },
+  "signature": "{\"condition\":null,\"request\":{\"id\":\"f-couch-filter\",\"limit\":500,\"source\":{\"filter\":{\"condition\":{\"conditions\":[{\"filter\":\"collection\",\"options\":{\"collectionId\":\"uc-couch\"}}],\"match\":\"any\"},\"sort\":\"alphabetical\"},\"type\":\"filter\"}},\"smart\":false}",
+  "reads": {
+   "everything": false,
+   "library": true,
+   "libraryLists": [],
+   "gameLists": [],
+   "named": [
+    "collection",
+    "alphabetical"
+   ],
+   "fields": [],
+   "device": false,
+   "launches": false,
+   "time": false
+  },
+  "checked": {
+   "state": "ready",
+   "ids": [
+    1004,
+    1015,
+    3100000001,
+    1021
+   ],
+   "total": 4,
+   "undecided": []
+  }
+ },
+ {
+  "alert": "a-saved-smart",
+  "request": {
+   "shelf": {
+    "id": "a-saved-smart",
+    "name": "Rediscover",
+    "mode": "rediscover",
+    "smartParams": {
+     "minDaysSince": 30
+    },
+    "sort": [
+     "recent"
+    ],
+    "sortReverse": [
+     true
+    ],
+    "limit": 500,
+    "condition": {
+     "filter": "installed"
+    }
+   },
+   "smart": true
+  },
+  "signature": "{\"condition\":{\"filter\":\"installed\"},\"request\":{\"condition\":{\"filter\":\"installed\"},\"id\":\"a-saved-smart\",\"limit\":500,\"mode\":\"rediscover\",\"name\":\"Rediscover\",\"smartParams\":{\"minDaysSince\":30},\"sort\":[\"recent\"],\"sortReverse\":[true]},\"smart\":true}",
+  "reads": {
+   "everything": true,
+   "library": true,
+   "libraryLists": [],
+   "gameLists": [],
+   "named": [
+    "rediscover",
+    "installed",
+    "recent"
+   ],
+   "fields": [
+    "game.playtime",
+    "game.lastPlayed",
+    "game.added",
+    "game.purchaseDate",
+    "game.deviceCompatibility",
+    "game.installed",
+    "game.nonSteam",
+    "game.kind",
+    "game.sizeOnDisk",
+    "game.sortName",
+    "game.name"
+   ],
+   "device": false,
+   "launches": true,
+   "time": false
+  },
+  "checked": {
+   "state": "ready",
+   "ids": [
+    1020
+   ],
+   "undecided": []
+  }
+ },
+ {
+  "alert": "a-gone",
+  "request": null
+ }
+]

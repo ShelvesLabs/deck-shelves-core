@@ -5,29 +5,16 @@ import {
   type HistoryDataset,
   type HistoryRecord,
   type HistoryResult,
+  periodRange,
   queryRange,
   type RangeQuery,
 } from "@shelveslabs/data/history";
 
-const DAY_MS = 86_400_000;
-
-/** The day `days` before `day`, both `YYYY-MM-DD`. */
-export const daysBefore = (day: string, days: number) =>
-  new Date(Date.parse(`${day}T00:00:00Z`) - days * DAY_MS).toISOString().slice(0, 10);
-
-export const dayAfter = (day: string) => daysBefore(day, -1);
-
 /** The months from `from`'s to `to`'s, both `YYYY-MM-DD`, as `YYYY-MM`. */
 export function monthsBetween(from: string, to: string): string[] {
   const out: string[] = [];
-  let year = Number(from.slice(0, 4));
-  let month = Number(from.slice(5, 7));
   const last = to.slice(0, 7);
-  for (let id = from.slice(0, 7); id <= last; id = `${year}-${String(month).padStart(2, "0")}`) {
-    out.push(id);
-    month = month === 12 ? 1 : month + 1;
-    if (month === 1) year++;
-  }
+  for (let id = from.slice(0, 7); id <= last; id = periodRange(id).to.slice(0, 7)) out.push(id);
   return out;
 }
 

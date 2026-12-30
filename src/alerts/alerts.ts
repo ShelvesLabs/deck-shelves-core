@@ -55,9 +55,10 @@ const GATES: readonly (readonly [StopReason, (o: AlertsOptions) => boolean])[] =
   ["switch", (o) => doc(o)?.alertsEnabled !== false],
   ["plugin", (o) => doc(o)?.enabled === true],
   ["safe_mode", (o) => !o.safeMode.current()],
+  // The account is never known without storage, so the storage says why first.
+  ["storage", (o) => o.storage !== undefined],
   ["account", (o) => !!o.account.current()],
   ["copy", (o) => o.held.current()],
-  ["storage", (o) => o.storage !== undefined],
 ];
 
 /** Why the alerts do not run now; none while they run or while no alert is enabled. */

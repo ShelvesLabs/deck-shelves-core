@@ -4,8 +4,8 @@
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import english from "../../i18n/en-US.json";
-import { FILTER_TYPES, TYPE_TEXTS } from "../../src/editor/conditions";
-import type { LibraryApp } from "../../src/ports";
+import { conditionOf, FILTER_TYPES, TYPE_TEXTS } from "../../src/editor/conditions";
+import type { AppLanguages, LibraryApp } from "../../src/ports";
 import { fakeLibrary } from "../support/library";
 import { games } from "../support/rows";
 import { BASE, drawPanel, type PanelOptions } from "../support/screens";
@@ -60,7 +60,7 @@ async function withFilters(
   );
   const options = more.options ?? {};
   const p = await drawPanel(
-    { ...BASE, shelves: [filterShelf(condition)], ...doc },
+    { ...BASE, advancedModeEnabled: true, shelves: [filterShelf(condition)], ...doc },
     { ...options, ports: { ...options.ports, library } },
   );
   const flushFrames = async () => {
@@ -112,7 +112,8 @@ async function withFilters(
   };
   const save = async () => {
     await click(p.button(t("save"), p.dialog()));
-    return p.saved().shelves?.[0]?.source?.filter?.condition as Stored & { conditions: Stored[] };
+    const stored = p.screen().facade.document.current()?.shelves?.[0] as Stored | undefined;
+    return stored?.source?.filter?.condition as Stored & { conditions: Stored[] };
   };
   let closed = false;
   const close = async () => {
@@ -256,6 +257,21 @@ describe("the condition editor", () => {
     expect(genres?.querySelector("svg")).not.toBeNull();
     expect(names(on)).not.toContain(t("filter_type_discount"));
     await open.close();
+  });
+
+  it("says under Visibility that the place leaves the hidden games out, and keeps the filter", async () => {
+    const stored = { match: "all", conditions: [{ filter: "hidden", options: { mode: "only" } }] };
+    const drawnWith = async (library: Doc) => {
+      const p = await withFilters(stored, {}, { library });
+      await p.click(p.headers()[0] as HTMLElement);
+      const said = (p.dialog().textContent ?? "").includes(t("filter_hidden_unavailable"));
+      const kept = await p.save();
+      await p.close();
+      return [said, kept];
+    };
+    expect(await drawnWith({ tellsHidden: () => false })).toEqual([true, stored]);
+    expect(await drawnWith({ tellsHidden: () => true })).toEqual([false, stored]);
+    expect(await drawnWith({})).toEqual([false, stored]);
   });
 
   it("starts each official type with its options and draws its fields", async () => {
@@ -597,6 +613,41 @@ describe("plugins' conditions", () => {
     await p.close();
   });
 
+  it("draws a row for each option of a plugin's filter type, and stores what it sets", async () => {
+    const p = await withFilters({ match: "all", conditions: [{ filter: "installed" }] });
+    const capped = {
+      ...provider(FIELDS),
+      aliases: [
+        {
+          filterType: "acme.capped",
+          displayName: "Capped",
+          condition: { field: "acme.minutes", operator: "lessThan", value: 60 },
+          options: [
+            { name: "finished", label: "Finished only", type: "boolean", default: false },
+            {
+              name: "tier",
+              label: "Tier",
+              type: "enum",
+              values: ["gold", "silver"],
+              default: "gold",
+            },
+          ],
+        },
+      ],
+    };
+    p.start.activation?.runtime.global.api.registerDataProvider(capped as never);
+    await p.flush();
+    await p.click(p.headers()[0] as HTMLElement);
+    await p.choose(t("filter_condition_type"), "Capped");
+    expect(p.dialog().textContent).toContain("Finished only");
+    await p.click(p.row("Finished only"));
+    await p.choose("Tier", "silver");
+    expect((await p.save()).conditions).toEqual([
+      { filter: "acme.capped", options: { finished: true, tier: "silver" } },
+    ]);
+    await p.close();
+  });
+
   it("names a plugin's filter type by its alias's label, stored and on offer", async () => {
     const p = await withFilters({ match: "all", conditions: [{ filter: "acme.short" }] });
     const labelled = provider(FIELDS, "Short games");
@@ -753,6 +804,161 @@ describe("the combined result's area", () => {
     const area = p.dialog().querySelector(".ds-editor-area--divided") as HTMLElement;
     await p.click(p.labelled(t("filter_condition_add"), area) as HTMLElement);
     expect(p.title(p.headers(area)[0] as HTMLElement)).toBe(t("filter_type_multiplayer_type"));
+    await p.close();
+  });
+});
+
+describe("a game language condition", () => {
+  const LANGUAGE = t("filter_game_language_language");
+  const sameAs = (language: string) => t("filter_game_language_current", { language });
+  const kinds = { interface: true, subtitles: true, audio: true };
+  const on = (options: Doc) => ({ filter: "gameLanguage", options });
+  const START = conditionOf("gameLanguage") as Doc;
+  const listOf = (...conditions: Doc[]) => ({ match: "all", conditions });
+  const SPOKEN = ["en", "pt-BR"];
+
+  // The place's languages of games: every game comes in English and Brazilian Portuguese, and
+  // the store's lists arrive when the test gives them.
+  function heldLanguages() {
+    const asked: number[][] = [];
+    let arrive: (lists: ReadonlyMap<number, never>) => void = () => {};
+    let end = () => {};
+    const port: AppLanguages = {
+      of: () => SPOKEN,
+      lists: (ids, { arrived }) =>
+        new Promise<void>((done) => {
+          asked.push([...ids]);
+          arrive = arrived as typeof arrive;
+          end = done;
+        }),
+    };
+    const give = (ids: readonly number[], at: number) => {
+      const lists = { at, complete: true, interface: SPOKEN, audio: ["en"], subtitles: SPOKEN };
+      arrive(new Map(ids.map((id) => [id, lists as never])));
+    };
+    return { port, asked, give, end: () => end() };
+  }
+
+  async function drawn(condition: Doc, doc: Doc = {}, steamLanguage = "pt-BR") {
+    const languages = heldLanguages();
+    const p = await withFilters(listOf(condition), doc, {
+      apps: games(40),
+      library: { languages: languages.port },
+      options: { steamLanguage },
+    });
+    await p.click(p.headers()[0] as HTMLElement);
+    const header = () => p.headers()[0] as HTMLElement;
+    return { ...p, languages, header };
+  }
+
+  it("names the language Steam is in on the first line, follows it, and asks for one where none is said", async () => {
+    const p = await drawn(START);
+    expect(p.listRow(LANGUAGE).textContent).toContain(sameAs("Portuguese (Brazil)"));
+    expect(p.mark(p.header())).toBe(t("filter_condition_complete"));
+    await p.setSteamLanguage("pt-PT");
+    expect(p.listRow(LANGUAGE).textContent).toContain(sameAs("Portuguese (Portugal)"));
+    expect(p.dialog().textContent).not.toContain(t("filter_game_language_pick"));
+    await p.setSteamLanguage(undefined);
+    expect(p.listRow(LANGUAGE).textContent).toContain(t("filter_game_language_current_unknown"));
+    expect(p.dialog().textContent).toContain(t("filter_game_language_pick"));
+    expect(p.mark(p.header())).toBe(t("filter_condition_incomplete"));
+    expect((await p.save()).conditions).toEqual([START]);
+    await p.close();
+  });
+
+  it("lists the platform's languages by name, then the store's, and keeps a stored one no list names", async () => {
+    const p = await drawn(on({ language: "xx", audio: true }));
+    const unavailable = t("filter_type_unavailable", { type: "xx" });
+    expect(p.listRow(LANGUAGE).textContent).toContain(unavailable);
+    expect(p.mark(p.header())).toBe(t("filter_condition_incomplete"));
+    await p.click(p.listRow(LANGUAGE));
+    const names = Array.from(p.dialog().querySelectorAll<HTMLElement>("[role='option']")).map(
+      (o) => o.textContent?.replace(/^✓/, "").trim() ?? "",
+    );
+    expect(names).toHaveLength(104);
+    expect(names.slice(0, 5)).toEqual([
+      sameAs("Portuguese (Brazil)"),
+      "Arabic",
+      "Bulgarian",
+      "Chinese (China)",
+      "Chinese (Taiwan)",
+    ]);
+    expect(names.slice(29, 31)).toEqual(["Vietnamese", "Afrikaans"]);
+    expect(names.at(-1)).toBe(unavailable);
+    await p.click(p.button("Japanese", p.dialog()));
+    expect(p.mark(p.header())).toBe(t("filter_condition_complete"));
+    expect((await p.save()).conditions).toEqual([on({ language: "ja", audio: true })]);
+    await p.close();
+  });
+
+  it("starts on Steam's language with subtitles and audio, and writes each switch and the match", async () => {
+    const p = await drawn({ filter: "installed" });
+    await p.choose(t("filter_condition_type"), t("filter_type_game_language"));
+    const checked = (kind: string) =>
+      p.row(t(`filter_game_language_${kind}`)).getAttribute("aria-checked");
+    expect(["interface", "subtitles", "audio"].map(checked)).toEqual(["false", "true", "true"]);
+    await p.click(p.row(t("filter_game_language_interface")));
+    await p.click(p.row(t("filter_game_language_subtitles")));
+    await p.choose(t("filter_match_label"), t("filter_game_language_all"));
+    expect((await p.save()).conditions).toEqual([
+      on({ language: "current", interface: true, audio: true, match: "all" }),
+    ]);
+    await p.close();
+  });
+
+  it("says nothing under the three kinds with at least one, and offline that only confirmed games are listed", async () => {
+    const some = await drawn(on({ language: "current", ...kinds, match: "any" }));
+    for (const note of ["offline", "asking", "unanswered", "negated", "unavailable"])
+      expect(some.dialog().textContent).not.toContain(
+        t(`filter_game_language_note_${note}`).slice(0, 20),
+      );
+    await some.close();
+    const two = await drawn({ ...START, negate: true });
+    expect(two.dialog().textContent).toContain(t("filter_game_language_note_offline"));
+    expect(two.dialog().textContent).toContain(t("filter_game_language_note_negated"));
+    expect(two.languages.asked).toEqual([]);
+    await two.close();
+  });
+
+  it("counts down the games being asked while the online features are on", async () => {
+    const p = await drawn(START, { onlineFeaturesEnabled: true });
+    const asking = (count: number) => t("filter_game_language_note_asking", { count });
+    const ids = games(40).map((g) => g.appId);
+    expect(p.languages.asked).toEqual([ids]);
+    expect(p.dialog().textContent).toContain(asking(40));
+    expect(p.dialog().textContent).not.toContain(t("filter_game_language_note_offline"));
+    await act(async () => p.languages.give(ids.slice(0, 30), p.env.clock.now()));
+    expect(p.dialog().textContent).toContain(asking(10));
+    await act(async () => {
+      p.languages.give(ids.slice(30), p.env.clock.now());
+      p.languages.end();
+    });
+    expect(p.dialog().textContent).not.toContain(asking(0).slice(0, 20));
+    expect(p.mark(p.header())).toBe(t("filter_condition_complete"));
+    await p.close();
+  });
+
+  it("says how many games the store gave no answer for, until it answers", async () => {
+    const p = await drawn(START, { onlineFeaturesEnabled: true });
+    const unanswered = (count: number) => t("filter_game_language_note_unanswered", { count });
+    const ids = games(40).map((g) => g.appId);
+    await act(async () => {
+      p.languages.give(ids.slice(0, 30), p.env.clock.now());
+      p.languages.end();
+    });
+    expect(p.dialog().textContent).toContain(unanswered(10));
+    expect(p.dialog().textContent).not.toContain(
+      t("filter_game_language_note_asking").slice(0, 20),
+    );
+    expect((await p.save()).conditions).toEqual([START]);
+    await p.close();
+  });
+
+  it("says the type is unavailable, incomplete, where the place gives no languages of games", async () => {
+    const p = await withFilters(listOf(START), {}, { options: { steamLanguage: "ja" } });
+    await p.click(p.headers()[0] as HTMLElement);
+    expect(p.dialog().textContent).toContain(t("filter_game_language_note_unavailable"));
+    expect(p.mark(p.headers()[0] as HTMLElement)).toBe(t("filter_condition_incomplete"));
     await p.close();
   });
 });

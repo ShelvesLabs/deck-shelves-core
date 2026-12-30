@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import type { DataProviderDescriptor, DataQuery } from "@deck-shelves/api";
 import type { Result } from "@santojon/resolver";
 import { describe, expect, it } from "vitest";
+import { LAUNCHES } from "../src/history/datasets";
 import { type LibraryApp, NetworkError } from "../src/ports";
 import type { Registry } from "../src/registry/registry";
 import { parseSettings } from "../src/settings/model";
@@ -197,6 +198,44 @@ describe("the whole start", () => {
     expect(await features.store.save(FILE)).toBe(false);
   });
 
+  it("releases what the place gave in the turn of the teardown, and keeps the last launch", async () => {
+    const s = await started();
+    s.features.history.cardLaunched(10, "installed");
+    const ended = s.start.teardown();
+    expect([s.env.pending, s.listening()]).toEqual([0, 0]);
+    await ended;
+    const kept = [...s.bindings.storage.entries.keys()];
+    expect(kept.some((key) => key.startsWith(`history-v1/${LAUNCHES.id}:`))).toBe(true);
+  });
+
+  it("waits for an integration's unmount with no listener of the place held", async () => {
+    const k = kit();
+    const host = fakeHost();
+    const start = startCore(k.bindings, { host });
+    await settled(k.env, start.features?.started ?? Promise.resolve(), 1_000);
+    let unmounted = () => {};
+    const slow = new Promise<void>((resolve) => {
+      unmounted = resolve;
+    });
+    host.deckShelves?.register({
+      name: "slow",
+      apiRange: ">=5.0.0-0 <6.0.0",
+      onMount() {},
+      onUnmount: () => slow,
+    });
+    await k.env.advance(0);
+    let ended = false;
+    const teardown = start.teardown().then(() => {
+      ended = true;
+    });
+    expect(k.listening()).toBe(0);
+    await k.env.advance(0);
+    expect(ended).toBe(false);
+    unmounted();
+    await teardown;
+    expect(k.env.pending).toBe(0);
+  });
+
   it("keeps a line in its log once every part started", async () => {
     const s = await started();
     await s.env.advance(0);
@@ -337,6 +376,29 @@ describe("the whole start", () => {
     await start.teardown();
   });
 
+  it("resolves nothing when the library tells a change that moved nothing", async () => {
+    const s = await started();
+    const resolve = s.activation.shelves.resolve;
+    let resolved = 0;
+    Object.assign(s.activation.shelves, {
+      resolve: (...args: Parameters<typeof resolve>) => {
+        resolved += 1;
+        return resolve(...args);
+      },
+    });
+    s.activation.live.subscribe("installed", () => {});
+    await s.env.advance(1_000);
+    const shown = resolved;
+    s.library.change();
+    await s.env.advance(1_000);
+    expect(resolved).toBe(shown);
+    s.library.replace(s.library.apps().map((a) => ({ ...a, installed: !a.installed })));
+    await s.env.advance(1_000);
+    expect(resolved).toBe(shown + 1);
+    expect(s.activation.live.current("installed")?.ids).toEqual([20]);
+    await s.start.teardown();
+  });
+
   it("keeps the shelves loading while a loaded library lists no app yet, and reads one with none as empty 10 s on", async () => {
     expect(await statesOver([{ appId: 10, name: "Alpha", kind: "game", installed: true }])).toEqual(
       ["loading ", "ready 10"],
@@ -367,6 +429,18 @@ describe("the whole start", () => {
     expect(ids).toEqual([]);
     await start.teardown();
     expect(k.env.pending).toBe(0);
+  });
+
+  it("starts from the file when every read of the place's storage fails", async () => {
+    const k = kit();
+    k.bindings.storage.read = () => Promise.reject(new Error("unavailable"));
+    const start = startCore(k.bindings, { host: fakeHost() });
+    const features = start.features;
+    if (!features) throw new Error("no features");
+    await settled(k.env, features.started, 1_000);
+    expect(features.store.current()?.shelves).toEqual(FILE.shelves);
+    expect((await features.gameLists).list("pinned_games")).toEqual([10, 30]);
+    await start.teardown();
   });
 
   it("starts only the domain without a backend", async () => {

@@ -23,6 +23,9 @@ import {
 } from "./values";
 import { readTree } from "./visibility";
 
+/** Whether a stored shelf or smart shelf shows every game of its result, whatever its limit. */
+export const isUnlimited = (shelf: Doc) => shelf.unlimited === true;
+
 const LOOK_FLAGS = [
   "matchNativeSize",
   "highlightFirst",
@@ -88,6 +91,7 @@ function commonFields(rules: Rules): Record<string, Read> {
     enabled: readFlag,
     hidden: readFlag,
     limit: whole(rules.limit),
+    unlimited: readFlag,
     randomHoldHours: whole(rules.randomHoldHours),
     sort: (value, at, issues) => readSortKeys(value, at, issues),
     sortReverse: readReverse,

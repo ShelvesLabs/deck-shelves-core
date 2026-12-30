@@ -1,6 +1,9 @@
 // What an editor's preview resolves and shows: the draft as a save writes it, resolved without its
 // manual order and with room to count, then the games in the order the shelf would show them.
 import { placeManually } from "@santojon/resolver";
+import { isUnlimited } from "../settings/shelves";
+import { isOnlineSource } from "../settings/sources";
+import type { ShelfResult } from "../shelves/resolve";
 
 type Doc = Record<string, unknown>;
 
@@ -8,20 +11,69 @@ type Doc = Record<string, unknown>;
 export const PREVIEW_COUNT = 500;
 export const PREVIEW_DELAY_MS = 500;
 
-/** The draft to resolve: the saved fields over the shelf, the manual order and, unless the hidden
- *  games picker is open, the hidden games left to the resolver. */
-export function previewShelf(saved: Doc, limit: number, hiddenPickerOpen: boolean): Doc {
+/** The draft to resolve, up to the count even on an unlimited shelf: the saved fields over the
+ *  shelf, the manual order and, unless the hidden games picker is open, the hidden games left to
+ *  the resolver. An unlimited smart shelf stays so, to ask its recipes as its row does. */
+export function previewShelf(
+  saved: Doc,
+  limit: number,
+  hiddenPickerOpen: boolean,
+  smart = false,
+): Doc {
   return {
     ...saved,
     manualOrder: [],
     limit: Math.max(limit, PREVIEW_COUNT),
+    unlimited: (smart && isUnlimited(saved)) || undefined,
     hiddenAppIds: hiddenPickerOpen ? undefined : saved.hiddenAppIds,
   };
 }
 
+/** How many of the source's games the preview of a draft shows: its limit's, or every one read. */
+export const previewLimit = (draft: { readonly limit: number; readonly unlimited: boolean }) =>
+  draft.unlimited ? PREVIEW_COUNT : draft.limit;
+
 /** How many of the resolved games the preview keeps: the placed ones count past the limit. */
 export const shownCount = (limit: number, manual: boolean, manualOrder: readonly number[]) =>
   manual ? limit + manualOrder.length : limit;
+
+/** The count line's text key and its number. */
+export interface FoundLine {
+  readonly key: "preview_count" | "preview_count_loaded" | "preview_count_more" | "preview_empty";
+  readonly count: number;
+}
+
+const ofSeveral = (source: unknown) => (source as Doc | undefined)?.type === "composite";
+
+// One source or recipe that gave every game the preview asked for has at least those.
+const filled = (result: ShelfResult, source: unknown) =>
+  result.ids.length >= PREVIEW_COUNT && !ofSeveral(source) && !isOnlineSource(source);
+
+// The store gave nothing to match: it was not reached, or it failed an online source.
+const unanswered = (result: ShelfResult, source: unknown) =>
+  result.state === "offline" || (result.state === "error" && isOnlineSource(source));
+
+/** Games may be missing from the count; without any, none is known not to match. */
+export const mayMiss = (result: ShelfResult, source: unknown) =>
+  (result.partial === true && !filled(result, source)) ||
+  (result.ids.length === 0 && unanswered(result, source));
+
+/** What the preview knows of how many games the draft matches. */
+export function foundLine(result: ShelfResult, source: unknown): FoundLine {
+  const read = result.ids.length;
+  if (mayMiss(result, source)) return { key: "preview_count_loaded", count: read };
+  if (read === 0) return { key: "preview_empty", count: 0 };
+  if (result.total !== undefined) return { key: "preview_count", count: result.total };
+  return read < PREVIEW_COUNT
+    ? { key: "preview_count", count: read }
+    : { key: "preview_count_more", count: PREVIEW_COUNT };
+}
+
+/** Whether the draft lacks store data: the store gave none, or an online source without games
+ *  answered from an outdated record or from none. */
+export const lacksStoreData = (result: ShelfResult, source: unknown) =>
+  unanswered(result, source) ||
+  (result.partial === true && result.ids.length === 0 && isOnlineSource(source));
 
 /** Decoration cards ride in the manual order as negative ids: -(index + 1). */
 export const decorationId = (index: number) => -(index + 1);

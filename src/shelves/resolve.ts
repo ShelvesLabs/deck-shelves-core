@@ -19,6 +19,7 @@ import {
   type Request,
   type Result,
   resolve,
+  resolveGradually,
   type Schema,
   type Snapshot,
   type Sort,
@@ -26,7 +27,8 @@ import {
   sortIds,
 } from "@santojon/resolver";
 import { earlierOrder } from "../earlier-line/draws";
-import { OUTSIDE_FIELDS } from "../online/online";
+import { OUTSIDE_FIELDS, type OnlineSource } from "../online/online";
+import type { KeptIds } from "../online/records";
 import {
   type EarlierRecordsPort,
   type EnvironmentPort,
@@ -38,15 +40,21 @@ import { NAME_SORT } from "../providers/definitions";
 import { clockOf } from "../providers/official";
 import type { Registry } from "../registry/registry";
 import { RETIRED_MODES } from "../settings/retired";
+import { isUnlimited } from "../settings/shelves";
 import { type AllDefinitions, definitionsOf } from "./aliases";
+import { type CanonicalShelf, canonicalShelf, requestParts } from "./canonical";
 import { schemaOf } from "./schema";
 import type { AnswerKey, RecipeAnswers } from "./answers";
 import { type DrawAsk, holdOf, keptOrder, type RandomDraws } from "./draws";
+import type { HeldAnswer } from "./held-answers";
 import { passEmptyGroups } from "./empty-groups";
 import { clientTab, tabKey } from "./library-tabs";
 import { type Prepared, prepared } from "./prepared";
+import { valuesInUse } from "./source-parameters";
 import { SOURCE_FAMILIES } from "./source-rules";
 import type { Gather } from "./gather";
+import { inClientLanguage } from "./client-language";
+import { LANGUAGE_TYPE, type LanguagesRead, languagesRead } from "./language-asks";
 import { fieldsIn, IN_LIBRARY, outsideFilter } from "./outside";
 import type { StoppedShelves } from "./stopped";
 import type { Stored } from "../settings/values";
@@ -76,6 +84,11 @@ export interface ShelfResolverOptions {
     fields: ReadonlySet<string>,
     passing: () => readonly ItemId[],
   ) => Promise<boolean>;
+  /** Reads what an online source has kept, for a draft that asks the store nothing. */
+  readonly keptOnline?: (kind: OnlineSource, params?: Stored) => Promise<KeptIds>;
+  /** Hears, once a shelf with a condition on the games' languages resolved, how to learn the
+   *  games it decides for; the shelf resolves without their lists. */
+  readonly languages?: (read: () => LanguagesRead) => void;
   /** Where a shelf whose snapshot would be too large is stopped instead of gathered. */
   readonly stopped?: StoppedShelves;
   /** The shelves' kept draws; every random order takes the activation's seed without them. */
@@ -85,19 +98,41 @@ export interface ShelfResolverOptions {
 }
 
 export interface ResolveOptions {
+  /** Ends the resolution once aborted: the promise rejects with the signal's reason. */
   readonly signal?: AbortSignal;
   readonly focusedAppid?: number | null;
   /** The document's option that removes same-name duplicates on every shelf. */
   readonly globalDedupe?: boolean;
   /** A draft the editor previews, whose random draw is never kept. */
   readonly draft?: boolean;
+  /** Asks the store nothing: the online sources give what their records hold, of any age. */
+  readonly kept?: boolean;
+  /** Hears the request and the snapshot the result is resolved from, before it is. */
+  readonly inspect?: (request: Request, snapshot: Snapshot) => void;
+}
+
+export interface ShelfResult extends Result {
+  /** Set when games may be missing: a source or a recipe gave as many as it was asked for, or an
+   *  online source gave what an outdated record held, or had none. */
+  readonly partial?: true;
+  /** The recipes' answers and the draw the result rests on, when each of them is kept. */
+  readonly held?: readonly HeldAnswer[];
+}
+
+// A resolution its caller aborted ends with nothing; any other error goes on.
+export function unlessAborted(signal: AbortSignal | undefined) {
+  return (error: unknown): undefined => {
+    if (signal?.aborted) return undefined;
+    throw error;
+  };
 }
 
 export interface ShelfResolver {
-  /** A shelf of the document's `shelves`. */
-  resolveShelf(shelf: Stored, options?: ResolveOptions): Promise<Result>;
-  /** A smart shelf of the document's `smartShelves`. */
-  resolveSmartShelf(smart: Stored, options?: ResolveOptions): Promise<Result>;
+  resolve(shelf: CanonicalShelf, options?: ResolveOptions): Promise<ShelfResult>;
+  /** An entry of the document's `shelves`, or a draft of one. */
+  resolveShelf(shelf: Stored, options?: ResolveOptions): Promise<ShelfResult>;
+  /** An entry of the document's `smartShelves`, or a draft of one. */
+  resolveSmartShelf(smart: Stored, options?: ResolveOptions): Promise<ShelfResult>;
 }
 
 const MAX_MODES = 5;
@@ -106,6 +141,13 @@ const MINUTE = 60_000;
 const NEVER_KEPT = new Set(["friends_playing"]);
 // A snapshot is read in one go: past this many cells, reading it would hold the client for seconds.
 const MAX_CELLS = 400_000;
+// The fewest and the most games a source is asked for.
+const LEAST_ASKED = 200;
+const MOST_ASKED = 600;
+// What an unlimited shelf asks each recipe for.
+const RECIPE_ASKED = 500;
+// The recipe that gives the library as it is, for the shelf's condition to choose from.
+const WHOLE_LIBRARY = "custom";
 const NOTHING_GATHERED: Snapshot = { items: [], fields: {}, cells: new Map() };
 
 /** Same-name removal compares a game with no known name as `App <id>`, as the 3.x line did. */
@@ -125,6 +167,17 @@ function askedOf(stored: Stored): { id: string; params?: Stored } {
     id: String(stored.type),
     params: { excludeOwned, excludeOwnedNonSteam, hideOwnedNonSteamCloud },
   };
+}
+
+// What a plugin's source is told of the parameters it declares; nothing when it declares none.
+const declaredValues = (
+  { parameters }: ContextAwareShelfSourceDescriptor,
+  stored: Stored,
+): Stored | undefined => (parameters?.length ? valuesInUse(parameters, stored.params) : undefined);
+
+function askPlain(d: ContextAwareShelfSourceDescriptor, stored: Stored, limit: number) {
+  const given = declaredValues(d, stored);
+  return given ? d.resolve(limit, given) : d.resolve(limit);
 }
 
 // Without the online feature an online source gives no app, as while it is off.
@@ -183,6 +236,11 @@ const sortOf = (keys: unknown, reverse: unknown): Sort | undefined =>
 const keysOf = (sort: Sort | undefined): string[] =>
   sort ? (Array.isArray(sort.keys) ? [...sort.keys] : [sort.keys as string]) : [];
 const finite = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
+
+const limitOf = (shelf: Stored): number => (finite(shelf.limit) ? shelf.limit : 20);
+// The limit a shelf's request carries to cut by, its own or else 20; none on an unlimited shelf.
+export const requestLimit = (shelf: Stored): number | undefined =>
+  isUnlimited(shelf) ? undefined : limitOf(shelf);
 
 /**
  * The sorts a stored shelf asks the Engine for: the shelf is manual when its sort or a filter's own
@@ -342,6 +400,9 @@ const reading = (ready: Prepared<AllDefinitions>): Building => ({
 
 const EPOCH = { now: 0, offsetMinutes: 0 };
 
+// What a condition on the client's language reads is the same in any language.
+const ANY_LANGUAGE = "en";
+
 /** What a stored shelf, or a smart shelf with its source, reads: its request without the apps,
  *  read against the schema. The name order a source may fall back on is not counted. */
 export function shelfDependencies(
@@ -352,21 +413,26 @@ export function shelfDependencies(
   globalDedupe = false,
 ): Dependencies {
   const order = shelfOrder({ ...shelf, source: stored });
-  const ready = prepared(definitions);
   const kind = kindOf(order.source);
-  const request: Request = {
-    source: toSource(order.source, reading(ready)),
-    limit: 1,
-    sort: ready.sort(order.sort, kind),
-    manualBase: ready.sort(order.manualBase, kind),
-    dedupeByName: shelf.dedupeByExactName === true || globalDedupe,
-    viewId: "",
-    seed: 0,
-    clock: EPOCH,
-    definitions: ready.definitions,
-    families: SOURCE_FAMILIES,
+  const read = (ready: Prepared<AllDefinitions>) => {
+    const request: Request = {
+      source: toSource(order.source, reading(ready)),
+      limit: 1,
+      sort: ready.sort(order.sort, kind),
+      manualBase: ready.sort(order.manualBase, kind),
+      dedupeByName: shelf.dedupeByExactName === true || globalDedupe,
+      viewId: "",
+      seed: 0,
+      clock: EPOCH,
+      definitions: ready.definitions,
+      families: SOURCE_FAMILIES,
+    };
+    return dependencies(request, schema);
   };
-  return dependencies(request, schema);
+  const ready = prepared(definitions);
+  const found = read(ready);
+  if (!found.filters.includes(LANGUAGE_TYPE)) return found;
+  return read(inClientLanguage(ready, ANY_LANGUAGE));
 }
 
 /** The fields the sort keys read, through the sort definitions. */
@@ -430,6 +496,25 @@ const OFFLINE: Answer = { items: [], state: "offline" };
 const offline = (error: unknown) =>
   error instanceof NetworkError && (error.reason === "offline" || error.reason === "timed-out");
 
+const HOUR = 3_600_000;
+
+// A result says where games may be missing, and the kept answers it rests on.
+function withPass(result: Result, pass: { partial: boolean; held?: HeldAnswer[] }): ShelfResult {
+  const held = pass.held?.length ? { held: pass.held } : {};
+  return pass.partial ? { ...result, partial: true, ...held } : { ...result, ...held };
+}
+
+// The resolver reads a shelf a part at a time, and the screen draws between parts.
+async function inParts<T>(
+  parts: Generator<void, T, void>,
+  timers: EnvironmentPort["timers"],
+): Promise<T> {
+  for (let next = parts.next(); ; next = parts.next()) {
+    if (next.done) return next.value;
+    await new Promise<void>((done) => timers.set(0, done));
+  }
+}
+
 // Waits for a provider's answer, which may come at once, as a promise, or throw.
 async function answerOf(call: () => unknown): Promise<Answer> {
   try {
@@ -443,8 +528,15 @@ async function answerOf(call: () => unknown): Promise<Answer> {
 
 type Recipe = { d: SmartShelfSourceDescriptor; params?: Stored };
 
+// How many apps each recipe is asked for: the shelf's limit, or room for a condition or a sort to
+// choose from; the same number either way without a limit.
+function askedOfRecipes(limit: number | undefined, wants: boolean): number {
+  if (limit === undefined) return RECIPE_ASKED;
+  return wants ? Math.max(limit * 4, LEAST_ASKED) : limit;
+}
+
 // What a smart shelf asks its recipes: the modes, how many apps, and how long an answer holds.
-function recipeRequest(smart: Stored, limitOf: number) {
+function recipeRequest(smart: Stored, limit: number | undefined) {
   const modes = [...new Set([smart.mode, ...(smart.compositeModes ?? [])])]
     .filter((m): m is string => typeof m === "string")
     .slice(0, MAX_MODES);
@@ -452,7 +544,7 @@ function recipeRequest(smart: Stored, limitOf: number) {
   const interval = finite(smart.refreshIntervalMinutes) ? smart.refreshIntervalMinutes : 60;
   return {
     modes,
-    limit: wants ? Math.max(limitOf * 4, 200) : limitOf,
+    limit: askedOfRecipes(limit, wants),
     maxAge: interval * MINUTE,
     stored: (smart.smartParams ?? {}) as Stored,
   };
@@ -515,24 +607,77 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
     readonly shelfId: string;
     readonly signal?: AbortSignal;
     readonly focusedAppid: number | null;
+    /** How many games each source is asked for. */
     readonly fetch: number;
-    readonly limitOf: number;
+    /** Where the result is cut; an unlimited shelf's is not. */
+    readonly limit?: number;
     /** Each provider's answer, by the stored source object that asked it. */
     readonly answers: Map<object, Answer>;
     readonly asking: Promise<void>[];
+    /** Whether the online sources give only what they have kept. */
+    readonly kept: boolean;
+    readonly draft: boolean;
+    /** What asks the store for the data the shelf reads. */
+    readonly store: Pick<ShelfResolverOptions, "prefetch" | "beforeSort">;
+    partial: boolean;
+    /** The kept answers the result rests on; none once it rests on one that is not kept. */
+    held?: HeldAnswer[];
   }
 
+  const fetchOf = (limit: number | undefined) =>
+    limit === undefined ? MOST_ASKED : Math.min(Math.max(limit * 4, LEAST_ASKED), MOST_ASKED);
+
   function passOf(shelf: Stored, o: ResolveOptions): Pass {
-    const limit = finite(shelf.limit) ? shelf.limit : 20;
+    const limit = requestLimit(shelf);
+    const kept = o.kept === true;
     return {
       shelfId: String(shelf.id ?? ""),
       signal: o.signal,
       focusedAppid: o.focusedAppid ?? null,
-      fetch: Math.min(Math.max(limit * 4, 200), 600),
-      limitOf: limit,
+      fetch: fetchOf(limit),
+      limit,
       answers: new Map(),
       asking: [],
+      kept,
+      draft: o.draft === true,
+      store: kept ? {} : options,
+      partial: false,
+      held: [],
     };
+  }
+
+  // An online source gives every id it has, whatever it is asked for.
+  const boundOf = (id: string, asked: number) =>
+    ONLINE.has(id) ? Number.POSITIVE_INFINITY : asked;
+
+  // An answer of the size asked for may be cut there; a longer one was not cut.
+  function noteBound(pass: Pass, asked: number, answer: Answer) {
+    if (answer.items?.length === asked) pass.partial = true;
+  }
+
+  async function keptAnswer(kind: string, params: Stored | undefined, pass: Pass) {
+    const found = await options.keptOnline?.(kind as OnlineSource, params);
+    if (found?.outdated) pass.partial = true;
+    return { items: found?.ids ?? [] };
+  }
+
+  // A draft's answer the store did not give came from what is kept, if anything is.
+  async function noteKept(kind: string, pass: Pass, answer: Promise<Answer>) {
+    const given = await answer;
+    const kept = await options.keptOnline?.(kind as OnlineSource);
+    if (kept?.outdated) pass.partial = true;
+    return given;
+  }
+
+  // An online source, whose kept games stand in for the store's in a pass that asks nothing.
+  function askOnline(
+    kind: string,
+    params: Stored | undefined,
+    pass: Pass,
+    ask: () => Promise<Answer>,
+  ) {
+    if (pass.kept) return keptAnswer(kind, params, pass);
+    return pass.draft ? noteKept(kind, pass, ask()) : ask();
   }
 
   function askSource(stored: Stored, pass: Pass) {
@@ -541,16 +686,20 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
     if (!entry) return;
     const d = entry.descriptor;
     const context = { focusedAppid: pass.focusedAppid, shelfId: pass.shelfId };
-    pass.asking.push(
+    const ask = () =>
       answerOf(() =>
         entry.kind === "contextSource"
-          ? d.resolve(pass.fetch, params, context, pass.signal)
-          : d.resolve(pass.fetch),
-      ).then((answer) => {
+          ? d.resolve(pass.fetch, params ?? declaredValues(d, stored), context, pass.signal)
+          : askPlain(d, stored, pass.fetch),
+      );
+    const answering: Promise<Answer> = ONLINE.has(id) ? askOnline(id, params, pass, ask) : ask();
+    pass.asking.push(
+      answering.then((answer) => {
         // An answer that settles after its provider left counts as none: no apps and no state,
         // which the Engine reads as a source nothing holds.
         const current = registry.find("source", id) === entry;
         pass.answers.set(stored, current ? answer : {});
+        noteBound(pass, boundOf(id, pass.fetch), answer);
       }),
     );
   }
@@ -600,8 +749,19 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
     return answer;
   }
 
+  // The answer a recipe gave, when it is the one kept for its key.
+  function noteHeld(ask: RecipeAsk) {
+    const at = NEVER_KEPT.has(ask.recipe.d.id) ? undefined : options.answers?.keptAt(ask.key);
+    if (at === undefined) ask.pass.held = undefined;
+    else ask.pass.held?.push({ kind: "answer", key: ask.key, at, until: at + ask.maxAge });
+  }
+
+  // An unlimited shelf asks for the library past its end, so the answer never looks cut.
+  const recipeLimit = (mode: string, limit: number, pass: Pass) =>
+    mode === WHOLE_LIBRARY && pass.limit === undefined ? library.apps().length + 1 : limit;
+
   function askSmart(smart: Stored, pass: Pass) {
-    const { modes, limit, maxAge, stored } = recipeRequest(smart, pass.limitOf);
+    const { modes, limit, maxAge, stored } = recipeRequest(smart, pass.limit);
     const recipes = modes.map(recipeFor);
     if (recipes.some((r) => !r)) return;
     const account = options.account?.() ?? "";
@@ -612,11 +772,16 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
         account,
         shelfId,
         mode: modes[i] as string,
-        limit,
+        limit: recipeLimit(modes[i] as string, limit, pass),
         params: paramsOf(recipe, stored),
       };
       const context = { focusedAppid: pass.focusedAppid, shelfId };
-      return askRecipe({ recipe, key, maxAge, context, pass });
+      const ask = { recipe, key, maxAge, context, pass };
+      return askRecipe(ask).then((answer) => {
+        noteBound(pass, key.limit, answer);
+        noteHeld(ask);
+        return answer;
+      });
     });
     pass.asking.push(
       Promise.all(asked).then((answers) => {
@@ -697,6 +862,7 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
   // The snapshot the sort reads: read again when the data its fields need came for the apps that
   // pass, taken in the library's order.
   async function sortReady(
+    beforeSort: ShelfResolverOptions["beforeSort"],
     request: Request,
     gathered: Snapshot,
     fields: ReadonlySet<string>,
@@ -704,15 +870,18 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
     signal: AbortSignal | undefined,
     gathering: ReadonlySet<string>,
   ): Promise<Snapshot> {
-    if (!options.beforeSort) return gathered;
+    if (!beforeSort) return gathered;
     const passing = () => {
       const all = { ...request, sort: undefined, limit: candidates.length };
       const ids = new Set(resolve(all, gathered).ids);
       return candidates.filter((id) => ids.has(id));
     };
-    const came = await options.beforeSort(fields, passing);
+    const came = await beforeSort(fields, passing);
     return came ? (await options.gather(candidates, signal, gathering)).snapshot : gathered;
   }
+
+  // An uncut result holds at most every candidate.
+  const cutAt = (pass: Pass, candidates: readonly ItemId[]) => pass.limit ?? candidates.length;
 
   // The shelf fails as a source that failed, and is stopped until its refresh.
   function tooLarge(shelfId: string, limit: number, cells: number): Result {
@@ -743,22 +912,33 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
 
   // A shelf's random orders take its kept draw; with a hold of 0, the activation's seed. A shelf
   // with no random order draws nothing.
-  async function drawn(request: Request, asked: DrawAsk, keys: string[]): Promise<Request> {
+  async function drawn(request: Request, asked: DrawAsk, keys: string[], pass: Pass) {
     if (!options.draws || asked.holdHours === 0 || !keys.includes("random")) return request;
     const draw = await options.draws.current(asked);
+    const until = draw.at + asked.holdHours * HOUR;
+    pass.held?.push({ kind: "draw", shelfId: asked.shelfId, at: draw.at, until });
     const seeded = { ...request, seed: draw.seed };
     return draw.order ? keptOrder(seeded, draw.order) : seeded;
+  }
+
+  // Only a shelf with a condition on the games' languages reads the client's.
+  const clientLanguage = (reads: Dependencies) =>
+    reads.filters.includes(LANGUAGE_TYPE) ? environment.clientLanguage?.current() : undefined;
+
+  // A shelf with no condition on the games' languages says nothing, so their lists are not asked.
+  function askLanguages(reads: Dependencies, request: Request, snapshot: Snapshot, result: Result) {
+    if (!reads.filters.includes(LANGUAGE_TYPE)) return;
+    options.languages?.(() => languagesRead(request, snapshot, result.ids));
   }
 
   async function run(
     shelf: Stored,
     stored: Stored | undefined,
     o: ResolveOptions = {},
-  ): Promise<Result> {
+  ): Promise<ShelfResult> {
     const order = shelfOrder({ ...shelf, source: stored });
     const { source } = order;
     const pass = passOf(shelf, o);
-    const limit = pass.limitOf;
     const dedupe = o.globalDedupe === true;
     ask(source, pass);
     await Promise.all(pass.asking);
@@ -769,11 +949,12 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
     const schema = schemaOf(registry);
     const reads = shelfDependencies(shelf, source, definitions, schema, dedupe);
     const fields = gatheredFields(reads, source, sortReads([NAME_SORT.keys], definitions, schema));
+    const limit = cutAt(pass, candidates);
     const cells = candidates.length * fields.size;
     if (cells > MAX_CELLS) return tooLarge(pass.shelfId, limit, cells);
-    await options.prefetch?.(new Set(reads.fields), provided, libraryApps);
+    await pass.store.prefetch?.(new Set(reads.fields), provided, libraryApps);
     const { snapshot } = await options.gather(candidates, o.signal, fields);
-    const ready = prepared(definitions);
+    const ready = inClientLanguage(prepared(definitions), clientLanguage(reads));
     const engineSource = toSource(source, building(pass, snapshot, ready));
     const orders = await ordersFor(reads.orders, candidates, o.signal);
     const request: Request = {
@@ -795,28 +976,33 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
     };
     const keys = sortKeysOf(shelf, source);
     const sortFields = sortReads(keys, definitions, schema);
-    const sorted = await sortReady(request, snapshot, sortFields, candidates, o.signal, fields);
+    const { beforeSort } = pass.store;
+    const sorted = await sortReady(
+      beforeSort,
+      request,
+      snapshot,
+      sortFields,
+      candidates,
+      o.signal,
+      fields,
+    );
     const alone = randomAlone(order.sort, source);
     const asked = drawAsk(shelf, request, sorted, alone, o.draft === true);
-    return resolve(await drawn(request, asked, keys), sorted);
+    const final = await drawn(request, asked, keys, pass);
+    o.inspect?.(final, sorted);
+    const parts = resolveGradually(final, sorted, { signal: o.signal });
+    const result = await inParts(parts, environment.timers);
+    askLanguages(reads, request, sorted, result);
+    return withPass(result, pass);
   }
 
+  const resolveCanonical: ShelfResolver["resolve"] = (canonical, o) => {
+    const { shelf, source } = requestParts(canonical);
+    return run(shelf, source, o);
+  };
   return {
-    resolveShelf: (shelf, o) => run(shelf, shelf.source, o),
-    resolveSmartShelf: (smart, o) =>
-      run(
-        smart,
-        {
-          type: "smart",
-          mode: smart.mode,
-          smartParams: smart.smartParams,
-          condition: smart.condition,
-          compositeModes: smart.compositeModes,
-          compositeCombine: smart.compositeCombine,
-          sort: smart.sort,
-          refreshIntervalMinutes: smart.refreshIntervalMinutes,
-        },
-        o,
-      ),
+    resolve: resolveCanonical,
+    resolveShelf: (shelf, o) => resolveCanonical(canonicalShelf(shelf, "shelf"), o),
+    resolveSmartShelf: (smart, o) => resolveCanonical(canonicalShelf(smart, "smart"), o),
   };
 }

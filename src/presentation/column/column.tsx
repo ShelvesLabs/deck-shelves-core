@@ -1,10 +1,10 @@
 // The column beside the Quick Access menu: its one tab, and the panel's row that opens and
 // closes it. The place draws the column, its tab bar and its back control.
-import { type RefObject, useContext, useEffect, useRef, useState } from "react";
+import { type RefObject, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { SidecarPort } from "../../ports";
 import { PanelContext, ViewProvider, usePanelDocument } from "../panel/rows";
 import { useTexts } from "../screen";
-import { type Landing, type Seek, SeekContext, seekTo, useSeekEnd } from "../search-field";
+import { type Landing, type Seek, seekTo, useSeekEnd } from "../search-field";
 import { GeneralTab } from "./general";
 
 export const GENERAL_TAB = "general";
@@ -75,6 +75,10 @@ function onceFocused(root: HTMLElement | null, run: () => void): () => void {
 // The pick the panel sent here, taken when the column draws and whenever another comes.
 function useColumnSeek(control: ColumnControl | undefined, root: RefObject<HTMLDivElement | null>) {
   const [seek, setSeek] = useState<Seek>();
+  const pick = useCallback(
+    (landing: Landing) => setSeek(seekTo(landing, () => setSeek(undefined))),
+    [],
+  );
   useEffect(() => {
     if (!control) return;
     let waiting = () => {};
@@ -82,7 +86,7 @@ function useColumnSeek(control: ColumnControl | undefined, root: RefObject<HTMLD
       const landing = control.take();
       if (!landing) return;
       waiting();
-      waiting = onceFocused(root.current, () => setSeek(seekTo(landing, () => setSeek(undefined))));
+      waiting = onceFocused(root.current, () => pick(landing));
     };
     land();
     const stop = control.subscribe(land);
@@ -90,23 +94,21 @@ function useColumnSeek(control: ColumnControl | undefined, root: RefObject<HTMLD
       waiting();
       stop();
     };
-  }, [control, root]);
+  }, [control, root, pick]);
   useSeekEnd(seek);
-  return seek;
+  return [seek, pick] as const;
 }
 
 export function Column() {
   const t = useTexts();
   const view = usePanelDocument(true);
   const root = useRef<HTMLDivElement>(null);
-  const seek = useColumnSeek(useContext(PanelContext).column, root);
+  const [seek, pick] = useColumnSeek(useContext(PanelContext).column, root);
   return (
     <div ref={root} className="ds-column">
       {view ? (
-        <ViewProvider value={view}>
-          <SeekContext.Provider value={seek}>
-            <GeneralTab />
-          </SeekContext.Provider>
+        <ViewProvider value={view} seek={seek} land={pick}>
+          <GeneralTab />
         </ViewProvider>
       ) : (
         <div className="ds-loading">{t("loading")}</div>

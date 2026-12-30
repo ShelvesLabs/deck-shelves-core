@@ -32,6 +32,7 @@ import {
 } from "./kind";
 import { SourceOrderPreview, useSourceOrdering } from "./preview";
 import { ChildFiltersTab, FiltersTab, filterSlots, showsChildFilters } from "./shelf-filters";
+import { parametersIn } from "./source-params";
 import { type ShelfEditing, type ShelfOwn, SourceTab, setOrderAt } from "./shelf-source";
 
 type Doc = Record<string, unknown>;
@@ -83,6 +84,9 @@ function firstShelfDraft(shelf: Doc, opening: { mode: "create" | "edit" }, facad
 }
 
 const manualOf = (draft: ShelfDraft) => primarySortKey(shownSort(draft)) === "manual";
+
+// A library section still to pick: the model takes no shelf on a section without a name.
+const noSection = (draft: ShelfDraft) => draft.sourceType === "tab" && !draft.tab.trim();
 
 // While "Arrange games" is on, the preview draws that source alone to order it by hand.
 function useShelfPreview(e: ShelfEditing, row: ReactNode) {
@@ -154,15 +158,17 @@ export const SHELF_KIND: Kind<ShelfDraft, ShelfOwn> = {
   tabs: SHELF_TABS,
   first: firstShelfDraft,
   useOwn: useShelfOwn,
-  patch: (b) =>
+  patch: (b, own) =>
     shelfPatch(b.draft, {
       highlightPickerOpen: b.pickers.highlight.open,
       hiddenPickerOpen: b.pickers.hidden.open,
       newShelf: b.t("new_shelf"),
+      parametersOf: (id) => parametersIn(own.lists.externals, id),
     }),
   changes: shelfChanges,
   manual: manualOf,
-  empty: (d) => d.sourceType === "tab" && !d.tab.trim() && d.additionalSources.length === 0,
+  empty: (d) => noSection(d) && d.additionalSources.length === 0,
+  unfinished: noSection,
   drawn: (draft, patch) => ({
     source: patch.source,
     sort: patch.sort,

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import english from "../../i18n/en-US.json";
+import { pickFile } from "../../src/presentation/file-picker";
 import { folders } from "../../src/presentation/folders";
 import { scriptedBackend } from "../support/fakes";
 import { BASE, drawPanel, type PanelOptions } from "../support/screens";
@@ -115,16 +116,84 @@ describe("the core's file picker", () => {
       methods: {
         list_folder: ({ path }) =>
           path === "/home/user"
-            ? { ...cut, path, parent: "/home", entries: [] }
+            ? { ...cut, path, parent: "/home", entries: [], truncated: false }
             : { ...cut, entries: entriesIn(DOWNLOADS, [["Backups", true]]) },
       },
     });
     await p.click(p.button(t("export_settings"), p.container));
     await p.click(p.button(t("browse"), p.dialog()));
-    expect(p.dialog().textContent).toContain(t("file_picker_truncated", { count: 1 }));
+    const cutNote = t("file_picker_truncated", { count: 1 });
+    expect(p.dialog().textContent).toContain(cutNote);
+    expect(p.dialog().textContent.split(cutNote)).toHaveLength(2);
+    expect(p.dialog().querySelector(".sh-modal__desc")?.textContent).toBe(cutNote);
     await p.click(p.entry(t("file_picker_up")));
     expect(p.dialog().textContent).toContain(t("file_picker_empty"));
+    expect(p.dialog().querySelector(".sh-modal__desc")).toBeNull();
     expect(p.entry(t("file_picker_up")).contains(document.activeElement)).toBe(true);
+    await p.close();
+  });
+
+  const HOME = new Set(["/home/user", "~"]);
+  const fromHome = (path: string) => listFolder({ path: HOME.has(path) ? "" : path });
+  const refusing = (refused: Record<string, string>) => ({
+    list_folder: ({ path }: Doc) => {
+      const error = refused[String(path)];
+      return error ? { ok: false, error } : fromHome(String(path));
+    },
+  });
+  const linesOf = (dialog: HTMLElement) =>
+    Array.from(dialog.querySelectorAll(".sh-modal__desc > div"), (line) => line.textContent);
+
+  it("says which start folder does not open and why, until it goes to another", async () => {
+    for (const [error, key] of [
+      ["unreadable", "file_picker_unreadable"],
+      ["not_found", "import_status_not_found"],
+    ] as const) {
+      const p = await drawn({ methods: refusing({ [DOWNLOADS]: error }) });
+      await p.click(p.button(t("export_settings"), p.container));
+      await p.click(p.button(t("browse"), p.dialog()));
+      expect(linesOf(p.dialog())).toEqual([t(key), DOWNLOADS]);
+      expect(p.toasts).toHaveLength(0);
+      await p.click(p.entry("Documents"));
+      expect(linesOf(p.dialog())).toEqual([]);
+      await p.close();
+    }
+  });
+
+  it("says the folder of a start file does not open, never that the file is missing", async () => {
+    for (const [refused, lines] of [
+      [{ [DOWNLOADS]: "unreadable" }, [t("file_picker_unreadable"), DOWNLOADS]],
+      [{}, []],
+    ] as const) {
+      const p = await drawn({ methods: refusing(refused) });
+      await p.click(p.button(t("import_settings"), p.container));
+      await p.click(p.button(t("import_choose_file"), p.dialog()));
+      expect(linesOf(p.dialog())).toEqual(lines);
+      await p.close();
+    }
+  });
+
+  it("picking a file, says a start folder cannot be read, never a start file", async () => {
+    const file = `${DOWNLOADS}/mine.JSON`;
+    for (const [start, error, lines] of [
+      [DOWNLOADS, "unreadable", [t("file_picker_unreadable"), DOWNLOADS]],
+      [file, "unreadable", []],
+      [`${DOWNLOADS}/typed`, "not_found", []],
+    ] as const) {
+      const p = await drawn({ methods: refusing({ [start]: error }) });
+      void pickFile(p.screen(), { start, extensions: ["json"] });
+      await p.flush();
+      expect(linesOf(p.dialog())).toEqual(lines);
+      await p.close();
+    }
+  });
+
+  it("says the folder of a start file is missing when neither is there", async () => {
+    const p = await drawn({ methods: refusing({}) });
+    const folder = `${DOWNLOADS}/Gone`;
+    void pickFile(p.screen(), { start: `${folder}/mine.json`, extensions: ["json"] });
+    await p.flush();
+    expect(linesOf(p.dialog())).toEqual([t("import_status_not_found"), folder]);
     await p.close();
   });
 
@@ -172,6 +241,8 @@ describe("the folder listing", () => {
   it("answers no listing for a folder the backend cannot list", async () => {
     const listing = folders(scriptedBackend({ list_folder: listFolder }));
     expect(await listing.list("/gone")).toBeUndefined();
+    expect(await listing.open("/gone")).toBe("missing");
+    expect(await folders(scriptedBackend()).open(DOWNLOADS)).toBe("unreadable");
     expect((await listing.list(DOWNLOADS))?.entries).toHaveLength(3);
     expect(await folders(scriptedBackend()).list(DOWNLOADS)).toBeUndefined();
   });

@@ -280,3 +280,71 @@ describe("settings files", () => {
     expect(disk.has("/d/none.json")).toBe(false);
   });
 });
+
+describe("importing a file of an earlier schema", () => {
+  const installed = { mode: "and", items: [{ type: "installed" }] };
+  const state = {
+    shelves: [
+      {
+        id: "s",
+        title: "S",
+        source: {
+          type: "composite",
+          combine: "union",
+          sources: [{ type: "tab", tab: "all" }],
+          childFilter: installed,
+        },
+      },
+    ],
+    smartShelves: [{ id: "m", name: "M", filterGroup: installed }],
+  };
+  const condition = { match: "all", conditions: [{ filter: "installed" }] };
+
+  function importer(file: unknown, live: Doc = { shelves: [], smartShelves: [] }) {
+    const saved: Doc[] = [];
+    const files = settingsFiles({
+      current: () => live as SettingsDocument,
+      save: async (next) => saved.push(next as Doc) > 0,
+      snapshot: async () => true,
+      writeJson: async () => true,
+      readJson: async () => JSON.stringify(file),
+      now: () => 0,
+    });
+    return { files, saved };
+  }
+  const childOf = (doc: Doc = {}) => (doc.shelves as { source: Doc }[])[0]?.source.childFilter;
+  const smartOf = (doc: Doc = {}) => (doc.smartShelves as Doc[])[0];
+
+  it("finds a category by a setting's earlier name, leaving the bookkeeping out", async () => {
+    const kept = { preferencesUpdatedAt: 5_000, syncTombstones: { gone: 4_000 } };
+    const { files, saved } = importer(
+      { format: "deck-shelves-settings", schemaVersion: 2, state: { forceCssLoaderThemes: true } },
+      { shelves: [], smartShelves: [], ...kept },
+    );
+    expect(await files.importAll("/old.json")).toBe(true);
+    expect(saved[0]).toMatchObject({ forceThemeCss: true, ...kept });
+    expect(await files.mergeState({ schemaVersion: 2, forceCssLoaderThemes: false })).toBe(true);
+    expect(saved[1]).toMatchObject({ forceThemeCss: false, ...kept });
+  });
+
+  it("migrates the filter trees of a schema 2 export before they are merged", async () => {
+    const { files, saved } = importer({ format: "deck-shelves-settings", schemaVersion: 2, state });
+    expect(await files.importAll("/old.json")).toBe(true);
+    expect(childOf(saved[0])).toEqual(condition);
+    expect(smartOf(saved[0])?.condition).toEqual(condition);
+  });
+
+  it("migrates a full backup's settings by the version they name", async () => {
+    const { files, saved } = importer({});
+    expect(await files.mergeState({ ...state, schemaVersion: 2 })).toBe(true);
+    expect(childOf(saved[0])).toEqual(condition);
+  });
+
+  it("takes a file of the current schema, or of none named, as it is", async () => {
+    for (const file of [{ schemaVersion: 2, state: { ...state, schemaVersion: 3 } }, { state }]) {
+      const { files, saved } = importer(file);
+      expect(await files.importAll("/file.json")).toBe(true);
+      expect(childOf(saved[0])).toEqual(installed);
+    }
+  });
+});

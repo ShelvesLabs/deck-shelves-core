@@ -16,6 +16,7 @@ import type { Clock, Data } from "@shelveslabs/data";
 import {
   type HistoryDataset,
   localDay,
+  periodRange,
   type Range,
   type HistoryResult as Row,
 } from "@shelveslabs/data/history";
@@ -28,9 +29,9 @@ import {
   SHELVES,
   USAGE,
 } from "./datasets";
-import { dayStart, localClock, namedZone } from "../local-time";
+import { dayStart, localClock, namedZone, nextDay } from "../local-time";
 import { RETURN_METRIC, SOURCE_METRICS } from "./launches";
-import { dayAfter, firstDay, monthsBetween, numbersOf, queryParts } from "./reads";
+import { firstDay, monthsBetween, numbersOf, queryParts } from "./reads";
 
 export const HISTORY_PROVIDER = "deck-shelves.history";
 const PREFIX = `${HISTORY_PROVIDER}.`;
@@ -90,12 +91,8 @@ function yearsOf(w: Window): string[] {
 }
 
 function monthDays(w: Window, month: string): Range {
-  return { from: later(`${month}-01`, w.days.from), to: earlier(monthAfter(month), w.days.to) };
-}
-
-function monthAfter(month: string): string {
-  const [year, m] = month.split("-").map(Number) as [number, number];
-  return m === 12 ? `${year + 1}-01-01` : `${year}-${String(m + 1).padStart(2, "0")}-01`;
+  const { from, to } = periodRange(month);
+  return { from: later(from, w.days.from), to: earlier(to, w.days.to) };
 }
 
 const later = (a: string, b: string) => (a > b ? a : b);
@@ -427,7 +424,7 @@ function windowOf(o: Answering): Window | undefined {
   const { query } = o;
   if (!(query.to > query.from)) return undefined;
   const zone = zoneOf(query.timeZone, o.local);
-  const days = { from: localDay(zone, query.from), to: dayAfter(localDay(zone, query.to - 1)) };
+  const days = { from: localDay(zone, query.from), to: nextDay(localDay(zone, query.to - 1)) };
   return { data: o.data, account: o.account, query, zone, days };
 }
 

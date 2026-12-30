@@ -3,8 +3,7 @@
 // heard from the first ask until the end. The book also keeps, for the activation, the address that
 // last loaded for each app and kind until a change for the app, and the addresses that did not
 // load. The store's art kept on the device stands in for the store's address once it is at hand.
-import type { ArtStore } from "@shelveslabs/data/art";
-import type { AppArt, EnvironmentPort, LibraryPort, Logger } from "../ports";
+import type { AppArt, ArtCache, EnvironmentPort, LibraryPort, Logger } from "../ports";
 
 export const NO_ART: AppArt = { portrait: [], header: [], hero: [], logo: [], icon: [] };
 
@@ -39,7 +38,7 @@ export interface ArtBookOptions {
   /** Its network reading: the store's misses are tried again once the network is back. */
   readonly device?: EnvironmentPort["device"];
   /** The store's art kept on the device. */
-  readonly images?: ArtStore;
+  readonly images?: ArtCache;
 }
 
 // Enough for every card of a large library, one miss each.

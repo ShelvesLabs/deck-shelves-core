@@ -1,0 +1,2139 @@
+[
+ {
+  "command": "change a shelf",
+  "answer": true,
+  "events": [
+   {
+    "shelf": "s-couch",
+    "change": "changed"
+   }
+  ],
+  "shelves": [
+   "s-couch",
+   "s-played",
+   "s-quick",
+   "s-hours",
+   "twin",
+   "s-mixed",
+   "s-off",
+   "s-plugin"
+  ],
+  "smartShelves": [
+   "m-every",
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin",
+   "m-evening",
+   "m-spare",
+   "m-off"
+  ],
+  "allShelvesOrder": [
+   "m-deck",
+   "s-couch",
+   "twin",
+   "s-played",
+   "m-every",
+   "s-plugin"
+  ],
+  "alerts": [
+   "a-shelf",
+   "a-filter-shelf",
+   "a-smart",
+   "a-smart-plain",
+   "a-twin-shelf",
+   "a-twin-smart",
+   "a-saved",
+   "a-saved-smart",
+   "a-gone"
+  ]
+ },
+ {
+  "command": "change a smart shelf",
+  "answer": true,
+  "events": [
+   {
+    "shelf": "m-deck",
+    "change": "changed"
+   }
+  ],
+  "shelves": [
+   "s-couch",
+   "s-played",
+   "s-quick",
+   "s-hours",
+   "twin",
+   "s-mixed",
+   "s-off",
+   "s-plugin"
+  ],
+  "smartShelves": [
+   "m-every",
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin",
+   "m-evening",
+   "m-spare",
+   "m-off"
+  ],
+  "allShelvesOrder": [
+   "m-deck",
+   "s-couch",
+   "twin",
+   "s-played",
+   "m-every",
+   "s-plugin"
+  ],
+  "alerts": [
+   "a-shelf",
+   "a-filter-shelf",
+   "a-smart",
+   "a-smart-plain",
+   "a-twin-shelf",
+   "a-twin-smart",
+   "a-saved",
+   "a-saved-smart",
+   "a-gone"
+  ]
+ },
+ {
+  "command": "change the id both lists hold",
+  "answer": true,
+  "events": [
+   {
+    "shelf": "twin",
+    "change": "changed"
+   }
+  ],
+  "shelves": [
+   "s-couch",
+   "s-played",
+   "s-quick",
+   "s-hours",
+   "twin",
+   "s-mixed",
+   "s-off",
+   "s-plugin"
+  ],
+  "smartShelves": [
+   "m-every",
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin",
+   "m-evening",
+   "m-spare",
+   "m-off"
+  ],
+  "allShelvesOrder": [
+   "m-deck",
+   "s-couch",
+   "twin",
+   "s-played",
+   "m-every",
+   "s-plugin"
+  ],
+  "alerts": [
+   "a-shelf",
+   "a-filter-shelf",
+   "a-smart",
+   "a-smart-plain",
+   "a-twin-shelf",
+   "a-twin-smart",
+   "a-saved",
+   "a-saved-smart",
+   "a-gone"
+  ]
+ },
+ {
+  "command": "hide a shelf",
+  "answer": true,
+  "events": [
+   {
+    "shelf": "s-played",
+    "change": "changed"
+   }
+  ],
+  "shelves": [
+   "s-couch",
+   "s-played",
+   "s-quick",
+   "s-hours",
+   "twin",
+   "s-mixed",
+   "s-off",
+   "s-plugin"
+  ],
+  "smartShelves": [
+   "m-every",
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin",
+   "m-evening",
+   "m-spare",
+   "m-off"
+  ],
+  "allShelvesOrder": [
+   "m-deck",
+   "s-couch",
+   "twin",
+   "s-played",
+   "m-every",
+   "s-plugin"
+  ],
+  "alerts": [
+   "a-shelf",
+   "a-filter-shelf",
+   "a-smart",
+   "a-smart-plain",
+   "a-twin-shelf",
+   "a-twin-smart",
+   "a-saved",
+   "a-saved-smart",
+   "a-gone"
+  ]
+ },
+ {
+  "command": "hide a smart shelf",
+  "answer": true,
+  "events": [
+   {
+    "shelf": "m-every",
+    "change": "changed"
+   }
+  ],
+  "shelves": [
+   "s-couch",
+   "s-played",
+   "s-quick",
+   "s-hours",
+   "twin",
+   "s-mixed",
+   "s-off",
+   "s-plugin"
+  ],
+  "smartShelves": [
+   "m-every",
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin",
+   "m-evening",
+   "m-spare",
+   "m-off"
+  ],
+  "allShelvesOrder": [
+   "m-deck",
+   "s-couch",
+   "twin",
+   "s-played",
+   "m-every",
+   "s-plugin"
+  ],
+  "alerts": [
+   "a-shelf",
+   "a-filter-shelf",
+   "a-smart",
+   "a-smart-plain",
+   "a-twin-shelf",
+   "a-twin-smart",
+   "a-saved",
+   "a-saved-smart",
+   "a-gone"
+  ]
+ },
+ {
+  "command": "flip a smart shelf's switch",
+  "answer": true,
+  "events": [
+   {
+    "shelf": "m-every",
+    "change": "changed"
+   }
+  ],
+  "shelves": [
+   "s-couch",
+   "s-played",
+   "s-quick",
+   "s-hours",
+   "twin",
+   "s-mixed",
+   "s-off",
+   "s-plugin"
+  ],
+  "smartShelves": [
+   "m-every",
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin",
+   "m-evening",
+   "m-spare",
+   "m-off"
+  ],
+  "allShelvesOrder": [
+   "m-deck",
+   "s-couch",
+   "twin",
+   "s-played",
+   "m-every",
+   "s-plugin"
+  ],
+  "alerts": [
+   "a-shelf",
+   "a-filter-shelf",
+   "a-smart",
+   "a-smart-plain",
+   "a-twin-shelf",
+   "a-twin-smart",
+   "a-saved",
+   "a-saved-smart",
+   "a-gone"
+  ]
+ },
+ {
+  "command": "add a game to a shelf",
+  "answer": true,
+  "events": [
+   {
+    "shelf": "s-couch",
+    "change": "changed"
+   }
+  ],
+  "shelves": [
+   "s-couch",
+   "s-played",
+   "s-quick",
+   "s-hours",
+   "twin",
+   "s-mixed",
+   "s-off",
+   "s-plugin"
+  ],
+  "smartShelves": [
+   "m-every",
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin",
+   "m-evening",
+   "m-spare",
+   "m-off"
+  ],
+  "allShelvesOrder": [
+   "m-deck",
+   "s-couch",
+   "twin",
+   "s-played",
+   "m-every",
+   "s-plugin"
+  ],
+  "alerts": [
+   "a-shelf",
+   "a-filter-shelf",
+   "a-smart",
+   "a-smart-plain",
+   "a-twin-shelf",
+   "a-twin-smart",
+   "a-saved",
+   "a-saved-smart",
+   "a-gone"
+  ]
+ },
+ {
+  "command": "add a game to a smart shelf",
+  "answer": true,
+  "events": [
+   {
+    "shelf": "m-deck",
+    "change": "changed"
+   }
+  ],
+  "shelves": [
+   "s-couch",
+   "s-played",
+   "s-quick",
+   "s-hours",
+   "twin",
+   "s-mixed",
+   "s-off",
+   "s-plugin"
+  ],
+  "smartShelves": [
+   "m-every",
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin",
+   "m-evening",
+   "m-spare",
+   "m-off"
+  ],
+  "allShelvesOrder": [
+   "m-deck",
+   "s-couch",
+   "twin",
+   "s-played",
+   "m-every",
+   "s-plugin"
+  ],
+  "alerts": [
+   "a-shelf",
+   "a-filter-shelf",
+   "a-smart",
+   "a-smart-plain",
+   "a-twin-shelf",
+   "a-twin-smart",
+   "a-saved",
+   "a-saved-smart",
+   "a-gone"
+  ]
+ },
+ {
+  "command": "remove a game from a shelf",
+  "answer": true,
+  "events": [
+   {
+    "shelf": "s-couch",
+    "change": "changed"
+   }
+  ],
+  "shelves": [
+   "s-couch",
+   "s-played",
+   "s-quick",
+   "s-hours",
+   "twin",
+   "s-mixed",
+   "s-off",
+   "s-plugin"
+  ],
+  "smartShelves": [
+   "m-every",
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin",
+   "m-evening",
+   "m-spare",
+   "m-off"
+  ],
+  "allShelvesOrder": [
+   "m-deck",
+   "s-couch",
+   "twin",
+   "s-played",
+   "m-every",
+   "s-plugin"
+  ],
+  "alerts": [
+   "a-shelf",
+   "a-filter-shelf",
+   "a-smart",
+   "a-smart-plain",
+   "a-twin-shelf",
+   "a-twin-smart",
+   "a-saved",
+   "a-saved-smart",
+   "a-gone"
+  ]
+ },
+ {
+  "command": "duplicate a shelf",
+  "answer": {
+   "id": "s_06",
+   "updatedAt": 1,
+   "title": "On a smart source (copy)",
+   "enabled": true,
+   "hidden": false,
+   "limit": 10,
+   "matchNativeSize": false,
+   "highlightFirst": false,
+   "highlightAll": false,
+   "hideStatusLine": false,
+   "hideNewBadge": false,
+   "hideDiscountBadge": false,
+   "hideCompatIcons": false,
+   "hideNonSteamBadge": false,
+   "hideShelfTitle": false,
+   "hideGameNames": false,
+   "hideInstallIndicator": false,
+   "hideSeeMore": false,
+   "hideRefreshCard": false,
+   "source": {
+    "type": "smart",
+    "mode": "quick_play"
+   }
+  },
+  "events": [
+   {
+    "shelf": "s_06",
+    "change": "added"
+   }
+  ],
+  "shelves": [
+   "s-couch",
+   "s-played",
+   "s-quick",
+   "s_06",
+   "s-hours",
+   "twin",
+   "s-mixed",
+   "s-off",
+   "s-plugin"
+  ],
+  "smartShelves": [
+   "m-every",
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin",
+   "m-evening",
+   "m-spare",
+   "m-off"
+  ],
+  "allShelvesOrder": [
+   "m-deck",
+   "s-couch",
+   "twin",
+   "s-played",
+   "m-every",
+   "s-plugin"
+  ],
+  "alerts": [
+   "a-shelf",
+   "a-filter-shelf",
+   "a-smart",
+   "a-smart-plain",
+   "a-twin-shelf",
+   "a-twin-smart",
+   "a-saved",
+   "a-saved-smart",
+   "a-gone"
+  ]
+ },
+ {
+  "command": "duplicate a smart shelf",
+  "answer": {
+   "id": "s_0a",
+   "updatedAt": 1791000000002,
+   "title": "Every field (copy)",
+   "enabled": true,
+   "hidden": true,
+   "limit": 10,
+   "randomHoldHours": 4,
+   "sort": [
+    "alphabetical"
+   ],
+   "sortReverse": [
+    false
+   ],
+   "hiddenAppIds": [
+    1002
+   ],
+   "visibility": {
+    "mode": "any",
+    "rules": [
+     {
+      "kind": "dayOfWeek",
+      "days": [
+       4
+      ]
+     }
+    ]
+   },
+   "autoPin": {
+    "mode": "any",
+    "rules": [
+     {
+      "kind": "externalDisplay"
+     }
+    ]
+   },
+   "autoCollapse": {
+    "mode": "any",
+    "rules": [
+     {
+      "kind": "externalDisplay"
+     }
+    ]
+   },
+   "mode": "recently_played",
+   "condition": {
+    "match": "all",
+    "conditions": [
+     {
+      "filter": "nonSteam",
+      "negate": true
+     }
+    ]
+   },
+   "refreshIntervalMinutes": 30,
+   "smartParams": {
+    "withinDays": 14
+   },
+   "compositeModes": [
+    "not_started"
+   ],
+   "compositeCombine": "union",
+   "visibleHours": [
+    {
+     "start": 9,
+     "end": 17
+    }
+   ],
+   "visibleDaysOfWeek": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "laterField": "kept",
+   "highlightFirst": true
+  },
+  "events": [
+   {
+    "shelf": "s_0a",
+    "change": "added"
+   }
+  ],
+  "shelves": [
+   "s-couch",
+   "s-played",
+   "s-quick",
+   "s_06",
+   "s-hours",
+   "twin",
+   "s-mixed",
+   "s-off",
+   "s-plugin"
+  ],
+  "smartShelves": [
+   "m-every",
+   "s_0a",
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin",
+   "m-evening",
+   "m-spare",
+   "m-off"
+  ],
+  "allShelvesOrder": [
+   "m-deck",
+   "s-couch",
+   "twin",
+   "s-played",
+   "m-every",
+   "s-plugin"
+  ],
+  "alerts": [
+   "a-shelf",
+   "a-filter-shelf",
+   "a-smart",
+   "a-smart-plain",
+   "a-twin-shelf",
+   "a-twin-smart",
+   "a-saved",
+   "a-saved-smart",
+   "a-gone"
+  ]
+ },
+ {
+  "command": "add a shelf after another",
+  "answer": {
+   "title": "New",
+   "source": {
+    "type": "tab",
+    "tab": "all"
+   },
+   "id": "s_0e"
+  },
+  "events": [
+   {
+    "shelf": "s_0e",
+    "change": "added"
+   }
+  ],
+  "shelves": [
+   "s-couch",
+   "s_0e",
+   "s-played",
+   "s-quick",
+   "s_06",
+   "s-hours",
+   "twin",
+   "s-mixed",
+   "s-off",
+   "s-plugin"
+  ],
+  "smartShelves": [
+   "m-every",
+   "s_0a",
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin",
+   "m-evening",
+   "m-spare",
+   "m-off"
+  ],
+  "allShelvesOrder": [
+   "m-deck",
+   "s-couch",
+   "twin",
+   "s-played",
+   "m-every",
+   "s-plugin"
+  ],
+  "alerts": [
+   "a-shelf",
+   "a-filter-shelf",
+   "a-smart",
+   "a-smart-plain",
+   "a-twin-shelf",
+   "a-twin-smart",
+   "a-saved",
+   "a-saved-smart",
+   "a-gone"
+  ]
+ },
+ {
+  "command": "add a shelf first",
+  "answer": {
+   "title": "First",
+   "source": {
+    "type": "tab",
+    "tab": "all"
+   },
+   "id": "s_12"
+  },
+  "events": [
+   {
+    "shelf": "s_12",
+    "change": "added"
+   }
+  ],
+  "shelves": [
+   "s_12",
+   "s-couch",
+   "s_0e",
+   "s-played",
+   "s-quick",
+   "s_06",
+   "s-hours",
+   "twin",
+   "s-mixed",
+   "s-off",
+   "s-plugin"
+  ],
+  "smartShelves": [
+   "m-every",
+   "s_0a",
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin",
+   "m-evening",
+   "m-spare",
+   "m-off"
+  ],
+  "allShelvesOrder": [
+   "s_12",
+   "m-deck",
+   "s-couch",
+   "twin",
+   "s-played",
+   "m-every",
+   "s-plugin",
+   "s_0e",
+   "s-quick",
+   "s_06",
+   "s-hours",
+   "s-mixed",
+   "s-off",
+   "s_0a",
+   "m-absent",
+   "m-plugin",
+   "m-evening",
+   "m-spare",
+   "m-off"
+  ],
+  "alerts": [
+   "a-shelf",
+   "a-filter-shelf",
+   "a-smart",
+   "a-smart-plain",
+   "a-twin-shelf",
+   "a-twin-smart",
+   "a-saved",
+   "a-saved-smart",
+   "a-gone"
+  ]
+ },
+ {
+  "command": "add a smart shelf",
+  "answer": {
+   "title": "New smart",
+   "mode": "on_deck",
+   "id": "s_16"
+  },
+  "events": [
+   {
+    "shelf": "s_16",
+    "change": "added"
+   }
+  ],
+  "shelves": [
+   "s_12",
+   "s-couch",
+   "s_0e",
+   "s-played",
+   "s-quick",
+   "s_06",
+   "s-hours",
+   "twin",
+   "s-mixed",
+   "s-off",
+   "s-plugin"
+  ],
+  "smartShelves": [
+   "s_16",
+   "m-every",
+   "s_0a",
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin",
+   "m-evening",
+   "m-spare",
+   "m-off"
+  ],
+  "allShelvesOrder": [
+   "s_12",
+   "m-deck",
+   "s-couch",
+   "twin",
+   "s-played",
+   "m-every",
+   "s-plugin",
+   "s_0e",
+   "s-quick",
+   "s_06",
+   "s-hours",
+   "s-mixed",
+   "s-off",
+   "s_0a",
+   "m-absent",
+   "m-plugin",
+   "m-evening",
+   "m-spare",
+   "m-off"
+  ],
+  "alerts": [
+   "a-shelf",
+   "a-filter-shelf",
+   "a-smart",
+   "a-smart-plain",
+   "a-twin-shelf",
+   "a-twin-smart",
+   "a-saved",
+   "a-saved-smart",
+   "a-gone"
+  ]
+ },
+ {
+  "command": "fold a shelf into another",
+  "answer": true,
+  "events": [
+   {
+    "shelf": "s-couch",
+    "change": "changed"
+   }
+  ],
+  "shelves": [
+   "s_12",
+   "s-couch",
+   "s_0e",
+   "s-played",
+   "s_06",
+   "s-hours",
+   "twin",
+   "s-mixed",
+   "s-off",
+   "s-plugin"
+  ],
+  "smartShelves": [
+   "s_16",
+   "m-every",
+   "s_0a",
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin",
+   "m-evening",
+   "m-spare",
+   "m-off"
+  ],
+  "allShelvesOrder": [
+   "s_12",
+   "m-deck",
+   "s-couch",
+   "twin",
+   "s-played",
+   "m-every",
+   "s-plugin",
+   "s_0e",
+   "s-quick",
+   "s_06",
+   "s-hours",
+   "s-mixed",
+   "s-off",
+   "s_0a",
+   "m-absent",
+   "m-plugin",
+   "m-evening",
+   "m-spare",
+   "m-off"
+  ],
+  "alerts": [
+   "a-shelf",
+   "a-filter-shelf",
+   "a-smart",
+   "a-smart-plain",
+   "a-twin-shelf",
+   "a-twin-smart",
+   "a-saved",
+   "a-saved-smart",
+   "a-gone"
+  ]
+ },
+ {
+  "command": "move a shelf down",
+  "answer": true,
+  "events": [
+   {
+    "shelf": "s-couch",
+    "change": "order"
+   }
+  ],
+  "shelves": [
+   "s_12",
+   "s_0e",
+   "s-couch",
+   "s-played",
+   "s_06",
+   "s-hours",
+   "twin",
+   "s-mixed",
+   "s-off",
+   "s-plugin"
+  ],
+  "smartShelves": [
+   "s_16",
+   "m-every",
+   "s_0a",
+   "m-deck",
+   "twin",
+   "m-absent",
+   "m-plugin",
+   "m-evening",
+   "m-spare",
+   "m-off"
+  ],
+  "allShelvesOrder": [
+   "s_12",
+   "m-deck",
+   "s-couch",
+   "twin",
+   "s-played",
+   "m-every",
+   "s-plugin",
+   "s_0e",
+   "s-quick",
+   "s_06",
+   "s-hours",
+   "s-mixed",
+   "s-off",
+   "s_0a",
+   "m-absent",
+   "m-plugin",
+   "m-evening",
+   "m-spare",
+   "m-off"
+  ],
+  "alerts": [
+   "a-shelf",
+   "a-filter-shelf",
+   "a-smart",
+   "a-smart-plain",
+   "a-twin-shelf",
+   "a-twin-smart",
+   "a-saved",
+   "a-saved-smart",
+   "a-gone"
+  ]
+ },
+ {
+  "command": "move a smart shelf up",
+  "answer": true,
+  "events": [
+   {
+    "shelf": "m-deck",
+    "change": "order"
+   }
+  ],
+  "shelves": [
+   "s_12",
+   "s_0e",
+   "s-couch",
+   "s-played",
+   "s_06",
+   "s-hours",
+   "twin",
+   "s-mixed",
+   "s-off",
+   "s-plugin"
+  ],
+  "smartShelves": [
+   "s_16",
+   "m-every",
+   "m-deck",
+   "s_0a",
+   "twin",
+   "m-absent",
+   "m-plugin",
+   "m-evening",
+   "m-spare",
+   "m-off"
+  ],
+  "allShelvesOrder": [
+   "s_12",
+   "m-deck",
+   "s-couch",
+   "twin",
+   "s-played",
+   "m-every",
+   "s-plugin",
+   "s_0e",
+   "s-quick",
+   "s_06",
+   "s-hours",
+   "s-mixed",
+   "s-off",
+   "s_0a",
+   "m-absent",
+   "m-plugin",
+   "m-evening",
+   "m-spare",
+   "m-off"
+  ],
+  "alerts": [
+   "a-shelf",
+   "a-filter-shelf",
+   "a-smart",
+   "a-smart-plain",
+   "a-twin-shelf",
+   "a-twin-smart",
+   "a-saved",
+   "a-saved-smart",
+   "a-gone"
+  ]
+ },
+ {
+  "command": "reorder the shelves",
+  "answer": true,
+  "events": [
+   {
+    "shelf": "s-plugin",
+    "change": "order"
+   }
+  ],
+  "shelves": [
+   "s-plugin",
+   "s-off",
+   "s-mixed",
+   "twin",
+   "s-hours",
+   "s_06",
+   "s-played",
+   "s-couch",
+   "s_0e",
+   "s_12"
+  ],
+  "smartShelves": [
+   "s_16",
+   "m-every",
+   "m-deck",
+   "s_0a",
+   "twin",
+   "m-absent",
+   "m-plugin",
+   "m-evening",
+   "m-spare",
+   "m-off"
+  ],
+  "allShelvesOrder": [
+   "s_12",
+   "m-deck",
+   "s-couch",
+   "twin",
+   "s-played",
+   "m-every",
+   "s-plugin",
+   "s_0e",
+   "s-quick",
+   "s_06",
+   "s-hours",
+   "s-mixed",
+   "s-off",
+   "s_0a",
+   "m-absent",
+   "m-plugin",
+   "m-evening",
+   "m-spare",
+   "m-off"
+  ],
+  "alerts": [
+   "a-shelf",
+   "a-filter-shelf",
+   "a-smart",
+   "a-smart-plain",
+   "a-twin-shelf",
+   "a-twin-smart",
+   "a-saved",
+   "a-saved-smart",
+   "a-gone"
+  ]
+ },
+ {
+  "command": "reorder the smart shelves",
+  "answer": true,
+  "events": [
+   {
+    "shelf": "m-off",
+    "change": "order"
+   }
+  ],
+  "shelves": [
+   "s-plugin",
+   "s-off",
+   "s-mixed",
+   "twin",
+   "s-hours",
+   "s_06",
+   "s-played",
+   "s-couch",
+   "s_0e",
+   "s_12"
+  ],
+  "smartShelves": [
+   "m-off",
+   "m-spare",
+   "m-evening",
+   "m-plugin",
+   "m-absent",
+   "twin",
+   "s_0a",
+   "m-deck",
+   "m-every",
+   "s_16"
+  ],
+  "allShelvesOrder": [
+   "s_12",
+   "m-deck",
+   "s-couch",
+   "twin",
+   "s-played",
+   "m-every",
+   "s-plugin",
+   "s_0e",
+   "s-quick",
+   "s_06",
+   "s-hours",
+   "s-mixed",
+   "s-off",
+   "s_0a",
+   "m-absent",
+   "m-plugin",
+   "m-evening",
+   "m-spare",
+   "m-off"
+  ],
+  "alerts": [
+   "a-shelf",
+   "a-filter-shelf",
+   "a-smart",
+   "a-smart-plain",
+   "a-twin-shelf",
+   "a-twin-smart",
+   "a-saved",
+   "a-saved-smart",
+   "a-gone"
+  ]
+ },
+ {
+  "lists": {
+   "shelves": [
+    {
+     "id": "s-plugin",
+     "updatedAt": 1,
+     "title": "From a plugin",
+     "enabled": true,
+     "hidden": false,
+     "limit": 20,
+     "matchNativeSize": false,
+     "highlightFirst": false,
+     "highlightAll": false,
+     "hideStatusLine": false,
+     "hideNewBadge": false,
+     "hideDiscountBadge": false,
+     "hideCompatIcons": false,
+     "hideNonSteamBadge": false,
+     "hideShelfTitle": false,
+     "hideGameNames": false,
+     "hideInstallIndicator": false,
+     "hideSeeMore": false,
+     "hideRefreshCard": false,
+     "visibility": {
+      "mode": "any",
+      "rules": [
+       {
+        "kind": "dayOfWeek",
+        "days": [
+         4
+        ]
+       }
+      ]
+     },
+     "source": {
+      "type": "external",
+      "sourceId": "ext.picks"
+     }
+    },
+    {
+     "id": "s-off",
+     "updatedAt": 1,
+     "title": "Off",
+     "enabled": false,
+     "hidden": false,
+     "limit": 5,
+     "matchNativeSize": false,
+     "highlightFirst": false,
+     "highlightAll": false,
+     "hideStatusLine": false,
+     "hideNewBadge": false,
+     "hideDiscountBadge": false,
+     "hideCompatIcons": false,
+     "hideNonSteamBadge": false,
+     "hideShelfTitle": false,
+     "hideGameNames": false,
+     "hideInstallIndicator": false,
+     "hideSeeMore": false,
+     "hideRefreshCard": false,
+     "visibility": {
+      "mode": "any",
+      "rules": [
+       {
+        "kind": "dayOfWeek",
+        "days": [
+         4
+        ]
+       }
+      ]
+     },
+     "source": {
+      "type": "tab",
+      "tab": "all"
+     }
+    },
+    {
+     "id": "s-mixed",
+     "updatedAt": 1,
+     "title": "Mixed",
+     "enabled": true,
+     "hidden": false,
+     "limit": 20,
+     "sort": "manual",
+     "manualOrder": [
+      1019,
+      1003
+     ],
+     "manualBaseSort": "alphabetical",
+     "matchNativeSize": false,
+     "highlightFirst": false,
+     "highlightAll": false,
+     "hideStatusLine": false,
+     "hideNewBadge": false,
+     "hideDiscountBadge": false,
+     "hideCompatIcons": false,
+     "hideNonSteamBadge": false,
+     "hideShelfTitle": false,
+     "hideGameNames": false,
+     "hideInstallIndicator": false,
+     "hideSeeMore": false,
+     "hideRefreshCard": false,
+     "source": {
+      "type": "composite",
+      "combine": "union",
+      "sources": [
+       {
+        "type": "builtin",
+        "sourceId": "pinned_games"
+       },
+       {
+        "type": "builtin",
+        "sourceId": "history_source"
+       },
+       {
+        "type": "smart",
+        "mode": "on_deck"
+       }
+      ]
+     }
+    },
+    {
+     "id": "twin",
+     "updatedAt": 1,
+     "title": "Twin, renamed",
+     "enabled": true,
+     "hidden": false,
+     "limit": 6,
+     "matchNativeSize": false,
+     "highlightFirst": false,
+     "highlightAll": false,
+     "hideStatusLine": false,
+     "hideNewBadge": false,
+     "hideDiscountBadge": false,
+     "hideCompatIcons": false,
+     "hideNonSteamBadge": false,
+     "hideShelfTitle": false,
+     "hideGameNames": false,
+     "hideInstallIndicator": false,
+     "hideSeeMore": false,
+     "hideRefreshCard": false,
+     "source": {
+      "type": "builtin",
+      "sourceId": "pinned_games"
+     }
+    },
+    {
+     "id": "s-hours",
+     "updatedAt": 1,
+     "title": "Hours and an interval on a shelf",
+     "enabled": true,
+     "hidden": false,
+     "limit": 8,
+     "matchNativeSize": false,
+     "highlightFirst": false,
+     "highlightAll": false,
+     "hideStatusLine": false,
+     "hideNewBadge": false,
+     "hideDiscountBadge": false,
+     "hideCompatIcons": false,
+     "hideNonSteamBadge": false,
+     "hideShelfTitle": false,
+     "hideGameNames": false,
+     "hideInstallIndicator": false,
+     "hideSeeMore": false,
+     "hideRefreshCard": false,
+     "source": {
+      "type": "tab",
+      "tab": "favorites"
+     },
+     "visibleHours": [
+      {
+       "start": 9,
+       "end": 12
+      }
+     ],
+     "visibleDaysOfWeek": [
+      0
+     ],
+     "refreshIntervalMinutes": 5,
+     "laterField": {
+      "kept": true
+     }
+    },
+    {
+     "id": "s_06",
+     "updatedAt": 1,
+     "title": "On a smart source (copy)",
+     "enabled": true,
+     "hidden": false,
+     "limit": 10,
+     "matchNativeSize": false,
+     "highlightFirst": false,
+     "highlightAll": false,
+     "hideStatusLine": false,
+     "hideNewBadge": false,
+     "hideDiscountBadge": false,
+     "hideCompatIcons": false,
+     "hideNonSteamBadge": false,
+     "hideShelfTitle": false,
+     "hideGameNames": false,
+     "hideInstallIndicator": false,
+     "hideSeeMore": false,
+     "hideRefreshCard": false,
+     "source": {
+      "type": "smart",
+      "mode": "quick_play"
+     }
+    },
+    {
+     "id": "s-played",
+     "updatedAt": 1,
+     "title": "Installed and played",
+     "enabled": true,
+     "hidden": true,
+     "limit": 20,
+     "sort": [
+      "deck_compat",
+      "alphabetical"
+     ],
+     "sortReverse": [
+      true,
+      false
+     ],
+     "matchNativeSize": false,
+     "highlightFirst": false,
+     "highlightAll": false,
+     "hideStatusLine": false,
+     "hideNewBadge": false,
+     "hideDiscountBadge": false,
+     "hideCompatIcons": false,
+     "hideNonSteamBadge": false,
+     "hideShelfTitle": false,
+     "hideGameNames": false,
+     "hideInstallIndicator": false,
+     "hideSeeMore": false,
+     "hideRefreshCard": false,
+     "hiddenAppIds": [
+      1004
+     ],
+     "autoCollapse": {
+      "mode": "any",
+      "rules": [
+       {
+        "kind": "externalDisplay"
+       }
+      ]
+     },
+     "source": {
+      "type": "filter",
+      "filter": {
+       "condition": {
+        "match": "all",
+        "conditions": [
+         {
+          "filter": "installed"
+         },
+         {
+          "filter": "playtimeRange",
+          "options": {
+           "minHours": 1
+          }
+         }
+        ]
+       }
+      }
+     }
+    },
+    {
+     "id": "s-couch",
+     "updatedAt": 1791000000001,
+     "title": "Sofa",
+     "enabled": true,
+     "hidden": false,
+     "limit": 12,
+     "sort": "manual",
+     "matchNativeSize": false,
+     "highlightFirst": false,
+     "highlightAll": false,
+     "hideStatusLine": false,
+     "hideNewBadge": false,
+     "hideDiscountBadge": false,
+     "hideCompatIcons": false,
+     "hideNonSteamBadge": false,
+     "hideShelfTitle": false,
+     "hideGameNames": false,
+     "hideInstallIndicator": false,
+     "hideSeeMore": false,
+     "hideRefreshCard": false,
+     "autoPin": {
+      "mode": "any",
+      "rules": [
+       {
+        "kind": "externalDisplay"
+       }
+      ]
+     },
+     "source": {
+      "type": "composite",
+      "combine": "union",
+      "sources": [
+       {
+        "type": "collection",
+        "collectionId": "uc-couch"
+       },
+       {
+        "type": "smart",
+        "mode": "quick_play"
+       }
+      ]
+     },
+     "sortReverse": false,
+     "manualOrder": [],
+     "manualBaseSort": "playtime"
+    },
+    {
+     "title": "New",
+     "source": {
+      "type": "tab",
+      "tab": "all"
+     },
+     "id": "s_0e"
+    },
+    {
+     "title": "First",
+     "source": {
+      "type": "tab",
+      "tab": "all"
+     },
+     "id": "s_12"
+    }
+   ],
+   "smartShelves": [
+    {
+     "id": "m-off",
+     "updatedAt": 1,
+     "title": "Off",
+     "enabled": false,
+     "hidden": false,
+     "limit": 10,
+     "mode": "rediscover",
+     "visibleDaysOfWeek": [
+      6
+     ]
+    },
+    {
+     "id": "m-spare",
+     "updatedAt": 1,
+     "title": "Spare time",
+     "enabled": true,
+     "hidden": false,
+     "limit": 10,
+     "mode": "spare_time"
+    },
+    {
+     "id": "m-evening",
+     "updatedAt": 1,
+     "title": "Evening",
+     "enabled": true,
+     "hidden": false,
+     "limit": 10,
+     "mode": "quick_play",
+     "smartParams": {
+      "maxMinutes": 30
+     },
+     "visibleHours": [
+      {
+       "start": 18,
+       "end": 23
+      }
+     ]
+    },
+    {
+     "id": "m-plugin",
+     "updatedAt": 1,
+     "title": "A plugin's recipe",
+     "enabled": true,
+     "hidden": false,
+     "limit": 10,
+     "mode": "ext_trending"
+    },
+    {
+     "id": "m-absent",
+     "updatedAt": 1,
+     "title": "No such recipe",
+     "enabled": true,
+     "hidden": false,
+     "limit": 5,
+     "mode": "no_such_mode"
+    },
+    {
+     "id": "twin",
+     "updatedAt": 1,
+     "title": "Twin smart shelf",
+     "enabled": true,
+     "hidden": false,
+     "limit": 6,
+     "mode": "deck_picks",
+     "compositeModes": [
+      "on_deck"
+     ],
+     "compositeCombine": "intersection"
+    },
+    {
+     "id": "s_0a",
+     "updatedAt": 1791000000002,
+     "title": "Every field (copy)",
+     "enabled": true,
+     "hidden": true,
+     "limit": 10,
+     "randomHoldHours": 4,
+     "sort": [
+      "alphabetical"
+     ],
+     "sortReverse": [
+      false
+     ],
+     "hiddenAppIds": [
+      1002
+     ],
+     "visibility": {
+      "mode": "any",
+      "rules": [
+       {
+        "kind": "dayOfWeek",
+        "days": [
+         4
+        ]
+       }
+      ]
+     },
+     "autoPin": {
+      "mode": "any",
+      "rules": [
+       {
+        "kind": "externalDisplay"
+       }
+      ]
+     },
+     "autoCollapse": {
+      "mode": "any",
+      "rules": [
+       {
+        "kind": "externalDisplay"
+       }
+      ]
+     },
+     "mode": "recently_played",
+     "condition": {
+      "match": "all",
+      "conditions": [
+       {
+        "filter": "nonSteam",
+        "negate": true
+       }
+      ]
+     },
+     "refreshIntervalMinutes": 30,
+     "smartParams": {
+      "withinDays": 14
+     },
+     "compositeModes": [
+      "not_started"
+     ],
+     "compositeCombine": "union",
+     "visibleHours": [
+      {
+       "start": 9,
+       "end": 17
+      }
+     ],
+     "visibleDaysOfWeek": [
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "laterField": "kept",
+     "highlightFirst": true
+    },
+    {
+     "id": "m-deck",
+     "updatedAt": 1,
+     "title": "On Deck",
+     "enabled": true,
+     "hidden": false,
+     "limit": 12,
+     "mode": "on_deck",
+     "sort": "manual",
+     "sortReverse": false,
+     "manualOrder": [
+      1001
+     ],
+     "manualBaseSort": "alphabetical"
+    },
+    {
+     "id": "m-every",
+     "updatedAt": 1791000000002,
+     "title": "Every field",
+     "enabled": true,
+     "hidden": true,
+     "limit": 10,
+     "randomHoldHours": 4,
+     "sort": [
+      "alphabetical"
+     ],
+     "sortReverse": [
+      false
+     ],
+     "hiddenAppIds": [
+      1002
+     ],
+     "visibility": {
+      "mode": "any",
+      "rules": [
+       {
+        "kind": "dayOfWeek",
+        "days": [
+         4
+        ]
+       }
+      ]
+     },
+     "autoPin": {
+      "mode": "any",
+      "rules": [
+       {
+        "kind": "externalDisplay"
+       }
+      ]
+     },
+     "autoCollapse": {
+      "mode": "any",
+      "rules": [
+       {
+        "kind": "externalDisplay"
+       }
+      ]
+     },
+     "mode": "recently_played",
+     "condition": {
+      "match": "all",
+      "conditions": [
+       {
+        "filter": "nonSteam",
+        "negate": true
+       }
+      ]
+     },
+     "refreshIntervalMinutes": 30,
+     "smartParams": {
+      "withinDays": 14
+     },
+     "compositeModes": [
+      "not_started"
+     ],
+     "compositeCombine": "union",
+     "visibleHours": [
+      {
+       "start": 9,
+       "end": 17
+      }
+     ],
+     "visibleDaysOfWeek": [
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "laterField": "kept",
+     "highlightFirst": true
+    },
+    {
+     "title": "New smart",
+     "mode": "on_deck",
+     "id": "s_16"
+    }
+   ]
+  }
+ },
+ {
+  "command": "remove a shelf",
+  "answer": true,
+  "events": [
+   {
+    "shelf": "s-plugin",
+    "change": "removed"
+   }
+  ],
+  "shelves": [
+   "s-off",
+   "s-mixed",
+   "twin",
+   "s-hours",
+   "s_06",
+   "s-played",
+   "s-couch",
+   "s_0e",
+   "s_12"
+  ],
+  "smartShelves": [
+   "m-off",
+   "m-spare",
+   "m-evening",
+   "m-plugin",
+   "m-absent",
+   "twin",
+   "s_0a",
+   "m-deck",
+   "m-every",
+   "s_16"
+  ],
+  "allShelvesOrder": [
+   "s_12",
+   "m-deck",
+   "s-couch",
+   "twin",
+   "s-played",
+   "m-every",
+   "s-plugin",
+   "s_0e",
+   "s-quick",
+   "s_06",
+   "s-hours",
+   "s-mixed",
+   "s-off",
+   "s_0a",
+   "m-absent",
+   "m-plugin",
+   "m-evening",
+   "m-spare",
+   "m-off"
+  ],
+  "alerts": [
+   "a-shelf",
+   "a-filter-shelf",
+   "a-smart",
+   "a-smart-plain",
+   "a-twin-shelf",
+   "a-twin-smart",
+   "a-saved",
+   "a-saved-smart",
+   "a-gone"
+  ]
+ },
+ {
+  "command": "remove a smart shelf",
+  "answer": true,
+  "events": [
+   {
+    "shelf": "m-absent",
+    "change": "removed"
+   }
+  ],
+  "shelves": [
+   "s-off",
+   "s-mixed",
+   "twin",
+   "s-hours",
+   "s_06",
+   "s-played",
+   "s-couch",
+   "s_0e",
+   "s_12"
+  ],
+  "smartShelves": [
+   "m-off",
+   "m-spare",
+   "m-evening",
+   "m-plugin",
+   "twin",
+   "s_0a",
+   "m-deck",
+   "m-every",
+   "s_16"
+  ],
+  "allShelvesOrder": [
+   "s_12",
+   "m-deck",
+   "s-couch",
+   "twin",
+   "s-played",
+   "m-every",
+   "s-plugin",
+   "s_0e",
+   "s-quick",
+   "s_06",
+   "s-hours",
+   "s-mixed",
+   "s-off",
+   "s_0a",
+   "m-absent",
+   "m-plugin",
+   "m-evening",
+   "m-spare",
+   "m-off"
+  ],
+  "alerts": [
+   "a-shelf",
+   "a-filter-shelf",
+   "a-smart",
+   "a-smart-plain",
+   "a-twin-shelf",
+   "a-twin-smart",
+   "a-saved",
+   "a-saved-smart",
+   "a-gone"
+  ]
+ },
+ {
+  "command": "remove the id both lists hold",
+  "answer": true,
+  "events": [
+   {
+    "shelf": "twin",
+    "change": "removed"
+   }
+  ],
+  "shelves": [
+   "s-off",
+   "s-mixed",
+   "s-hours",
+   "s_06",
+   "s-played",
+   "s-couch",
+   "s_0e",
+   "s_12"
+  ],
+  "smartShelves": [
+   "m-off",
+   "m-spare",
+   "m-evening",
+   "m-plugin",
+   "twin",
+   "s_0a",
+   "m-deck",
+   "m-every",
+   "s_16"
+  ],
+  "allShelvesOrder": [
+   "s_12",
+   "m-deck",
+   "s-couch",
+   "twin",
+   "s-played",
+   "m-every",
+   "s-plugin",
+   "s_0e",
+   "s-quick",
+   "s_06",
+   "s-hours",
+   "s-mixed",
+   "s-off",
+   "s_0a",
+   "m-absent",
+   "m-plugin",
+   "m-evening",
+   "m-spare",
+   "m-off"
+  ],
+  "alerts": [
+   "a-shelf",
+   "a-filter-shelf",
+   "a-smart",
+   "a-smart-plain",
+   "a-twin-smart",
+   "a-saved",
+   "a-saved-smart",
+   "a-gone"
+  ]
+ },
+ {
+  "command": "remove it again",
+  "answer": true,
+  "events": [
+   {
+    "shelf": "twin",
+    "change": "removed"
+   }
+  ],
+  "shelves": [
+   "s-off",
+   "s-mixed",
+   "s-hours",
+   "s_06",
+   "s-played",
+   "s-couch",
+   "s_0e",
+   "s_12"
+  ],
+  "smartShelves": [
+   "m-off",
+   "m-spare",
+   "m-evening",
+   "m-plugin",
+   "s_0a",
+   "m-deck",
+   "m-every",
+   "s_16"
+  ],
+  "allShelvesOrder": [
+   "s_12",
+   "m-deck",
+   "s-couch",
+   "twin",
+   "s-played",
+   "m-every",
+   "s-plugin",
+   "s_0e",
+   "s-quick",
+   "s_06",
+   "s-hours",
+   "s-mixed",
+   "s-off",
+   "s_0a",
+   "m-absent",
+   "m-plugin",
+   "m-evening",
+   "m-spare",
+   "m-off"
+  ],
+  "alerts": [
+   "a-shelf",
+   "a-filter-shelf",
+   "a-smart",
+   "a-smart-plain",
+   "a-saved",
+   "a-saved-smart",
+   "a-gone"
+  ]
+ },
+ {
+  "command": "reset the smart shelves",
+  "answer": true,
+  "events": [
+   {
+    "shelf": "m-off",
+    "change": "removed"
+   },
+   {
+    "shelf": "m-spare",
+    "change": "removed"
+   },
+   {
+    "shelf": "m-evening",
+    "change": "removed"
+   },
+   {
+    "shelf": "m-plugin",
+    "change": "removed"
+   },
+   {
+    "shelf": "s_0a",
+    "change": "removed"
+   },
+   {
+    "shelf": "m-deck",
+    "change": "removed"
+   },
+   {
+    "shelf": "m-every",
+    "change": "removed"
+   },
+   {
+    "shelf": "s_16",
+    "change": "removed"
+   }
+  ],
+  "shelves": [
+   "s-off",
+   "s-mixed",
+   "s-hours",
+   "s_06",
+   "s-played",
+   "s-couch",
+   "s_0e",
+   "s_12"
+  ],
+  "smartShelves": [],
+  "allShelvesOrder": [
+   "s_12",
+   "m-deck",
+   "s-couch",
+   "twin",
+   "s-played",
+   "m-every",
+   "s-plugin",
+   "s_0e",
+   "s-quick",
+   "s_06",
+   "s-hours",
+   "s-mixed",
+   "s-off",
+   "s_0a",
+   "m-absent",
+   "m-plugin",
+   "m-evening",
+   "m-spare",
+   "m-off"
+  ],
+  "alerts": [
+   "a-shelf",
+   "a-filter-shelf",
+   "a-smart",
+   "a-smart-plain",
+   "a-saved",
+   "a-saved-smart",
+   "a-gone"
+  ]
+ },
+ {
+  "command": "reset the shelves",
+  "answer": true,
+  "events": [
+   {
+    "shelf": "s-off",
+    "change": "removed"
+   },
+   {
+    "shelf": "s-mixed",
+    "change": "removed"
+   },
+   {
+    "shelf": "s-hours",
+    "change": "removed"
+   },
+   {
+    "shelf": "s_06",
+    "change": "removed"
+   },
+   {
+    "shelf": "s-played",
+    "change": "removed"
+   },
+   {
+    "shelf": "s-couch",
+    "change": "removed"
+   },
+   {
+    "shelf": "s_0e",
+    "change": "removed"
+   },
+   {
+    "shelf": "s_12",
+    "change": "removed"
+   }
+  ],
+  "shelves": [],
+  "smartShelves": [],
+  "allShelvesOrder": [],
+  "alerts": [
+   "a-shelf",
+   "a-filter-shelf",
+   "a-smart",
+   "a-smart-plain",
+   "a-saved",
+   "a-saved-smart",
+   "a-gone"
+  ]
+ }
+]

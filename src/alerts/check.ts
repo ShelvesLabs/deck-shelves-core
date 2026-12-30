@@ -6,6 +6,7 @@ import type { Broker, CellChange } from "../broker/broker";
 import type { LibraryPort } from "../ports";
 import type { Registry } from "../registry/registry";
 import { definitionsOf } from "../shelves/aliases";
+import { requestParts } from "../shelves/canonical";
 import type { FieldsInUse } from "../shelves/fields-in-use";
 import { readsOf, type ShelfReads } from "../shelves/reads";
 import { type ShelfResolver, shelfDependencies } from "../shelves/resolve";
@@ -47,12 +48,10 @@ async function undecidedOf(
   return new Set(entities.filter(unknown).map(Number));
 }
 
-const NO_CONDITIONS: Doc = { id: "alert-conditions", source: { type: "filter", filter: {} } };
-
 // The fields a request's conditions read, without those every shelf loads.
 function conditionFields(fieldsInUse: FieldsInUse, request: AlertRequest): string[] {
-  const base = new Set(fieldsInUse.readBy(NO_CONDITIONS, false));
-  return fieldsInUse.readBy(conditionsShelf(request), false).filter((f) => !base.has(f));
+  const base = new Set(fieldsInUse.readBy(conditionsShelf()));
+  return fieldsInUse.readBy(conditionsShelf(request)).filter((f) => !base.has(f));
 }
 
 /** Resolves a check's request and reads which of its games, and of the baseline's, are undecided. */
@@ -67,9 +66,7 @@ export function alertChecker(o: CheckerOptions) {
       draft: true,
       globalDedupe: o.document()?.globalDedupeByName === true,
     };
-    const result = request.smart
-      ? await o.resolver.resolveSmartShelf(request.shelf, options)
-      : await o.resolver.resolveShelf(request.shelf, options);
+    const result = await o.resolver.resolve(request, options);
     const fields = conditionFields(o.fieldsInUse, request);
     const undecided = await undecidedOf(o.broker, [...result.ids, ...baseline], fields, signal);
     const reason = reasonOf(result.state, result.absent);
@@ -94,14 +91,13 @@ export interface InputsOptions {
   readonly online?: (listener: () => void) => () => void;
 }
 
-/** What an alert's request reads, so a change makes due only the alerts it can move. */
+/** What an alert's request reads, so a change makes due only the alerts it can move. A smart
+ *  shelf's request is followed through its first recipe alone. */
 export function readsOfRequest(request: AlertRequest, registry: Registry): ShelfReads {
-  const { shelf, smart } = request;
-  const source = smart
-    ? { type: "smart", mode: shelf.mode, condition: shelf.condition, sort: shelf.sort }
-    : (shelf.source as Doc | undefined);
-  const read = shelfDependencies(shelf, source, definitionsOf(registry), schemaOf(registry));
-  return readsOf(shelf, source, read);
+  const { shelf, source } = requestParts(request);
+  const followed = request.stored === "smart" ? { ...source, compositeModes: undefined } : source;
+  const read = shelfDependencies(shelf, followed, definitionsOf(registry), schemaOf(registry));
+  return readsOf(shelf, followed, read);
 }
 
 type Reads = ReadonlyMap<string, ShelfReads>;

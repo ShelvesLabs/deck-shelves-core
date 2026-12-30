@@ -105,6 +105,7 @@ describe("settings model", () => {
       expect.arrayContaining(["setupWizardSeen", "betaChannelEnabled", ...fieldsOf("deviceLocal")]),
     );
     expect(fieldsOf("notExported")).toEqual([
+      "cloudSyncKeepLatestOnly",
       "nativeIntegrationsEnabled",
       "nativeIntegrationAreas",
       "nativeIntegrationsConsented",
@@ -468,6 +469,43 @@ describe("settings model", () => {
     expect((doc.shelves as Doc[]).map((s) => s.randomHoldHours)).toEqual(expected);
     expect((doc.smartShelves as Doc[]).map((s) => s.randomHoldHours)).toEqual(expected);
     expect(parse(sanitizeInBackend([raw])[0])).toEqual(doc);
+  });
+
+  it("reads the unlimited flag beside the limit, alike on both kinds and both sides", () => {
+    const given = [undefined, true, false, 1, 0, "yes", 2, null];
+    const read = [undefined, true, false, true, false, undefined, undefined, undefined];
+    const entries = (make: typeof shelf) =>
+      given.map((unlimited, i) => make(`e${i}`, { limit: 30, ...(i === 0 ? {} : { unlimited }) }));
+    const raw = { shelves: entries(shelf), smartShelves: entries(smart) };
+    const { document, issues } = parseSettings(raw);
+    const sanitized = parse(sanitizeInBackend([raw])[0]);
+    for (const list of ["shelves", "smartShelves"]) {
+      const rows = (document as Doc)[list] as Doc[];
+      expect(rows.map((s) => s.unlimited)).toEqual(read);
+      expect(rows.map((s) => s.limit)).toEqual(given.map(() => 30));
+      expect(rows[0]).not.toHaveProperty("unlimited");
+      expect(rows[7]).not.toHaveProperty("unlimited");
+      expect(issues.filter((at) => at.startsWith(`${list}.`))).toEqual([
+        `${list}.5.unlimited`,
+        `${list}.6.unlimited`,
+      ]);
+    }
+    expect(sanitized).toEqual(document);
+    expect(parse(document)).toEqual(document);
+  });
+
+  it("takes no value of the limit for none, on both sides", () => {
+    const raw = {
+      shelves: [0, null, 500, "Infinity"].map((limit, i) => shelf(`s${i}`, { limit })),
+    };
+    const document = parse(raw);
+    expect((document.shelves as Doc[]).map((s) => [s.limit, s.unlimited])).toEqual([
+      [1, undefined],
+      [20, undefined],
+      [100, undefined],
+      [20, undefined],
+    ]);
+    expect(parse(sanitizeInBackend([raw])[0])).toEqual(document);
   });
 
   it("drops profiles without an id, a name or an object snapshot", () => {

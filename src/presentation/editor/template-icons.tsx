@@ -319,7 +319,49 @@ const Home = mk(
   />,
 );
 
+const Globe = mk(
+  <>
+    <circle cx="8" cy="8" r="5.75" stroke="currentColor" strokeWidth="1.4" />
+    <path
+      d="M2.25 8h11.5M8 2.25c-2.2 2-2.2 9.5 0 11.5M8 2.25c2.2 2 2.2 9.5 0 11.5"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinecap="round"
+    />
+  </>,
+);
+const Voice = mk(
+  <>
+    <path
+      d="M2.5 6.25h2L7.5 4v8l-3-2.25h-2z"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinejoin="round"
+    />
+    <path
+      d="M10 6a2.8 2.8 0 010 4M12 4.25a5.3 5.3 0 010 7.5"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinecap="round"
+    />
+  </>,
+);
+const Captions = mk(
+  <>
+    <rect x="2" y="3.5" width="12" height="9" rx="1.5" stroke="currentColor" strokeWidth="1.4" />
+    <path
+      d="M4.5 8.3h7M6.3 10.4h3.4"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinecap="round"
+    />
+  </>,
+);
+
 export const TEMPLATE_ICONS: Record<string, ReactElement> = {
+  my_language: Globe,
+  my_language_audio: Voice,
+  my_language_subtitles: Captions,
   local_multiplayer: People,
   local_coop: Hands,
   local_versus: Versus,

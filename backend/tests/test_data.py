@@ -332,6 +332,54 @@ class FullBackup(DataCase):
         self.assertEqual(self.call("data_protocol")["protocol"], 1)
 
 
+REFUSALS = [
+    ("exists", "file_exists"),
+    ("link", "file_is_link"),
+    ("not-a-file", "not_a_file"),
+    ("outside", "invalid_path"),
+]
+
+
+class RefusedPath(DataCase):
+    """A library that refuses the path of one call, as it does for a name that is taken, a link or
+    something that is not a file."""
+
+    def path(self):
+        return str(self.home / "Downloads" / "deck-shelves-2026-12-11.slvault")
+
+    def refusing(self, refused, reason):
+        call = DataKeeper.call
+
+        def answer(keeper, method, **named):
+            if method != refused:
+                return call(keeper, method, **named)
+            return {"ok": False, "code": "bad-path", "params": {"path": "x", "reason": reason}}
+
+        return mock.patch.object(DataKeeper, "call", answer)
+
+    def test_an_export_the_library_refuses_for_its_path_says_why(self):
+        for reason, error in REFUSALS:
+            with self.refusing("data_export", reason):
+                refused = self.call("export_full_backup", self.path(), "account", ACCOUNT)
+            self.assertEqual(refused, {"ok": False, "error": error})
+
+    def test_a_backup_the_library_refuses_to_read_for_its_path_says_why(self):
+        self.call("export_full_backup", self.path(), "account", ACCOUNT)
+        for reason, error in REFUSALS:
+            with self.refusing("data_backup_read", reason):
+                inspected = self.call("inspect_full_backup", self.path())
+                imported = self.call("import_full_backup", self.path())
+            self.assertEqual(inspected, {"ok": False, "error": error})
+            self.assertEqual(imported, {"ok": False, "error": error})
+
+    def test_any_other_refusal_reads_as_before(self):
+        other = {"ok": False, "code": "corrupt"}
+        with mock.patch.object(DataKeeper, "call", lambda *_, **__: other):
+            self.assertEqual(self.call("inspect_full_backup", self.path())["error"], "corrupt")
+            written = self.call("export_full_backup", self.path(), "account", ACCOUNT)
+        self.assertEqual(written, {"ok": False, "error": "write_failed"})
+
+
 @needs_library
 class Incomplete(unittest.TestCase):
     def test_a_dataset_that_does_not_read_fails_the_backup_unless_it_may_be_partial(self):

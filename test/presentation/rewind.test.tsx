@@ -674,6 +674,14 @@ describe("the recap's archive", () => {
     await p.close();
   });
 
+  it("offers the same actions at Light, generating again among them", async () => {
+    const p = await withEditions({ ...BASE, lightModeEnabled: true });
+    await openArchive(p);
+    for (const action of ["rewind_play", "rewind_regenerate", "rewind_remove"])
+      expect(p.button(t(action), p.page)).toBeTruthy();
+    await p.close();
+  });
+
   it("generates the edition again, shows the original, and removes it after asking", async () => {
     const p = await withEditions();
     const { rewind, history } = featuresOf(p);

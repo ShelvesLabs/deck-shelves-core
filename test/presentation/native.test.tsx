@@ -198,7 +198,7 @@ describe("keeping an area only in the client's tab", () => {
     await p.click(quickSettings);
     expect(p.written).toHaveLength(1);
     expect(p.saved()).toMatchObject({ qamHiddenSections: ["profiles"] });
-    expect(labels(p)).not.toContain(t("settings_profile_triggers_label"));
+    expect(p.text()).not.toContain(t("profile_active_label"));
     expect(p.text()).not.toContain(t("profile_section_title"));
     await p.close();
   });
@@ -215,18 +215,17 @@ describe("keeping an area only in the client's tab", () => {
     await hidden.p.click(hideRows(hidden.p)[0] as HTMLElement);
     expect(hidden.p.saved()).toMatchObject({ qamHiddenSections: [] });
     await hidden.p.openAll();
-    expect(labels(hidden.p)).toContain(t("settings_profile_triggers_label"));
+    expect(hidden.p.text()).toContain(t("profile_active_label"));
     await hidden.p.close();
   });
 
   it("draws the whole Profiles section while its section is away, and hides it once it is back", async () => {
     const { p, tabs } = await draw({ ...ACCEPTED, qamHiddenSections: ["profiles"] }, "pending");
     await p.openAll();
-    expect(labels(p)).toContain(t("settings_profile_triggers_label"));
     expect(p.text()).toContain(t("profile_active_label"));
     tabs.set("quick-settings", "top");
     await p.flush();
-    expect(labels(p)).not.toContain(t("settings_profile_triggers_label"));
+    expect(p.text()).not.toContain(t("profile_active_label"));
     expect(p.written).toHaveLength(0);
     await p.close();
   });

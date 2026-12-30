@@ -85,6 +85,36 @@ describe("settings store", () => {
     expect(failing.written).toEqual([]);
   });
 
+  it("reads the file when its own cache read fails", async () => {
+    const h = harness();
+    h.storage.read = () => Promise.reject(new Error("unavailable"));
+    await h.store.start();
+    expect(h.calls("get_settings")).toHaveLength(1);
+    expect(h.store.current()?.globalLogoSize).toBe(120);
+  });
+
+  it("reads the file when its own cache read throws", async () => {
+    const h = harness();
+    h.storage.read = () => {
+      throw new Error("unavailable");
+    };
+    await h.store.start();
+    expect(h.calls("get_settings")).toHaveLength(1);
+    expect(h.store.current()?.globalLogoSize).toBe(120);
+  });
+
+  it("reads the file when its own cache read does not answer", async () => {
+    const h = harness();
+    h.storage.read = () => new Promise(() => {});
+    const started = h.store.start();
+    await h.environment.advance(1_999);
+    expect(h.calls("get_settings")).toHaveLength(0);
+    await h.environment.advance(1);
+    await started;
+    expect(h.calls("get_settings")).toHaveLength(1);
+    expect(h.store.current()?.globalLogoSize).toBe(120);
+  });
+
   it("marks the file read once, without a change for an equal document", async () => {
     const h = harness({ storage: { [CACHE_KEY]: FILE } });
     let heard = 0;

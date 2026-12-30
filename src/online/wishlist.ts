@@ -1,7 +1,7 @@
 // The wishlist, read by the place with the user's session: its record, one call at a time, and
 // a pause after a call fails.
 import { type EnvironmentPort, type Logger, NetworkError, type NetworkPort } from "../ports";
-import { AGES, type Whole } from "./records";
+import { AGES, keptIds, type Whole } from "./records";
 import type { Failure } from "./store-api";
 
 const CALL_MS = 35_000;
@@ -82,6 +82,8 @@ export function wishlistReader(o: Omit<Reader, "pause">) {
   const r: Reader = { ...o, pause: { until: 0, failure: "error", logged: 0 } };
   let running: Promise<WishlistAnswer> | undefined;
   return {
+    /** What the record of any age holds, without a call. */
+    kept: () => keptIds(r.record, now(r), AGES.wishlist, (ids) => ids),
     async ids(): Promise<WishlistAnswer> {
       const kept = await r.record.read(now(r), AGES.wishlist);
       if (kept) return { ids: kept };

@@ -84,6 +84,20 @@ describe("the packs", () => {
     expect(back.lastSetupApply).toBeUndefined();
   });
 
+  it("put a pack's new shelves on top, in the order of its review", () => {
+    const pack = packById("essential");
+    if (!pack) throw new Error("no essential pack");
+    const next = applyPack({ shelves: [FAVORITES] }, pack, titles, random, 1) as Doc;
+    expect((next.shelves as Doc[]).map((s) => s.title)).toEqual([
+      "T:template_recent",
+      "T:template_recently_added",
+      undefined,
+    ]);
+    expect((next.lastSetupApply as PackRecord).addedShelfIds).toEqual(
+      (next.shelves as Doc[]).slice(0, 2).map((s) => String(s.id)),
+    );
+  });
+
   it("recommend essential without shelves and the packs a suggestion names", () => {
     expect(recommendedPacks([], false)).toEqual(["essential"]);
     expect(

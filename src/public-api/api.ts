@@ -1,7 +1,7 @@
 // One owner's view of the public API: what it registers and subscribes through it is its own, and
 // ends with it. After `invalidate` the view registers nothing, delivers nothing and reads empty.
 import type { DeckShelvesPublicAPI, ImportTarget } from "@deck-shelves/api";
-import type { Descriptor, Kind, Registry } from "../registry/registry";
+import type { Descriptor, Entry, Kind, Registry } from "../registry/registry";
 
 type Api = DeckShelvesPublicAPI;
 
@@ -13,6 +13,9 @@ export type Reads = Pick<
   | "subscribeShelves"
   | "subscribeSmartShelves"
   | "refreshShelf"
+  | "refreshShelfSource"
+  | "getShelfResult"
+  | "subscribeShelfResult"
   | "getSavedFilters"
   | "getSavedSmartFilters"
   | "subscribeSavedFilters"
@@ -31,6 +34,8 @@ export type Reads = Pick<
   | "getSettingsSnapshot"
   | "subscribeSettingsSnapshot"
   | "getEnvironment"
+  | "getCapabilities"
+  | "explainShelfGame"
   | "registerTranslations"
 >;
 
@@ -52,6 +57,7 @@ const REGISTRATIONS = {
   registerShelfRenderer: "shelfRenderer",
   registerStatisticsProvider: "statisticsProvider",
   registerRecommendationProvider: "recommendationProvider",
+  registerBadgeProvider: "badgeProvider",
 } as const satisfies Partial<Record<keyof Api, Kind>>;
 
 const LISTS = {
@@ -71,11 +77,13 @@ const LISTS = {
   getRegisteredShelfRenderers: "shelfRenderer",
   getRegisteredStatisticsProviders: "statisticsProvider",
   getRegisteredRecommendationProviders: "recommendationProvider",
+  getRegisteredBadgeProviders: "badgeProvider",
 } as const satisfies Partial<Record<keyof Api, Kind>>;
 
 const SUBSCRIPTIONS = [
   "subscribeShelves",
   "subscribeSmartShelves",
+  "subscribeShelfResult",
   "subscribeSavedFilters",
   "subscribeFocusedCard",
   "subscribeProfiles",
@@ -102,15 +110,100 @@ const once = (run: () => void) => {
   };
 };
 
-// What an inert view answers: nothing registered, nothing to read.
-const EMPTY_READS: Partial<Record<string, unknown>> = {
+// What an inert view answers where an empty list would not do: nothing registered, nothing to
+// read.
+const INERT_READS: Readonly<Record<string, unknown>> = {
   getFocusedCard: null,
   getActiveProfile: null,
+  getShelfResult: null,
+  refreshShelf: undefined,
+  refreshShelfSource: undefined,
 };
+// A snapshot has no empty form: the inert view still reads the plugin's settings and place.
+const STILL_READ = new Set(["getSettingsSnapshot", "getEnvironment", "getCapabilities"]);
+// Reads that give something the view holds until it ends, as a registration does.
+const HELD = new Set(["registerTranslations"]);
+const NO_EXPLANATION = Promise.resolve(null);
 
-export function ownedApi(owner: string, registry: Registry, reads: Reads): OwnedApi {
-  let valid = true;
-  let inertCalls = 0;
+function inertAnswer(name: string, read: () => unknown): unknown {
+  if (name === "explainShelfGame") return NO_EXPLANATION;
+  if (name in INERT_READS) return INERT_READS[name];
+  return STILL_READ.has(name) ? read() : [];
+}
+
+/** The public name of an owner in the registry: an integration's, or none. */
+export type OwnerName = (owner: string) => string | undefined;
+
+// What a list hands out: the descriptor as registered, with its owner's name on a copy that keeps
+// its prototype. One copy per entry, so two reads give the same object.
+const copies = new WeakMap<Entry, Descriptor>();
+
+function listed(entry: Entry | undefined, nameOf: OwnerName): Descriptor | undefined {
+  if (!entry) return undefined;
+  const name = nameOf(entry.owner);
+  if (name === undefined) return entry.descriptor;
+  const held = copies.get(entry);
+  if (held) return held;
+  const { descriptor } = entry;
+  const copy = Object.assign(Object.create(Object.getPrototypeOf(descriptor)), descriptor, {
+    owner: name,
+  });
+  copies.set(entry, copy);
+  return copy;
+}
+
+const listOf = (registry: Registry, kind: Kind, nameOf: OwnerName) =>
+  registry.list(kind).map((d) => listed(registry.find(kind, d.id), nameOf) ?? d);
+
+type Call = (...args: unknown[]) => unknown;
+const nothing = () => {};
+
+interface View {
+  valid: boolean;
+  inertCalls: number;
+}
+
+// A member that answers while the view is valid, and after that only counts the call and answers
+// what an inert view does.
+const guarded =
+  (view: View, live: Call, inert: Call): Call =>
+  (...args) => {
+    if (view.valid) return live(...args);
+    view.inertCalls += 1;
+    return inert(...args);
+  };
+
+// The listener comes last, after what the subscription is to, and hears nothing once inert.
+const subscription =
+  (view: View, read: Call) =>
+  (...args: unknown[]) => {
+    const listener = args.pop() as (value: unknown) => void;
+    return read(...args, (value: unknown) => view.valid && listener(value));
+  };
+
+function readMember(view: View, name: string, read: Call, keep: (stop: () => void) => () => void) {
+  if (HELD.has(name))
+    return guarded(
+      view,
+      (...a) => keep(read(...a) as () => void),
+      () => nothing,
+    );
+  if ((SUBSCRIPTIONS as readonly string[]).includes(name))
+    return guarded(
+      view,
+      (...a) => keep(subscription(view, read)(...a) as () => void),
+      () => nothing,
+    );
+  return guarded(view, read, () => inertAnswer(name, read));
+}
+
+export function ownedApi(
+  owner: string,
+  registry: Registry,
+  reads: Reads,
+  nameOf: OwnerName = () => undefined,
+): OwnedApi {
+  const view: View = { valid: true, inertCalls: 0 };
   const held = new Set<() => void>();
   const keep = (stop: () => void) => {
     const release = once(() => {
@@ -121,58 +214,20 @@ export function ownedApi(owner: string, registry: Registry, reads: Reads): Owned
     return release;
   };
   const members: Record<string, unknown> = { version: 5 };
-
+  const none = () => [];
   for (const [name, kind] of Object.entries(REGISTRATIONS)) {
-    members[name] = (descriptor: Descriptor) => {
-      if (!valid) {
-        inertCalls += 1;
-        return () => {};
-      }
-      return keep(registry.register(kind, owner, descriptor));
-    };
+    const register = (d: unknown) => keep(registry.register(kind, owner, d as Descriptor));
+    members[name] = guarded(view, register as Call, () => nothing);
   }
-  for (const [name, kind] of Object.entries(LISTS)) {
-    members[name] = () => {
-      if (valid) return registry.list(kind);
-      inertCalls += 1;
-      return [];
-    };
-  }
-  members.getRegisteredImportTypesForTarget = (target: ImportTarget) => {
-    if (!valid) {
-      inertCalls += 1;
-      return [];
-    }
-    return registry
-      .list<Descriptor & { target?: ImportTarget }>("importType")
-      .filter((d) => (d.target ?? "shelves") === target);
-  };
-  for (const [name, read] of Object.entries(reads)) {
-    if (typeof read !== "function") continue;
-    if ((SUBSCRIPTIONS as readonly string[]).includes(name)) {
-      members[name] = (listener: (value: unknown) => void) => {
-        if (!valid) {
-          inertCalls += 1;
-          return () => {};
-        }
-        const stop = (read as (cb: (value: unknown) => void) => () => void)((value) => {
-          if (valid) listener(value);
-        });
-        return keep(stop);
-      };
-    } else {
-      members[name] = (...args: unknown[]) => {
-        if (valid) return (read as (...a: unknown[]) => unknown)(...args);
-        inertCalls += 1;
-        if (name in EMPTY_READS) return EMPTY_READS[name];
-        if (name === "refreshShelf" || name === "registerTranslations") return undefined;
-        // A snapshot has no empty form: the inert view still reads the plugin's settings and place.
-        return name === "getSettingsSnapshot" || name === "getEnvironment"
-          ? (read as () => unknown)()
-          : [];
-      };
-    }
-  }
+  for (const [name, kind] of Object.entries(LISTS))
+    members[name] = guarded(view, () => listOf(registry, kind, nameOf), none);
+  const forTarget = (target: unknown) =>
+    listOf(registry, "importType", nameOf).filter(
+      (d) => ((d as { target?: ImportTarget }).target ?? "shelves") === target,
+    );
+  members.getRegisteredImportTypesForTarget = guarded(view, forTarget as Call, none);
+  for (const [name, read] of Object.entries(reads))
+    if (typeof read === "function") members[name] = readMember(view, name, read as Call, keep);
 
   return {
     api: members as unknown as Api,
@@ -180,10 +235,10 @@ export function ownedApi(owner: string, registry: Registry, reads: Reads): Owned
       for (const release of [...held]) release();
     },
     invalidate() {
-      valid = false;
+      view.valid = false;
     },
     get inertCalls() {
-      return inertCalls;
+      return view.inertCalls;
     },
   };
 }

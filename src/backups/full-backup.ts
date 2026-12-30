@@ -15,7 +15,8 @@ export interface DataState {
 
 export interface Exported {
   readonly ok: boolean;
-  /** `backup_incomplete`, `invalid_path`, `write_failed` or `unavailable`. */
+  /** `backup_incomplete`, `file_exists`, `file_is_link`, `not_a_file`, `invalid_path`,
+   *  `write_failed` or `unavailable`. */
   readonly error?: string;
   /** The datasets that did not read, for an incomplete backup. */
   readonly missing?: readonly string[];

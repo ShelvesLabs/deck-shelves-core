@@ -10,6 +10,7 @@ import type { HeroPlace } from "../shelf/hero";
 import { RewindPlayer } from "../shelf/rewind-card";
 import { LiveShelfRow, ShelfRow } from "../shelf/row";
 import { clientRecents } from "../shelf/theme-hooks";
+import { SingleHero } from "./backdrop";
 import { DebugPanel } from "./debug";
 import type { HomeTracker } from "./tracker";
 import type { Stored } from "../../settings/values";
@@ -249,6 +250,7 @@ export function HomeArea({ tracker, notice }: { tracker: HomeTracker; notice: bo
       data-ds-client-recents={clientRecents(plain, filled)}
       hidden={rows.length === 0}
     >
+      <SingleHero on={doc.globalSingleHero === true} root={root} />
       <AreaNotice drawn={notice} />
       <RewindPlayer.Provider value={play}>
         {ordered.map((row, index) =>

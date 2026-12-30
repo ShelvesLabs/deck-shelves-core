@@ -35,6 +35,8 @@ interface MemoryOptions {
   readonly failing?: boolean;
   /** Where the history lives; memory when left out. */
   readonly storage?: StoragePort;
+  /** The place's time zone; UTC when left out. */
+  readonly zone?: string;
 }
 
 /** A log that keeps its warnings. */
@@ -56,11 +58,12 @@ const failingWrites = (data: Data): Data => ({
 
 export async function memoryHistory(o: MemoryOptions = {}) {
   const env = manualEnvironment(NOW);
-  const clock = localClock(env.clock);
+  const placeClock = { ...env.clock, timeZoneName: () => o.zone ?? "UTC" };
+  const clock = localClock(placeClock);
   const { data } = await openHistoryData({
     filesOn: false,
     storage: o.storage,
-    clock: env.clock,
+    clock: placeClock,
   });
   const account = settableAccount("account" in o ? o.account : ACCOUNT);
   const log = keptLog();

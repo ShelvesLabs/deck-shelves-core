@@ -234,6 +234,7 @@ function PrivacyDialog(p: { accept: () => void; close: () => void }) {
         <div>📋 {t("online_privacy_item_wishlist")}</div>
         <div>💰 {t("online_privacy_item_price")}</div>
         <div>🌐 {t("online_privacy_item_store")}</div>
+        <div>💬 {t("online_privacy_item_languages")}</div>
       </div>
     </ShModal>
   );

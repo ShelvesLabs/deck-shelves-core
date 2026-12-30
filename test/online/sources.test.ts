@@ -1,12 +1,13 @@
 // The wishlist and store sources and the online fields, through an activation.
-import type { DataProviderDescriptor, DataQuery } from "@deck-shelves/api";
+import type { DataProviderDescriptor, DataQuery, FilterAlias } from "@deck-shelves/api";
 import { describe, expect, it } from "vitest";
 import { activate } from "../../src/activation";
-import { createOnline } from "../../src/online/online";
+import { createOnline, OUTSIDE_FIELDS } from "../../src/online/online";
 import { hideOf, withoutOwned } from "../../src/online/sources";
 import type { LibraryApp } from "../../src/ports";
 import { defaultSettings, migrate } from "../../src/settings/model";
 import type { Doc } from "../../src/settings/values";
+import { speaksOfOutside } from "../../src/shelves/outside";
 import { manualEnvironment, memoryStorage, recordingLog } from "../support/fakes";
 import { fakeHost } from "../support/host";
 import { fakeLibrary } from "../support/library";
@@ -67,6 +68,41 @@ function start(doc: Doc = ON, world: StoreWorld = WORLD, withNetwork = true) {
   };
   return { env, network, storage, log, online, core, resolve, set };
 }
+
+describe("a draft that asks the store nothing", () => {
+  const WISHES = { type: "wishlist" };
+  const STORE = { type: "store" };
+  const write = (p: ReturnType<typeof start>, key: string, hours: number, data: unknown) =>
+    p.storage.entries.set(key, { at: p.env.clock.now() - hours * HOUR, data });
+  const keptIn = (p: ReturnType<typeof start>, source: Doc) =>
+    settled(
+      p.env,
+      p.core.shelves.resolveShelf({ id: "d", title: "D", limit: 20, source }, { kept: true }),
+    );
+
+  it("reads each record whatever its age, and tells the outdated one", async () => {
+    const p = start();
+    write(p, "online-wishlist-v1", 72, [41, 1]);
+    write(p, "online-store-v1", 7, { ids: [52], hints: [] });
+    expect(await keptIn(p, WISHES)).toMatchObject({ ids: [41, 1], partial: true });
+    expect(await keptIn(p, STORE)).toMatchObject({ ids: [52], partial: true });
+    write(p, "online-store-v1", 1, { ids: [52], hints: [] });
+    expect((await keptIn(p, STORE)).partial).toBeUndefined();
+    const own = { ...WISHES, excludeOwned: true };
+    expect((await keptIn(p, own)).ids).toEqual([41]);
+    expect([p.network.sent.length, p.network.wishlistCalls]).toEqual([0, 0]);
+    expect((await p.resolve(WISHES)).ids).toEqual([40, 1, 41, 900, 901]);
+    expect(p.network.wishlistCalls).toBe(1);
+  });
+
+  it("gives no game without a record, and none to tell while the source is off", async () => {
+    const p = start();
+    expect(await keptIn(p, WISHES)).toMatchObject({ ids: [], state: "empty", partial: true });
+    p.set({ onlineWishlistEnabled: false });
+    expect((await keptIn(p, WISHES)).partial).toBeUndefined();
+    expect(p.network.wishlistCalls).toBe(0);
+  });
+});
 
 describe("the online sources", () => {
   it("give nothing and send nothing while the switches are off", async () => {
@@ -160,6 +196,165 @@ describe("the online sources", () => {
     await p.env.advance(2 * HOUR);
     await p.resolve({ type: "wishlist" });
     expect(p.network.wishlistCalls).toBe(2);
+  });
+});
+
+// A wishlist and a store search with games outside the library: a discount known on some, a genre
+// on others, and no price for 51, 900 and 901.
+const MIXED: StoreWorld = {
+  ...WORLD,
+  apps: {
+    ...WORLD.apps,
+    40: { ...WORLD.apps?.[40], genres: ["Puzzle"] },
+    41: { ...WORLD.apps?.[41], genres: ["Action"] },
+    50: { final: 500, initial: 1000, discount: 50 },
+  },
+};
+
+describe("a composite with games outside the library", () => {
+  const wishlist = { type: "wishlist" };
+  const store = { type: "store" };
+  const library = { type: "filter" };
+  const composite = (combine: string, sources: Doc[], more: Doc = {}) => ({
+    type: "composite",
+    combine,
+    sources,
+    ...more,
+  });
+  const idsOf = async (source: Doc, more: Doc = {}) =>
+    (await start(ON, MIXED).resolve(source, more)).ids;
+
+  it("takes one new game from each source in turn, or each source whole in its order", async () => {
+    const both = composite("union", [wishlist, store]);
+    expect(await idsOf(both)).toEqual([40, 50, 1, 51, 41, 900, 901]);
+    expect(await idsOf(both, { sort: "source_order" })).toEqual([40, 1, 41, 900, 901, 50, 51]);
+  });
+
+  it("keeps in an intersection only the games every source gives", async () => {
+    expect(await idsOf(composite("intersection", [wishlist, store]))).toEqual([1]);
+    expect(await idsOf(composite("intersection", [wishlist, library]))).toEqual([1, 900, 901]);
+  });
+
+  const discount = { filter: "discount", options: { minDiscount: 40 } };
+  const joined = (condition: Doc, negate = false) =>
+    idsOf(composite("union", [wishlist, store], { postFilter: { ...condition, negate } }));
+
+  it("judges the joined games by a discount, leaving out the unpriced ones either way", async () => {
+    expect(await joined(discount)).toEqual([40, 50, 1]);
+    expect(await joined(discount, true)).toEqual([41]);
+  });
+
+  it("weighs the joined games' known data against the threshold", async () => {
+    const puzzle = { filter: "genres", options: { genres: ["puzzle"] } };
+    const weighted = (threshold: number) => ({
+      filter: "weightedFilter",
+      options: {
+        threshold,
+        weights: [2, 1],
+        conditions: [discount, puzzle],
+      },
+    });
+    expect(await joined(weighted(2))).toEqual([40, 50, 1]);
+    expect(await joined(weighted(2), true)).toEqual([41]);
+    expect(await joined(weighted(3))).toEqual([40]);
+    expect(await joined(weighted(3), true)).toEqual([50, 1, 51, 41, 900, 901]);
+  });
+
+  it("drops every outside game at the composite's own filter on installed", async () => {
+    const childFilter = { match: "all", conditions: [{ filter: "installed" }] };
+    const source = composite("union", [wishlist, library], { childFilter });
+    expect(await idsOf(source)).toEqual([1]);
+  });
+});
+
+describe("a grouped filter over the wishlist", () => {
+  const discount = { filter: "discount", options: { minDiscount: 40 } };
+  const puzzle = { filter: "genres", options: { genres: ["puzzle"] } };
+  const installed = { filter: "installed" };
+  const idsBy = async (filter: string, options: Doc, negate = false) => {
+    const childFilter = { match: "all", conditions: [{ filter, options, negate }] };
+    return (await start(ON, MIXED).resolve({ type: "wishlist", childFilter })).ids;
+  };
+
+  it("judges an outside game when every condition in it reads what the store gives", async () => {
+    const conditions = [discount, puzzle];
+    const weighted = (threshold: number) => ({ threshold, weights: [2, 1], conditions });
+    expect(await idsBy("weightedFilter", weighted(2))).toEqual([40, 1]);
+    expect(await idsBy("weightedFilter", weighted(3))).toEqual([40]);
+    expect(await idsBy("priorityFilter", { conditions })).toEqual([40, 1]);
+    expect(await idsBy("exclusionGroup", { conditions })).toEqual([41, 900, 901]);
+  });
+
+  it("judges by the groups within it, as deep as they go", async () => {
+    const inner = { filter: "priorityFilter", options: { conditions: [puzzle] } };
+    expect(await idsBy("priorityFilter", { conditions: [inner] })).toEqual([40]);
+  });
+
+  it("says nothing with a condition on the library's data, or with none", async () => {
+    expect(await idsBy("priorityFilter", { conditions: [discount, installed] })).toEqual([
+      40, 1, 41,
+    ]);
+    expect(await idsBy("exclusionGroup", { conditions: [] })).toEqual([40, 1, 41, 900, 901]);
+    expect(await idsBy("exclusionGroup", {})).toEqual([40, 1, 41, 900, 901]);
+  });
+
+  const club = (alias: FilterAlias): DataProviderDescriptor => ({
+    id: "club",
+    displayName: "Club",
+    fields: [
+      {
+        id: "club.place",
+        scope: "game",
+        type: "number",
+        displayName: "Place",
+        uses: ["filter"],
+        dependsOnAccount: false,
+      },
+    ],
+    aliases: [alias],
+    resolve: async ({ entities }) => ({
+      cells: Object.fromEntries(
+        entities.map((id) => [id, { "club.place": { known: true, value: Number(id) } }]),
+      ),
+      complete: true,
+    }),
+  });
+  const idsWith = async (alias: FilterAlias, options: Doc) => {
+    const p = start(ON, MIXED);
+    p.core.runtime.global.api.registerDataProvider(club(alias));
+    const childFilter = { match: "all", conditions: [{ filter: alias.filterType, options }] };
+    return (await p.resolve({ type: "wishlist", childFilter })).ids;
+  };
+
+  it("reads a plugin's filter over a list of values by the field it tests", async () => {
+    const listed = (field: string): FilterAlias => ({
+      filterType: "club.listed",
+      condition: {
+        match: "any",
+        conditions: { option: "values", each: { field, operator: "equals" } },
+      },
+    });
+    expect(await idsWith(listed("club.place"), { values: [1, 2] })).toEqual([40, 1, 41]);
+    expect(await idsWith(listed("club.place"), { values: ["2"] })).toEqual([40, 41]);
+
+    const speaks = (field: string) =>
+      speaksOfOutside(
+        { filter: "club.listed", options: { values: [50] } },
+        { filters: { "club.listed": listed(field) }, sorts: {} },
+        OUTSIDE_FIELDS,
+      );
+    expect(speaks("game.discount")).toBe(true);
+    expect(speaks("club.place")).toBe(false);
+  });
+
+  it("says nothing with a member that is no condition in a plugin's group", async () => {
+    const some: FilterAlias = {
+      filterType: "club.some",
+      condition: { match: "any", conditions: { option: "conditions" } },
+    };
+    expect(await idsWith(some, { conditions: [discount] })).toEqual([40, 1]);
+    for (const stray of ["gold", 7, null])
+      expect(await idsWith(some, { conditions: [discount, stray] })).toEqual([40, 1, 41]);
   });
 });
 
@@ -284,5 +479,79 @@ describe("the online fields", () => {
     expect(told.length).toBeGreaterThan(0);
     const vr = { match: "all", conditions: [{ filter: "vrSupport" }] };
     expect((await p.resolve({ type: "wishlist", childFilter: vr })).ids).toEqual([40]);
+  });
+});
+
+describe("a refresh of the online records", () => {
+  const WISHES = { type: "wishlist" };
+  const STORE = { type: "store" };
+
+  it("answers with the games kept while the store does not, and asks again until it does", async () => {
+    const world: { -readonly [K in keyof StoreWorld]: StoreWorld[K] } = { ...WORLD };
+    const p = start(ON, world);
+    const [store, wishes] = [await p.resolve(STORE), await p.resolve(WISHES)];
+    expect([store.ids, wishes.ids]).toEqual([
+      [50, 1, 51],
+      [40, 1, 41, 900, 901],
+    ]);
+    p.network.fail("/search/", "offline");
+    world.wishlist = "offline";
+    await p.online.refresh();
+    const asked = p.network.sent.length;
+    expect(await p.resolve(STORE)).toMatchObject({ ids: store.ids, state: "ready" });
+    expect(await p.resolve(WISHES)).toMatchObject({ ids: wishes.ids, state: "ready" });
+    expect(p.network.sent.length).toBe(asked + SEARCHES.length);
+    expect(p.log.entries.map((e) => [e.message, e.fields])).toContainEqual([
+      "the store gave no games",
+      { reason: "offline" },
+    ]);
+
+    p.network.fail("/search/", undefined);
+    world.wishlist = [77];
+    world.searches = { [SEARCHES[0]]: [{ id: 60, name: "New", final: 1, original: 2 }] };
+    await p.env.advance(HOUR / 2);
+    expect((await p.resolve(STORE)).ids).toEqual([60]);
+    expect((await p.resolve(WISHES)).ids).toEqual([77]);
+    const settledAt = p.network.sent.length;
+    await p.resolve(STORE);
+    expect(p.network.sent.length).toBe(settledAt);
+  });
+
+  it("keeps each price and name until the store gives it anew", async () => {
+    const p = start();
+    await p.resolve(WISHES);
+    await p.online.show([40, 41]);
+    expect(p.online.discount(40)).toMatchObject({ formatted: "R$ 15,00" });
+    p.network.fail("/api/appdetails", "offline");
+    await p.online.refresh();
+    await p.online.show([40, 41]);
+    expect(p.online.discount(40)).toMatchObject({ formatted: "R$ 15,00" });
+    expect(p.online.names.get(40, p.env.clock.now())).toBe("Wished");
+
+    p.network.fail("/api/appdetails", undefined);
+    await p.env.advance(HOUR / 2);
+    const asked = p.network.sent.length;
+    await p.online.show([40, 41]);
+    expect(p.network.sent.slice(asked).filter((a) => a.includes("filters=basic"))).toHaveLength(2);
+    const again = p.network.sent.length;
+    await p.online.show([40, 41]);
+    expect(p.network.sent.length).toBe(again);
+  });
+
+  it("answers with the store's last games, whatever their age, when it is not reached", async () => {
+    const p = start();
+    const at = p.env.clock.now() - 9 * HOUR;
+    p.storage.entries.set("online-store-v1", { at, data: { ids: [52], hints: [] } });
+    p.network.fail("/search/", "offline");
+    expect(await p.resolve(STORE)).toMatchObject({ ids: [52], state: "ready" });
+    p.network.fail("/search/", undefined);
+    expect((await p.resolve(STORE)).ids).toEqual([50, 1, 51]);
+  });
+
+  it("gives no game when nothing was kept", async () => {
+    const p = start();
+    p.network.fail("/search/", "offline");
+    await p.online.refresh();
+    expect(await p.resolve(STORE)).toMatchObject({ ids: [], state: "offline" });
   });
 });

@@ -2,10 +2,10 @@
 // and the documentation's lines.
 import { useEffect, useMemo, useRef } from "react";
 import { type Hit, type SearchIndexOptions, searchIndex, type Target } from "../../search/search";
+import { developerMode } from "../../settings/controls";
 import { isLevelField, levelShowing } from "../../settings/level";
 import type { Presentation } from "../facade";
 import { levelFound } from "../panel/level";
-import { developerMode } from "../panel/targets";
 import { useScreen } from "../screen";
 import { englishTexts, type Found } from "../search-field";
 import type { Translate } from "../texts";
@@ -20,8 +20,8 @@ const MODE_LABELS: Readonly<Record<string, string>> = { devModeEnabled: "dev_mod
 
 // A target the interface level alone hides is reached by switching the level; one that also waits
 // for another mode names that mode, whose switch is on another tab.
-function foundOf(hit: Hit, t: Translate, doc: Doc, plugins: boolean, facade: Presentation): Found {
-  const modes = hidingModes(doc, hit.target, plugins);
+function foundOf(hit: Hit, t: Translate, doc: Doc, facade: Presentation): Found {
+  const modes = hidingModes(doc, hit.target);
   if (modes.length === 0) return landing(hit);
   const other = modes.find(([field]) => !isLevelField(field));
   if (!other) return levelFound(hit, t, facade, levelShowing(modes, doc));
@@ -59,7 +59,7 @@ export function usePageSearch(
   return { index, placeholder: t(placeholder), found: landing };
 }
 
-export function useSettingsSearch(t: Translate, doc: Doc, plugins: boolean): PageSearch {
+export function useSettingsSearch(t: Translate, doc: Doc): PageSearch {
   const { facade } = useScreen();
   const current = useRef(doc);
   current.current = doc;
@@ -73,5 +73,5 @@ export function useSettingsSearch(t: Translate, doc: Doc, plugins: boolean): Pag
   );
   const { index } = search;
   useEffect(() => index.dropEntities("alert"), [index, doc.alerts]);
-  return { ...search, found: (hit) => foundOf(hit, t, doc, plugins, facade) };
+  return { ...search, found: (hit) => foundOf(hit, t, doc, facade) };
 }

@@ -1,6 +1,8 @@
 // The shelves and smart shelves a user can start from and the drafts they open.
 import type { Condition } from "../conditions";
+import { CURRENT_LANGUAGE } from "../shelves/client-language";
 import { DEFAULT_SHELF_LIMIT } from "./choices";
+import { LANGUAGE_KINDS } from "./conditions";
 
 type Doc = Record<string, unknown>;
 
@@ -17,6 +19,8 @@ export interface ShelfTemplate {
   readonly sort?: string;
   /** Its condition also reads Store games, so the user picks where the games come from. */
   readonly chooseOrigin?: boolean;
+  /** Offered only while the online features are on: without them it starts with no game. */
+  readonly needsOnline?: true;
 }
 
 export interface SmartTemplate {
@@ -131,6 +135,25 @@ export const SHELF_TEMPLATES: readonly ShelfTemplate[] = [
   ),
 ];
 
+const spoken = (id: string, options: Doc, more: Partial<ShelfTemplate> = {}) =>
+  template(
+    id,
+    "status",
+    filter("alphabetical", {
+      filter: "gameLanguage",
+      options: { language: CURRENT_LANGUAGE, ...options },
+    }),
+    more,
+  );
+
+/** The templates on the user's language: one condition each, on the language Steam is in. A single
+ *  kind of support is known only from the store's lists. */
+export const LANGUAGE_TEMPLATES: readonly ShelfTemplate[] = [
+  spoken("my_language", { interface: true, subtitles: true, audio: true, match: "any" }),
+  spoken("my_language_audio", { audio: true }, { needsOnline: true }),
+  spoken("my_language_subtitles", { subtitles: true }, { needsOnline: true }),
+];
+
 const discount = (min: number, max: number): Condition =>
   all({ filter: "discount", options: { minDiscount: min, maxDiscount: max } });
 
@@ -162,7 +185,8 @@ export const ONLINE_TEMPLATES: readonly ShelfTemplate[] = [
   ),
 ];
 
-const BY_ID = new Map([...SHELF_TEMPLATES, ...ONLINE_TEMPLATES].map((t) => [t.id, t] as const));
+const EVERY_TEMPLATE = [...SHELF_TEMPLATES, ...LANGUAGE_TEMPLATES, ...ONLINE_TEMPLATES];
+const BY_ID = new Map(EVERY_TEMPLATE.map((t) => [t.id, t] as const));
 export const templateById = (id: string) => BY_ID.get(id);
 
 export const DEFAULT_TEMPLATES: readonly ShelfTemplate[] = [
@@ -171,9 +195,12 @@ export const DEFAULT_TEMPLATES: readonly ShelfTemplate[] = [
   "recently_added",
 ].map((id) => BY_ID.get(id) as ShelfTemplate);
 
-/** The templates the creation dialog offers, the online ones only while online is on. */
+/** The templates the creation dialog offers: the online ones, last, and those that need the
+ *  online features only while they are on. */
 export const offeredTemplates = (online: boolean) =>
-  online ? [...SHELF_TEMPLATES, ...ONLINE_TEMPLATES] : [...SHELF_TEMPLATES];
+  online ? [...EVERY_TEMPLATE] : EVERY_TEMPLATE.filter((t) => !isOnline(t));
+
+const isOnline = (t: ShelfTemplate) => t.category === "online" || t.needsOnline === true;
 
 const smart = (recipe: string, category: SmartCategory): SmartTemplate => ({ recipe, category });
 
@@ -304,11 +331,12 @@ function conditionParts(tree: unknown): string[] {
   const o = (c.options ?? {}) as Doc;
   const levels = Array.isArray(o.levels) ? `=${[...(o.levels as string[])].sort().join(",")}` : "";
   const kind = typeof o.kind === "string" ? `:${o.kind}` : "";
+  const support = LANGUAGE_KINDS.filter((name) => o[name] === true).map((name) => `+${name}`);
   const hours = (["minHours", "maxHours"] as const)
     .filter((key) => typeof o[key] === "number")
     .map((key) => `@${key}=${o[key]}`)
     .join("");
-  return [`${c.filter}${levels}${kind}${hours}`];
+  return [`${c.filter}${levels}${kind}${hours}${support.join("")}`];
 }
 
 /** What tells two sources apart for the templates: the tab, or the filter's conditions. */
@@ -330,7 +358,7 @@ export function coveredTemplates(
 ): string[] {
   const existing = new Set(shelves.map((s) => sourceSignature(s.source)));
   const covered = new Set<string>(recipes);
-  for (const tpl of [...SHELF_TEMPLATES, ...ONLINE_TEMPLATES])
+  for (const tpl of EVERY_TEMPLATE)
     if (existing.has(sourceSignature(tpl.source))) covered.add(tpl.id);
   return [...covered];
 }

@@ -1,6 +1,7 @@
 // The shelf editor: one editor for every kind of shelf, its tabs and fields as the kind has them.
 import type { ComponentType } from "react";
 import type { Screen } from "../screen";
+import { withSteamCollection } from "../steam-collections/tab";
 import { type EditorOpening, KindEditor, type ShelfKind } from "./kind";
 import { SHELF_KIND } from "./shelf-kind";
 import { SMART_KIND } from "./smart-kind";
@@ -15,9 +16,12 @@ interface EditorProps {
   readonly close: () => void;
 }
 
+const SHELF = withSteamCollection(SHELF_KIND);
+const SMART = withSteamCollection(SMART_KIND);
+
 const KINDS: Readonly<Record<ShelfKind, ComponentType<EditorProps>>> = {
-  shelf: (p) => <KindEditor kind={SHELF_KIND} {...p} />,
-  smart: (p) => <KindEditor kind={SMART_KIND} {...p} />,
+  shelf: (p) => <KindEditor kind={SHELF} {...p} />,
+  smart: (p) => <KindEditor kind={SMART} {...p} />,
 };
 
 export function ShelfEditor(p: EditorProps) {

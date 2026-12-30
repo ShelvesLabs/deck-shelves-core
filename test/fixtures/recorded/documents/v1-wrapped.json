@@ -1,0 +1,548 @@
+{
+ "name": "v1-wrapped",
+ "saved": {
+  "enabled": true,
+  "hideRecents": false,
+  "recentsReplaceSource": false,
+  "hideHomeTabs": false,
+  "shelfHeroBackground": false,
+  "gameContextMenuEnabled": true,
+  "recommendationWhyOnCard": true,
+  "recommendationWhyInMenu": true,
+  "recommendationWhyInHero": false,
+  "globalMatchNativeSize": false,
+  "globalHighlightFirst": false,
+  "globalHighlightAll": false,
+  "globalHideStatusLine": false,
+  "globalHideNewBadge": false,
+  "globalHideDiscountBadge": false,
+  "globalHideCompatIcons": false,
+  "globalHideNonSteamBadge": false,
+  "globalHideShelfTitle": false,
+  "globalHideGameNames": false,
+  "globalHideInstallIndicator": false,
+  "globalHideSeeMore": false,
+  "globalHideRefreshCard": false,
+  "globalDedupeByName": false,
+  "globalHeroEnabled": false,
+  "globalGameInfoAbove": false,
+  "globalFriendsPlayingOverlay": false,
+  "globalFriendsPlayingOverlayRecent": false,
+  "smartShelvesEnabled": true,
+  "smartShelvesAtBottom": false,
+  "smartSurpriseMe": false,
+  "alertsEnabled": true,
+  "updateNotifyEnabled": true,
+  "onlineFeaturesEnabled": false,
+  "onlineWishlistEnabled": true,
+  "onlinePriceSortEnabled": true,
+  "onlinePrivacyAccepted": false,
+  "onlineMetadataEnabled": false,
+  "onlineHideOwnedGames": false,
+  "onlineHideOwnedNonSteam": false,
+  "onlineHideOwnedNonSteamCloud": false,
+  "forceThemeCss": false,
+  "ownQamTabEnabled": false,
+  "showcaseModeEnabled": false,
+  "showcaseRandomize": false,
+  "showcaseStopOnInteraction": true,
+  "showcasePanCards": true,
+  "unifiedListEnabled": false,
+  "lightModeEnabled": false,
+  "advancedModeEnabled": false,
+  "templateSuggestionsEnabled": false,
+  "offlineModeEnabled": false,
+  "cardActionShortcutsEnabled": true,
+  "screensaverShelvesEnabled": false,
+  "screensaverShelvesIncludeScreenshots": false,
+  "screensaverOnlineScreenshotsEnabled": false,
+  "screensaverLogoEnabled": true,
+  "screensaverLogoAtTop": false,
+  "screensaverLogoOnScreenshots": true,
+  "screensaverDescriptionEnabled": false,
+  "screensaverDescriptionAboveLogo": false,
+  "cloudSyncEnabled": false,
+  "nativeIntegrationsEnabled": false,
+  "smartSurpriseMeCount": 0,
+  "showcaseStartAfterSeconds": 60,
+  "showcaseDwellSeconds": 10,
+  "showcaseCardsPerShelf": 5,
+  "showcaseCardDwellSeconds": 4,
+  "screensaverStartAfterSeconds": 60,
+  "screensaverDwellSeconds": 8,
+  "screensaverLogoSize": 100,
+  "screensaverLogoOffset": 8,
+  "screensaverShelfBatchSize": 5,
+  "screensaverDescriptionLogoGap": 10,
+  "screensaverLogoPosition": "left",
+  "contextSearchLook": "native",
+  "showcaseShelfIds": [],
+  "qamHiddenToggles": [],
+  "qamHiddenSections": [],
+  "allShelvesOrder": [],
+  "nativeIntegrationAreas": [],
+  "nativeIntegrationsConsented": [],
+  "schemaVersion": 3,
+  "preferencesUpdatedAt": 1790000000000,
+  "featureToggles": {},
+  "integrationsEnabled": {},
+  "syncTombstones": {},
+  "buttonBindings": {
+   "cardHideRemove": "X",
+   "cardHighlightToggle": "Y",
+   "cardQuickLaunch": "VIEW",
+   "navSearch": "L1+R1",
+   "navSideNav": "L1+L1"
+  },
+  "keyboardBindings": {},
+  "buttonBindingsDisabled": [],
+  "keyboardBindingsDisabled": [],
+  "shelves": [
+   {
+    "id": "s-weekend",
+    "updatedAt": 1792076400000,
+    "title": "Renamed in shelves",
+    "enabled": true,
+    "hidden": false,
+    "limit": 8,
+    "sort": "recent",
+    "matchNativeSize": false,
+    "highlightFirst": false,
+    "highlightAll": false,
+    "hideStatusLine": false,
+    "hideNewBadge": false,
+    "hideDiscountBadge": false,
+    "hideCompatIcons": false,
+    "hideNonSteamBadge": false,
+    "hideShelfTitle": false,
+    "hideGameNames": false,
+    "hideInstallIndicator": false,
+    "hideSeeMore": false,
+    "hideRefreshCard": false,
+    "source": {
+     "type": "tab",
+     "tab": "tab-weekend"
+    }
+   }
+  ],
+  "smartShelves": [
+   {
+    "id": "m-plain",
+    "updatedAt": 1792076400000,
+    "title": "Renamed in smartShelves",
+    "enabled": true,
+    "hidden": false,
+    "mode": "not_started",
+    "condition": {
+     "match": "all",
+     "conditions": [
+      {
+       "filter": "hidden",
+       "options": {
+        "mode": "exclude"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "m-nested",
+    "updatedAt": 70,
+    "title": "Nested hidden",
+    "enabled": true,
+    "hidden": false,
+    "mode": "custom",
+    "condition": {
+     "match": "all",
+     "conditions": [
+      {
+       "match": "any",
+       "conditions": [
+        {
+         "filter": "hidden",
+         "options": {
+          "mode": "include"
+         }
+        },
+        {
+         "filter": "favorites"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "m-or",
+    "updatedAt": 2,
+    "title": "Or group",
+    "enabled": true,
+    "hidden": false,
+    "mode": "custom",
+    "condition": {
+     "match": "all",
+     "conditions": [
+      {
+       "match": "any",
+       "conditions": [
+        {
+         "filter": "nonSteam"
+        },
+        {
+         "filter": "playedWithinDays",
+         "options": {
+          "days": 30
+         }
+        }
+       ]
+      },
+      {
+       "filter": "hidden",
+       "options": {
+        "mode": "exclude"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "savedFilters": [],
+  "savedSmartFilters": [],
+  "alerts": [],
+  "profiles": [],
+  "pinnedGames": [],
+  "gameQueue": [],
+  "gameTags": []
+ },
+ "sanitized": {
+  "enabled": true,
+  "hideRecents": false,
+  "recentsReplaceSource": false,
+  "hideHomeTabs": false,
+  "shelfHeroBackground": false,
+  "gameContextMenuEnabled": true,
+  "recommendationWhyOnCard": true,
+  "recommendationWhyInMenu": true,
+  "recommendationWhyInHero": false,
+  "globalMatchNativeSize": false,
+  "globalHighlightFirst": false,
+  "globalHighlightAll": false,
+  "globalHideStatusLine": false,
+  "globalHideNewBadge": false,
+  "globalHideDiscountBadge": false,
+  "globalHideCompatIcons": false,
+  "globalHideNonSteamBadge": false,
+  "globalHideShelfTitle": false,
+  "globalHideGameNames": false,
+  "globalHideInstallIndicator": false,
+  "globalHideSeeMore": false,
+  "globalHideRefreshCard": false,
+  "globalDedupeByName": false,
+  "globalHeroEnabled": false,
+  "globalGameInfoAbove": false,
+  "globalFriendsPlayingOverlay": false,
+  "globalFriendsPlayingOverlayRecent": false,
+  "smartShelvesEnabled": true,
+  "smartShelvesAtBottom": false,
+  "smartSurpriseMe": false,
+  "alertsEnabled": true,
+  "updateNotifyEnabled": true,
+  "onlineFeaturesEnabled": false,
+  "onlineWishlistEnabled": true,
+  "onlinePriceSortEnabled": true,
+  "onlinePrivacyAccepted": false,
+  "onlineMetadataEnabled": false,
+  "onlineHideOwnedGames": false,
+  "onlineHideOwnedNonSteam": false,
+  "onlineHideOwnedNonSteamCloud": false,
+  "forceThemeCss": false,
+  "ownQamTabEnabled": false,
+  "showcaseModeEnabled": false,
+  "showcaseRandomize": false,
+  "showcaseStopOnInteraction": true,
+  "showcasePanCards": true,
+  "unifiedListEnabled": false,
+  "lightModeEnabled": false,
+  "advancedModeEnabled": false,
+  "templateSuggestionsEnabled": false,
+  "offlineModeEnabled": false,
+  "cardActionShortcutsEnabled": true,
+  "screensaverShelvesEnabled": false,
+  "screensaverShelvesIncludeScreenshots": false,
+  "screensaverOnlineScreenshotsEnabled": false,
+  "screensaverLogoEnabled": true,
+  "screensaverLogoAtTop": false,
+  "screensaverLogoOnScreenshots": true,
+  "screensaverDescriptionEnabled": false,
+  "screensaverDescriptionAboveLogo": false,
+  "cloudSyncEnabled": false,
+  "nativeIntegrationsEnabled": false,
+  "smartSurpriseMeCount": 0,
+  "showcaseStartAfterSeconds": 60,
+  "showcaseDwellSeconds": 10,
+  "showcaseCardsPerShelf": 5,
+  "showcaseCardDwellSeconds": 4,
+  "screensaverStartAfterSeconds": 60,
+  "screensaverDwellSeconds": 8,
+  "screensaverLogoSize": 100,
+  "screensaverLogoOffset": 8,
+  "screensaverShelfBatchSize": 5,
+  "screensaverDescriptionLogoGap": 10,
+  "screensaverLogoPosition": "left",
+  "contextSearchLook": "native",
+  "showcaseShelfIds": [],
+  "qamHiddenToggles": [],
+  "qamHiddenSections": [],
+  "allShelvesOrder": [],
+  "nativeIntegrationAreas": [],
+  "nativeIntegrationsConsented": [],
+  "schemaVersion": 3,
+  "preferencesUpdatedAt": 1790000000000,
+  "featureToggles": {},
+  "integrationsEnabled": {},
+  "syncTombstones": {},
+  "buttonBindings": {
+   "cardHideRemove": "X",
+   "cardHighlightToggle": "Y",
+   "cardQuickLaunch": "VIEW",
+   "navSearch": "L1+R1",
+   "navSideNav": "L1+L1"
+  },
+  "keyboardBindings": {},
+  "buttonBindingsDisabled": [],
+  "keyboardBindingsDisabled": [],
+  "shelves": [
+   {
+    "id": "s-weekend",
+    "updatedAt": 1792076400000,
+    "title": "Renamed in shelves",
+    "enabled": true,
+    "hidden": false,
+    "limit": 8,
+    "sort": "recent",
+    "matchNativeSize": false,
+    "highlightFirst": false,
+    "highlightAll": false,
+    "hideStatusLine": false,
+    "hideNewBadge": false,
+    "hideDiscountBadge": false,
+    "hideCompatIcons": false,
+    "hideNonSteamBadge": false,
+    "hideShelfTitle": false,
+    "hideGameNames": false,
+    "hideInstallIndicator": false,
+    "hideSeeMore": false,
+    "hideRefreshCard": false,
+    "source": {
+     "type": "tab",
+     "tab": "tab-weekend"
+    }
+   }
+  ],
+  "smartShelves": [
+   {
+    "id": "m-plain",
+    "updatedAt": 1792076400000,
+    "title": "Renamed in smartShelves",
+    "enabled": true,
+    "hidden": false,
+    "mode": "not_started",
+    "condition": {
+     "match": "all",
+     "conditions": [
+      {
+       "filter": "hidden",
+       "options": {
+        "mode": "exclude"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "m-nested",
+    "updatedAt": 70,
+    "title": "Nested hidden",
+    "enabled": true,
+    "hidden": false,
+    "mode": "custom",
+    "condition": {
+     "match": "all",
+     "conditions": [
+      {
+       "match": "any",
+       "conditions": [
+        {
+         "filter": "hidden",
+         "options": {
+          "mode": "include"
+         }
+        },
+        {
+         "filter": "favorites"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "m-or",
+    "updatedAt": 2,
+    "title": "Or group",
+    "enabled": true,
+    "hidden": false,
+    "mode": "custom",
+    "condition": {
+     "match": "all",
+     "conditions": [
+      {
+       "match": "any",
+       "conditions": [
+        {
+         "filter": "nonSteam"
+        },
+        {
+         "filter": "playedWithinDays",
+         "options": {
+          "days": 30
+         }
+        }
+       ]
+      },
+      {
+       "filter": "hidden",
+       "options": {
+        "mode": "exclude"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "savedFilters": [],
+  "savedSmartFilters": [],
+  "alerts": [],
+  "profiles": [],
+  "pinnedGames": [],
+  "gameQueue": [],
+  "gameTags": []
+ },
+ "exported": {
+  "deckShelvesSnapshot": 1,
+  "state": {
+   "shelves": [
+    {
+     "id": "s-weekend",
+     "updatedAt": 1792076400000,
+     "title": "Renamed in shelves",
+     "enabled": true,
+     "hidden": false,
+     "limit": 8,
+     "sort": "recent",
+     "matchNativeSize": false,
+     "highlightFirst": false,
+     "highlightAll": false,
+     "hideStatusLine": false,
+     "hideNewBadge": false,
+     "hideDiscountBadge": false,
+     "hideCompatIcons": false,
+     "hideNonSteamBadge": false,
+     "hideShelfTitle": false,
+     "hideGameNames": false,
+     "hideInstallIndicator": false,
+     "hideSeeMore": false,
+     "hideRefreshCard": false,
+     "source": {
+      "type": "tab",
+      "tab": "tab-weekend"
+     }
+    }
+   ],
+   "smartShelves": [
+    {
+     "id": "m-plain",
+     "updatedAt": 1792076400000,
+     "title": "Renamed in smartShelves",
+     "enabled": true,
+     "hidden": false,
+     "mode": "not_started",
+     "condition": {
+      "match": "all",
+      "conditions": [
+       {
+        "filter": "hidden",
+        "options": {
+         "mode": "exclude"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "m-nested",
+     "updatedAt": 70,
+     "title": "Nested hidden",
+     "enabled": true,
+     "hidden": false,
+     "mode": "custom",
+     "condition": {
+      "match": "all",
+      "conditions": [
+       {
+        "match": "any",
+        "conditions": [
+         {
+          "filter": "hidden",
+          "options": {
+           "mode": "include"
+          }
+         },
+         {
+          "filter": "favorites"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "m-or",
+     "updatedAt": 2,
+     "title": "Or group",
+     "enabled": true,
+     "hidden": false,
+     "mode": "custom",
+     "condition": {
+      "match": "all",
+      "conditions": [
+       {
+        "match": "any",
+        "conditions": [
+         {
+          "filter": "nonSteam"
+         },
+         {
+          "filter": "playedWithinDays",
+          "options": {
+           "days": 30
+          }
+         }
+        ]
+       },
+       {
+        "filter": "hidden",
+        "options": {
+         "mode": "exclude"
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "savedFilters": [],
+   "savedSmartFilters": [],
+   "alerts": []
+  }
+ }
+}

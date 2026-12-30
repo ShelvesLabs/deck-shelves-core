@@ -6,17 +6,20 @@ import {
   ShButtonSet,
   type ShMenuAction,
   ShModal,
+  ShProvider,
   ShTextField,
   useShActionMenu,
 } from "@shelveslabs/ui";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { GameLists, ListId } from "../../game-lists/lists";
 import type { AppMenuEntry } from "../../ports";
 import { isOnlineSource } from "../../settings/sources";
 import { confirmAction, confirmDelete } from "../dialogs";
+import { levelDraws } from "../../settings/controls";
 import { kindOf, openEditor } from "../editor/open";
-import { type Screen, useTexts } from "../screen";
+import { PLUGIN_ID, SCREEN_CSS, type Screen, useScreen, useTexts } from "../screen";
 import { collapsedRows } from "../shelf/collapsed";
+import { recommendationEntries, SNOOZE_ENTRIES, whyHereEntry } from "./recommendation-entries";
 import type { Stored } from "../../settings/values";
 
 /** What the Home tells the menus: the rows it draws, the lists once they are in. */
@@ -181,16 +184,24 @@ const VISUAL: readonly (readonly [string, string, string])[] = [
   ["fullPageShelf", "ds-v-fullpage", "full_page_shelf_label"],
 ];
 
-type Toggle = (field: string, entry: string, text: string) => AppMenuEntry;
+/** An entry from the level its control has in the shelf editor up, and while it is on, to turn it
+ *  off. */
+const offered = (doc: Stored, id: string, on: boolean, entry: AppMenuEntry): AppMenuEntry[] =>
+  on || levelDraws(doc, "editor", id) ? [entry] : [];
+
+type Toggle = (field: string, entry: string, text: string, id?: string) => AppMenuEntry[];
 
 // The Display group: the core's switches, and the edition's after the compatibility icons' one.
 function displayGroup(screen: Screen, smart: boolean, toggle: Toggle): AppMenuEntry[] {
   const t = screen.texts.current();
-  const own = DISPLAY.map(([field, entry, label]) => toggle(field, entry, t(label)));
   const added = screen.places.shelfMenuDisplay?.(screen.facade, smart) ?? [];
-  const extra = added.map((s) => toggle(s.field, `ds-d-${s.field}`, s.label));
-  const at = own.findIndex((entry) => entry.id === "ds-d-compat") + 1;
-  return [...own.slice(0, at), ...extra, ...own.slice(at)];
+  const extra = added.flatMap((s) =>
+    toggle(s.field, `ds-d-${s.field}`, s.label, "shelf:editionSwitches"),
+  );
+  return DISPLAY.flatMap(([field, entry, label]) => [
+    ...toggle(field, entry, t(label)),
+    ...(field === "hideCompatIcons" ? extra : []),
+  ]);
 }
 
 // A shelf whose order or games a refresh draws again.
@@ -201,6 +212,12 @@ function refreshable(shelf: Stored, smart: boolean): boolean {
   return source?.type === "filter" && source.filter?.sort === "random";
 }
 
+// The shelves this one can join, from the level that takes more than one source up.
+const composeTargets = (doc: Stored, id: string, smart: boolean): Stored[] =>
+  !smart && levelDraws(doc, "editor", "shelf:sources")
+    ? rowsOf(doc, "shelves").filter((s) => s.id !== id)
+    : [];
+
 function shelfEntries(screen: Screen, home: HomeState, shelf: Stored, smart: boolean) {
   const { facade } = screen;
   const { commands } = facade;
@@ -210,11 +227,12 @@ function shelfEntries(screen: Screen, home: HomeState, shelf: Stored, smart: boo
   const shown = home.shown();
   const onScreen = shown.size ? (row: string) => shown.has(row) : undefined;
   const collapsed = collapsedRows(facade.ports.storage);
-  const toggle: Toggle = (field, entry, text) => ({
-    id: entry,
-    label: checked(shelf[field] === true, text),
-    onSelect: () => void commands.toggle(id, field),
-  });
+  const toggle: Toggle = (field, entry, text, control = `shelf:${field}`) =>
+    offered(doc, control, shelf[field] === true, {
+      id: entry,
+      label: checked(shelf[field] === true, text),
+      onSelect: () => void commands.toggle(id, field),
+    });
   const online = isOnlineSource(shelf.source);
   const management: AppMenuEntry[] = [
     {
@@ -264,10 +282,10 @@ function shelfEntries(screen: Screen, home: HomeState, shelf: Stored, smart: boo
       onSelect: () => confirmDelete(screen, String(shelf.title ?? ""), () => commands.remove(id)),
     },
   ];
-  const visual = VISUAL.map(([field, entry, label]) => toggle(field, entry, t(label)));
+  const visual = VISUAL.flatMap(([field, entry, label]) => toggle(field, entry, t(label)));
   if (shelf.enableLogo && shelf.enableDescription)
-    visual.push(toggle("descriptionBelowLogo", "ds-v-descBelow", t("description_below_logo")));
-  const others = smart ? [] : rowsOf(doc, "shelves").filter((s) => s.id !== id);
+    visual.push(...toggle("descriptionBelowLogo", "ds-v-descBelow", t("description_below_logo")));
+  const others = composeTargets(doc, id, smart);
   const compose = (target: Stored) =>
     confirmAction(screen, {
       title: t("compose_with_confirm_title"),
@@ -283,8 +301,8 @@ function shelfEntries(screen: Screen, home: HomeState, shelf: Stored, smart: boo
       onSelect: () => void commands.toggle(id, "sortReverse"),
     },
     { id: "ds-mgmt", label: t("menu_management"), children: management },
-    { id: "ds-display", label: t("menu_display"), children: displayGroup(screen, smart, toggle) },
-    { id: "ds-visual", label: t("menu_visual"), children: visual },
+    ...sub("ds-display", t("menu_display"), displayGroup(screen, smart, toggle)),
+    ...sub("ds-visual", t("menu_visual"), visual),
     ...(smart
       ? []
       : [
@@ -314,66 +332,89 @@ function locate(doc: Stored, shelfId: string): { shelf: Stored; smart: boolean }
   return smart ? { shelf: smart, smart: true } : undefined;
 }
 
-/** A card's entries: its game's, then its shelf's; a decoration card's (appId 0) only the shelf's. */
+const idsIn = (shelf: Stored, field: string): number[] =>
+  Array.isArray(shelf[field]) ? (shelf[field] as number[]) : [];
+
+// What features the card, each with the change that stops it.
+function featuring(shelf: Stored, card: MenuCard): Stored {
+  const listed = idsIn(shelf, "highlightedAppIds");
+  return {
+    ...(shelf.highlightAll === true ? { highlightAll: false } : {}),
+    ...(card.index === 0 && shelf.highlightFirst === true ? { highlightFirst: false } : {}),
+    ...(listed.includes(card.appId)
+      ? { highlightedAppIds: listed.filter((x) => x !== card.appId) }
+      : {}),
+  };
+}
+
+function highlightEntry(screen: Screen, shelf: Stored, card: MenuCard): AppMenuEntry[] {
+  const doc = (screen.facade.document.current() ?? {}) as Stored;
+  const t = screen.texts.current();
+  const { appId } = card;
+  const stop = featuring(shelf, card);
+  const featured = Object.keys(stop).length > 0;
+  const patch = featured
+    ? stop
+    : { highlightedAppIds: [...idsIn(shelf, "highlightedAppIds"), appId] };
+  return offered(doc, "shelf:highlightedAppIds", featured, {
+    id: "ds-card-highlight",
+    label: featured ? checked(true, t("remove_highlight")) : t("highlight_this"),
+    onSelect: () => void screen.facade.commands.change(card.shelfId, patch),
+  });
+}
+
+function hideEntry(screen: Screen, shelf: Stored, { shelfId, appId }: MenuCard): AppMenuEntry[] {
+  const doc = (screen.facade.document.current() ?? {}) as Stored;
+  const t = screen.texts.current();
+  const ids = idsIn(shelf, "hiddenAppIds");
+  const hidden = ids.includes(appId);
+  const hiddenAppIds = hidden ? ids.filter((x) => x !== appId) : [...ids, appId];
+  return offered(doc, "shelf:hiddenAppIds", hidden, {
+    id: "ds-card-hide",
+    label: t(hidden ? "show_in_shelf" : "hide_from_shelf"),
+    onSelect: () => void screen.facade.commands.change(shelfId, { hiddenAppIds }),
+  });
+}
+
+function gameEntries(screen: Screen, home: HomeState, shelf: Stored, card: MenuCard) {
+  const doc = (screen.facade.document.current() ?? {}) as Stored;
+  const t = screen.texts.current();
+  const others = rowsOf(doc, "shelves").filter((s) => s.id !== card.shelfId);
+  return [
+    ...recommendationEntries(screen, shelf, card.appId),
+    ...highlightEntry(screen, shelf, card),
+    ...hideEntry(screen, shelf, card),
+    ...(levelDraws(doc, "editor", "shelf:manualOrder")
+      ? addRemove(screen, others, card.appId, "ds-card-")
+      : []),
+    ...sub("ds-lists", t("menu_lists"), listEntries(screen, home, card.appId)),
+    ...whyHereEntry(screen, card.shelfId, card.appId),
+  ];
+}
+
+/** A card's entries: its game's, then its shelf's; a decoration card's (appId 0) only the shelf's.
+ *  Each has the interface level of its control in the shelf editor. */
 export function cardEntries(screen: Screen, home: HomeState, card: MenuCard): AppMenuEntry[] {
   const doc = screen.facade.document.current() as Stored | undefined;
   const found = doc && locate(doc, card.shelfId);
   if (!doc || !found) return [];
   const { shelf, smart } = found;
-  const t = screen.texts.current();
-  const { appId } = card;
-  const { commands } = screen.facade;
-  const out: AppMenuEntry[] = [];
-  if (appId > 0) {
-    const listed = Array.isArray(shelf.highlightedAppIds)
-      ? (shelf.highlightedAppIds as number[])
-      : [];
-    const byFirst = card.index === 0 && shelf.highlightFirst === true;
-    const byAll = shelf.highlightAll === true;
-    const featured = listed.includes(appId) || byFirst || byAll;
-    const hidden = Array.isArray(shelf.hiddenAppIds) ? (shelf.hiddenAppIds as number[]) : [];
-    const hiddenHere = hidden.includes(appId);
-    const others = rowsOf(doc, "shelves").filter((s) => s.id !== card.shelfId);
-    out.push(
-      {
-        id: "ds-card-highlight",
-        label: featured ? checked(true, t("remove_highlight")) : t("highlight_this"),
-        onSelect: () => {
-          const patch: Stored = featured
-            ? {
-                ...(byAll ? { highlightAll: false } : {}),
-                ...(byFirst ? { highlightFirst: false } : {}),
-                ...(listed.includes(appId)
-                  ? { highlightedAppIds: listed.filter((x) => x !== appId) }
-                  : {}),
-              }
-            : { highlightedAppIds: [...listed, appId] };
-          void commands.change(card.shelfId, patch);
-        },
-      },
-      {
-        id: "ds-card-hide",
-        label: t(hiddenHere ? "show_in_shelf" : "hide_from_shelf"),
-        onSelect: () =>
-          void commands.change(card.shelfId, {
-            hiddenAppIds: hiddenHere ? hidden.filter((x) => x !== appId) : [...hidden, appId],
-          }),
-      },
-      ...addRemove(screen, others, appId, "ds-card-"),
-      ...sub("ds-lists", t("menu_lists"), listEntries(screen, home, appId)),
-    );
-  }
+  const out = card.appId > 0 ? gameEntries(screen, home, shelf, card) : [];
   if (doc.gameContextMenuEnabled !== false)
     out.push({
       id: "ds-shelf-root",
-      label: t("menu_shelf"),
+      label: screen.texts.current()("menu_shelf"),
       children: shelfEntries(screen, home, shelf, smart),
     });
   return out;
 }
 
 // The entries that take the card off the Home, and whether its row goes with it.
-const LEAVING: Readonly<Record<string, boolean>> = { "ds-card-hide": false, "ds-hide": true };
+const LEAVING: Readonly<Record<string, boolean>> = {
+  "ds-card-hide": false,
+  "ds-hide": true,
+  ...Object.fromEntries(SNOOZE_ENTRIES.map((id) => [id, false])),
+};
 
 function focusAfter(entry: string, home: HomeState, card: MenuCard) {
   if (card.appId <= 0) return;
@@ -403,18 +444,31 @@ export function refocusing(
   }));
 }
 
-// The library's own menu takes one level of submenu: a deeper one opens inline, under a line.
-function asActions(entries: readonly AppMenuEntry[], prefix = "", group?: string): ShMenuAction[] {
-  return entries.flatMap((e): ShMenuAction[] => {
-    const label = prefix ? `${prefix} › ${e.label}` : e.label;
-    if (!e.children)
-      return [{ id: e.id, label, disabled: e.disabled, onSelect: e.onSelect, group }];
-    if (prefix || group !== undefined) return asActions(e.children, label, e.id);
-    return [{ id: e.id, label, disabled: e.disabled, actions: asActions(e.children, "", "") }];
+function asActions(entries: readonly AppMenuEntry[]): ShMenuAction[] {
+  return entries.map((e): ShMenuAction => {
+    const { id, label, disabled, initial } = e;
+    if (!e.children) return { id, label, disabled, initial, onSelect: e.onSelect };
+    return { id, label, disabled, initial, actions: asActions(e.children) };
   });
 }
 
-function OwnMenu(p: { title: string; entries: readonly AppMenuEntry[]; close: () => void }) {
+// A place's stack may hand a dialog no root of the library, so the menu brings its own, as the
+// dialogs do.
+function MenuRoot({ children }: { children: ReactNode }) {
+  const { ui } = useScreen();
+  return (
+    <ShProvider pluginId={PLUGIN_ID} ui={ui} surface="modal" css={SCREEN_CSS}>
+      <div className="ds-own-menu">{children}</div>
+    </ShProvider>
+  );
+}
+
+function OwnMenu(p: {
+  title: string;
+  entries: readonly AppMenuEntry[];
+  close: () => void;
+  closed?: () => void;
+}) {
   const t = useTexts();
   const shown = useRef(false);
   const actions = asActions(p.entries).map((a) => wrap(a, p.close));
@@ -426,13 +480,14 @@ function OwnMenu(p: { title: string; entries: readonly AppMenuEntry[]; close: ()
   });
   useEffect(() => {
     menu.open();
+    return p.closed;
   }, []);
   // Closed by B, a pick or its own closing item: the dialog goes with it.
   useEffect(() => {
     if (menu.expanded) shown.current = true;
     else if (shown.current) p.close();
   }, [menu.expanded, p]);
-  return <div className="ds-own-menu">{menu.list}</div>;
+  return menu.list ? <MenuRoot>{menu.list}</MenuRoot> : null;
 }
 
 function wrap(a: ShMenuAction, close: () => void): ShMenuAction {
@@ -448,11 +503,19 @@ function wrap(a: ShMenuAction, close: () => void): ShMenuAction {
   };
 }
 
-/** The core's own game menu, drawn where the place opens none for a card. */
-export function openOwnMenu(screen: Screen, title: string, entries: readonly AppMenuEntry[]): void {
-  if (entries.length === 0) return;
+/** The core's own game menu, drawn where the place opens none for a card; `closed` hears it go. */
+export function openOwnMenu(
+  screen: Screen,
+  title: string,
+  entries: readonly AppMenuEntry[],
+  closed?: () => void,
+): void {
+  if (entries.length === 0) {
+    closed?.();
+    return;
+  }
   screen.facade.ports.navigation?.closeMenus();
-  screen.open((close) => <OwnMenu title={title} entries={entries} close={close} />);
+  screen.open((close) => <OwnMenu title={title} entries={entries} close={close} closed={closed} />);
 }
 
 function TagsDialog(p: {

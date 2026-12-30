@@ -1,0 +1,558 @@
+{
+ "lists": {
+  "shelves": [
+   {
+    "id": "s-couch",
+    "title": "Couch",
+    "enabled": true,
+    "hidden": false,
+    "source": {
+     "type": "collection",
+     "collectionId": "uc-couch"
+    },
+    "limit": 12,
+    "sort": "playtime"
+   },
+   {
+    "id": "s-played",
+    "title": "Installed and played",
+    "enabled": true,
+    "hidden": false,
+    "source": {
+     "type": "filter",
+     "filter": {
+      "condition": {
+       "match": "all",
+       "conditions": [
+        {
+         "filter": "installed"
+        },
+        {
+         "filter": "playtimeRange",
+         "options": {
+          "minHours": 1
+         }
+        }
+       ]
+      }
+     }
+    },
+    "limit": 20,
+    "sort": [
+     "deck_compat",
+     "alphabetical"
+    ],
+    "sortReverse": [
+     true,
+     false
+    ]
+   },
+   {
+    "id": "s-quick",
+    "title": "On a smart source",
+    "enabled": true,
+    "hidden": false,
+    "source": {
+     "type": "smart",
+     "mode": "quick_play"
+    },
+    "limit": 10
+   },
+   {
+    "id": "s-hours",
+    "title": "Hours and an interval on a shelf",
+    "enabled": true,
+    "hidden": false,
+    "source": {
+     "type": "tab",
+     "tab": "favorites"
+    },
+    "limit": 8
+   },
+   {
+    "id": "twin",
+    "title": "Twin shelf",
+    "enabled": true,
+    "hidden": false,
+    "source": {
+     "type": "builtin",
+     "sourceId": "pinned_games"
+    },
+    "limit": 6
+   },
+   {
+    "id": "s-mixed",
+    "title": "Mixed",
+    "enabled": true,
+    "hidden": false,
+    "source": {
+     "type": "composite",
+     "combine": "union",
+     "sources": [
+      {
+       "type": "builtin",
+       "sourceId": "pinned_games"
+      },
+      {
+       "type": "builtin",
+       "sourceId": "history_source"
+      },
+      {
+       "type": "smart",
+       "mode": "on_deck"
+      }
+     ]
+    },
+    "limit": 20,
+    "sort": "manual"
+   },
+   {
+    "id": "s-off",
+    "title": "Off",
+    "enabled": false,
+    "hidden": false,
+    "source": {
+     "type": "tab",
+     "tab": "all"
+    },
+    "limit": 5
+   },
+   {
+    "id": "s-plugin",
+    "title": "From a plugin",
+    "enabled": true,
+    "hidden": false,
+    "source": {
+     "type": "external",
+     "sourceId": "ext.picks"
+    },
+    "limit": 20
+   }
+  ],
+  "smartShelves": [
+   {
+    "id": "m-every",
+    "title": "Every field",
+    "mode": "recently_played",
+    "enabled": true,
+    "hidden": false,
+    "limit": 10,
+    "sort": [
+     "alphabetical"
+    ],
+    "sortReverse": [
+     false
+    ],
+    "smartParams": {
+     "withinDays": 14
+    }
+   },
+   {
+    "id": "m-deck",
+    "title": "On Deck",
+    "mode": "on_deck",
+    "enabled": true,
+    "hidden": false,
+    "limit": 10
+   },
+   {
+    "id": "twin",
+    "title": "Twin smart shelf",
+    "mode": "deck_picks",
+    "enabled": true,
+    "hidden": false,
+    "limit": 6
+   },
+   {
+    "id": "m-absent",
+    "title": "No such recipe",
+    "mode": "no_such_mode",
+    "enabled": true,
+    "hidden": false,
+    "limit": 5
+   },
+   {
+    "id": "m-plugin",
+    "title": "A plugin's recipe",
+    "mode": "ext_trending",
+    "enabled": true,
+    "hidden": false,
+    "limit": 10
+   },
+   {
+    "id": "m-evening",
+    "title": "Evening",
+    "mode": "quick_play",
+    "enabled": true,
+    "hidden": false,
+    "limit": 10,
+    "smartParams": {
+     "maxMinutes": 30
+    }
+   },
+   {
+    "id": "m-spare",
+    "title": "Spare time",
+    "mode": "spare_time",
+    "enabled": true,
+    "hidden": false,
+    "limit": 10
+   },
+   {
+    "id": "m-off",
+    "title": "Off",
+    "mode": "rediscover",
+    "enabled": false,
+    "hidden": false,
+    "limit": 10
+   }
+  ]
+ },
+ "results": {
+  "s-couch": {
+   "shelfId": "s-couch",
+   "revision": "f179bc9f",
+   "state": "ready",
+   "stale": false,
+   "view": "shown",
+   "ids": [
+    1015,
+    3100000001,
+    1021,
+    1004
+   ],
+   "offset": 0,
+   "count": 4,
+   "total": 4,
+   "limit": 12,
+   "complete": true
+  },
+  "s-quick": {
+   "shelfId": "s-quick",
+   "revision": "fe2626e3",
+   "state": "ready",
+   "stale": false,
+   "view": "shown",
+   "ids": [
+    1025,
+    1005,
+    1024,
+    1017
+   ],
+   "offset": 0,
+   "count": 4,
+   "limit": 10,
+   "complete": true
+  },
+  "s-hours": {
+   "shelfId": "s-hours",
+   "revision": "b0047c3b",
+   "state": "ready",
+   "stale": false,
+   "view": "shown",
+   "ids": [
+    1002,
+    1006
+   ],
+   "offset": 0,
+   "count": 2,
+   "limit": 8,
+   "complete": true
+  },
+  "twin": {
+   "shelfId": "twin",
+   "revision": "53df5bb4",
+   "state": "ready",
+   "stale": false,
+   "view": "shown",
+   "ids": [
+    3100000003,
+    1004,
+    1019
+   ],
+   "offset": 0,
+   "count": 3,
+   "limit": 6,
+   "complete": true
+  },
+  "m-every": {
+   "shelfId": "m-every",
+   "revision": "48575cc0",
+   "state": "ready",
+   "stale": false,
+   "view": "shown",
+   "ids": [
+    1001,
+    1003,
+    1005,
+    1009,
+    1015,
+    1016,
+    1018,
+    1019,
+    1021,
+    1022
+   ],
+   "offset": 0,
+   "count": 10,
+   "limit": 10,
+   "complete": false
+  },
+  "m-absent": {
+   "shelfId": "m-absent",
+   "revision": "4a718539",
+   "state": "absent",
+   "stale": false,
+   "view": "shown",
+   "ids": [],
+   "offset": 0,
+   "count": 0,
+   "limit": 5,
+   "complete": true
+  },
+  "nobody": null
+ },
+ "renames": [
+  {
+   "list": "smartShelves",
+   "id": "m-deck",
+   "told": {
+    "shelves": 0,
+    "smartShelves": 1
+   }
+  },
+  {
+   "list": "shelves",
+   "id": "s-couch",
+   "told": {
+    "shelves": 1,
+    "smartShelves": 1
+   }
+  },
+  {
+   "list": "smartShelves",
+   "id": "twin",
+   "told": {
+    "shelves": 1,
+    "smartShelves": 2
+   }
+  },
+  {
+   "list": "shelves",
+   "id": "twin",
+   "told": {
+    "shelves": 2,
+    "smartShelves": 2
+   }
+  }
+ ],
+ "after": {
+  "shelves": [
+   {
+    "id": "s-couch",
+    "title": "s-couch, renamed",
+    "enabled": true,
+    "hidden": false,
+    "source": {
+     "type": "collection",
+     "collectionId": "uc-couch"
+    },
+    "limit": 12,
+    "sort": "playtime"
+   },
+   {
+    "id": "s-played",
+    "title": "Installed and played",
+    "enabled": true,
+    "hidden": false,
+    "source": {
+     "type": "filter",
+     "filter": {
+      "condition": {
+       "match": "all",
+       "conditions": [
+        {
+         "filter": "installed"
+        },
+        {
+         "filter": "playtimeRange",
+         "options": {
+          "minHours": 1
+         }
+        }
+       ]
+      }
+     }
+    },
+    "limit": 20,
+    "sort": [
+     "deck_compat",
+     "alphabetical"
+    ],
+    "sortReverse": [
+     true,
+     false
+    ]
+   },
+   {
+    "id": "s-quick",
+    "title": "On a smart source",
+    "enabled": true,
+    "hidden": false,
+    "source": {
+     "type": "smart",
+     "mode": "quick_play"
+    },
+    "limit": 10
+   },
+   {
+    "id": "s-hours",
+    "title": "Hours and an interval on a shelf",
+    "enabled": true,
+    "hidden": false,
+    "source": {
+     "type": "tab",
+     "tab": "favorites"
+    },
+    "limit": 8
+   },
+   {
+    "id": "twin",
+    "title": "twin, renamed",
+    "enabled": true,
+    "hidden": false,
+    "source": {
+     "type": "builtin",
+     "sourceId": "pinned_games"
+    },
+    "limit": 6
+   },
+   {
+    "id": "s-mixed",
+    "title": "Mixed",
+    "enabled": true,
+    "hidden": false,
+    "source": {
+     "type": "composite",
+     "combine": "union",
+     "sources": [
+      {
+       "type": "builtin",
+       "sourceId": "pinned_games"
+      },
+      {
+       "type": "builtin",
+       "sourceId": "history_source"
+      },
+      {
+       "type": "smart",
+       "mode": "on_deck"
+      }
+     ]
+    },
+    "limit": 20,
+    "sort": "manual"
+   },
+   {
+    "id": "s-off",
+    "title": "Off",
+    "enabled": false,
+    "hidden": false,
+    "source": {
+     "type": "tab",
+     "tab": "all"
+    },
+    "limit": 5
+   },
+   {
+    "id": "s-plugin",
+    "title": "From a plugin",
+    "enabled": true,
+    "hidden": false,
+    "source": {
+     "type": "external",
+     "sourceId": "ext.picks"
+    },
+    "limit": 20
+   }
+  ],
+  "smartShelves": [
+   {
+    "id": "m-every",
+    "title": "Every field",
+    "mode": "recently_played",
+    "enabled": true,
+    "hidden": false,
+    "limit": 10,
+    "sort": [
+     "alphabetical"
+    ],
+    "sortReverse": [
+     false
+    ],
+    "smartParams": {
+     "withinDays": 14
+    }
+   },
+   {
+    "id": "m-deck",
+    "title": "m-deck, renamed",
+    "mode": "on_deck",
+    "enabled": true,
+    "hidden": false,
+    "limit": 10
+   },
+   {
+    "id": "twin",
+    "title": "twin, renamed",
+    "mode": "deck_picks",
+    "enabled": true,
+    "hidden": false,
+    "limit": 6
+   },
+   {
+    "id": "m-absent",
+    "title": "No such recipe",
+    "mode": "no_such_mode",
+    "enabled": true,
+    "hidden": false,
+    "limit": 5
+   },
+   {
+    "id": "m-plugin",
+    "title": "A plugin's recipe",
+    "mode": "ext_trending",
+    "enabled": true,
+    "hidden": false,
+    "limit": 10
+   },
+   {
+    "id": "m-evening",
+    "title": "Evening",
+    "mode": "quick_play",
+    "enabled": true,
+    "hidden": false,
+    "limit": 10,
+    "smartParams": {
+     "maxMinutes": 30
+    }
+   },
+   {
+    "id": "m-spare",
+    "title": "Spare time",
+    "mode": "spare_time",
+    "enabled": true,
+    "hidden": false,
+    "limit": 10
+   },
+   {
+    "id": "m-off",
+    "title": "Off",
+    "mode": "rediscover",
+    "enabled": false,
+    "hidden": false,
+    "limit": 10
+   }
+  ]
+ }
+}

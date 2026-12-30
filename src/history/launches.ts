@@ -3,10 +3,11 @@
 // long a game ran, but a run's start and stop decide whether it ran offline.
 import type { Clock, Data } from "@shelveslabs/data";
 import { type HistoryResult, localDay, queryRange } from "@shelveslabs/data/history";
+import { daysBefore, nextDay } from "../local-time";
 import type { AppEvent, AppEventsPort, EnvironmentPort } from "../ports";
 import type { Collector } from "./collector";
 import { DISCOVERY, LAUNCHES } from "./datasets";
-import { dayAfter, daysBefore, itemsOf } from "./reads";
+import { itemsOf } from "./reads";
 import { launchYears } from "./years";
 
 export type LaunchSource = "card" | "recents" | "search" | "surprise" | "elsewhere";
@@ -78,7 +79,7 @@ export function launchRecords(o: LaunchOptions) {
   async function load() {
     const account = o.collector.account();
     if (!account) return;
-    const range = { from: SINCE, to: dayAfter(today()) };
+    const range = { from: SINCE, to: nextDay(today()) };
     const [found, latest] = await Promise.all([
       queryRange(o.data, DISCOVERY, { account, range, metrics: ["first", "offline"] }),
       queryRange(o.data, LAUNCHES, { account, range, metrics: ["latest"] }),

@@ -2,6 +2,7 @@
 // text goes, which cards are featured, which end cards follow, and what each card button does.
 import type { CardMeasures, LibraryApp } from "../../ports";
 import type { ShPressButton } from "@shelveslabs/ui";
+import { isUnlimited } from "../../settings/shelves";
 import { isOnlineSource, storeOf } from "../../settings/sources";
 
 type Doc = Record<string, unknown>;
@@ -156,27 +157,37 @@ export const REFRESHABLE_MODES: readonly string[] = [
 
 const firstSort = (sort: unknown) => (Array.isArray(sort) ? sort[0] : sort);
 
+// The recipe whose end cards a row has: a smart source's, or a smart shelf's own.
+function recipeOf(shelf: Doc): unknown {
+  const source = (shelf.source ?? {}) as Doc;
+  if (source.type === "smart") return source.mode;
+  return source.type ? undefined : shelf.mode;
+}
+
 /** Whether the shelf ends with a Refresh card. */
 export function showsRefresh(shelf: Doc, doc: Doc): boolean {
   if (doc.globalHideRefreshCard === true || shelf.hideRefreshCard === true) return false;
   const source = (shelf.source ?? {}) as Doc;
-  if (source.type === "smart") return REFRESHABLE_MODES.includes(source.mode as string);
+  const recipe = recipeOf(shelf);
+  if (recipe !== undefined) return REFRESHABLE_MODES.includes(recipe as string);
   if (isOnlineSource(source)) return true;
   const filterSort =
     source.type === "filter" ? (source.filter as Doc | undefined)?.sort : undefined;
   return firstSort(shelf.sort) === "random" || firstSort(filterSort) === "random";
 }
 
+const limitOf = (shelf: Doc) => (typeof shelf.limit === "number" ? shelf.limit : 0);
 const hidesMore = (shelf: Doc, doc: Doc) =>
   doc.globalHideSeeMore === true || shelf.hideSeeMore === true;
 
-/** Whether the shelf ends with a View more card, given how many games matched. A shelf of one store
- *  always leads there; one of two has no single page to open. */
+/** Whether the shelf ends with a View more card, given how many games matched. An unlimited shelf
+ *  keeps it as its way to the library. A shelf of one store always leads there; one of two has no
+ *  single page to open. */
 export function showsMore(shelf: Doc, doc: Doc, total: number | undefined): boolean {
-  if (hidesMore(shelf, doc) || (shelf.source as Doc | undefined)?.type === "smart") return false;
+  if (hidesMore(shelf, doc) || recipeOf(shelf) !== undefined) return false;
   const store = storeOf(shelf.source);
   if (store) return store !== "mixed";
-  return total === undefined || typeof shelf.limit !== "number" || total > shelf.limit;
+  return isUnlimited(shelf) || total === undefined || total > limitOf(shelf);
 }
 
 const NEW_WINDOW_MS = 14 * 86_400_000;

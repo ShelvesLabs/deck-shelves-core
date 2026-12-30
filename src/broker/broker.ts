@@ -1,16 +1,29 @@
 // The data broker: asks the data providers for the cells the core's consumers read, in one call per
 // provider in one ask, and keeps the answers per cell until something invalidates them.
 import type {
+  DataCell,
   DataChange,
   DataEnvelope,
   DataProviderDescriptor,
   DataQuery,
   FieldDescriptor,
 } from "@deck-shelves/api";
-import { type CellState, type FieldType, type FieldValue, OPERATORS } from "@santojon/resolver";
+import { type FieldType, OPERATORS } from "@santojon/resolver";
 import type { AccountPort, EnvironmentPort } from "../ports";
 import type { Registry } from "../registry/registry";
 import { engineType, fitValue } from "./catalog";
+import {
+  type Answer,
+  type CellRead,
+  type Column,
+  createCells,
+  type EntityList,
+  LOADING,
+  type Row,
+  readAnswer,
+  sameRead,
+  unanswered,
+} from "./cells";
 import { createPeriodQueries, type PeriodQueries } from "./periods";
 
 export type Scope = "game" | "device";
@@ -21,12 +34,7 @@ export interface CellQuery {
   readonly fields: readonly string[];
 }
 
-export interface CellRead {
-  readonly state: CellState;
-  readonly value?: FieldValue;
-  /** When a known value turns stale. */
-  readonly expires?: number;
-}
+export type { CellRead };
 
 export type Completeness = "loading" | "partial" | "complete";
 
@@ -117,16 +125,10 @@ const EMPTY_STATS = {
 const FIRST_WAIT = 1_000;
 const LONGEST_WAIT = 300_000;
 
-interface Stored {
-  value?: FieldValue;
-  state: "known" | "unknown" | "error" | "offline";
-  at: number;
-  expires?: number;
-  stale: boolean;
-}
-
 interface Call {
-  readonly keys: ReadonlySet<string>;
+  /** It asks every entity of every column. */
+  readonly columns: ReadonlySet<Column>;
+  readonly entities: ReadonlySet<string>;
   readonly controller: AbortController;
   /** Carries the account, so an account change cancels it. */
   readonly dependent: boolean;
@@ -149,10 +151,24 @@ interface Subscription extends Reader {
 interface Waiting {
   readonly query: CellQuery;
   readonly reader: Reader;
+  readonly list: EntityList;
   readonly signal?: AbortSignal;
   readonly calls: Set<Call>;
   partial: boolean;
   settle(): void;
+}
+
+/** What a provider is asked next: the cells its consumers miss. */
+interface Ask {
+  readonly scope: Scope;
+  readonly entities: Set<string>;
+  readonly fields: Set<string>;
+  readonly waiting: Set<Waiting>;
+}
+
+interface FieldRead {
+  readonly cells: Row["cells"];
+  readonly loading: boolean;
 }
 
 interface ProviderState {
@@ -191,8 +207,6 @@ function resolveFor(
   );
 }
 
-const keyOf = (provider: string, account: string, entity: string, field: string) =>
-  `${provider}\u0000${account}\u0000${entity}\u0000${field}`;
 const providerOf = (field: string) => field.slice(0, Math.max(0, field.indexOf(".")));
 const readerOf = (query: CellQuery): Reader => ({
   fields: new Set(query.fields),
@@ -201,77 +215,80 @@ const readerOf = (query: CellQuery): Reader => ({
 const reads = (reader: Reader, field: string, entity: string) =>
   reader.fields.has(field) && reader.entities.has(entity);
 const consumersOf = (state: ProviderState) => state.inFlight.flatMap((call) => [...call.consumers]);
-const keysOf = (state: ProviderState) => state.inFlight.map((call) => call.keys);
-
-const sameStored = (a: Stored | undefined, b: Stored) =>
-  a !== undefined &&
-  a.state === b.state &&
-  a.stale === b.stale &&
-  JSON.stringify(a.value) === JSON.stringify(b.value);
+const carries = (call: Call, column: Column, entity: string) =>
+  call.columns.has(column) && call.entities.has(entity);
+const asked = (state: ProviderState, column: Column, entity: string) =>
+  state.inFlight.some((call) => carries(call, column, entity));
 
 function tell(sub: Subscription, all: readonly CellChange[]) {
   const mine = all.filter((c) => reads(sub, c.field, c.entity));
   if (mine.length) sub.listener(mine);
 }
 
-const expired = (stored: Stored, at: number) =>
-  stored.expires !== undefined && stored.expires <= at;
-// The cache cannot answer a cell that is stale, past its age or failed.
-const outdated = (stored: Stored, at: number) =>
-  stored.stale || stored.state === "error" || expired(stored, at);
-const unanswered = (stored: Stored | undefined, at: number) =>
-  !stored || (stored.value === undefined && outdated(stored, at));
-const asked = (state: ProviderState, key: string) => state.inFlight.some((c) => c.keys.has(key));
-
-function readKnown(stored: Stored, at: number): CellRead {
-  const value = stored.value as FieldValue;
-  const fresh = !stored.stale && !expired(stored, at);
-  return fresh
-    ? { state: "known", value, expires: stored.expires }
-    : { state: "stale", value, expires: stored.expires };
-}
-
-function readStored(stored: Stored, at: number): CellRead {
-  if (stored.state === "known") return readKnown(stored, at);
-  if (stored.state === "error" && stored.value !== undefined)
-    return { state: "stale", value: stored.value };
-  return { state: stored.state };
-}
-
-function readsKey(reader: Reader, key: string) {
-  const [, , entity = "", field = ""] = key.split("\u0000");
-  return reads(reader, field, entity);
-}
-
-function asksFor(call: Call, reader: Reader, cache: ReadonlyMap<string, Stored>, at: number) {
-  for (const key of call.keys)
-    if (unanswered(cache.get(key), at) && readsKey(reader, key)) return true;
-  return false;
+function asksFor(call: Call, reader: Reader, at: number) {
+  const missing = (column: Column) => (entity: string) =>
+    reader.entities.has(entity) && unanswered(column.cells.get(entity), at);
+  return [...call.columns].some(
+    (column) => reader.fields.has(column.field) && [...call.entities].some(missing(column)),
+  );
 }
 
 // A cell can go when no call in flight carries it and no reader reads it.
-function unread(readers: readonly Reader[], flying: readonly ReadonlySet<string>[]) {
-  return (key: string) => {
-    if (flying.some((keys) => keys.has(key))) return false;
-    return !readers.some((reader) => readsKey(reader, key));
-  };
-}
-
-/** Up to `count` keys `free` lets go, the least recently read first. */
-function oldest(cache: ReadonlyMap<string, Stored>, count: number, free: (key: string) => boolean) {
-  const gone: string[] = [];
-  for (const key of cache.keys()) {
-    if (gone.length === count) return gone;
-    if (free(key)) gone.push(key);
-  }
-  return gone;
-}
+const unread = (readers: readonly Reader[], flying: readonly Call[]) => (column: Column) => {
+  const own = readers.filter((reader) => reader.fields.has(column.field));
+  return (entity: string) =>
+    !flying.some((call) => carries(call, column, entity)) &&
+    !own.some((reader) => reader.entities.has(entity));
+};
+const foreign = (descriptor: DataProviderDescriptor, change: DataChange) => {
+  const own = new Set(descriptor.fields.map((f) => f.id));
+  return change.fields?.some((f) => !own.has(f)) === true;
+};
 const isEnvelope = (value: unknown): value is DataEnvelope =>
   typeof value === "object" &&
   value !== null &&
   typeof (value as DataEnvelope).cells === "object" &&
   (value as DataEnvelope).cells !== null &&
   typeof (value as DataEnvelope).complete === "boolean";
+
+const everywhere = (list: EntityList, cell: CellRead): FieldRead => ({
+  cells: new Map(list.ids.map((entity) => [entity, cell] as const)),
+  loading: cell === LOADING && list.ids.length > 0,
+});
+
+// A provider's cell as the cache keeps it; a value that does not fit its field's type is unknown.
+function answerOf(
+  { descriptor }: CatalogField,
+  cell: DataCell | undefined,
+  at: number,
+  offline: boolean,
+): Answer {
+  if (cell?.known !== true) return { state: offline ? "offline" : "unknown", at, stale: false };
+  const value = fitValue(descriptor, cell.value);
+  if (value === undefined) return { state: "unknown", at, stale: false };
+  const { maxAge } = descriptor;
+  const expires = typeof maxAge === "number" ? { expires: at + maxAge * 1000 } : {};
+  return { value, state: "known", at, stale: false, ...expires };
+}
+
+const misfit = ({ cell, next }: { cell?: DataCell; next: Answer }) =>
+  cell?.known === true && next.state !== "known";
+
+function markPartial(call: Call) {
+  if (call.complete) return;
+  for (const w of call.consumers) w.partial = true;
+}
+
+function addAll<T>(to: Set<T>, more: readonly T[]) {
+  for (const one of more) to.add(one);
+}
+
+// The entities a call asks that a list has too.
+const shared = (call: Call, list: EntityList) =>
+  [...call.entities].filter((entity) => list.has.has(entity));
+
+const namedBy = <T>(changes: readonly DataChange[], pick: (c: DataChange) => T[] | undefined) =>
+  changes.some((c) => !pick(c)) ? undefined : new Set(changes.flatMap((c) => pick(c) ?? []));
 
 export function createBroker(options: BrokerOptions): Broker {
   const { registry, environment: env, account } = options;
@@ -280,7 +297,7 @@ export function createBroker(options: BrokerOptions): Broker {
   const now = () => env.clock.now();
   const providers = new Map<string, ProviderState>();
   const fields = new Map<string, CatalogField>();
-  const cache = new Map<string, Stored>();
+  const cells = createCells(now);
   const held = new Set<string>();
   // Kept past a provider leaving, so registering again starts a new revision.
   const revisions = new Map<string, number>();
@@ -301,8 +318,8 @@ export function createBroker(options: BrokerOptions): Broker {
   });
 
   const accountFor = (field: CatalogField) => (field.descriptor.dependsOnAccount ? accountKey : "");
-  const cellKey = (field: CatalogField, entity: string) =>
-    keyOf(field.provider, accountFor(field), entity, field.descriptor.id);
+  const columnOf = (field: CatalogField) =>
+    cells.column(field.provider, accountFor(field), field.descriptor.id);
 
   function schedule() {
     if (flushTimer || ended) return;
@@ -332,11 +349,27 @@ export function createBroker(options: BrokerOptions): Broker {
     for (const sub of [...subscriptions]) tell(sub, all);
   }
 
-  function store(key: string, field: string, entity: string, next: Stored) {
-    const earlier = cache.get(key);
-    cache.delete(key);
-    cache.set(key, next);
-    if (!sameStored(earlier, next)) markChanged(field, entity);
+  function store(field: CatalogField, entity: string, next: Answer) {
+    if (cells.put(columnOf(field), entity, next)) markChanged(field.descriptor.id, entity);
+  }
+
+  function outdate(column: Column, entity: string) {
+    if (cells.outdate(column, entity)) markChanged(column.field, entity);
+  }
+
+  // The device's cells and those past their age are asked again on return.
+  function outdateOnReturn(column: Column) {
+    const device = fields.get(column.field)?.descriptor.scope === "device";
+    const old = [...column.cells].filter(([, answer]) => device || cells.expired(answer));
+    outdateAll(column, new Map(old).keys());
+  }
+
+  // Their cells go, and the readers hear it.
+  function dropColumns(columns: readonly Column[]) {
+    for (const column of columns) {
+      cells.drop(column);
+      for (const entity of column.cells.keys()) markChanged(column.field, entity);
+    }
   }
 
   // The subscribers and the consumers still waiting for a snapshot.
@@ -348,33 +381,41 @@ export function createBroker(options: BrokerOptions): Broker {
   // Once per answer, after its consumers read it: past the cap go the least recently read cells
   // nobody reads, and a cell someone reads stays even past it.
   function trim() {
-    const over = cache.size - cacheSize;
+    const over = cells.size() - cacheSize;
     if (over <= 0) return;
-    const free = unread(readers(), [...providers.values()].flatMap(keysOf));
-    for (const key of oldest(cache, over, free)) cache.delete(key);
+    const flying = [...providers.values()].flatMap((state) => state.inFlight);
+    cells.forgetOldest(over, unread(readers(), flying));
   }
 
-  // A call asking again a cell the cache answers leaves it as it was until its answer.
-  function loading(state: ProviderState, provider: string, key: string) {
-    const stored = cache.get(key);
-    return held.has(provider) || !stored || (unanswered(stored, now()) && asked(state, key));
+  // A cell the cache cannot answer: a call asking it again leaves it as it was until its answer.
+  function readWanting(state: ProviderState, column: Column, entity: string, at: number) {
+    const answer = column.cells.get(entity);
+    if (!answer || (unanswered(answer, at) && asked(state, column, entity))) return LOADING;
+    return readAnswer(answer, at);
   }
 
-  function read(field: CatalogField, entity: string): CellRead {
+  function withWanting(state: ProviderState, column: Column, row: Row): FieldRead {
+    const at = now();
+    const reads = [...row.wanting].map((id) => [id, readWanting(state, column, id, at)] as const);
+    const other = reads.filter(([id, cell]) => !sameRead(row.cells.get(id), cell));
+    const cells = other.length === 0 ? row.cells : new Map([...row.cells, ...other]);
+    return { cells, loading: reads.some(([, cell]) => cell === LOADING) };
+  }
+
+  function readColumn(field: CatalogField, list: EntityList): FieldRead {
     const state = providers.get(field.provider);
-    if (!state) return { state: "absent" };
-    const key = cellKey(field, entity);
-    if (loading(state, field.provider, key)) return { state: "loading" };
-    const stored = cache.get(key) as Stored;
-    cache.delete(key);
-    cache.set(key, stored);
-    return readStored(stored, now());
+    if (!state) return everywhere(list, { state: "absent" });
+    if (held.has(field.provider)) return everywhere(list, LOADING);
+    const column = columnOf(field);
+    return withWanting(state, column, cells.row(column, list));
   }
 
-  // A cell the cache cannot answer: never asked, stale, past its age or failed.
-  function needs(field: CatalogField, entity: string): boolean {
-    const stored = cache.get(cellKey(field, entity));
-    return !stored || outdated(stored, now());
+  // What a query reads of one of its fields.
+  function readField(query: CellQuery, id: string, list: EntityList): FieldRead {
+    const field = fields.get(id);
+    if (!field) return everywhere(list, { state: "absent" });
+    const read = field.descriptor.scope === query.scope;
+    return read ? readColumn(field, list) : everywhere(list, { state: "unknown" });
   }
 
   function settled(w: Waiting): boolean {
@@ -412,80 +453,110 @@ export function createBroker(options: BrokerOptions): Broker {
     const at = now();
     const calls = [...providers.values()]
       .flatMap((state) => state.inFlight)
-      .filter((call) => asksFor(call, w.reader, cache, at));
-    for (const call of calls) {
-      call.consumers.add(w);
-      w.calls.add(call);
-    }
+      .filter((call) => asksFor(call, w.reader, at));
+    for (const call of calls) join(w, call);
     return calls.length > 0;
   }
 
   function flush() {
     if (ended) return;
     const taken = pending.splice(0);
-    const asks = new Map<
-      string,
-      { entities: Set<string>; fields: Set<string>; waiting: Waiting[] }
-    >();
-    for (const w of taken) {
-      if (w.signal?.aborted) {
-        w.settle();
-        continue;
-      }
-      for (const fieldId of new Set(w.query.fields)) {
-        const field = fields.get(fieldId);
-        if (!field || field.descriptor.scope !== w.query.scope) continue;
-        const state = providers.get(field.provider);
-        if (!state || held.has(field.provider) || suspended) continue;
-        for (const entity of new Set(w.query.entities)) {
-          const key = cellKey(field, entity);
-          const flying = state.inFlight.find((c) => c.keys.has(key));
-          if (flying) {
-            flying.consumers.add(w);
-            w.calls.add(flying);
-            continue;
-          }
-          if (!needs(field, entity)) {
-            state.stats.hits += 1;
-            continue;
-          }
-          state.stats.misses += 1;
-          let ask = asks.get(field.provider);
-          if (!ask) {
-            ask = { entities: new Set(), fields: new Set(), waiting: [] };
-            asks.set(field.provider, ask);
-          }
-          ask.entities.add(entity);
-          ask.fields.add(fieldId);
-          if (!ask.waiting.includes(w)) ask.waiting.push(w);
-        }
-      }
-    }
-    for (const [provider, ask] of asks) {
-      const state = providers.get(provider);
-      if (!state) continue;
-      if (state.waitUntil > now()) {
-        for (const fieldId of ask.fields) {
-          const field = fields.get(fieldId) as CatalogField;
-          for (const entity of ask.entities) failCell(field, entity);
-        }
-        continue;
-      }
-      const scope = taken.find((w) => ask.waiting.includes(w))?.query.scope ?? "game";
-      askProvider(state, scope, [...ask.entities].sort(), [...ask.fields].sort(), ask.waiting);
-    }
-    for (const w of taken) if (settled(w)) w.settle();
+    askFor(taken);
+    for (const w of taken.filter(settled)) w.settle();
     notify();
     trim();
   }
 
+  function askFor(taken: readonly Waiting[]) {
+    const asks = new Map<string, Ask>();
+    for (const w of taken) collectAll(w, asks);
+    for (const [provider, ask] of asks) send(provider, ask);
+  }
+
+  function collectAll(w: Waiting, asks: Map<string, Ask>) {
+    if (w.signal?.aborted) return w.settle();
+    const read = [...w.reader.fields].flatMap((id) => fields.get(id) ?? []);
+    for (const field of read) collect(w, field, asks);
+  }
+
+  const stopped = (provider: string) => suspended || held.has(provider);
+
+  // The provider to ask a field of, when it can be asked now.
+  function askable(field: CatalogField, scope: Scope): ProviderState | undefined {
+    const now = field.descriptor.scope === scope && !stopped(field.provider);
+    return now ? providers.get(field.provider) : undefined;
+  }
+
+  // Joins the first call already asking each cell the consumer reads of a column; answers those
+  // entities.
+  function joinFlying(w: Waiting, state: ProviderState, column: Column): ReadonlySet<string> {
+    const flying = new Set<string>();
+    for (const call of state.inFlight.filter((c) => c.columns.has(column))) {
+      const mine = shared(call, w.list).filter((entity) => !flying.has(entity));
+      if (mine.length > 0) join(w, call);
+      addAll(flying, mine);
+    }
+    return flying;
+  }
+
+  function join(w: Waiting, call: Call) {
+    call.consumers.add(w);
+    w.calls.add(call);
+  }
+
+  function collect(w: Waiting, field: CatalogField, asks: Map<string, Ask>) {
+    const state = askable(field, w.query.scope);
+    if (!state) return;
+    const column = columnOf(field);
+    const flying = joinFlying(w, state, column);
+    const missing = [...cells.row(column, w.list).wanting].filter((e) => !flying.has(e));
+    state.stats.misses += missing.length;
+    state.stats.hits += w.list.ids.length - flying.size - missing.length;
+    if (missing.length > 0) addAsk(asks, field, w, missing);
+  }
+
+  function addAsk(
+    asks: Map<string, Ask>,
+    field: CatalogField,
+    w: Waiting,
+    missing: readonly string[],
+  ) {
+    const ask = asks.get(field.provider) ?? {
+      scope: w.query.scope,
+      entities: new Set<string>(),
+      fields: new Set<string>(),
+      waiting: new Set<Waiting>(),
+    };
+    asks.set(field.provider, ask);
+    addAll(ask.entities, missing);
+    ask.fields.add(field.descriptor.id);
+    ask.waiting.add(w);
+  }
+
+  // A provider waiting after a failure is not asked: its cells fail again at once.
+  function send(provider: string, ask: Ask) {
+    const state = providers.get(provider);
+    if (!state) return;
+    const entities = [...ask.entities].sort();
+    const ids = [...ask.fields].sort();
+    if (state.waitUntil <= now()) askProvider(state, ask.scope, entities, ids, [...ask.waiting]);
+    else
+      failCells(
+        ids.map((id) => fields.get(id) as CatalogField),
+        entities,
+      );
+  }
+
+  function failCells(asked: readonly CatalogField[], entities: readonly string[]) {
+    for (const field of asked) for (const entity of entities) failCell(field, entity);
+  }
+
   function failCell(field: CatalogField, entity: string) {
-    const key = cellKey(field, entity);
-    const stored = cache.get(key);
-    store(key, field.descriptor.id, entity, {
-      value: stored?.value,
+    const answer = columnOf(field).cells.get(entity);
+    store(field, entity, {
+      value: answer?.value,
       state: "error",
-      at: stored?.at ?? now(),
+      at: answer?.at ?? now(),
       stale: true,
     });
   }
@@ -499,7 +570,6 @@ export function createBroker(options: BrokerOptions): Broker {
   ) {
     const asked = fieldIds.map((id) => fields.get(id) as CatalogField);
     const dependent = asked.some((f) => f.descriptor.dependsOnAccount);
-    const keys = new Set(asked.flatMap((f) => entities.map((e) => cellKey(f, e))));
     const controller = new AbortController();
     const query = {
       scope,
@@ -509,7 +579,8 @@ export function createBroker(options: BrokerOptions): Broker {
       revision: state.revision,
     };
     const call: Call = {
-      keys,
+      columns: new Set(asked.map(columnOf)),
+      entities: new Set(entities),
       controller,
       dependent,
       consumers: new Set(waiting),
@@ -535,7 +606,7 @@ export function createBroker(options: BrokerOptions): Broker {
       if (controller.signal.aborted) return;
       call.running = true;
       state.stats.calls += 1;
-      state.stats.cellsAsked += keys.size;
+      state.stats.cellsAsked += call.columns.size * call.entities.size;
       const began = now();
       stopTimer = env.timers.set(callTimeout, () => {
         end({ failure: "timedOut" });
@@ -575,33 +646,17 @@ export function createBroker(options: BrokerOptions): Broker {
     state.wait = 0;
     state.waitUntil = 0;
     state.readAt = at;
-    call.complete = envelope.complete;
-    for (const field of asked) {
-      for (const entity of entities) {
+    const answered = asked.flatMap((field) =>
+      entities.map((entity) => {
         const cell = envelope.cells[entity]?.[field.descriptor.id];
-        let next: Stored;
-        if (cell?.known === true) {
-          const value = fitValue(field.descriptor, cell.value);
-          if (value === undefined) state.stats.misfits += 1;
-          const maxAge = field.descriptor.maxAge;
-          next =
-            value === undefined
-              ? { state: "unknown", at, stale: false }
-              : {
-                  value,
-                  state: "known",
-                  at,
-                  stale: false,
-                  ...(typeof maxAge === "number" ? { expires: at + maxAge * 1000 } : {}),
-                };
-        } else {
-          if (!cell) call.complete = false;
-          next = { state: envelope.offline ? "offline" : "unknown", at, stale: false };
-        }
-        store(cellKey(field, entity), field.descriptor.id, entity, next);
-      }
-    }
-    for (const w of call.consumers) if (!call.complete) w.partial = true;
+        const next = answerOf(field, cell, at, Boolean(envelope.offline));
+        store(field, entity, next);
+        return { cell, next };
+      }),
+    );
+    state.stats.misfits += answered.filter(misfit).length;
+    call.complete = envelope.complete && answered.every(({ cell }) => Boolean(cell));
+    markPartial(call);
   }
 
   function failure(
@@ -613,56 +668,45 @@ export function createBroker(options: BrokerOptions): Broker {
     state.stats.failures[kind] += 1;
     state.wait = state.wait ? Math.min(state.wait * 2, LONGEST_WAIT) : FIRST_WAIT;
     state.waitUntil = now() + state.wait;
-    for (const field of asked) for (const entity of entities) failCell(field, entity);
+    failCells(asked, entities);
   }
 
   // A held provider's fields read loading even where the query names no entity yet.
   const heldIn = (query: CellQuery) =>
     query.fields.some((id) => held.has(fields.get(id)?.provider ?? ""));
 
-  function snapshotOf(query: CellQuery, partial: boolean): BrokerSnapshot {
-    const cells = new Map<string, Map<string, CellRead>>();
-    let loading = heldIn(query);
-    const seen = new Set<string>();
-    for (const fieldId of new Set(query.fields)) {
-      const field = fields.get(fieldId);
-      const row = new Map<string, CellRead>();
-      for (const entity of new Set(query.entities)) {
-        const cell: CellRead =
-          field && field.descriptor.scope === query.scope
-            ? read(field, entity)
-            : { state: field ? "unknown" : "absent" };
-        if (cell.state === "loading") loading = true;
-        row.set(entity, cell);
-      }
-      cells.set(fieldId, row);
-      if (field) seen.add(field.provider);
-    }
-    const provenance = [...seen].flatMap((id) => {
-      const state = providers.get(id);
-      return state ? [{ provider: id, revision: state.revision, readAt: state.readAt }] : [];
-    });
+  function snapshotOf(query: CellQuery, list: EntityList, partial: boolean): BrokerSnapshot {
+    const ids = [...new Set(query.fields)];
+    const reads = ids.map((id) => [id, readField(query, id, list)] as const);
+    const loading = heldIn(query) || reads.some(([, read]) => read.loading);
+    const answered = partial ? "partial" : "complete";
+    const seen = new Set(ids.flatMap((id) => fields.get(id)?.provider ?? []));
+    const answering = [...seen].flatMap((id) => providers.get(id) ?? []);
+    const provenance = answering.map(({ descriptor, revision, readAt }) => ({
+      provider: descriptor.id,
+      revision,
+      readAt,
+    }));
     return {
-      cells,
-      completeness: loading ? "loading" : partial ? "partial" : "complete",
+      cells: new Map(reads.map(([id, read]) => [id, read.cells] as const)),
+      completeness: loading ? "loading" : answered,
       provenance,
     };
+  }
+
+  function stopProvider(state: ProviderState) {
+    for (const call of [...state.inFlight]) call.controller.abort();
+    state.notices?.();
   }
 
   function dropProvider(id: string) {
     const state = providers.get(id);
     if (!state) return;
     providers.delete(id);
-    for (const call of [...state.inFlight]) call.controller.abort();
-    state.notices?.();
-    for (const [fieldId, field] of [...fields]) if (field.provider === id) fields.delete(fieldId);
-    for (const key of [...cache.keys()]) {
-      if (key.startsWith(`${id}\u0000`)) {
-        const [, , entity, field] = key.split("\u0000");
-        cache.delete(key);
-        markChanged(field as string, entity as string);
-      }
-    }
+    stopProvider(state);
+    const gone = [...fields].filter(([, field]) => field.provider === id);
+    for (const [fieldId] of gone) fields.delete(fieldId);
+    dropColumns(cells.columnsOf(id));
   }
 
   function addProvider(descriptor: DataProviderDescriptor) {
@@ -685,61 +729,60 @@ export function createBroker(options: BrokerOptions): Broker {
     }
     followNotices(state);
   }
-  function keeps(id: string): boolean {
-    for (const key of cache.keys()) if (key.startsWith(`${id}\u0000`)) return true;
-    return false;
-  }
 
   // A provider's change notices are heard while a consumer subscribes to one of its fields, and
   // while the cache keeps cells of it, so no kept cell outlives a change it was not told of.
   const wants = (id: string) =>
-    [...subscriptions].some((s) => s.query.fields.some((f) => providerOf(f) === id)) || keeps(id);
+    [...subscriptions].some((s) => s.query.fields.some((f) => providerOf(f) === id)) ||
+    cells.keeps(id);
+
+  function note(id: string, change: DataChange) {
+    notices.set(id, [...(notices.get(id) ?? []), change]);
+    scheduleNotices();
+  }
+
+  // A notice that names a field of another provider is counted and dropped.
+  function noticed(state: ProviderState, change: DataChange) {
+    const id = state.descriptor.id;
+    if (providers.get(id) !== state) return;
+    if (foreign(state.descriptor, change)) state.stats.ignoredNotices += 1;
+    else note(id, change);
+  }
+
+  function hear(state: ProviderState) {
+    if (state.notices) return;
+    try {
+      state.notices = state.descriptor.subscribe?.((change) => noticed(state, change ?? {}));
+    } catch {
+      state.stats.ignoredNotices += 1;
+    }
+  }
 
   function followNotices(state: ProviderState) {
-    const id = state.descriptor.id;
-    const wanted = wants(id);
-    if (wanted && !state.notices && state.descriptor.subscribe) {
-      try {
-        state.notices = state.descriptor.subscribe((change) => {
-          if (providers.get(id) !== state) return;
-          const own = new Set(state.descriptor.fields.map((f) => f.id));
-          if (change?.fields?.some((f) => !own.has(f))) {
-            state.stats.ignoredNotices += 1;
-            return;
-          }
-          notices.set(id, [...(notices.get(id) ?? []), change ?? {}]);
-          scheduleNotices();
-        });
-      } catch {
-        state.stats.ignoredNotices += 1;
-      }
-    } else if (!wanted && state.notices) {
-      state.notices();
+    if (wants(state.descriptor.id)) hear(state);
+    else {
+      state.notices?.();
       state.notices = undefined;
     }
+  }
+
+  function outdateAll(column: Column, entities: Iterable<string>) {
+    for (const entity of entities) outdate(column, entity);
+  }
+
+  function applyNotice(id: string, state: ProviderState, list: readonly DataChange[]) {
+    state.revision += 1;
+    revisions.set(id, state.revision);
+    const named = namedBy(list, (c) => c.fields as string[] | undefined);
+    const entities = namedBy(list, (c) => c.entities as string[] | undefined);
+    const columns = cells.columnsOf(id).filter((c) => !named || named.has(c.field));
+    for (const column of columns) outdateAll(column, entities ?? [...column.cells.keys()]);
   }
 
   function applyNotices() {
     for (const [id, list] of notices) {
       const state = providers.get(id);
-      if (!state) continue;
-      state.revision += 1;
-      revisions.set(id, state.revision);
-      const all = list.some((c) => !c.fields)
-        ? undefined
-        : new Set(list.flatMap((c) => c.fields ?? []));
-      const anyEntity = list.some((c) => !c.entities);
-      const entities = new Set(list.flatMap((c) => c.entities ?? []));
-      for (const [key, stored] of cache) {
-        const [provider, , entity, field] = key.split("\u0000") as [string, string, string, string];
-        if (provider !== id) continue;
-        if (all && !all.has(field)) continue;
-        if (!anyEntity && !entities.has(entity)) continue;
-        if (!stored.stale) {
-          stored.stale = true;
-          markChanged(field, entity);
-        }
-      }
+      if (state) applyNotice(id, state, list);
     }
     notices.clear();
   }
@@ -756,27 +799,22 @@ export function createBroker(options: BrokerOptions): Broker {
   const stopAccount = account?.subscribe(() => {
     const next = account.current() ?? "";
     if (next === accountKey) return;
-    for (const state of providers.values()) {
-      for (const call of [...state.inFlight]) if (call.dependent) call.controller.abort();
-    }
-    for (const key of [...cache.keys()]) {
-      const [, owner, entity, field] = key.split("\u0000") as [string, string, string, string];
-      if (owner !== "") {
-        cache.delete(key);
-        markChanged(field, entity);
-      }
-    }
+    const calls = [...providers.values()].flatMap((state) => state.inFlight);
+    for (const call of calls.filter((c) => c.dependent)) call.controller.abort();
+    dropColumns(cells.columns().filter((c) => c.account !== ""));
     accountKey = next;
     scheduleNotices();
   });
 
   return {
     snapshot(query, signal) {
-      if (ended) return Promise.resolve(snapshotOf(query, false));
+      const list = cells.listOf(query.entities);
+      if (ended) return Promise.resolve(snapshotOf(query, list, false));
       return new Promise((resolve) => {
         const w: Waiting = {
           query,
-          reader: readerOf(query),
+          reader: { fields: new Set(query.fields), entities: list.has },
+          list,
           signal,
           calls: new Set(),
           partial: false,
@@ -784,7 +822,7 @@ export function createBroker(options: BrokerOptions): Broker {
             signal?.removeEventListener("abort", onAbort);
             const i = pending.indexOf(w);
             if (i >= 0) pending.splice(i, 1);
-            resolve(snapshotOf(query, w.partial));
+            resolve(snapshotOf(query, list, w.partial));
           },
         };
         const onAbort = () => {
@@ -833,9 +871,7 @@ export function createBroker(options: BrokerOptions): Broker {
       scheduleNotices();
     },
     invalidate(provider, change = {}) {
-      if (!providers.has(provider)) return;
-      notices.set(provider, [...(notices.get(provider) ?? []), change]);
-      scheduleNotices();
+      if (providers.has(provider)) note(provider, change);
     },
     suspend() {
       suspended = true;
@@ -845,16 +881,7 @@ export function createBroker(options: BrokerOptions): Broker {
     },
     resume() {
       suspended = false;
-      const at = now();
-      for (const [key, stored] of cache) {
-        const [, , entity, field] = key.split("\u0000") as [string, string, string, string];
-        const device = fields.get(field)?.descriptor.scope === "device";
-        const expired = stored.expires !== undefined && stored.expires <= at;
-        if ((device || expired) && !stored.stale) {
-          stored.stale = true;
-          markChanged(field, entity);
-        }
-      }
+      for (const column of cells.columns()) outdateOnReturn(column);
       scheduleNotices();
     },
     diagnostics() {
@@ -888,16 +915,11 @@ export function createBroker(options: BrokerOptions): Broker {
       if (ended) return;
       ended = true;
       periods.teardown();
-      flushTimer?.();
-      noticeTimer?.();
-      stopAccount?.();
-      for (const state of providers.values()) {
-        for (const call of [...state.inFlight]) call.controller.abort();
-        state.notices?.();
-      }
+      for (const stop of [flushTimer, noticeTimer, stopAccount]) stop?.();
+      for (const state of providers.values()) stopProvider(state);
       for (const w of pending.splice(0)) w.settle();
       subscriptions.clear();
-      cache.clear();
+      cells.clear();
     },
   };
 }

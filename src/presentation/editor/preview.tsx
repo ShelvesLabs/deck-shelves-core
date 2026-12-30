@@ -1,11 +1,13 @@
 // The editors' preview: the draft resolved as a save would write it, a moment after each change,
 // and drawn as the Home's row with small cards and the editor's marks.
-import type { Result } from "@santojon/resolver";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   addedGames,
   cappedGames,
   effectiveOrder,
+  type FoundLine,
+  foundLine,
+  lacksStoreData,
   moved,
   orderingShelf,
   PREVIEW_DELAY_MS,
@@ -14,6 +16,8 @@ import {
   shownCount,
 } from "../../editor/preview";
 import { placedPrefix } from "../../editor/shelf-draft";
+import { isOnlineSource } from "../../settings/sources";
+import type { ShelfResult } from "../../shelves/resolve";
 import type { SelectionMark } from "../shelf/cards";
 import { ShelfRow } from "../shelf/row";
 import { useScreen, useTexts } from "../screen";
@@ -21,12 +25,16 @@ import { useScreen, useTexts } from "../screen";
 type Doc = Record<string, unknown>;
 
 export interface DraftResult {
-  /** The games found, unset while the draft resolves. */
+  /** The games read, unset while the draft resolves. */
   readonly count: number | null;
+  /** What the count line says of them, unset while the draft resolves. */
+  readonly line: FoundLine | null;
   /** The games the preview shows, in the resolver's order. */
   readonly resolved: readonly number[];
   /** Some games wait for store data that is not there. */
   readonly missingData: boolean;
+  /** The store was asked nothing: the games are what the records hold. */
+  readonly kept: boolean;
   /** Resolves again with a new random draw. */
   refresh(): void;
 }
@@ -41,51 +49,90 @@ export interface DraftAsked {
   readonly hiddenPickerOpen: boolean;
   /** A tab source with no tab picked resolves to nothing. */
   readonly empty?: boolean;
+  /** The store is asked only once the draft is refreshed, never by opening or changing it. */
+  readonly kept?: boolean;
 }
+
+// The draft as text, and whether it keeps to the records: until its refresh, and again once it
+// changes.
+function useKept(asked: DraftAsked, shelf: Doc) {
+  const text = JSON.stringify(shelf);
+  const latest = useRef(text);
+  latest.current = text;
+  const [refreshed, setRefreshed] = useState<string>();
+  useEffect(() => () => setRefreshed((at) => (at === text ? undefined : at)), [text]);
+  return {
+    kept: asked.kept === true && refreshed !== text,
+    ask: () => setRefreshed(latest.current),
+  };
+}
+
+/** The text of a count that found no game: none matches, or the place gives no library to match. */
+export function useNoGamesText(): string {
+  const { facade } = useScreen();
+  return useTexts()(facade.ports.library ? "preview_empty" : "place_without_library");
+}
+
+const NOTHING_FOUND: FoundLine = { key: "preview_empty", count: 0 };
 
 /** The draft's result, resolved 500 ms after the last change, an earlier resolve cancelled. */
 export function useDraftResult(asked: DraftAsked): DraftResult {
   const { facade } = useScreen();
   const [count, setCount] = useState<number | null>(null);
+  const [line, setLine] = useState<FoundLine | null>(null);
   const [resolved, setResolved] = useState<readonly number[]>([]);
   const [missingData, setMissingData] = useState(false);
   const [draw, setDraw] = useState(0);
   const id = `${String(asked.saved.id ?? "")}-preview`;
+  const draft = previewShelf(
+    { ...asked.saved, id },
+    asked.limit,
+    asked.hiddenPickerOpen,
+    asked.smart,
+  );
+  const { kept, ask } = useKept(asked, draft);
   // As text, so only a change to what resolves resolves again.
   const request = JSON.stringify({
-    shelf: previewShelf({ ...asked.saved, id }, asked.limit, asked.hiddenPickerOpen),
+    shelf: draft,
+    kept,
     smart: asked.smart,
     empty: asked.empty === true,
     keep: shownCount(asked.limit, asked.manual, asked.manualOrder),
     draw,
   });
   useEffect(() => {
-    const { shelf, smart, empty, keep } = JSON.parse(request) as {
+    const { shelf, smart, empty, keep, ...how } = JSON.parse(request) as {
       shelf: Doc;
+      kept: boolean;
       smart: boolean;
       empty: boolean;
       keep: number;
     };
     setCount(null);
+    setLine(null);
     if (empty) {
+      setMissingData(false);
       setCount(0);
+      setLine(NOTHING_FOUND);
       setResolved([]);
       return;
     }
     const controller = new AbortController();
     const timers = facade.ports.environment?.timers;
     const run = () =>
-      void facade.preview(shelf, { smart, signal: controller.signal }).then(
-        (result: Result) => {
+      void facade.preview(shelf, { smart, kept: how.kept, signal: controller.signal }).then(
+        (result) => {
           if (controller.signal.aborted) return;
-          setMissingData(result.state === "offline");
+          setMissingData(lacksStoreData(result, shelf.source));
           setCount(result.ids.length);
+          setLine(foundLine(result, shelf.source));
           setResolved(result.ids.slice(0, keep));
         },
         () => {
           if (controller.signal.aborted) return;
           setMissingData(false);
           setCount(0);
+          setLine(NOTHING_FOUND);
           setResolved([]);
         },
       );
@@ -98,11 +145,15 @@ export function useDraftResult(asked: DraftAsked): DraftResult {
   usePreviewReads(id, asked, () => setDraw((n) => n + 1));
   return {
     count,
+    line,
     resolved,
     missingData,
+    kept,
     refresh() {
-      facade.refreshShelf(id);
-      setDraw((n) => n + 1);
+      facade.previewing.refresh(id, asked.saved, asked.smart, () => {
+        ask();
+        setDraw((n) => n + 1);
+      });
     },
   };
 }
@@ -127,6 +178,10 @@ export interface PreviewMarks {
   readonly picked?: ReadonlySet<number>;
   toggle?(appId: number): void;
 }
+
+// Without a game there is no row, but for the Refresh card of an online draft that lacks its data.
+const drawsNothing = ({ resolved, missingData }: DraftResult, source: unknown) =>
+  resolved.length === 0 && !(missingData && isOnlineSource(source));
 
 /** The row under the editor's tabs. */
 export function EditorPreview(p: {
@@ -206,9 +261,9 @@ export function EditorPreview(p: {
     return true;
   };
 
-  if (p.result.resolved.length === 0)
+  if (drawsNothing(p.result, p.shelf.source))
     return <div className="ds-editor-preview ds-editor-hint">{t("preview_loading")}</div>;
-  const result: Result = {
+  const result: ShelfResult = {
     ids: games,
     state: "ready",
     absent: [],
@@ -225,9 +280,11 @@ export function EditorPreview(p: {
         smart={false}
         result={result}
         preview
+        kept={p.result.kept}
         selections={selections}
         onToggleSelection={toggle}
         onRefresh={p.result.refresh}
+        grabbed={grabbed}
         onMove={p.sortingByHand && grabbed !== undefined ? move : undefined}
       />
       {p.result.missingData ? (
@@ -259,10 +316,12 @@ export function useSourceOrdering(
     const cancel = facade.ports.environment?.timers.set(
       ORDERING_DELAY_MS,
       () =>
-        void facade.preview(JSON.parse(asked) as Doc, { signal: controller.signal }).then(
-          (result) => !controller.signal.aborted && setBase(result.ids),
-          () => !controller.signal.aborted && setBase([]),
-        ),
+        void facade
+          .preview(JSON.parse(asked) as Doc, { kept: true, signal: controller.signal })
+          .then(
+            (result) => !controller.signal.aborted && setBase(result.ids),
+            () => !controller.signal.aborted && setBase([]),
+          ),
     );
     return () => {
       controller.abort();
@@ -294,8 +353,10 @@ export function SourceOrderPreview(p: {
     : t("composite_source_ordering", { source });
   const result: DraftResult = {
     count: p.ids.length,
+    line: null,
     resolved: p.ids,
     missingData: false,
+    kept: true,
     refresh() {},
   };
   return (

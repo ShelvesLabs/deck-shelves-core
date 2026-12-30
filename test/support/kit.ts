@@ -78,6 +78,17 @@ export function kit() {
   const roamingReads: string[] = [];
   const written: Doc[] = [];
   const library = fakeLibrary([...APPS]);
+  const libraryHeard = new Set<symbol>();
+  const hear = library.subscribe.bind(library);
+  library.subscribe = (listener) => {
+    const token = Symbol();
+    libraryHeard.add(token);
+    const stop = hear(listener);
+    return () => {
+      libraryHeard.delete(token);
+      stop();
+    };
+  };
   const backend = scriptedBackend({
     get_settings: () => ({ ok: true, state: written.at(-1) ?? FILE, rev: written.length + 1 }),
     set_settings: ({ settings }) => {
@@ -122,7 +133,7 @@ export function kit() {
     written,
     library,
     roamingReads,
-    listening: () => device.size() + accountHeard.size() + events.size(),
+    listening: () => device.size() + accountHeard.size() + events.size() + libraryHeard.size,
     async setReadings(next: DeviceReadings) {
       readings = next;
       device.tell();

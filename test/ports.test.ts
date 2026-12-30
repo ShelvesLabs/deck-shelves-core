@@ -3,13 +3,22 @@ import { describe, expect, it } from "vitest";
 import * as integrations from "../src/integrations";
 import { kitPassed, runPortKit } from "../src/port-kit";
 import { incomplete, PORTS, PORTS_VERSION, unavailable } from "../src/port-set";
-import { type InputEvent, NETWORK_HOSTS, NetworkError, type QamSection } from "../src/ports";
+import {
+  hiddenLeftOut,
+  type InputEvent,
+  NETWORK_HOSTS,
+  NetworkError,
+  QAM_SECTION_ANCHORS,
+  type QamSection,
+  type QamTab,
+} from "../src/ports";
 import { startCore } from "../src/start";
 import { backendHosts } from "./support/backend";
 import { manualEnvironment, memoryStorage } from "./support/fakes";
 import { fakeHost } from "./support/host";
 import { fakeLibrary } from "./support/library";
 import { fakeCoexistence, fakeNetwork } from "./support/network";
+import { fakeSteamCollections } from "./support/steam-collections";
 import { fakeTabSections } from "./support/tab-sections";
 
 function bindings() {
@@ -30,6 +39,7 @@ function bindings() {
       },
     },
     earlierRecords: { read: async () => undefined },
+    steamCollections: fakeSteamCollections([], true).port,
     sidecar: { tabs: () => () => {}, subscribeOpen: () => () => {} },
     input: { subscribe: () => () => {} },
     filePicker: { pickFile: async () => undefined, pickFolder: async () => undefined },
@@ -90,8 +100,8 @@ function screenPorts() {
 }
 
 describe("the port set", () => {
-  it("declares the 26 ports, Lifecycle and Environment required", () => {
-    expect(Object.keys(PORTS)).toHaveLength(26);
+  it("declares the 29 ports, Lifecycle and Environment required", () => {
+    expect(Object.keys(PORTS)).toHaveLength(29);
     const required = Object.entries(PORTS)
       .filter(([, rule]) => "required" in rule)
       .map(([name]) => name);
@@ -173,6 +183,152 @@ describe("the port kit", () => {
     const results = await runPortKit(bindings(), { statedVersion: PORTS_VERSION, again: bindings });
     expect(results.filter((r) => !r.ok)).toEqual([]);
     expect(kitPassed(results)).toBe(true);
+  });
+
+  it("is at 2.11.0 and passes bindings that state 2.10.0", async () => {
+    expect(PORTS_VERSION).toBe("2.11.0");
+    const results = await runPortKit(bindings(), { statedVersion: "2.10.0", again: bindings });
+    expect(kitPassed(results)).toBe(true);
+  });
+
+  it("reads what the Steam collections offer and asks for no change", async () => {
+    const b = bindings();
+    const failed = async (steamCollections: object) =>
+      (await runPortKit({ ...b, steamCollections }, { statedVersion: PORTS_VERSION }))
+        .filter((r) => !r.ok)
+        .map((r) => r.check);
+    const some = fakeSteamCollections([], true);
+    expect(await failed(some.port)).toEqual([]);
+    expect(some.calls).toEqual([]);
+    const plain = fakeSteamCollections();
+    plain.offer({ confirmed: undefined });
+    expect(await failed(plain.port)).toEqual([]);
+    expect(unavailable({ ...b, steamCollections: plain.port })).toContain(
+      "steamCollections.createDynamic",
+    );
+    for (const report of [
+      { store: true, ready: 1 },
+      { ...plain.port.report(), confirmedDynamic: "yes" },
+    ])
+      expect(await failed({ ...some.port, report: () => report })).toEqual([
+        "steam collections report what they offer",
+      ]);
+  });
+
+  it("takes a yes, a no or nothing of the Appearance answers", async () => {
+    const answer = (now: unknown, stop: unknown = () => {}) => ({
+      current: () => now,
+      subscribe: () => stop,
+    });
+    const failed = async (appearance: object) =>
+      (await runPortKit({ ...bindings(), appearance }, { statedVersion: PORTS_VERSION }))
+        .filter((r) => !r.ok)
+        .map((r) => r.check);
+    const theme = "appearance theme is a yes, a no or unknown";
+    const motion = "appearance reduced motion is a yes, a no or unknown";
+    expect(await failed({ theme: answer(true), reducedMotion: answer(false) })).toEqual([]);
+    expect(await failed({ reducedMotion: answer(undefined) })).toEqual([]);
+    expect(await failed({ theme: answer("dark"), reducedMotion: answer(null) })).toEqual([
+      theme,
+      motion,
+    ]);
+    expect(await failed({ theme: answer(true, null) })).toEqual([theme]);
+    expect(unavailable({ ...bindings(), appearance: {} })).toEqual(
+      expect.arrayContaining(["appearance.theme", "appearance.reducedMotion"]),
+    );
+    expect(incomplete({ ...bindings(), appearance: {} })).toEqual([]);
+  });
+
+  it("takes its own key back from a roaming storage that removes, and fails one that keeps it", async () => {
+    const check = "roaming storage keeps a text";
+    const kept = new Map<string, string>();
+    const roaming = {
+      read: async (key: string) => kept.get(key),
+      write: async (key: string, value: string) => void kept.set(key, value),
+    };
+    const run = async (remove?: (key: string) => Promise<void>) => {
+      const roamingStorage = remove ? { ...roaming, remove } : roaming;
+      const results = await runPortKit(
+        { ...bindings(), roamingStorage },
+        { statedVersion: PORTS_VERSION },
+      );
+      return results.find((r) => r.check === check)?.ok;
+    };
+    expect(unavailable(bindings())).toContain("roamingStorage.remove");
+    expect(await run(async (key) => void kept.delete(key))).toBe(true);
+    expect([...kept.keys()]).toEqual([]);
+    expect(await run()).toBe(true);
+    expect([...kept.keys()]).toEqual(["port-kit-check"]);
+    expect(await run(async () => {})).toBe(false);
+  });
+
+  it("asks a roaming storage that removes to tell a missing key from a read that failed", async () => {
+    const kept = new Map<string, string>();
+    const failed = async (more: object) => {
+      const roamingStorage = {
+        read: async (key: string) => {
+          if (!kept.has(key)) throw new Error("not found");
+          return kept.get(key);
+        },
+        write: async (key: string, value: string) => void kept.set(key, value),
+        ...more,
+      };
+      const ports = { ...bindings(), roamingStorage };
+      const results = await runPortKit(ports, { statedVersion: PORTS_VERSION });
+      return results.filter((r) => !r.ok).map((r) => r.check);
+    };
+    const remove = async (key: string) => void kept.delete(key);
+    expect(await failed({})).toEqual([]);
+    expect(await failed({ remove })).toEqual([
+      "roaming storage keeps a text",
+      "roaming storage reads a missing key as nothing",
+    ]);
+    expect(await failed({ remove, read: async (key: string) => kept.get(key) })).toEqual([]);
+  });
+
+  it("lets a library say whether it tells the hidden apps, with a yes or a no", async () => {
+    const b = bindings();
+    expect(unavailable(b)).toContain("library.tellsHidden");
+    expect(incomplete(b)).toEqual([]);
+    const check = "library says whether it tells the hidden apps";
+    const said = async (answer?: unknown) => {
+      const library = Object.assign(
+        fakeLibrary([]),
+        answer === undefined ? {} : { tellsHidden: () => answer },
+      );
+      const results = await runPortKit({ ...b, library }, { statedVersion: PORTS_VERSION });
+      return results.filter((r) => r.check === check).map((r) => r.ok);
+    };
+    expect(await said()).toEqual([]);
+    expect(await said(false)).toEqual([true]);
+    expect(await said(true)).toEqual([true]);
+    expect(await said("no")).toEqual([false]);
+    expect(hiddenLeftOut(b.library)).toBe(false);
+    expect(hiddenLeftOut({ ...b.library, tellsHidden: () => true })).toBe(false);
+    expect(hiddenLeftOut({ ...b.library, tellsHidden: () => false })).toBe(true);
+  });
+
+  it("lists the place before the overlay level, which earlier bindings leave unanswered", async () => {
+    expect(QAM_SECTION_ANCHORS.performance).toEqual([
+      "top",
+      "before-overlay-level",
+      "after-overlay-level",
+      "end",
+    ]);
+    const known = fakeTabSections();
+    const earlier = {
+      ...known.port,
+      anchors(tab: QamTab) {
+        const answer = known.port.anchors(tab);
+        const anchors = answer.anchors.filter((anchor) => anchor !== "before-overlay-level");
+        return { ...answer, anchors };
+      },
+    };
+    const results = await runPortKit(
+      { ...bindings(), tabSections: earlier },
+      { statedVersion: "2.10.0" },
+    );
+    expect(results.filter((r) => !r.ok)).toEqual([]);
   });
 
   it("fails another major, a missing Lifecycle, a writing Earlier records and an id that changes", async () => {
@@ -365,6 +521,65 @@ describe("the port kit", () => {
     expect(noRun.filter((r) => !r.ok).map((r) => r.check)).toEqual([
       "library quick action has a kind and a run",
     ]);
+  });
+
+  it("checks that the languages of an app are tags read at once and that the lists end", async () => {
+    const b = bindings();
+    const apps = [
+      { appId: 7, name: "Seven" },
+      { appId: 8, name: "Eight" },
+    ];
+    const failed = async (languages: object) => {
+      const library = Object.assign(fakeLibrary(apps), { languages });
+      const results = await runPortKit({ ...b, library }, { statedVersion: PORTS_VERSION });
+      return results.filter((r) => !r.ok).map((r) => r.check);
+    };
+    const lists = async () => {};
+    const of = (appId: number) => (appId === 7 ? ["en", "pt-BR", "es-419"] : undefined);
+    expect(await failed({ of, lists })).toEqual([]);
+    const read = "library languages of an app are tags, never an empty list";
+    expect(await failed({ of: (appId: number) => (appId === 8 ? [] : ["en"]), lists })).toEqual([
+      read,
+    ]);
+    expect(await failed({ of: () => ["english"], lists })).toEqual([read]);
+    expect(await failed({ of: async () => ["en"], lists })).toEqual([read]);
+    expect(await failed({ of: () => Promise.reject(new Error("offline")), lists })).toEqual([read]);
+    const rejecting = async () => {
+      throw new Error("offline");
+    };
+    expect(await failed({ of, lists: rejecting })).toEqual([
+      "library language lists settle once ended",
+    ]);
+  });
+
+  it("asks the store nothing of the languages, and checks the client's language when given", async () => {
+    const b = bindings();
+    const asked: unknown[] = [];
+    const languages = {
+      of: () => undefined,
+      lists: async (appIds: readonly number[], options: { signal?: AbortSignal }) => {
+        asked.push([appIds, options.signal?.aborted]);
+      },
+    };
+    const checked = (clientLanguage?: object) =>
+      runPortKit(
+        {
+          ...b,
+          library: Object.assign(fakeLibrary([]), { languages }),
+          environment: { ...b.environment, clientLanguage },
+        },
+        { statedVersion: PORTS_VERSION },
+      );
+    const failed = async (clientLanguage?: object) =>
+      (await checked(clientLanguage)).filter((r) => !r.ok).map((r) => r.check);
+    const subscribe = () => () => {};
+    expect(await failed()).toEqual([]);
+    expect(asked).toEqual([[[], true]]);
+    expect(await failed({ current: () => "pt-BR", subscribe })).toEqual([]);
+    expect(await failed({ current: () => undefined, subscribe })).toEqual([]);
+    const check = "environment client language is a tag and its subscription stops";
+    expect(await failed({ current: () => "brazilian", subscribe })).toEqual([check]);
+    expect(await failed({ current: () => "pt-BR", subscribe: () => undefined })).toEqual([check]);
   });
 
   it("checks the device's fields in use and that the column gives its tabs back", async () => {

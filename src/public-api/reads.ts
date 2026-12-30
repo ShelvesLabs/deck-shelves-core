@@ -1,6 +1,7 @@
-// What the public API reads: the settings document's shelves, smart shelves, saved filters,
-// profiles and snapshot, the catalogs, the focused card, the art the cards hold, the integrations,
-// the plugins' texts and the environment, as plain data. Nothing here runs before a plugin asks.
+// What the public API reads: the settings document's shelves and smart shelves as views of its
+// canonical shelves, its saved filters, profiles and snapshot, the catalogs, the focused card, the
+// art the cards hold, the integrations, the plugins' texts and the environment, as plain data.
+// Nothing here runs before a plugin asks.
 import type {
   AssetType,
   EnvironmentInfo,
@@ -16,10 +17,13 @@ import { ENGLISH, languageOf } from "../languages";
 import type { AppArt, EnvironmentPort, SystemName } from "../ports";
 import type { Registry } from "../registry/registry";
 import type { SettingsDocument } from "../settings/model";
+import type { Stored } from "../settings/values";
 import type { ArtBook } from "../shelves/art";
+import { type CanonicalShelf, canonicalShelves } from "../shelves/canonical";
 import type { Reads } from "./api";
+import { capabilitiesOf } from "./capabilities";
 import { keyboardShortcuts, shelfTemplates, shortcuts, triggerCatalog } from "./catalogs";
-import type { RegistrationRecord } from "./runtime";
+import type { RegistrationRecord, RegistrationState } from "./runtime";
 import type { PluginTexts } from "./translations";
 
 type Doc = Readonly<Record<string, unknown>>;
@@ -36,27 +40,30 @@ const flag = (value: unknown) => value === true;
 const optional = <K extends string>(key: K, value: unknown) =>
   value === undefined ? {} : ({ [key]: value } as Record<K, never>);
 
-const shelfOf = (s: Doc): PublicShelf => ({
-  id: String(s.id),
-  title: String(s.title ?? ""),
-  enabled: s.enabled !== false,
-  hidden: flag(s.hidden),
-  source: s.source as PublicShelf["source"],
-  ...optional("limit", s.limit),
-  ...optional("sort", s.sort),
-  ...optional("sortReverse", s.sortReverse),
+const shelfOf = ({ id, source, fields }: CanonicalShelf): PublicShelf => ({
+  id: String(id),
+  title: String(fields.title ?? ""),
+  enabled: fields.enabled !== false,
+  hidden: flag(fields.hidden),
+  source: source as PublicShelf["source"],
+  ...optional("limit", fields.limit),
+  ...optional("unlimited", fields.unlimited),
+  ...optional("sort", fields.sort),
+  ...optional("sortReverse", fields.sortReverse),
 });
 
-const smartOf = (s: Doc): PublicSmartShelf => ({
-  id: String(s.id),
-  title: String(s.title ?? ""),
-  mode: String(s.mode ?? ""),
-  enabled: s.enabled !== false,
-  hidden: flag(s.hidden),
-  ...optional("limit", s.limit),
-  ...optional("sort", s.sort),
-  ...optional("sortReverse", s.sortReverse),
-  ...optional("smartParams", s.smartParams),
+// A smart shelf as a plugin reads one: its recipe and the recipe's parameters come from its source.
+const smartOf = ({ id, source, fields }: CanonicalShelf): PublicSmartShelf => ({
+  id: String(id),
+  title: String(fields.title ?? ""),
+  mode: String(source?.mode ?? ""),
+  enabled: fields.enabled !== false,
+  hidden: flag(fields.hidden),
+  ...optional("limit", fields.limit),
+  ...optional("unlimited", fields.unlimited),
+  ...optional("sort", fields.sort),
+  ...optional("sortReverse", fields.sortReverse),
+  ...optional("smartParams", source?.smartParams),
 });
 
 const savedOf = (f: Doc): PublicSavedFilter => ({
@@ -144,7 +151,7 @@ const ART_KINDS = new Map<string, keyof AppArt>([
   ["icon", "icon"],
 ]);
 
-function tell<T>(listener: (value: T) => void, value: T) {
+export function tell<T>(listener: (value: T) => void, value: T) {
   try {
     listener(value);
   } catch {
@@ -174,17 +181,30 @@ export interface IntegrationsSource {
 
 const standing = (r: RegistrationRecord) => r.state === "mounting" || r.state === "mounted";
 
+// Whether the user left an integration on: each is, unless the document turns its name off.
+export const integrationOn = (doc: SettingsDocument, name: string): boolean =>
+  flagMap(doc.integrationsEnabled)[name] !== false;
+
+// A name none of whose registrations stands takes the state of its last one.
+const STATUS: Readonly<Record<RegistrationState, IntegrationInfo["status"]>> = {
+  mounting: "ready",
+  mounted: "ready",
+  failed: "failing",
+  refused: "absent",
+  unmounted: "absent",
+};
+
 // One entry per name, in the order first received, installed while any of them stands.
 function integrationsOf(
   records: readonly RegistrationRecord[],
-  enabled: Readonly<Record<string, unknown>>,
+  on: (name: string) => boolean,
   nameOf: (name: string) => string,
 ): IntegrationInfo[] {
   const byName = new Map<string, IntegrationInfo>();
   for (const r of records.filter((record) => record.name)) {
     const installed = byName.get(r.name)?.installed === true || standing(r);
-    const entry = { id: r.name, displayName: nameOf(r.name), enabled: enabled[r.name] !== false };
-    byName.set(r.name, { ...entry, installed });
+    const entry = { id: r.name, displayName: nameOf(r.name), enabled: on(r.name) };
+    byName.set(r.name, { ...entry, installed, status: installed ? "ready" : STATUS[r.state] });
   }
   return [...byName.values()];
 }
@@ -195,17 +215,21 @@ export interface DocumentReadsOptions {
   readonly environment: () => EnvironmentInfo;
   /** Resolves a shelf again now. */
   readonly refreshShelf?: (id: string) => void;
+  /** The results of the shelves on show. */
+  readonly results: Pick<Reads, "getShelfResult" | "subscribeShelfResult">;
   readonly focusedCard: FocusedCard;
   readonly art: ArtBook;
   readonly texts: PluginTexts;
   readonly integrations: IntegrationsSource;
+  /** Why a game is or is not on a shelf; none answered without it. */
+  readonly explain?: Reads["explainShelfGame"];
 }
 
 export function documentReads(o: DocumentReadsOptions): Reads {
   const doc = () => o.document.current();
   const subscribeTo = <T>(read: () => T) => changesOf(read, o.document.subscribe);
-  const shelves = () => list(doc(), "shelves").map(shelfOf);
-  const smartShelves = () => list(doc(), "smartShelves").map(smartOf);
+  const shelves = () => canonicalShelves(doc() as Stored, "shelf").map(shelfOf);
+  const smartShelves = () => canonicalShelves(doc() as Stored, "smart").map(smartOf);
   const savedFilters = () => [
     ...list(doc(), "savedFilters").map(savedOf),
     ...o.registry.list<PublicSavedFilter & Doc>("savedFilter").map(savedOf),
@@ -216,7 +240,7 @@ export function documentReads(o: DocumentReadsOptions): Reads {
     return o.texts.find(language, key) ?? o.texts.find(ENGLISH, key) ?? name;
   };
   const integrations = () =>
-    integrationsOf(o.integrations.records(), flagMap(doc().integrationsEnabled), nameOf);
+    integrationsOf(o.integrations.records(), (name) => integrationOn(doc(), name), nameOf);
   const integrationChanges = (heard: () => void) => {
     const stops = [o.integrations.subscribe(heard), o.document.subscribe(heard)];
     return () => {
@@ -237,6 +261,9 @@ export function documentReads(o: DocumentReadsOptions): Reads {
     subscribeShelves: subscribeTo(shelves),
     subscribeSmartShelves: subscribeTo(smartShelves),
     refreshShelf: (id) => o.refreshShelf?.(id),
+    // Only a mount refreshes a source, through its own reads.
+    refreshShelfSource: () => {},
+    ...o.results,
     getSavedFilters: savedFilters,
     getSavedSmartFilters: () => list(doc(), "savedSmartFilters").map(savedSmartOf),
     subscribeSavedFilters: subscribeTo(savedFilters),
@@ -258,6 +285,8 @@ export function documentReads(o: DocumentReadsOptions): Reads {
     getSettingsSnapshot: () => settingsOf(doc()),
     subscribeSettingsSnapshot: subscribeTo(() => settingsOf(doc())),
     getEnvironment: o.environment,
+    getCapabilities: () => capabilitiesOf(o.environment().contractVersion),
+    explainShelfGame: o.explain ?? (() => Promise.resolve(null)),
     registerTranslations: (locale, dict) => o.texts.add(locale, dict),
   };
 }

@@ -20,7 +20,7 @@ const draft = (more: Partial<AlertDraft> = {}): AlertDraft => ({
 });
 
 // A shelf on a collection whose games the test moves.
-async function withAlert(more: Partial<AlertDraft> = {}, fixtureBuild = false) {
+async function withAlert(more: Partial<AlertDraft> = {}, fixtureBuild = false, ports: Doc = {}) {
   const k = kit();
   const lists = [{ id: "c1", name: "Weekend", appIds: [10, 30] }];
   const library = fakeLibrary(k.bindings.library.apps().slice(), { collections: lists });
@@ -32,7 +32,7 @@ async function withAlert(more: Partial<AlertDraft> = {}, fixtureBuild = false) {
     source: { type: "collection", collectionId: "c1" },
   };
   k.written.push({ ...FILE, shelves: [weekend] });
-  const start = startCore(k.bindings, { host: fakeHost(), fixtureBuild });
+  const start = startCore({ ...k.bindings, ...ports }, { host: fakeHost(), fixtureBuild });
   const features = start.features;
   if (!features) throw new Error("no features");
   await settled(k.env, features.started, 1_000);
@@ -111,6 +111,43 @@ describe("alerts while the plugin runs", () => {
     s.switchAccount("76561190000000002");
     await s.env.advance(1_000);
     expect(s.state()).toEqual({ kind: "stopped", reason: "account" });
+  });
+
+  type Running = Awaited<ReturnType<typeof withAlert>>;
+  const turned = (field: "alertsEnabled" | "enabled") => ({
+    stop: (s: Running) => s.features.preferences.set(field, false),
+    back: (s: Running) => s.features.preferences.set(field, true),
+  });
+  it.each([
+    ["switch", turned("alertsEnabled")],
+    ["plugin", turned("enabled")],
+    [
+      "account",
+      {
+        stop: (s: Running) => s.switchAccount("76561190000000002"),
+        back: (s: Running) => s.env.advance(10_000),
+      },
+    ],
+  ] as const)(
+    "go from stopped by the %s to checked, over the place's storage",
+    async (reason, { stop, back }) => {
+      const s = await withAlert();
+      await stop(s);
+      await s.env.advance(0);
+      expect(s.state()).toEqual({ kind: "stopped", reason });
+      await back(s);
+      await s.env.advance(0);
+      expect(s.state()).toEqual({ kind: "waiting" });
+      await s.env.advance(2 * MINUTE);
+      expect(s.state()).toMatchObject({ kind: "checked" });
+      expect(await s.bindings.storage.read(RECORDS_KEY)).toBeDefined();
+    },
+  );
+
+  it("say the device cannot keep their records where the place gives no storage", async () => {
+    const s = await withAlert({}, false, { storage: undefined });
+    await s.env.advance(2 * MINUTE);
+    expect(s.state()).toEqual({ kind: "stopped", reason: "storage" });
   });
 
   it("stop while switched off, and check nothing", async () => {

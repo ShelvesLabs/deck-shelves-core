@@ -2,9 +2,9 @@
 // Environment nothing starts; any other port left out keeps only the features that need it off.
 // With a backend the user's state starts too, each part after the ones it reads: the store, the
 // earlier line's records, the account, the game lists, the sync, the domain over them, the rules,
-// the profiles and their triggers. The teardown stops them in the reverse order. With other copies
-// of the plugin running, each effect waits until this copy holds it.
-import type { ArtStore } from "@shelveslabs/data/art";
+// the profiles and their triggers. The teardown stops them in the reverse order, all in the turn
+// it is called. With other copies of the plugin running, each effect waits until this copy holds
+// it.
 import { type Activation, type ActivationOptions, activate } from "./activation";
 import { type Accounts, accounts } from "./accounts/accounts";
 import { type Alerts, createAlerts } from "./alerts/alerts";
@@ -40,11 +40,15 @@ import { type Boots, boots } from "./home/boots";
 import { type KeptDescriptions, keptDescriptions } from "./online/kept-descriptions";
 import { createOnline, type Online, type OnlineSwitches, onlineOn } from "./online/online";
 import { type PanelNotice, panelNoticeOf, type UpdateChecks, updateChecks } from "./panel/notice";
+import { NO_OWN_TAB, type OwnTab, ownTab } from "./panel/own-tab";
 import { type PortBindings, PORTS_VERSION, unavailable } from "./port-set";
 import type {
   AccountPort,
   AppEventsPort,
   AppMenuPort,
+  AppearancePort,
+  ArtCache,
+  ArtCachePort,
   BackendPort,
   ClientSettingsPort,
   CoexistencePort,
@@ -65,6 +69,7 @@ import type {
   RecentsPort,
   RoamingStoragePort,
   SidecarPort,
+  SteamCollectionsPort,
   StoragePort,
   TabSectionsPort,
   UiPort,
@@ -95,19 +100,23 @@ import {
   type SettingsStore,
 } from "./settings/store";
 import { ANSWERS_KEY } from "./shelves/answers";
+import { storeArt } from "./shelves/art-cache";
 import { isOnlineSource } from "./settings/sources";
 import type { Stored } from "./settings/values";
 import { type ShelfCommands, shelfCommands } from "./shelves/commands";
 import { type SavedFilters, savedFilters } from "./shelves/saved-filters";
+import { type RefusedSource, refusedSources } from "./shelves/source-parameters";
 import { type Recents, recentsController } from "./recents/controller";
 import { createRewind, type Rewind } from "./rewind/rewind";
-import { type CloudSync, cloudSync, type SyncNotice } from "./sync/sync";
+import { LINKS_KEY } from "./steam-collections/links";
+import { type CloudSync, cloudSync, LATEST_KEY, type SyncNotice } from "./sync/sync";
 import { type HomeVisibility, homeVisibility } from "./visibility/home";
 import { type LogBook, logBook } from "./diagnostics/log";
 import { type Measures, measures } from "./diagnostics/measures";
 import { type PackCommands, packCommands } from "./editor/packs";
 import { type SeenSuggestions, seenSuggestions } from "./usage/seen";
 import { type UsageCounts, usageCounts } from "./usage/usage";
+import { steadyLibrary } from "./steady-library";
 import { type Version, versionOf } from "./version";
 
 /** How this activation of the plugin began. */
@@ -141,6 +150,8 @@ export interface CoreBindings extends PortBindings {
   readonly backend?: BackendPort;
   /** Storage that follows the user across devices, for the cloud sync. */
   readonly roamingStorage?: RoamingStoragePort;
+  /** The changes to the user's Steam collections, each made on the user's press. */
+  readonly steamCollections?: SteamCollectionsPort;
   /** The earlier line's records, read for the import. */
   readonly earlierRecords?: EarlierRecordsPort;
   /** What the screens draw with. */
@@ -157,6 +168,8 @@ export interface CoreBindings extends PortBindings {
   readonly hostPage?: HostPagePort;
   /** The client's idle timeouts and screensaver. */
   readonly clientSettings?: ClientSettingsPort;
+  /** Whether a theme of the client is on, and whether the user asked for less motion. */
+  readonly appearance?: AppearancePort;
   /** The column beside the Quick Access menu. */
   readonly sidecar?: SidecarPort;
   /** The place's file and folder dialog. */
@@ -175,8 +188,10 @@ export interface CoreBindings extends PortBindings {
   readonly network?: NetworkPort;
   /** How running copies of the plugin find each other. */
   readonly coexistence?: CoexistencePort;
-  /** The store's art kept on the device, so a card draws it at once after a start. */
-  readonly images?: ArtStore;
+  /** The store's art kept on the device: what the core opens its cache from, or a cache. */
+  readonly artCache?: ArtCachePort;
+  /** A store of that art the edition opened itself, read only while `artCache` is left out. */
+  readonly images?: ArtCache;
 }
 
 export interface CoreDiagnostics {
@@ -186,6 +201,8 @@ export interface CoreDiagnostics {
   readonly unavailable: readonly string[];
   /** Every registration judged since the page loaded, in the order received. */
   readonly registrations: readonly RegistrationRecord[];
+  /** The plugins' sources refused for the parameters they declare. */
+  readonly refusedSources: readonly RefusedSource[];
   /** This copy's state and the other running copies'. */
   readonly copies: { readonly self: CopyState; readonly others: readonly CopyState[] };
 }
@@ -260,6 +277,8 @@ export interface CoreFeatures {
   readonly online: Online;
   /** The short descriptions the screens got, kept between starts. */
   readonly descriptions: KeptDescriptions;
+  /** The cache of the store's art the core opened or was given; none without the Art cache. */
+  readonly storeArt?: ArtCache;
   readonly notice: {
     current(): PanelNotice | undefined;
     marked(): boolean;
@@ -308,6 +327,8 @@ export interface CoreStart {
   readonly features?: CoreFeatures;
   /** Which effects this copy holds while other copies run, for the edition's own tab. */
   readonly copies: CopiesRead;
+  /** Whether the panel's own tab is asked for, for an edition that shows the panel in one. */
+  readonly ownTab: OwnTab;
   /** The ports version, the ports left out, the registrations and the copies' states, now. */
   diagnostics(): CoreDiagnostics;
   /** The last entries the core logged. */
@@ -409,7 +430,7 @@ const KEPT_ART_DELAY_MS = 5_000;
 const KEPT_ART_HELD = 64;
 
 // The newest kept art comes into memory a while after the Home's first draw, then the old goes.
-function holdKeptArt(environment: EnvironmentPort, images: ArtStore | undefined): () => void {
+function holdKeptArt(environment: EnvironmentPort, images: ArtCache | undefined): () => void {
   if (!images) return () => {};
   return environment.timers.set(KEPT_ART_DELAY_MS, () => {
     void images.warm(KEPT_ART_HELD).then(() => images.expire());
@@ -475,6 +496,9 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
   const userStorage = fixtureBuild ? undefined : storage;
   const notices = listeners<CoreNotice>();
   const stops: (() => void)[] = [];
+  const art = storeArt(bindings.artCache, environment.clock, options.log);
+  // The edition's own store is read only while the Art cache is left out.
+  const images = art.cache ?? bindings.images;
   let lists: GameLists | undefined;
   let history: History | undefined;
   const told: Told = (before, after, origin) => history?.shelvesChanged(before, after, origin);
@@ -488,6 +512,7 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
     deviceId: () => lists?.deviceId() ?? "",
     fixtureBuild,
   });
+  const tab = ownTab({ store, copies, timers: environment.timers });
   const fallback = migrate(defaultSettings());
   const document: DocumentSource = {
     current: () => store.current() ?? fallback,
@@ -550,7 +575,7 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
     online: () => onlineOn(document.current() as OnlineSwitches),
     environment,
     library,
-    images: bindings.images,
+    images,
     account: byKey(people),
     providerAccount: providerAccounts(people, environment),
     appEvents,
@@ -611,6 +636,7 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
     store: savingAs(store, "sync", told),
     account: people,
     environment,
+    storage: userStorage,
     isActingCopy: () => copies.holds("sync"),
     gained: (listener) => onGain(copies, "sync", listener),
     earlierCopy: async () => bindings.roamingStorage?.read(EARLIER_SYNC_KEY),
@@ -663,6 +689,7 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
     onBoundary: (ids) => activation.live.turnHour(ids),
     recents,
   });
+  activation.live.placeBy(() => home.order().map((row) => row.id));
   const updates = updateChecks();
   const mounts = mountFailures();
   // The earlier line's device records, once: the counts read after their copy.
@@ -908,8 +935,16 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
   // This line's renderer records, every account's play history among them. The device id stays:
   // it names this device's game-list entries to the others.
   async function clearRecords() {
-    for (const key of [CACHE_KEY, LAST_SAVE_KEY, ANSWERS_KEY, BASELINE_KEY, ALERT_RECORDS_KEY])
-      await storage?.remove(key).catch(() => {});
+    const keys = [
+      CACHE_KEY,
+      LAST_SAVE_KEY,
+      ANSWERS_KEY,
+      BASELINE_KEY,
+      ALERT_RECORDS_KEY,
+      LINKS_KEY,
+      LATEST_KEY,
+    ];
+    for (const key of keys) await storage?.remove(key).catch(() => {});
     await (await listsReady).forgetHistory();
   }
 
@@ -951,7 +986,11 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
     mounts.report("home", false);
     mounts.report("recents", false);
     // The 3.x reset wrote the showcase's panning off where the defaults have it on.
-    return store.save({ ...resetAll(live), showcasePanCards: false } as SettingsDocument);
+    return store.save({
+      ...resetAll(live),
+      showcasePanCards: false,
+      cloudSyncKeepLatestOnly: undefined,
+    } as SettingsDocument);
   }
 
   const features: CoreFeatures = {
@@ -987,7 +1026,7 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
         if (!drawn) {
           drawn = true;
           rewindSoon();
-          stops.push(holdKeptArt(environment, bindings.images));
+          stops.push(holdKeptArt(environment, images));
         }
       },
     },
@@ -1004,6 +1043,7 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
     },
     online,
     descriptions,
+    storeArt: art.cache,
     notice,
     started: Promise.all([started, rowStarted]).then(
       () => {},
@@ -1037,18 +1077,23 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
     ),
   };
 
-  async function teardown(): Promise<void> {
+  // A place may end the view as soon as this returns: everything it gave is released and the
+  // history's write is sent before the first wait. The copy withdraws only once that write and
+  // the integrations' unmounts are done, so the next one reads what this one gathered.
+  function teardown(): Promise<void> {
     ended = true;
-    // What the history gathered is written before the copy withdraws, so the next one reads it.
-    await history?.close();
+    const written = history?.close();
+    tab.stop();
     for (const stop of stops.splice(0).reverse()) stop();
     home.teardown();
-    await activation.teardown();
-    bindings.images?.end();
+    const unmounted = activation.teardown();
+    const kept = online.end();
+    images?.end();
     store.stop();
+    return Promise.all([written, unmounted, kept]).then(() => {});
   }
 
-  return { activation, features, teardown };
+  return { activation, features, teardown, unavailable: art.unavailable, ownTab: tab.tab };
 }
 
 // Stands in for a Library port the edition does not give: the panel draws, no shelf gives a game.
@@ -1089,7 +1134,8 @@ const copiesRead = (copies: CopiesRead) => ({ self: copies.self(), others: copie
  */
 export function startCore(bindings: CoreBindings, options: StartOptions): CoreStart {
   const missing = unavailable(bindings);
-  const { lifecycle, environment, library, backend } = bindings;
+  const { lifecycle, environment, backend } = bindings;
+  const library = steadyLibrary(bindings.library);
   const version = versionOf(options.pluginVersion ?? "");
   const now = () => environment?.clock.now() ?? 0;
   const book = logBook({ now });
@@ -1102,10 +1148,12 @@ export function startCore(bindings: CoreBindings, options: StartOptions): CoreSt
       logger,
       measures: measured,
       copies: NOTHING_STARTED,
+      ownTab: NO_OWN_TAB,
       diagnostics: () => ({
         portsVersion: PORTS_VERSION,
         unavailable: missing,
         registrations: [],
+        refusedSources: [],
         copies: copiesRead(NOTHING_STARTED),
       }),
       teardown: async () => {},
@@ -1125,6 +1173,7 @@ export function startCore(bindings: CoreBindings, options: StartOptions): CoreSt
   let activation: Activation | undefined;
   let features: CoreFeatures | undefined;
   let stop: () => Promise<void> = async () => {};
+  let tab = NO_OWN_TAB;
   if (backend) {
     const composed = compose({
       bindings: { ...bindings, environment, library: library ?? NO_LIBRARY },
@@ -1135,6 +1184,8 @@ export function startCore(bindings: CoreBindings, options: StartOptions): CoreSt
     });
     ({ activation, features } = composed);
     stop = composed.teardown;
+    missing.push(...composed.unavailable);
+    tab = composed.ownTab;
   } else if (library) {
     // Without a backend there is no salt, so no account reaches the shelves or the providers.
     const only = activate({
@@ -1161,6 +1212,7 @@ export function startCore(bindings: CoreBindings, options: StartOptions): CoreSt
     activation,
     features,
     copies,
+    ownTab: tab,
     log: book,
     logger,
     measures: measured,
@@ -1169,6 +1221,7 @@ export function startCore(bindings: CoreBindings, options: StartOptions): CoreSt
       activationId: lifecycle.activationId,
       unavailable: missing,
       registrations: activation?.runtime.diagnostics() ?? [],
+      refusedSources: activation ? refusedSources(activation.registry) : [],
       copies: copiesRead(copies),
     }),
     teardown() {

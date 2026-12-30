@@ -1,18 +1,19 @@
 // The Global visual section: the options every shelf takes unless it sets its own.
-import { ShButton, ShButtonSet, type ShChoiceOption, ShDropdownRow } from "@shelveslabs/ui";
+import { ShButton, ShButtonSet, type ShChoiceOption } from "@shelveslabs/ui";
 import { useContext } from "react";
 import { confirmAction } from "../dialogs";
 import { WandIcon } from "../icons";
 import { useScreen } from "../screen";
 import { toast } from "../toast";
 import {
+  Choice,
   Note,
   PanelContext,
+  placeDraws,
   PositionRow,
   Section,
   Slider,
   Toggle,
-  useEye,
   usePanelView,
   usePlaceRows,
 } from "./rows";
@@ -53,6 +54,7 @@ const COUNTED = [
   "globalFriendsPlayingOverlay",
   "globalFriendsPlayingOverlayRecent",
   "globalFullPageShelf",
+  "globalSingleHero",
   "globalHideShelfTitle",
   "globalHideGameNames",
   "globalHideStatusLine",
@@ -66,13 +68,15 @@ const COUNTED = [
   "globalDedupeByName",
 ];
 
-export function visualCount(doc: Doc): number {
+/** How many of the section's options are on, of those that `shows` lets count. */
+export function visualCount(doc: Doc, shows: (field: string) => boolean = () => true): number {
   const scaled = ((doc.globalDescriptionScale as number | undefined) ?? 100) > 100;
-  return COUNTED.filter((k) => Boolean(doc[k])).length + (scaled ? 1 : 0);
+  const on = COUNTED.filter((k) => Boolean(doc[k]));
+  return [...on, ...(scaled ? ["globalDescriptionScale"] : [])].filter(shows).length;
 }
 
 function DiscountBadgeRows() {
-  const { t, doc, failed, set } = usePanelView();
+  const { t, failed } = usePanelView();
   const options: ShChoiceOption<string | null>[] = [
     { value: null, label: t("per_shelf_option") },
     { value: "percent", label: t("discount_badge_percent") },
@@ -82,28 +86,26 @@ function DiscountBadgeRows() {
   ];
   return (
     <>
-      {(["discountBadgeMode", "discountBadgeFocusMode"] as const).map((field) => (
-        <ShDropdownRow<string | null>
-          key={field}
-          label={t(
-            field === "discountBadgeMode" ? "discount_badge_mode" : "discount_badge_focus_mode",
-          )}
-          menuTitle={t(
-            field === "discountBadgeMode" ? "discount_badge_mode" : "discount_badge_focus_mode",
-          )}
-          options={options}
-          value={(doc[field] as string | undefined) ?? null}
-          disabled={failed}
-          onChange={(value) => set(field, value)}
-        />
-      ))}
+      <Choice<string | null>
+        field="discountBadgeMode"
+        label={t("discount_badge_mode")}
+        options={options}
+        fallback={null}
+        disabled={failed}
+      />
+      <Choice<string | null>
+        field="discountBadgeFocusMode"
+        label={t("discount_badge_focus_mode")}
+        options={options}
+        fallback={null}
+        disabled={failed}
+      />
     </>
   );
 }
 
 export function IconAlignRow() {
-  const { t, doc, set } = usePanelView();
-  const eye = useEye("globalIconVerticalAlign");
+  const { t } = usePanelView();
   const options: ShChoiceOption<string | null>[] = [
     { value: null, label: t("per_shelf_option") },
     { value: "top", label: t("icon_vertical_align_top") },
@@ -111,22 +113,19 @@ export function IconAlignRow() {
     { value: "bottom", label: t("icon_vertical_align_bottom") },
   ];
   return (
-    <ShDropdownRow<string | null>
+    <Choice<string | null>
+      field="globalIconVerticalAlign"
       label={t("icon_vertical_align_label")}
-      menuTitle={t("icon_vertical_align_label")}
       options={options}
-      value={(doc.globalIconVerticalAlign as string | undefined) ?? null}
-      after={eye}
-      onChange={(value) => set("globalIconVerticalAlign", value)}
+      fallback={null}
     />
   );
 }
 
-/** Hiding the shelf titles and the game info above the shelf, which go together, and the
- *  section's reset. */
+/** Hiding the shelf titles and the game info above the shelf, which go together. */
 export function useVisualActions() {
   const screen = useScreen();
-  const { facade, t, doc, set } = usePanelView();
+  const { t, doc, set } = usePanelView();
   const infoAbove = doc.globalGameInfoAbove === true;
   const titlesHidden = doc.globalHideShelfTitle === true;
 
@@ -157,6 +156,14 @@ export function useVisualActions() {
       },
     });
   };
+  return { setTitlesHidden, setInfoAbove };
+}
+
+/** The section's reset. */
+export function VisualReset() {
+  const screen = useScreen();
+  const { facade, t, shows } = usePanelView();
+  if (!shows("globalVisualReset")) return null;
   const reset = () =>
     confirmAction(screen, {
       title: t("reset_global_visual"),
@@ -168,14 +175,19 @@ export function useVisualActions() {
           if (done) toast(screen, "reset", t("toast_settings_reset"));
         }),
     });
-  return { setTitlesHidden, setInfoAbove, reset };
+  return (
+    <ShButtonSet fill>
+      <ShButton onActivate={reset}>{t("reset_global_visual")}</ShButton>
+    </ShButtonSet>
+  );
 }
 
 export function GlobalVisual() {
-  const { facade, t, doc, light, isHidden } = usePanelView();
+  const view = usePanelView();
+  const { facade, t, doc, lets } = view;
   const { places } = useContext(PanelContext);
   const rows = usePlaceRows();
-  const { setTitlesHidden, setInfoAbove, reset } = useVisualActions();
+  const { setTitlesHidden, setInfoAbove } = useVisualActions();
   const logo = doc.globalEnableLogo === true;
   const icon = doc.globalEnableIcon === true;
   const description = doc.globalEnableDescription === true;
@@ -188,114 +200,106 @@ export function GlobalVisual() {
       id="visual_global"
       icon={<WandIcon />}
       title={t("section_visual_global")}
-      count={visualCount(doc)}
+      count={visualCount(doc, view.shows)}
     >
       <Note>{t("global_visual_override_hint")}</Note>
       <Toggle field="globalMatchNativeSize" label={t("match_native_size")} failedOff />
       <Toggle field="globalHighlightFirst" label={t("highlight_first")} failedOff />
       <Toggle field="globalHighlightAll" label={t("highlight_all")} failedOff />
       <Toggle field="globalHighlightRandom" label={t("highlight_random")} failedOff />
-      {light ? null : (
+      <Toggle field="globalEnableLogo" label={t("enable_logo")} failedOff />
+      {logo ? (
+        <PositionRow field="globalLogoPosition" label={t("logo_position_label")} perShelf />
+      ) : null}
+      {logo ? (
+        <Toggle
+          field="globalLogoSizeSame"
+          label={t("global_logo_size_same")}
+          checked={logoSizes}
+          failedOff
+          onChange={(on) => void facade.preferences.setValues(groupValues(doc, LOGO_SIZES, on))}
+        />
+      ) : null}
+      {logoSizes ? (
         <>
-          <Toggle field="globalEnableLogo" label={t("enable_logo")} failedOff />
-          {logo ? (
-            <PositionRow field="globalLogoPosition" label={t("logo_position_label")} perShelf />
-          ) : null}
-          {logo ? (
-            <Toggle
-              field="globalLogoSizeSame"
-              label={t("global_logo_size_same")}
-              checked={logoSizes}
-              failedOff
-              onChange={(on) => void facade.preferences.setValues(groupValues(doc, LOGO_SIZES, on))}
-            />
-          ) : null}
-          {logoSizes ? (
-            <>
-              <Slider
-                field="globalLogoSize"
-                label={t("logo_size_label")}
-                min={50}
-                max={200}
-                step={5}
-                unit="%"
-                fallback={100}
-              />
-              <Slider
-                field="globalLogoTopOffset"
-                label={t("logo_top_offset_label")}
-                min={-50}
-                max={100}
-                step={5}
-                unit="%"
-                fallback={20}
-              />
-            </>
-          ) : null}
-          <Toggle field="globalEnableIcon" label={t("enable_icon")} failedOff />
-          {icon && !isHidden("globalIconVerticalAlign") ? <IconAlignRow /> : null}
-          <Toggle field="globalEnableDescription" label={t("enable_description")} failedOff />
-          {description ? (
-            <Toggle
-              field="globalDescriptionSizeSame"
-              label={t("global_description_size_same")}
-              checked={descriptionSizes}
-              failedOff
-              onChange={(on) =>
-                void facade.preferences.setValues(groupValues(doc, DESCRIPTION_SIZES, on))
-              }
-            />
-          ) : null}
-          {descriptionSizes ? (
-            <Slider
-              field="globalDescriptionScale"
-              label={t("description_size_label")}
-              min={100}
-              max={200}
-              step={10}
-              unit="%"
-              fallback={100}
-            />
-          ) : null}
-          {description ? (
-            <PositionRow
-              field="globalDescriptionPosition"
-              label={t("description_position_label")}
-              perShelf
-            />
-          ) : null}
-          {logo && description ? (
-            <Toggle
-              field="globalDescriptionBelowLogo"
-              label={t("description_below_logo")}
-              failedOff
-            />
-          ) : null}
-          {logo ? (
-            <Toggle field="globalLogoBelowShelf" label={t("logo_below_shelf_label")} failedOff />
-          ) : null}
-          {underLogo ? (
-            <>
-              <Slider
-                field="globalDescriptionHeight"
-                label={t("description_height_label")}
-                min={1}
-                max={3}
-                fallback={2}
-              />
-              <Slider
-                field="globalDescriptionLogoGap"
-                label={t("description_logo_gap_label")}
-                min={-40}
-                max={80}
-                step={5}
-                unit="px"
-                fallback={8}
-              />
-            </>
-          ) : null}
+          <Slider
+            field="globalLogoSize"
+            label={t("logo_size_label")}
+            min={50}
+            max={200}
+            step={5}
+            unit="%"
+            fallback={100}
+          />
+          <Slider
+            field="globalLogoTopOffset"
+            label={t("logo_top_offset_label")}
+            min={-50}
+            max={100}
+            step={5}
+            unit="%"
+            fallback={20}
+          />
         </>
-      )}
+      ) : null}
+      <Toggle field="globalEnableIcon" label={t("enable_icon")} failedOff />
+      {icon ? <IconAlignRow /> : null}
+      <Toggle field="globalEnableDescription" label={t("enable_description")} failedOff />
+      {description ? (
+        <Toggle
+          field="globalDescriptionSizeSame"
+          label={t("global_description_size_same")}
+          checked={descriptionSizes}
+          failedOff
+          onChange={(on) =>
+            void facade.preferences.setValues(groupValues(doc, DESCRIPTION_SIZES, on))
+          }
+        />
+      ) : null}
+      {descriptionSizes ? (
+        <Slider
+          field="globalDescriptionScale"
+          label={t("description_size_label")}
+          min={100}
+          max={200}
+          step={10}
+          unit="%"
+          fallback={100}
+        />
+      ) : null}
+      {description ? (
+        <PositionRow
+          field="globalDescriptionPosition"
+          label={t("description_position_label")}
+          perShelf
+        />
+      ) : null}
+      {logo && description ? (
+        <Toggle field="globalDescriptionBelowLogo" label={t("description_below_logo")} failedOff />
+      ) : null}
+      {logo ? (
+        <Toggle field="globalLogoBelowShelf" label={t("logo_below_shelf_label")} failedOff />
+      ) : null}
+      {underLogo ? (
+        <>
+          <Slider
+            field="globalDescriptionHeight"
+            label={t("description_height_label")}
+            min={1}
+            max={3}
+            fallback={2}
+          />
+          <Slider
+            field="globalDescriptionLogoGap"
+            label={t("description_logo_gap_label")}
+            min={-40}
+            max={80}
+            step={5}
+            unit="px"
+            fallback={8}
+          />
+        </>
+      ) : null}
       <PositionRow
         field="globalShelfTitlePosition"
         label={t("shelf_title_position_label")}
@@ -314,17 +318,15 @@ export function GlobalVisual() {
       <Toggle field="globalHideInstallIndicator" label={t("hide_install_indicators")} failedOff />
       <Toggle field="globalHideNewBadge" label={t("hide_new_badge")} failedOff />
       <Toggle field="globalHideDiscountBadge" label={t("hide_discount_badge")} failedOff />
-      {!isHidden("globalHideDiscountBadge") && doc.globalHideDiscountBadge !== true ? (
+      {lets("globalHideDiscountBadge") && doc.globalHideDiscountBadge !== true ? (
         <DiscountBadgeRows />
       ) : null}
       <Toggle field="globalHideCompatIcons" label={t("hide_compat_icons")} failedOff />
-      {places.afterCompatIcons?.(facade, rows)}
+      {placeDraws(view, "globalHideNonSteamBadge") ? places.afterCompatIcons?.(facade, rows) : null}
       <Toggle field="globalHideSeeMore" label={t("hide_see_more_card")} failedOff />
       <Toggle field="globalHideRefreshCard" label={t("hide_refresh_card")} failedOff />
       <Toggle field="globalDedupeByName" label={t("global_dedupe_by_name")} failedOff />
-      {light ? null : (
-        <Toggle field="globalHeroEnabled" label={t("global_hero_enabled")} failedOff />
-      )}
+      <Toggle field="globalHeroEnabled" label={t("global_hero_enabled")} failedOff />
       <Toggle
         field="globalGameInfoAbove"
         label={t("global_game_info_above")}
@@ -332,7 +334,7 @@ export function GlobalVisual() {
         onChange={setInfoAbove}
       />
       <Toggle field="globalFriendsPlayingOverlay" label={t("friends_overlay_label")} failedOff />
-      {!isHidden("globalFriendsPlayingOverlay") && doc.globalFriendsPlayingOverlay === true ? (
+      {doc.globalFriendsPlayingOverlay === true ? (
         <Toggle
           field="globalFriendsPlayingOverlayRecent"
           hideKey="globalFriendsPlayingOverlay"
@@ -342,9 +344,8 @@ export function GlobalVisual() {
         />
       ) : null}
       <Toggle field="globalFullPageShelf" label={t("full_page_shelves_label")} failedOff />
-      <ShButtonSet fill>
-        <ShButton onActivate={reset}>{t("reset_global_visual")}</ShButton>
-      </ShButtonSet>
+      <Toggle field="globalSingleHero" label={t("single_hero_label")} failedOff />
+      <VisualReset />
     </Section>
   );
 }

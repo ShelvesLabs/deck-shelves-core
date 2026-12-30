@@ -2,7 +2,7 @@
 // library's counts and the shelves', with one entry of the shelf history a day.
 import type { DeckShelvesPublicAPI } from "@deck-shelves/api";
 import { localClock, localDay } from "../local-time";
-import type { EnvironmentPort, LibraryPort, StoragePort } from "../ports";
+import { type EnvironmentPort, hiddenLeftOut, type LibraryPort, type StoragePort } from "../ports";
 import type { DocumentSource } from "../public-api/reads";
 import {
   HISTORY_KEY,
@@ -29,12 +29,18 @@ async function history(storage: StoragePort | undefined): Promise<ShelfHistoryDa
   return Array.isArray(stored) ? (stored as ShelfHistoryDay[]) : [];
 }
 
+// Hidden apps the place does not tell would count as none.
+function counted(library: LibraryPort, now: number) {
+  const entries = libraryStatistics(library.apps(), now);
+  return hiddenLeftOut(library) ? entries.filter((e) => e.id !== "hidden_games") : entries;
+}
+
 export function registerStatistics(api: DeckShelvesPublicAPI, s: StatisticsSources): void {
   api.registerStatisticsProvider({
     id: LIBRARY_STATISTICS,
     displayName: "Library statistics",
     category: "library",
-    resolve: () => libraryStatistics(s.library.apps(), s.environment.clock.now()),
+    resolve: () => counted(s.library, s.environment.clock.now()),
   });
   api.registerStatisticsProvider({
     id: SHELF_STATISTICS,

@@ -23,6 +23,11 @@ import {
   isShortcut,
   kindOf,
   knownTime,
+  type LanguageValues,
+  type ListedLanguages,
+  languageValues,
+  OPTIONS,
+  PLATFORM_LANGUAGES,
   playModesOf,
   ratingOf,
   sizeInMiB,
@@ -36,6 +41,14 @@ import { OFFICIAL_ALIASES } from "./definitions";
 
 // For the editor, which offers the groups the `appStatus` type reads.
 export { STATUS_GROUPS } from "@open-gaming-tools/game-criteria";
+
+const NAMED_LANGUAGES = OPTIONS.gameLanguage?.[0]?.values ?? [];
+/** The languages the `gameLanguage` type reads, for the editor: the platform's, then the others
+ *  the store lists. */
+export const GAME_LANGUAGES = {
+  platform: PLATFORM_LANGUAGES,
+  store: NAMED_LANGUAGES.filter((tag) => !PLATFORM_LANGUAGES.includes(tag)),
+};
 
 /** Online prices of one game, in whole currency units. */
 export interface Price {
@@ -67,8 +80,8 @@ export interface GameSources {
   readonly storeScores?: (app: LibraryApp) => StoreDetails | undefined;
   /** Whether the store lists this device's platform for a library game. */
   readonly availableByStore?: (app: LibraryApp) => boolean | undefined;
-  /** Reads what the online records keep before the first answer. */
-  readonly ready?: () => Promise<void>;
+  /** Reads what the online records keep of the fields asked, before the first answer. */
+  readonly ready?: (fields: readonly string[]) => Promise<void>;
   /** Hears the online records that arrived. */
   readonly onlineChanges?: (listener: (change: OnlineChange) => void) => () => void;
   /** Whether friends' activity may be read: it follows the online features. */
@@ -76,11 +89,34 @@ export interface GameSources {
   /** The compatibility rating for this device's family; the Deck rating without one. */
   readonly ratingHere?: (app: LibraryApp) => string | undefined;
   readonly playedOffline?: PlayedOffline;
+  /** The store's lists of the languages a game comes in, as far as they are kept. */
+  readonly languageLists?: (appId: number) => ListedLanguages | undefined;
+}
+
+/** The sources as one query reads them: a game's languages are worked out once for its fields. */
+interface Reading extends GameSources {
+  readonly spoken: (appId: number) => LanguageValues;
 }
 
 type Value = boolean | number | string | readonly string[];
-type Read = (app: LibraryApp, s: GameSources) => Value | undefined;
+type Read = (app: LibraryApp, s: Reading) => Value | undefined;
 type Field = Omit<GameField, "family">;
+
+function reading(s: GameSources): Reading {
+  const read = new Map<number, LanguageValues>();
+  const spoken = (appId: number) => {
+    const held =
+      read.get(appId) ?? languageValues(s.library.languages?.of(appId), s.languageLists?.(appId));
+    read.set(appId, held);
+    return held;
+  };
+  return { ...s, spoken };
+}
+
+const spoken =
+  (field: keyof LanguageValues): Read =>
+  (a, s) =>
+    s.spoken(a.appId)[field];
 
 const friends = (s: GameSources) =>
   s.friendsAllowed?.() === false ? undefined : s.library.friends?.();
@@ -193,6 +229,13 @@ const READ: Readonly<Partial<Record<string, Read>>> = {
   // Never false: a run the history did not see says nothing.
   playedOffline: (a, s) => (s.playedOffline?.has(a.appId) ? true : undefined),
   launcherTags: (a) => a.launcherTags,
+  languages: spoken("languages"),
+  interfaceLanguages: spoken("interfaceLanguages"),
+  audioLanguages: spoken("audioLanguages"),
+  subtitleLanguages: spoken("subtitleLanguages"),
+  interfaceLanguagesComplete: spoken("interfaceLanguagesComplete"),
+  audioLanguagesComplete: spoken("audioLanguagesComplete"),
+  subtitleLanguagesComplete: spoken("subtitleLanguagesComplete"),
 };
 
 // The core's own fields: whether the price records hold any price, the game lists' tags and the
@@ -259,18 +302,25 @@ export const GAME_FIELDS: readonly FieldDescriptor[] = FIELDS.flatMap((field) =>
 }).map(descriptor);
 
 // A game the library does not list: its id, its kept name, and what the online feature gives.
-function outsideValue(field: string, id: number, s: GameSources): Value | undefined {
+function outsideValue(field: string, id: number, s: Reading): Value | undefined {
   if (field === "game.inLibrary") return false;
   if (field === "game.name" || field === "game.sortName") return s.outsideName?.(id);
   const read = READ[field.slice("game.".length)];
   return read && OUTSIDE_FIELDS.has(field) ? read({ appId: id, name: "" }, s) : undefined;
 }
 
-function cellValue(field: string, entity: string, app: LibraryApp | undefined, s: GameSources) {
+function cellValue(field: string, entity: string, app: LibraryApp | undefined, s: Reading) {
   // The id is known for any app asked, the ones the library does not list included.
   if (field === "game.appId") return Number(entity);
   if (!app) return outsideValue(field, Number(entity), s);
   return READ[field.slice("game.".length)]?.(app, s);
+}
+
+// Every call reads the whole library: the apps go straight into the map.
+function byEntity(listed: readonly LibraryApp[]): Map<string, LibraryApp> {
+  const apps = new Map<string, LibraryApp>();
+  for (const app of listed) apps.set(String(app.appId), app);
+  return apps;
 }
 
 export function gameProvider(sources: GameSources): DataProviderDescriptor {
@@ -280,13 +330,14 @@ export function gameProvider(sources: GameSources): DataProviderDescriptor {
     fields: GAME_FIELDS,
     aliases: OFFICIAL_ALIASES,
     async resolve(query): Promise<DataEnvelope> {
-      await sources.ready?.();
-      const apps = new Map(sources.library.apps().map((a) => [String(a.appId), a] as const));
+      await sources.ready?.(query.fields);
+      const apps = byEntity(sources.library.apps());
+      const read = reading(sources);
       const cells: Record<string, Record<string, DataCell>> = {};
       for (const entity of query.entities) {
         const row: Record<string, DataCell> = {};
         for (const field of query.fields) {
-          const value = cellValue(field, entity, apps.get(entity), sources);
+          const value = cellValue(field, entity, apps.get(entity), read);
           row[field] = value === undefined ? { known: false } : { known: true, value };
         }
         cells[entity] = row;

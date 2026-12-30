@@ -34,7 +34,7 @@ import { useReading, useScreen, useTexts } from "../screen";
 import type { Translate } from "../texts";
 import { RewindRows } from "../rewind/entries";
 import { EarlierHistoryHint } from "./history";
-import { PageSection, PrefToggle, useDoc } from "./page";
+import { PageSection, PrefToggle, useDoc, usePageDraws } from "./page";
 
 type Doc = Record<string, unknown>;
 
@@ -111,13 +111,21 @@ function useStatistics(): readonly StatisticsGroup[] | undefined {
   const [groups, setGroups] = useState<readonly StatisticsGroup[]>();
   useEffect(() => {
     let alive = true;
-    // Off the first draw: the library walk is the heavy part.
-    const stop = facade.ports.environment?.timers.set(60, () => {
-      void facade.statistics().then((found) => alive && setGroups(found));
-    });
+    let stop: (() => void) | undefined;
+    // Off the first draw: reading the library is the heavy part. A burst of changes reads once.
+    const read = () => {
+      stop?.();
+      stop = facade.ports.environment?.timers.set(60, () => {
+        stop = undefined;
+        void facade.statistics().then((found) => alive && setGroups(found));
+      });
+    };
+    read();
+    const stopChanges = facade.statisticsChanges(read);
     return () => {
       alive = false;
       stop?.();
+      stopChanges();
     };
   }, [facade]);
   return groups;
@@ -495,8 +503,11 @@ function LibraryTrends({ groups }: { groups: readonly StatisticsGroup[] | undefi
   const total = num("total_games");
   if (total <= 0) return null;
   const slice = (id: string) => ({ key: id, label: label(id), value: num(id) });
+  // An entry the provider left out has no row.
   const rows = (ids: readonly [string, number?][]) =>
-    ids.map(([id, value]) => ({ key: id, label: label(id), value: value ?? num(id) }));
+    ids
+      .filter(([id]) => byId.has(id))
+      .map(([id, value]) => ({ key: id, label: label(id), value: value ?? num(id) }));
   return (
     <PageSection
       id="stat-library"
@@ -701,7 +712,7 @@ function RewindSection({ open }: { open: boolean }) {
   );
 }
 
-// Drawn from Normal on, so Light neither asks the providers nor reads the usage.
+// Apart from the recap, so a level without them neither asks the providers nor reads the usage.
 function Figures() {
   const t = useTexts();
   const groups = useStatistics();
@@ -723,12 +734,12 @@ function Figures() {
 }
 
 export function StatisticsTab() {
-  const light = useDoc()?.lightModeEnabled === true;
+  const figures = usePageDraws("statisticsFigures");
   return (
     <>
       <RewindRows />
-      {light ? null : <Figures />}
-      <RewindSection open={light} />
+      {figures ? <Figures /> : null}
+      <RewindSection open={!figures} />
     </>
   );
 }

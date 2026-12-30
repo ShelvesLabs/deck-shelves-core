@@ -1,14 +1,16 @@
 // @vitest-environment jsdom
 import type { Result } from "@santojon/resolver";
-import { act } from "react";
+import React, { act, type ReactElement, type ReactNode } from "react";
+import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 import { BOOTS_KEY, boots } from "../../src/home/boots";
 import type { AppMenuContext, AppMenuEntry } from "../../src/ports";
 import { firstRow } from "../../src/presentation/home/area";
+import { PLUGIN_ID } from "../../src/presentation/screen";
 import { focusAfterLeaving } from "../../src/presentation/home/leaving";
 import { type HomeRow, surpriseModes } from "../../src/visibility/home";
 import { memoryStorage } from "../support/fakes";
-import { byName, drawHome, games } from "../support/rows";
+import { byName, drawHome, games, hostComponents } from "../support/rows";
 import en from "../../i18n/en-US.json";
 import type { Doc } from "../../src/settings/values";
 
@@ -366,6 +368,7 @@ describe("the game menu", () => {
       "ds-card-hide",
       ["ds-card-add-shelf", ["ds-card-add-c"]],
       ["ds-card-remove-shelf", ["ds-card-rm-b"]],
+      "ds-card-why",
       [
         "ds-shelf-root",
         [
@@ -422,6 +425,82 @@ describe("the game menu", () => {
     await draw(home(byName("a")), { ports: { appMenu: plain.port } });
     const own = plain.entries({ appId: 101, card: { shelfId: "a", index: 0 } });
     expect(find(own, "ds-display")?.children).toHaveLength(9);
+  });
+
+  const LEVELS = {
+    light: { lightModeEnabled: true },
+    normal: {},
+    advanced: { advancedModeEnabled: true },
+  };
+  const ALL_ON = {
+    ...Object.fromEntries(
+      ["matchNativeSize", "highlightFirst", "highlightAll", "highlightRandom", "heroEnabled"]
+        .concat(["enableLogo", "enableIcon", "enableDescription", "fullPageShelf"])
+        .concat(["descriptionBelowLogo", "hideNewBadge", "hideDiscountBadge", "hideCompatIcons"])
+        .concat(["hideSeeMore", "hideRefreshCard"])
+        .map((field) => [field, true]),
+    ),
+    hiddenAppIds: [101],
+  };
+  const cardAt = async (level: keyof typeof LEVELS, fields: Doc = {}) => {
+    const menu = withEntries();
+    const shelves = [byName("a", fields), byName("b", { sort: "manual", manualOrder: [101] })];
+    const h = await draw(
+      { ...home(...shelves), ...LEVELS[level] },
+      { ports: { appMenu: menu.port } },
+    );
+    const card = () => menu.entries({ appId: 101, card: { shelfId: "a", index: 0 } });
+    return { h, card };
+  };
+  const everyday = {
+    display: ["ds-d-title", "ds-d-names", "ds-d-status", "ds-d-install"],
+    visual: ["ds-v-native", "ds-v-hiFirst"],
+  };
+  const under = (entries: readonly AppMenuEntry[], id: string) =>
+    (find(entries, id)?.children ?? []).map((e) => e.id);
+
+  it("gives a card the entries the level's editor has controls for", async () => {
+    const light = (await cardAt("light")).card();
+    expect(ids(light).map((e) => (Array.isArray(e) ? e[0] : e))).toEqual(["ds-shelf-root"]);
+    expect(under(light, "ds-shelf-root")).toEqual([
+      "ds-sort-dir",
+      "ds-mgmt",
+      "ds-display",
+      "ds-visual",
+      "ds-decoration",
+    ]);
+    expect(under(light, "ds-display")).toEqual(everyday.display);
+    expect(under(light, "ds-visual")).toEqual(everyday.visual);
+    const normal = (await cardAt("normal")).card();
+    expect(normal.map((e) => e.id)).toEqual([
+      "ds-card-highlight",
+      "ds-card-hide",
+      "ds-card-remove-shelf",
+      "ds-card-why",
+      "ds-shelf-root",
+    ]);
+    expect(find(normal, "ds-compose")).toBeDefined();
+    expect(under(normal, "ds-display")).toHaveLength(9);
+    expect(under(normal, "ds-visual")).toHaveLength(8);
+    const advanced = (await cardAt("advanced")).card();
+    const more = under(advanced, "ds-visual").filter(
+      (id) => !under(normal, "ds-visual").includes(id),
+    );
+    expect(more).toEqual(["ds-v-fullpage"]);
+  });
+
+  it("keeps an entry that is on at every level until it is turned off there", async () => {
+    const { h, card } = await cardAt("light", ALL_ON);
+    expect(find(card(), "ds-card-highlight")?.label).toBe(`✓ ${en.remove_highlight}`);
+    expect(find(card(), "ds-card-hide")?.label).toBe(en.show_in_shelf);
+    expect(under(card(), "ds-display")).toHaveLength(9);
+    expect(under(card(), "ds-visual")).toHaveLength(10);
+    const above = ["ds-v-descBelow", "ds-v-fullpage", "ds-v-logo", "ds-d-seemore", "ds-card-hide"];
+    for (const id of above) {
+      await act(async () => find(card(), id)?.onSelect?.());
+      await h.flush();
+      expect(find(card(), id), id).toBeUndefined();
+    }
   });
 
   it("gives every app's menu adding and taking out, and the lists the shelves use", async () => {
@@ -536,6 +615,34 @@ describe("the game menu", () => {
     });
     await opened.press(opened.card("a", 101), "START");
     expect(opened.container.querySelectorAll('[role="menuitem"]')).toHaveLength(0);
+  });
+
+  it("nests the shelf's submenus in its own menu, as in the place's", async () => {
+    const h = await draw(home(byName("a")), { ports: { appMenu: undefined } });
+    await h.press(h.card("a", 101), "START");
+    const branch = (id: string) =>
+      h.container.querySelector<HTMLElement>(`[data-sh-branch="${id}"]`);
+    const root = branch("ds-shelf-root");
+    if (root) await h.press(root, "OK");
+    for (const id of ["ds-mgmt", "ds-display", "ds-visual"]) expect(branch(id)).not.toBeNull();
+    const items = Array.from(h.container.querySelectorAll('[role="menuitem"]'));
+    expect(items.filter((el) => el.textContent?.includes("›"))).toEqual([]);
+  });
+
+  it("draws its own menu in a root of its own on a stack that frames its dialogs", async () => {
+    const stack = document.body.appendChild(document.createElement("div"));
+    const root = createRoot(stack);
+    const dialogs = {
+      open: (dialog: ReactElement) => root.render(dialog),
+      DialogFrame: (p: { children?: ReactNode }) => <div>{p.children}</div>,
+    };
+    const ui = { components: { ...hostComponents, dialogs }, react: React };
+    const h = await draw(home(byName("a")), { ports: { appMenu: undefined, ui } });
+    await h.press(h.card("a", 101), "START");
+    const box = stack.querySelector('[role="menu"]')?.closest(".ds-own-menu");
+    expect(box?.parentElement?.getAttribute("data-sh-plugin")).toBe(PLUGIN_ID);
+    await act(async () => root.unmount());
+    stack.remove();
   });
 
   it("asks before Delete and Compose, and keeps the tags a game is given", async () => {

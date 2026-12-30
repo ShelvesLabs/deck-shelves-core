@@ -1,6 +1,5 @@
-// The Backup tab: the snapshots line, the account choice, the files of each scope, by category and
-// through the plugins' handlers, and the earlier line's settings; and the snapshots section the
-// Advanced tab holds.
+// The Backup tab: the snapshots line with the snapshots, the account choice, the files of each
+// scope, by category and through the plugins' handlers, and the earlier line's settings.
 import {
   ShButton,
   ShButtonSet,
@@ -238,7 +237,7 @@ export function BackupTab() {
   const screen = useScreen();
   const { facade } = screen;
   const t = useTexts();
-  const [items] = useBackupList();
+  const backups = useBackupList();
   const [earlier, reloadEarlier] = useEarlier();
   const [folder, setFolder] = useState(FALLBACK_FOLDER);
   useEffect(() => {
@@ -259,9 +258,10 @@ export function BackupTab() {
           </ShButton>
         }
       >
-        <LastSnapshot items={items} />
+        <LastSnapshot items={backups[0]} />
         <EarlierOrigin view={earlier} />
       </ShSection>
+      <SnapshotsSection list={backups} />
       <Accounts />
       <div className="ds-page-hint">{t("settings_backup_path_hint", { path: folder })}</div>
       <FileGroup
@@ -476,11 +476,11 @@ function SnapshotRows(p: {
   ));
 }
 
-export function SnapshotsSection() {
+function SnapshotsSection(p: { list: ReturnType<typeof useBackupList> }) {
   const screen = useScreen();
   const { facade } = screen;
   const t = useTexts();
-  const [items, load, setItems] = useBackupList();
+  const [items, load, setItems] = p.list;
   const [busy, setBusy] = useState(false);
   const canPick = useCanPick();
   const list = items ?? [];

@@ -1,18 +1,20 @@
 // The search field at the top of the panel: its sections, rows and lists found by their texts,
 // and a pick that opens the way to the row and focuses it.
 import { useContext, useEffect, useMemo, useRef } from "react";
+import { placeGives } from "../../panel/place";
 import { type Hit, type SearchIndex, searchIndex, type Target } from "../../search/search";
+import { developerMode } from "../../settings/controls";
 import { hiddenRowKeys, levelFields } from "../../settings/level";
 import { englishTexts, type Found, SearchField, type Seek, seekTo } from "../search-field";
 import { hiddenWithParents, PanelContext, type PanelView, usePanelView } from "./rows";
 import { levelFound } from "./level";
 import {
   controllingRow,
-  developerMode,
   hideKeysOf,
   levelFor,
   panelEntities,
   panelTargets,
+  rowOf,
 } from "./targets";
 
 const MOST = 8;
@@ -47,7 +49,7 @@ function foundOf(hit: Hit, view: PanelView, index: SearchIndex, column: boolean)
   const { doc, t, facade } = view;
   if (hiddenInPanel(doc, hit.target))
     return { hit, mark: t("search_in_column"), reachable: column };
-  const level = levelFor(doc, hit.target);
+  const level = view.stays(rowOf(hit.target)) ? undefined : levelFor(doc, hit.target);
   if (!level) return drawnOrControlled(hit, view, index);
   const there = { ...view, doc: { ...doc, ...levelFields(level) } };
   return levelFound(hit, t, facade, level, drawnOrControlled(hit, there, index).seek);
@@ -56,18 +58,20 @@ function foundOf(hit: Hit, view: PanelView, index: SearchIndex, column: boolean)
 // The index lives while the language does; a kind's entities are read again when its list changes.
 function useIndex(view: PanelView): SearchIndex {
   const { t, doc } = view;
+  const { ports } = view.facade;
   const current = useRef(doc);
   current.current = doc;
   const index = useMemo(
     () =>
       searchIndex({
-        targets: panelTargets,
+        // What the place does not give is not there to find.
+        targets: () => panelTargets().filter((target) => placeGives(ports, rowOf(target))),
         entities: panelEntities(() => current.current),
         texts: () => ({ user: t, english: englishTexts }),
         technical: () => developerMode(current.current),
         limit: MOST,
       }),
-    [t],
+    [t, ports],
   );
   const developer = developerMode(doc);
   useEffect(() => index.dropTexts(), [index, developer]);

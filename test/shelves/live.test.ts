@@ -14,10 +14,13 @@ import { showsMore } from "../../src/presentation/shelf/look";
 import type { DocumentSource } from "../../src/public-api/reads";
 import { defaultSettings, migrate } from "../../src/settings/model";
 import { ANSWERS_KEY, recipeAnswers } from "../../src/shelves/answers";
+import { type CanonicalShelf, shelfOf } from "../../src/shelves/canonical";
+import { JOIN_MS } from "../../src/shelves/live";
 import { manualEnvironment, memoryStorage } from "../support/fakes";
 import { fakeHost } from "../support/host";
 import { fakeLibrary } from "../support/library";
-import type { Doc, Stored } from "../../src/settings/values";
+import { settled } from "../support/settle";
+import type { Doc } from "../../src/settings/values";
 
 const APPS: LibraryApp[] = [
   { appId: 1, name: "Amber Coast", playtimeMinutes: 30, lastPlayed: 1_000 },
@@ -100,16 +103,12 @@ function start(extra: Doc = {}, storage = memoryStorage()) {
     },
   });
   const calls: string[] = [];
-  const { resolveShelf, resolveSmartShelf } = core.shelves;
+  const { resolve } = core.shelves;
   // The live shelves call the activation's resolver, so counting its calls counts resolutions.
   Object.assign(core.shelves, {
-    resolveShelf: (s: Stored, o: object) => {
-      calls.push(s.id as string);
-      return resolveShelf(s, o);
-    },
-    resolveSmartShelf: (s: Stored, o: object) => {
-      calls.push(s.id as string);
-      return resolveSmartShelf(s, o);
+    resolve: (shelf: CanonicalShelf, o: object) => {
+      calls.push(shelf.id);
+      return resolve(shelf, o);
     },
   });
   const live = core.live;
@@ -147,7 +146,7 @@ function start(extra: Doc = {}, storage = memoryStorage()) {
       account = next;
       for (const l of [...accountListeners]) l();
     },
-    settle: () => env.advance(0),
+    settle: () => env.advance(JOIN_MS),
   };
 }
 
@@ -200,6 +199,34 @@ describe("live shelves", () => {
     expect(t.count("s1")).toBe(changes.length + 2);
   });
 
+  it("resolves a smart shelf again for its recipes and its interval, never for its hours", async () => {
+    const base = { id: "m1", enabled: true, mode: "acme.short" };
+    const t = start({ smartShelves: [base] });
+    const { api } = t.core.runtime.global;
+    api.registerSmartShelfSource({ id: "acme.short", resolve: () => [3] });
+    api.registerSmartShelfSource({ id: "acme.long", resolve: () => [2] });
+    t.show("m1");
+    await t.settle();
+    const changes: Doc[] = [
+      { ...base, smartParams: { days: 3 } },
+      { ...base, compositeModes: ["acme.long"] },
+      { ...base, compositeModes: ["acme.long"], compositeCombine: "intersection" },
+      { ...base, condition: { filter: "installed" } },
+      { ...base, refreshIntervalMinutes: 5 },
+      { ...base, mode: "acme.long" },
+    ];
+    const kept: Doc[] = [
+      { ...base, mode: "acme.long", title: "Renamed" },
+      { ...base, mode: "acme.long", visibleHours: [{ start: 9, end: 12 }] },
+      { ...base, mode: "acme.long", visibleDaysOfWeek: [1] },
+    ];
+    for (const smart of [...changes, ...kept]) {
+      t.document.set({ smartShelves: [smart] });
+      await t.settle();
+    }
+    expect(t.count("m1")).toBe(changes.length + 1);
+  });
+
   it("resolves only the shelves that read what changed", async () => {
     const t = start({
       shelves: [
@@ -238,6 +265,187 @@ describe("live shelves", () => {
     await t.settle();
     expect(new Set(t.calls)).toEqual(new Set(["battery"]));
     expect(t.heard.battery?.at(-1)?.ids).toEqual([1, 2, 3, 4]);
+  });
+
+  it("reuses a shelf's result when it is shown again and nothing it reads changed", async () => {
+    const t = start({ shelves: [shelf("s1", byPlaytime)] });
+    const stop = t.show("s1");
+    await t.settle();
+    const first = t.live.current("s1");
+    stop();
+    expect(t.live.current("s1")).toBeUndefined();
+    t.launch();
+    t.listsChanged(["pinned_games"]);
+    await t.settle();
+    t.show("s1");
+    await t.settle();
+    expect(t.count("s1")).toBe(1);
+    expect(t.live.current("s1")).toBe(first);
+  });
+
+  it("resolves a shelf shown again after a change it read, as from nothing", async () => {
+    const shelves = [
+      shelf("playtime", byPlaytime),
+      shelf("collection", { type: "collection", collectionId: "c1" }),
+      shelf("pinned", { type: "builtin", sourceId: "pinned_games" }),
+      shelf("history", { type: "builtin", sourceId: "history_source" }),
+      shelf("week", {
+        type: "filter",
+        filter: { condition: { filter: "playedWithinDays", options: { days: 7 } } },
+      }),
+    ];
+    const t = start({ shelves });
+    const fresh = async (id: string) => {
+      const found = shelfOf(t.document.current() as Doc, id) as CanonicalShelf;
+      const signal = new AbortController().signal;
+      return (await settled(t.env, t.core.shelves.resolve(found, { signal, globalDedupe: false })))
+        .ids;
+    };
+    const played = APPS.map((a) => (a.appId === 3 ? { ...a, playtimeMinutes: 5_000 } : a));
+    const moved = () => {
+      t.collections[0] = { id: "c1", name: "Weekend", appIds: [1, 2, 4] };
+      t.library.change([4]);
+    };
+    const pinned = () => {
+      t.lists.pinned_games = [1, 4];
+      t.listsChanged(["pinned_games"]);
+    };
+    const limited = { shelves: [{ ...shelves[0], limit: 2 }, ...shelves.slice(1)] };
+    const changes: [string, () => unknown][] = [
+      ["playtime", () => t.library.replace(played)],
+      ["collection", moved],
+      ["pinned", pinned],
+      ["history", () => t.launch()],
+      ["week", () => t.env.advance(9 * 60 * 60_000)],
+      ["playtime", () => t.document.set(limited)],
+    ];
+    for (const [id, change] of changes) {
+      const stop = t.show(id);
+      await t.settle();
+      stop();
+      const before = t.count(id);
+      await change();
+      await t.settle();
+      t.show(id);
+      await t.settle();
+      expect(t.count(id), id).toBe(before + 1);
+      expect(t.live.current(id)?.ids, id).toEqual(await fresh(id));
+    }
+  });
+
+  it("reuses a smart shelf or a held random order only while its answers hold", async () => {
+    const t = start({
+      shelves: [
+        shelf("random", { type: "filter", filter: { sort: "random" } }, { randomHoldHours: 1 }),
+      ],
+      smartShelves: [{ id: "m1", enabled: true, mode: "acme.short", refreshIntervalMinutes: 5 }],
+    });
+    let asked = 0;
+    t.core.runtime.global.api.registerSmartShelfSource({
+      id: "acme.short",
+      resolve: () => [1 + (asked++ % 4)],
+    });
+    const fresh = async (id: string) => {
+      const found = shelfOf(t.document.current() as Doc, id) as CanonicalShelf;
+      const signal = new AbortController().signal;
+      return (await settled(t.env, t.core.shelves.resolve(found, { signal, globalDedupe: false })))
+        .ids;
+    };
+    const again = async (id: string, between: () => unknown) => {
+      const stop = t.show(id);
+      await t.settle();
+      stop();
+      const before = t.count(id);
+      await between();
+      const shown = t.show(id);
+      await t.settle();
+      const resolved = t.count(id) - before;
+      expect(t.live.current(id)?.ids, id).toEqual(await fresh(id));
+      shown();
+      return resolved;
+    };
+    for (const [id, hold] of [
+      ["random", 60],
+      ["m1", 5],
+    ] as const) {
+      expect(await again(id, () => t.env.advance(60_000)), id).toBe(0);
+      expect(await again(id, () => t.env.advance(hold * 60_000)), id).toBe(1);
+    }
+    expect(await again("m1", () => t.core.answers.clear()), "cleared").toBe(1);
+    expect(await again("random", () => t.core.draws.drop("random")), "dropped").toBe(1);
+  });
+
+  it("lets go of a parked shelf the document no longer has", async () => {
+    const t = start({ shelves: [shelf("s1", byPlaytime)] });
+    const stop = t.show("s1");
+    await t.settle();
+    stop();
+    t.document.set({ shelves: [] });
+    t.document.set({ shelves: [shelf("s1", byPlaytime)] });
+    t.show("s1");
+    await t.settle();
+    expect(t.count("s1")).toBe(2);
+  });
+
+  it("keeps at most 60 shelves parked, none of them for over 30 min", async () => {
+    const ids = Array.from({ length: 80 }, (_, i) => `s${i}`);
+    const lowBattery = {
+      type: "filter",
+      filter: { condition: { field: "device.batteryLevel", operator: "lessThan", value: 20 } },
+    };
+    const t = start({ shelves: ids.map((id) => shelf(id, lowBattery)) });
+    let open = 0;
+    const { subscribe } = t.core.broker;
+    Object.assign(t.core.broker, {
+      subscribe: (...given: Parameters<typeof subscribe>) => {
+        open += 1;
+        const stop = subscribe(...given);
+        return () => {
+          open -= 1;
+          stop();
+        };
+      },
+    });
+    const most: number[] = [];
+    for (const id of ids) {
+      const stop = t.show(id);
+      await t.settle();
+      stop();
+      most.push(open);
+    }
+    // One notice is the activation's own; each parked shelf holds one more.
+    expect(most.slice(0, 3)).toEqual([2, 3, 4]);
+    expect(Math.max(...most)).toBe(61);
+    expect(most.at(-1)).toBe(61);
+    t.show("s79");
+    await t.settle();
+    expect(t.count("s79")).toBe(1);
+    t.show("s0");
+    await t.settle();
+    expect(t.count("s0")).toBe(2);
+
+    await t.env.advance(31 * 60_000);
+    const stop = t.show("s1");
+    await t.settle();
+    stop();
+    // The two shown and the one just parked.
+    expect(open).toBe(4);
+  });
+
+  it("resolves from nothing a shelf shown again after 30 min parked", async () => {
+    const t = start({ shelves: [shelf("s1", byPlaytime)] });
+    const stop = t.show("s1");
+    await t.settle();
+    stop();
+    await t.env.advance(29 * 60_000);
+    const again = t.show("s1");
+    await t.settle();
+    expect(t.count("s1")).toBe(1);
+    again();
+    await t.env.advance(31 * 60_000);
+    t.show("s1");
+    await t.settle();
+    expect(t.count("s1")).toBe(2);
   });
 
   it("resolves again at the local day's start only the shelves that read the clock", async () => {
@@ -288,6 +496,21 @@ describe("live shelves", () => {
     expect(t.core.stopped.list()).toEqual([]);
   });
 
+  it("never stops a shelf shown again from nothing, as at its first showing", async () => {
+    const t = start({ shelves: [shelf("pinned", { type: "builtin", sourceId: "pinned_games" })] });
+    for (let shown = 0; shown < 25; shown++) {
+      const stop = t.show("pinned");
+      await t.settle();
+      stop();
+      t.listsChanged(["pinned_games"]);
+    }
+    t.show("pinned");
+    await t.settle();
+    expect(t.count("pinned")).toBe(26);
+    expect(t.core.stopped.list()).toEqual([]);
+    expect(t.live.current("pinned")?.ids).toEqual([4]);
+  });
+
   it("joins the triggers of one turn into one resolution", async () => {
     const t = start({ shelves: [shelf("pinned", { type: "builtin", sourceId: "pinned_games" })] });
     t.show("pinned");
@@ -297,6 +520,61 @@ describe("live shelves", () => {
     t.core.runtime.global.api.refreshShelf("pinned");
     await t.settle();
     expect(t.count("pinned")).toBe(2);
+  });
+
+  it("resolves again, at a source's refresh, only the shelves on show that name it", async () => {
+    const picks = { type: "external", sourceId: "acme.picks" };
+    const t = start({
+      shelves: [
+        shelf("plain", picks),
+        shelf("nested", { type: "composite", sources: [{ type: "composite", sources: [picks] }] }),
+        shelf("recipe", { type: "smart", mode: "acme.short" }),
+        shelf("other", { type: "external", sourceId: "other.picks" }),
+      ],
+      smartShelves: [
+        { id: "several", enabled: true, mode: "daily_pick", compositeModes: ["acme.short"] },
+      ],
+    });
+    const api = t.core.runtime.global.api;
+    for (const id of ["acme.picks", "other.picks"])
+      api.registerShelfSource({ id, resolve: () => [1] });
+    api.registerSmartShelfSource({ id: "acme.short", resolve: () => [2] });
+    const rows = ["plain", "nested", "recipe", "other", "several"].map(t.show);
+    await t.settle();
+
+    t.calls.length = 0;
+    t.live.refreshSource("source", "acme.picks");
+    t.live.refreshSource("source", "acme.picks");
+    await t.settle();
+    expect([...t.calls].sort()).toEqual(["nested", "plain"]);
+
+    t.calls.length = 0;
+    t.live.refreshSource("smartSource", "acme.short");
+    await t.settle();
+    expect([...t.calls].sort()).toEqual(["recipe", "several"]);
+
+    t.calls.length = 0;
+    rows[0]?.();
+    t.live.refreshSource("source", "acme.picks");
+    await t.settle();
+    expect(t.calls).toEqual(["nested"]);
+  });
+
+  it("takes an id two kinds share as the shelf's, at its refresh and at a source's", async () => {
+    const t = start({
+      shelves: [shelf("twice", { type: "collection", collectionId: "c1" })],
+      smartShelves: [{ id: "twice", enabled: true, mode: "acme.short" }],
+    });
+    t.core.runtime.global.api.registerSmartShelfSource({ id: "acme.short", resolve: () => [3] });
+    t.show("twice");
+    await t.settle();
+    t.live.refreshSource("smartSource", "acme.short");
+    await t.settle();
+    expect(t.count("twice")).toBe(1);
+    t.live.refresh("twice");
+    await t.settle();
+    expect(t.count("twice")).toBe(2);
+    expect(t.live.current("twice")?.ids).toEqual([1, 2]);
   });
 
   it("tells listeners only when the result moves", async () => {
@@ -310,6 +588,79 @@ describe("live shelves", () => {
     await t.settle();
     expect(t.count("pinned")).toBe(3);
     expect(t.heard.pinned?.map((r) => r.ids)).toEqual([[4], [1, 4]]);
+  });
+
+  it("joins changes that come close together into one more resolve", async () => {
+    const t = start({ shelves: [shelf("playtime", byPlaytime)] });
+    t.show("playtime");
+    await t.settle();
+    const before = t.count("playtime");
+    for (const minutes of [400, 500, 600, 700, 800]) {
+      t.library.replace(APPS.map((a) => (a.appId === 3 ? { ...a, playtimeMinutes: minutes } : a)));
+      await t.env.advance(JOIN_MS / 5);
+    }
+    await t.settle();
+    expect(t.count("playtime")).toBe(before + 2);
+    expect(t.live.current("playtime")?.ids).toEqual([3, 2, 4, 1]);
+    t.library.change([1]);
+    await t.env.advance(0);
+    expect(t.count("playtime")).toBe(before + 3);
+  });
+
+  // Counts the turns and notes the turn each shelf starts in.
+  function turnsOf(t: ReturnType<typeof start>) {
+    let turn = 0;
+    const { set } = t.env.timers;
+    Object.assign(t.env.timers, {
+      set: (ms: number, due: () => void) =>
+        set(ms, () => {
+          turn += 1;
+          due();
+        }),
+    });
+    const started: [string, number][] = [];
+    const { resolve } = t.core.shelves;
+    Object.assign(t.core.shelves, {
+      resolve: (found: CanonicalShelf, o: never) => {
+        started.push([found.id, turn]);
+        return resolve(found, o);
+      },
+    });
+    return started;
+  }
+
+  async function startedAfterAChange(t: ReturnType<typeof start>, started: [string, number][]) {
+    started.length = 0;
+    const apps = t.library.apps();
+    t.library.replace(apps.map((a) => ({ ...a, playtimeMinutes: (a.playtimeMinutes ?? 0) + 1 })));
+    await t.settle();
+    return started.map(([id]) => id);
+  }
+
+  it("starts one shelf each turn, from the top of the Home down", async () => {
+    const t = start({ shelves: ["x", "y", "z"].map((id) => shelf(id, byPlaytime)) });
+    for (const id of ["z", "x", "y"]) t.show(id);
+    await t.settle();
+    const started = turnsOf(t);
+    expect(await startedAfterAChange(t, started)).toEqual(["x", "y", "z"]);
+    const turns = started.map(([, at]) => at);
+    expect(turns).toEqual([...new Set(turns)].sort((a, b) => a - b));
+    t.live.placeBy(() => ["y", "z", "x"]);
+    expect(await startedAfterAChange(t, started)).toEqual(["y", "z", "x"]);
+  });
+
+  it("keeps a shelf let go and shown again in its place on the Home", async () => {
+    const shelves = ["x", "y", "z"].map((id) => shelf(id, byPlaytime));
+    const t = start({ shelves });
+    const stops = ["x", "y", "z"].map((id) => t.show(id));
+    await t.settle();
+    stops[0]?.();
+    t.document.set({ shelves: shelves.slice(1) });
+    t.document.set({ shelves });
+    t.show("x");
+    await t.settle();
+    const started = turnsOf(t);
+    expect(await startedAfterAChange(t, started)).toEqual(["x", "y", "z"]);
   });
 
   it("puts first a game just played on a shelf sorted by recency", async () => {
@@ -455,10 +806,10 @@ describe("live shelves", () => {
     api.registerDataProvider(provider);
     api.registerShelfSource({ id: "acme.source", resolve: () => [3] });
     for (const id of ["on-a", "on-b", "plugin"]) t.show(id);
-    await t.env.advance(10);
+    await t.settle();
     t.calls.length = 0;
     tell({ fields: ["acme.a"] });
-    await t.env.advance(10);
+    await t.settle();
     // The refill after the notice may resolve once more, to an equal result.
     expect(new Set(t.calls)).toEqual(new Set(["on-a"]));
   });
@@ -633,6 +984,32 @@ describe("kept recipe answers", () => {
     expect(forgot.size()).toBe(0);
   });
 
+  it("drops every shelf's answers of a recipe, before the stored ones come back too", async () => {
+    const env = manualEnvironment(0);
+    const filled = memoryStorage();
+    const key = (shelfId: string, mode: string) => ({ ...keyOf(shelfId), mode });
+    const first = recipeAnswers({ storage: filled, environment: env });
+    first.keep(key("s1", "acme.short"), [1]);
+    first.keep(key("s2:acme.short", "acme.short"), [2]);
+    first.keep(key("s2:other", "other"), [3]);
+    await env.advance(0);
+    const stored = filled.entries.get(ANSWERS_KEY);
+
+    first.dropRecipe("acme.short");
+    await env.advance(0);
+    expect(first.reuse(key("s1", "acme.short"), 60_000)).toBeUndefined();
+    expect(first.reuse(key("s2:other", "other"), 60_000)).toEqual([3]);
+    expect(filled.entries.get(ANSWERS_KEY)).toHaveLength(1);
+
+    const dropping = slowRead(stored);
+    const dropped = recipeAnswers({ storage: dropping, environment: env });
+    dropped.dropRecipe("acme.short");
+    dropping.answer();
+    await dropped.ready;
+    expect(dropped.reuse(key("s2:acme.short", "acme.short"), 60_000)).toBeUndefined();
+    expect(dropped.reuse(key("s2:other", "other"), 60_000)).toEqual([3]);
+  });
+
   it("lands the writes and removals of the stored answers in the order they were made", async () => {
     const env = manualEnvironment(0);
     const pending: (() => void)[] = [];
@@ -776,7 +1153,7 @@ describe("a provider that tells its changes in a burst at the start", () => {
     const back = t.count("playing");
     expect(back).toBeGreaterThan(20);
     provider.tell();
-    await t.env.advance(10);
+    await t.env.advance(JOIN_MS + 10);
     expect(t.count("playing")).toBe(back + 2);
     for (let n = 0; n < 10; n++) {
       provider.tell();
@@ -789,7 +1166,7 @@ describe("a provider that tells its changes in a burst at the start", () => {
     await t.env.advance(10);
     expect(t.count("playing")).toBe(held);
     t.live.refresh("playing");
-    await t.env.advance(10);
+    await t.env.advance(JOIN_MS + 10);
     expect(t.count("playing")).toBe(held + 2);
   });
 
@@ -800,7 +1177,7 @@ describe("a provider that tells its changes in a burst at the start", () => {
     await t.env.advance(10);
     for (let n = 0; n < 10; n++) {
       provider.tell();
-      await t.env.advance(100);
+      await t.env.advance(JOIN_MS + 10);
     }
     expect(t.core.stopped.list()).toEqual(["playing"]);
     await t.env.advance(5_000);

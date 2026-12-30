@@ -14,6 +14,7 @@ import type {
 } from "../ports";
 import type { DocumentSource } from "../public-api/reads";
 import { isOnlineSource } from "../settings/sources";
+import { canonicalShelf } from "../shelves/canonical";
 import type { FieldsInUse } from "../shelves/fields-in-use";
 import type { ShelfResolver } from "../shelves/resolve";
 import type { Visibility } from "../visibility/visibility";
@@ -40,7 +41,7 @@ export interface RecentsOptions {
   readonly port?: RecentsPort;
   readonly document: DocumentSource;
   readonly rules: Pick<Visibility, "holds" | "shows" | "subscribe">;
-  readonly resolver: ShelfResolver;
+  readonly resolver: Pick<ShelfResolver, "resolveShelf" | "resolveSmartShelf">;
   readonly library: LibraryPort;
   readonly appEvents?: AppEventsPort;
   readonly environment: Pick<EnvironmentPort, "clock" | "timers">;
@@ -76,7 +77,7 @@ const primary = (sort: unknown) => (Array.isArray(sort) ? sort[0] : sort);
 
 /** The row's own request: a manual shelf keeps its order and its hidden games, with room for the
  *  placed games past the limit; another keeps neither, and no shelf option removes same-name
- *  games. */
+ *  games. An unlimited shelf fills the row up to its limit too. */
 export function rowRequest(shelf: Stored): Stored {
   const manual = primary(shelf.sort) === "manual";
   const limit = typeof shelf.limit === "number" ? shelf.limit : 20;
@@ -84,10 +85,14 @@ export function rowRequest(shelf: Stored): Stored {
   return {
     ...shelf,
     limit: manual ? limit + order : limit,
+    unlimited: undefined,
     hiddenAppIds: manual ? shelf.hiddenAppIds : undefined,
     dedupeByExactName: false,
   };
 }
+
+// An eligible shelf as the canonical one of the list it came from.
+const canonicalOf = (shelf: Stored) => canonicalShelf(shelf, shelf.smart ? "smart" : "shelf");
 
 // What a change to the promoted shelf must resolve again for; a missing member stringifies as null.
 function keyOf(shelf: Stored): string {
@@ -222,7 +227,7 @@ export function recentsController(o: RecentsOptions): Recents {
     result.state === "absent" && gamesShelf === shelf.id ? games : undefined;
 
   async function resolveShelf(shelf: Stored): Promise<readonly number[]> {
-    o.fieldsInUse?.show(ON_SHOW, shelf, shelf.smart === true);
+    o.fieldsInUse?.show(ON_SHOW, canonicalOf(shelf));
     const draft = rowRequest(shelf);
     const result: Result = shelf.smart
       ? await o.resolver.resolveSmartShelf(draft)

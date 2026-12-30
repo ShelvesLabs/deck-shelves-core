@@ -4,9 +4,10 @@ import { describe, expect, it, vi } from "vitest";
 import english from "../../i18n/en-US.json";
 import { sharedCoexistence } from "../../src/coexistence/shared";
 import { settingsTabs } from "../../src/presentation/pages/settings";
-import type { ControllerButton, InputEvent, StoragePort } from "../../src/ports";
+import type { AppLanguages, ControllerButton, InputEvent, StoragePort } from "../../src/ports";
 import { memoryStorage } from "../support/fakes";
-import { focusProps, pressOn } from "../support/rows";
+import { fakeLibrary } from "../support/library";
+import { focusProps, games, pressOn } from "../support/rows";
 import { BASE, drawPanel, type PanelOptions } from "../support/screens";
 import type { Doc } from "../../src/settings/values";
 
@@ -106,16 +107,7 @@ describe("the pages", () => {
   });
 
   it("show the tabs each mode allows", () => {
-    expect(settingsTabs({}, false)).toEqual([
-      "shelves",
-      "profiles",
-      "alerts",
-      "bindings",
-      "backup",
-      "suggestions",
-      "statistics",
-    ]);
-    expect(settingsTabs({}, true)).toEqual([
+    expect(settingsTabs({})).toEqual([
       "shelves",
       "profiles",
       "alerts",
@@ -125,13 +117,13 @@ describe("the pages", () => {
       "suggestions",
       "statistics",
     ]);
-    expect(settingsTabs({ lightModeEnabled: true }, true)).toEqual([
+    expect(settingsTabs({ lightModeEnabled: true })).toEqual([
       "shelves",
       "profiles",
       "backup",
       "statistics",
     ]);
-    expect(settingsTabs({ advancedModeEnabled: true, devModeEnabled: true }, false)).toEqual([
+    expect(settingsTabs({ advancedModeEnabled: true, devModeEnabled: true })).toEqual([
       "shelves",
       "profiles",
       "alerts",
@@ -202,6 +194,7 @@ describe("the Shelves tab", () => {
 describe("the Profiles tab", () => {
   const PROFILES = {
     ...SHELVES,
+    advancedModeEnabled: true,
     activeProfileName: "Night",
     profileTriggersEnabled: true,
     profiles: [
@@ -379,6 +372,69 @@ describe("the Backup and Advanced tabs", () => {
     size: 2048,
     summary: { shelves: 2, smartShelves: 1, profiles: 0, filters: 0 },
   };
+
+  for (const level of ["lightModeEnabled", "advancedModeEnabled"])
+    it(`list the snapshots under the way to restore one, with ${level}`, async () => {
+      const p = await settingsPage({ ...SHELVES, [level]: true }, { snapshots: [SNAPSHOT] });
+      await p.tab(t("settings_card_backup_title"));
+      await p.open(t("snapshot_title"));
+      const text = p.pageText();
+      const order = ["snapshot_recovery_button", "snapshot_desc", "account_per_account_title"];
+      const at = order.map((key) => text.indexOf(t(key)));
+      expect(at).toEqual([...at].sort((a, b) => a - b));
+      expect(at[0]).toBeGreaterThanOrEqual(0);
+      expect(text).toContain(t("snapshot_origin_manual"));
+      expect(text).toContain("2.0 KB");
+      for (const action of ["create", "restore", "delete"])
+        expect(p.page.querySelector(`[aria-label="${t(`snapshot_${action}`)}"]`)).not.toBeNull();
+      await p.close();
+    });
+
+  it("say a manual snapshot was created only when it was kept", async () => {
+    let answer: unknown = { ok: false, error: "write_failed", backups: [] };
+    const p = await settingsPage(SHELVES, { methods: { create_backup: () => answer } });
+    await p.tab(t("settings_card_backup_title"));
+    await p.open(t("snapshot_title"));
+    await p.press(t("snapshot_create"), p.page);
+    await p.flush();
+    expect(p.toasts.at(-1)?.body).toBe(t("toast_failed_save"));
+    expect(p.pageText()).toContain(t("snapshot_empty"));
+    answer = { ok: true, backups: [SNAPSHOT] };
+    await p.press(t("snapshot_create"), p.page);
+    await p.flush();
+    expect(p.toasts.at(-1)?.body).toBe(t("snapshot_created"));
+    expect(p.pageText()).toContain(t("snapshot_origin_manual"));
+    await p.close();
+  });
+
+  it("restore a snapshot's history too only when the switch under the question is on", async () => {
+    const point = {
+      ...SNAPSHOT,
+      name: "snapshot-20261120-120000-manual-0123456789abcdef",
+      history: true,
+    };
+    const p = await settingsPage(SHELVES, { snapshots: [point, SNAPSHOT] });
+    await p.tab(t("settings_card_backup_title"));
+    await p.open(t("snapshot_title"));
+    const [withHistory, plain] = Array.from(
+      p.page.querySelectorAll<HTMLElement>(`[aria-label="${t("snapshot_restore")}"]`),
+    );
+    await p.click(plain as HTMLElement);
+    expect(p.dialog().querySelector('[role="switch"]')).toBeNull();
+    await p.press(t("confirm_continue"), p.dialog());
+    await p.flush();
+    await p.click(withHistory as HTMLElement);
+    expect(p.dialog().textContent).toContain(t("snapshot_restore_history_desc"));
+    await p.click(p.dialog().querySelector<HTMLElement>('[role="switch"]') as HTMLElement);
+    await p.press(t("confirm_continue"), p.dialog());
+    await p.flush();
+    const restores = p.backend.calls.filter((c) => c.method === "restore_backup");
+    expect(restores.map((c) => [c.args.name, c.args.history])).toEqual([
+      [SNAPSHOT.name, false],
+      [point.name, true],
+    ]);
+    await p.close();
+  });
 
   it("draw the Backup groups and open each one's dialog", async () => {
     const p = await settingsPage(SHELVES, { snapshots: [SNAPSHOT] });
@@ -670,74 +726,16 @@ describe("the Backup and Advanced tabs", () => {
     await p.close();
   });
 
-  it("reset by scope, list the snapshots, clear the caches and turn the developer mode on", async () => {
-    const p = await settingsPage(
-      { ...SHELVES, advancedModeEnabled: true },
-      { snapshots: [SNAPSHOT] },
-    );
+  it("reset by scope, clear the caches and turn the developer mode on", async () => {
+    const p = await settingsPage({ ...SHELVES, advancedModeEnabled: true });
     await p.tab(t("settings_card_advanced_title"));
     await p.press(t("settings_advanced_reset_shelves"), p.page);
     expect(p.dialog().textContent).toContain(t("reset_shelves_confirm_title"));
-    await p.open(t("snapshot_title"));
-    expect(p.pageText()).toContain(t("snapshot_origin_manual"));
-    expect(p.pageText()).toContain("2.0 KB");
     await p.open(t("cache_management_title"));
-    for (const id of ["images", "smart_shelves", "theme_discovery"])
+    for (const id of ["images", "smart_shelves", "theme_discovery", "languages"])
       expect(p.pageText()).toContain(t(`cache_group_${id}`));
     await p.press(t("dev_mode_title"), p.page);
     expect(p.saved().devModeEnabled).toBe(true);
-    await p.close();
-  });
-
-  it("say a manual snapshot was created only when it was kept", async () => {
-    let answer: unknown = { ok: false, error: "write_failed", backups: [] };
-    const p = await settingsPage(
-      { ...SHELVES, advancedModeEnabled: true },
-      { methods: { create_backup: () => answer } },
-    );
-    await p.tab(t("settings_card_advanced_title"));
-    await p.open(t("snapshot_title"));
-    await p.press(t("snapshot_create"), p.page);
-    await p.flush();
-    expect(p.toasts.at(-1)?.body).toBe(t("toast_failed_save"));
-    expect(p.pageText()).toContain(t("snapshot_empty"));
-    answer = { ok: true, backups: [SNAPSHOT] };
-    await p.press(t("snapshot_create"), p.page);
-    await p.flush();
-    expect(p.toasts.at(-1)?.body).toBe(t("snapshot_created"));
-    expect(p.pageText()).toContain(t("snapshot_origin_manual"));
-    await p.close();
-  });
-
-  it("restore a snapshot's history too only when the switch under the question is on", async () => {
-    const point = {
-      ...SNAPSHOT,
-      name: "snapshot-20261120-120000-manual-0123456789abcdef",
-      history: true,
-    };
-    const p = await settingsPage(
-      { ...SHELVES, advancedModeEnabled: true },
-      { snapshots: [point, SNAPSHOT] },
-    );
-    await p.tab(t("settings_card_advanced_title"));
-    await p.open(t("snapshot_title"));
-    const [withHistory, plain] = Array.from(
-      p.page.querySelectorAll<HTMLElement>(`[aria-label="${t("snapshot_restore")}"]`),
-    );
-    await p.click(plain as HTMLElement);
-    expect(p.dialog().querySelector('[role="switch"]')).toBeNull();
-    await p.press(t("confirm_continue"), p.dialog());
-    await p.flush();
-    await p.click(withHistory as HTMLElement);
-    expect(p.dialog().textContent).toContain(t("snapshot_restore_history_desc"));
-    await p.click(p.dialog().querySelector<HTMLElement>('[role="switch"]') as HTMLElement);
-    await p.press(t("confirm_continue"), p.dialog());
-    await p.flush();
-    const restores = p.backend.calls.filter((c) => c.method === "restore_backup");
-    expect(restores.map((c) => [c.args.name, c.args.history])).toEqual([
-      [SNAPSHOT.name, false],
-      [point.name, true],
-    ]);
     await p.close();
   });
 
@@ -829,6 +827,43 @@ describe("the Backup and Advanced tabs", () => {
     await p.wait(10);
     const sent = new URL(p.addresses[0] as string);
     expect(sent.searchParams.get("context")).toContain(`Version: ${STAMPED}`);
+    await p.close();
+    Reflect.deleteProperty(navigator, "clipboard");
+  });
+
+  it("list each source refused for its parameters until it registers", async () => {
+    const copied: string[] = [];
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async (text: string) => void copied.push(text) },
+    });
+    const p = await settingsPage({ ...SHELVES, advancedModeEnabled: true });
+    let register = (_: object[]) => {};
+    p.start.activation?.runtime.global.register({
+      name: "acme",
+      apiRange: ">=5.0.0-0 <6.0.0",
+      onMount(api) {
+        register = (parameters) =>
+          void api.registerShelfSource({
+            id: "acme.picks",
+            parameters,
+            resolve: () => [1],
+          } as never);
+      },
+    });
+    const refused = `acme.picks: ${t("diag_plugin_refused")} (parameter-type)`;
+    await p.tab(t("settings_card_advanced_title"));
+    await p.open(t("diagnostics_title"));
+    expect(p.pageText()).not.toContain("acme.picks");
+    register([{ name: "a", type: "date", default: 1 }]);
+    await p.press(t("diag_refresh"), p.page);
+    expect(p.pageText()).toContain(refused);
+    await p.press(t("diag_copy"), p.page);
+    await p.wait(10);
+    expect(copied[0]).toContain(refused);
+    register([{ name: "a", type: "boolean", default: true }]);
+    await p.press(t("diag_refresh"), p.page);
+    expect(p.pageText()).not.toContain("acme.picks");
     await p.close();
     Reflect.deleteProperty(navigator, "clipboard");
   });
@@ -1268,14 +1303,40 @@ describe("the Statistics and Suggestions tabs", () => {
     await p.close();
   });
 
-  it("ask no provider at Light, whose tab holds the recap alone", async () => {
+  it("count no hidden games where the place leaves them out", async () => {
+    const bars = async (more: object) => {
+      const library = Object.assign(fakeLibrary(games(3, (i) => ({ favorite: i === 0 }))), more);
+      const p = await settingsPage(SHELVES, { ports: { library } });
+      await p.tab(t("settings_card_statistics_title"));
+      await p.wait(100);
+      const list = named(p.page, '[role="list"]', t("settings_statistics_lib_composition"));
+      const text = list?.textContent ?? "";
+      await p.close();
+      return text;
+    };
+    const told = await bars({});
+    expect(told).toContain(t("stat_favorite_games"));
+    expect(told).toContain(t("stat_hidden_games"));
+    const leftOut = await bars({ tellsHidden: () => false });
+    expect(leftOut).toContain(t("stat_favorite_games"));
+    expect(leftOut).not.toContain(t("stat_hidden_games"));
+    expect(leftOut).not.toContain("hidden_games");
+  });
+
+  it("ask no provider and read no usage at Light, whose tab holds the recap alone", async () => {
     const asked = vi.fn(() => []);
     const provider = { id: "plugin.stats", displayName: "Plugin", resolve: asked } as never;
+    let read: boolean[] = [];
     const groupsAt = async (fields: Doc) => {
       const p = await settingsPage({ ...SHELVES, ...fields });
       p.start.activation?.registry.register("statisticsProvider", "mount:1", provider);
+      const { usage } = p.start.features ?? {};
+      if (!usage) throw new Error("no usage");
+      const reads = [vi.spyOn(usage, "summary"), vi.spyOn(usage, "daily")];
+      usage.featureUsed("search");
       await p.tab(t("settings_card_statistics_title"));
       await p.wait(100);
+      read = reads.map((spy) => spy.mock.calls.length > 0);
       const marks = Array.from(p.page.querySelectorAll('[data-ds-target^="group:"]'));
       const groups = marks.map((mark) => mark.getAttribute("data-ds-target"));
       await p.close();
@@ -1283,8 +1344,10 @@ describe("the Statistics and Suggestions tabs", () => {
     };
     expect(await groupsAt({ lightModeEnabled: true })).toEqual(["group:stat-rewind"]);
     expect(asked).not.toHaveBeenCalled();
+    expect(read).toEqual([false, false]);
     expect(await groupsAt({})).toContain("group:stat-usage");
     expect(asked).toHaveBeenCalledOnce();
+    expect(read).toEqual([true, true]);
   });
 
   it("give the trends' figures a way across and each share bar a stop", async () => {
@@ -1398,6 +1461,11 @@ describe("Safe Mode in the Diagnostics, the recovery and the notice", () => {
     Array.from(root.querySelectorAll<HTMLElement>(".ds-diag-card button")).map((b) =>
       b.textContent?.trim(),
     );
+  // The labels of the rows that carry a cache size, in the order drawn.
+  const cacheRows = (root: ParentNode) =>
+    Array.from(root.querySelectorAll(".ds-cache-size")).map(
+      (size) => size.closest(".sh-row")?.querySelector(".sh-row__label")?.textContent,
+    );
   async function confirm(p: Awaited<ReturnType<typeof settingsPage>>, label: string) {
     await p.press(label, p.page);
     const asked = p.dialog().textContent ?? "";
@@ -1479,10 +1547,11 @@ describe("Safe Mode in the Diagnostics, the recovery and the notice", () => {
     await p.tab(t("settings_card_advanced_title"));
     await p.open(t("cache_management_title"));
     await p.wait(10);
-    const rows = Array.from(p.page.querySelectorAll(".sh-row__label")).map((r) => r.textContent);
-    expect(
-      rows.filter((r) => r?.startsWith("Records") || r === t("cache_group_adaptive_timeout")),
-    ).toEqual([t("cache_group_adaptive_timeout"), t("cache_group_earlier")]);
+    expect(cacheRows(p.page).slice(-3)).toEqual([
+      t("cache_group_adaptive_timeout"),
+      t("cache_group_languages"),
+      t("cache_group_earlier"),
+    ]);
     await confirm(p, t("cache_clear_all"));
     expect(kept.size).toBe(0);
     await p.close();
@@ -1491,6 +1560,40 @@ describe("Safe Mode in the Diagnostics, the recovery and the notice", () => {
     await none.open(t("cache_management_title"));
     expect(none.pageText()).not.toContain(t("cache_group_earlier"));
     await none.close();
+  });
+
+  it("gives the games' languages their size last of the thirteen and clears them alone", async () => {
+    const said = { complete: true, interface: ["en"], audio: ["en"], subtitles: ["en"] };
+    let at = 0;
+    const languages: AppLanguages = {
+      of: () => ["en"],
+      lists: async (ids, { arrived }) => arrived(new Map(ids.map((id) => [id, { at, ...said }]))),
+    };
+    const p = await settingsPage(
+      { ...SHELVES, advancedModeEnabled: true, onlineFeaturesEnabled: true },
+      { ports: { library: fakeLibrary([], { languages }) } },
+    );
+    at = p.env.clock.now();
+    p.start.features?.online.languages.ask(() => ({ unknown: [10, 20, 30], answered: [] }));
+    await p.wait(6_000);
+    await p.tab(t("settings_card_advanced_title"));
+    await p.open(t("cache_management_title"));
+    await p.wait(10);
+    const texts = (selector: string) =>
+      Array.from(p.page.querySelectorAll(selector)).map((el) => el.textContent);
+    const clears = () =>
+      Array.from(p.page.querySelectorAll<HTMLElement>("button")).filter(
+        (b) => b.textContent?.trim() === t("cache_clear"),
+      );
+    expect(cacheRows(p.page)).toHaveLength(13);
+    expect(cacheRows(p.page).at(-1)).toBe(t("cache_group_languages"));
+    expect(texts(".ds-cache-size").at(-1)).toMatch(/^\d+ B$/);
+    await p.click(clears().at(-1) as HTMLElement);
+    await p.wait(10);
+    expect(p.toasts.at(-1)?.body).toBe(t("cache_cleared"));
+    expect(texts(".ds-cache-size").at(-1)).toBe("—");
+    expect(p.start.features?.online.languages.lists(10)).toBeUndefined();
+    await p.close();
   });
 
   it("shows the notice with the recovery and a report with the line, and goes once the leave is written", async () => {

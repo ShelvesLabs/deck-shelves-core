@@ -14,7 +14,7 @@ import { type Screen, useScreen, useTexts } from "../screen";
 import type { Translate } from "../texts";
 import { ColumnFirst, Nameplate, RowMenu, reorderTexts } from "./lists";
 import { Target } from "../search-field";
-import { Hideable, Note, Section, Toggle, usePanelView } from "./rows";
+import { Hideable, Note, type PanelView, Section, Toggle, usePanelView } from "./rows";
 import { entityTarget } from "./targets";
 
 const SAVE = "__SAVE__";
@@ -27,7 +27,7 @@ export function profileFile(folder: string, name: string): string {
   return folder.endsWith(sep) ? `${folder}${file}` : `${folder}${sep}${file}`;
 }
 
-function profileMenu(screen: Screen, t: Translate, profile: Profile, triggersOn: boolean) {
+function profileMenu(screen: Screen, t: Translate, profile: Profile, trigger: boolean) {
   const { facade } = screen;
   const { profiles } = facade;
   const actions: ShMenuAction[] = [
@@ -49,7 +49,7 @@ function profileMenu(screen: Screen, t: Translate, profile: Profile, triggersOn:
       onSelect: () => void profiles.setLinkShelves(profile.id, !profile.linkShelves),
     },
   ];
-  if (triggersOn)
+  if (trigger)
     actions.push({
       id: "trigger",
       label: t("settings_profiles_set_trigger"),
@@ -181,12 +181,19 @@ function ProfileLabel(p: { profile: Profile; active: boolean }) {
   );
 }
 
+// A profile's trigger is offered from its level up, and wherever the profile has one to take off.
+const triggersOf =
+  ({ doc, shows }: PanelView) =>
+  (profile: Profile) =>
+    doc.profileTriggersEnabled === true && (shows("profileTriggersEnabled") || !!profile.trigger);
+
 export function Profiles() {
   const screen = useScreen();
-  const { facade, t, doc, isHidden, column } = usePanelView();
+  const view = usePanelView();
+  const { facade, t, doc, draws, column } = view;
   const profiles = (doc.profiles as Profile[] | undefined) ?? [];
   const active = typeof doc.activeProfileName === "string" ? doc.activeProfileName : undefined;
-  const triggersOn = doc.profileTriggersEnabled === true;
+  const triggers = triggersOf(view);
   return (
     <Section
       id="profiles"
@@ -204,14 +211,16 @@ export function Profiles() {
         label={t("settings_profile_triggers_label")}
         own
       />
-      {column || isHidden("profileTriggers") ? null : (
-        <Note>{t("settings_profile_triggers_qam_hint")}</Note>
+      {column ? null : (
+        <Note of="profileTriggersEnabled" hideKey="profileTriggers">
+          {t("settings_profile_triggers_qam_hint")}
+        </Note>
       )}
       {column ? (
         <Hideable hideKey="profileList">
           <div className="ds-list-label">{t("profile_list_label") || "Profiles list"}</div>
         </Hideable>
-      ) : isHidden("profileList") ? null : profiles.length === 0 ? (
+      ) : !draws("profileList") ? null : profiles.length === 0 ? (
         <Note>{t("settings_profiles_empty")}</Note>
       ) : (
         <ColumnFirst>
@@ -220,10 +229,10 @@ export function Profiles() {
             getId={(p) => p.id}
             renderLabel={(p) => <ProfileLabel profile={p} active={active === p.name} />}
             renderActions={(p) => (
-              <RowMenu title={p.name} actions={profileMenu(screen, t, p, triggersOn)} />
+              <RowMenu title={p.name} actions={profileMenu(screen, t, p, triggers(p))} />
             )}
             grabButton="x"
-            rowMenu={(p) => profileMenu(screen, t, p, triggersOn)}
+            rowMenu={(p) => profileMenu(screen, t, p, triggers(p))}
             rowMenuTitle={(p) => p.name}
             rowActionText={t("actions")}
             rowMenuText={t("actions")}

@@ -1,11 +1,12 @@
 // The usage counts as the history keeps them in `ds.usage`: one count a day per shelf, card kind
 // and feature, under the account; and the screens' copy of the last 14 days in the Storage port.
 import type { Data } from "@shelveslabs/data";
+import { daysBefore, nextDay } from "../local-time";
 import type { StoragePort } from "../ports";
 import { type Bucket, bump, emptyUsage, type UsageRecord, type UsageSource } from "../usage/usage";
 import type { Collector } from "./collector";
 import { USAGE } from "./datasets";
-import { dailyRecords, dayAfter, daysBefore } from "./reads";
+import { dailyRecords } from "./reads";
 
 export const CACHE_PREFIX = "history-cache-v1:";
 const SHOWN_DAYS = 120;
@@ -68,7 +69,7 @@ export function usageHistory(o: UsageHistoryOptions): UsageSource {
       USAGE,
       account,
       daysBefore(today, SHOWN_DAYS - 1),
-      dayAfter(today),
+      nextDay(today),
     );
     const record = recordOf(records);
     await o.cache?.write(cacheKey(), lastDays(record, daysBefore(today, CACHED_DAYS - 1)));

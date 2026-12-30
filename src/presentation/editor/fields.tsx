@@ -6,7 +6,9 @@ import {
   ShDropdownBox,
   ShDropdownRow,
   ShRow,
+  ShSliderRow,
   ShTextField,
+  ShToggleRow,
   type ShChoiceOption,
 } from "@shelveslabs/ui";
 import { type ReactNode, useId, useState } from "react";
@@ -14,6 +16,7 @@ import {
   FOLLOW_SHELF,
   type Named,
   type PluginChoice,
+  SHELF_LIMIT_MAX,
   SINGLE_KEYS,
   SORT_KEYS,
 } from "../../editor/choices";
@@ -21,9 +24,11 @@ import type { ProviderName } from "../../editor/conditions";
 import { primarySortKey, RANDOM_HOLDS, type Reverse, type Sort } from "../../editor/shelf-draft";
 import type { SavedFilterList } from "../../shelves/saved-filters";
 import { OnlineIcon, SaveIcon, SortDownIcon, SortUpIcon, XIcon } from "../icons";
+import { onOff } from "../in-use";
 import { type Screen, useReading, useScreen, useTexts } from "../screen";
 import type { Translate } from "../texts";
 import { toast } from "../toast";
+import { type Levels, useLevels } from "./levels";
 
 type Doc = Record<string, unknown>;
 
@@ -100,8 +105,43 @@ export function Hint({ children, strong }: { children: ReactNode; strong?: boole
 const asList = <T,>(value: T | readonly T[]): T[] =>
   Array.isArray(value) ? [...value] : [value as T];
 
-/** "Order by" with its direction button and, when allowed, a chain of further keys. */
-export function SortField(p: {
+/** The limit, and "Infinite shelf" where the edition offers it, which turns the limit off and keeps
+ *  its value. */
+export function LimitRows(p: {
+  draft: { readonly limit: number; readonly unlimited: boolean };
+  onChange: (next: { readonly limit?: number; readonly unlimited?: boolean }) => void;
+  line: "thick" | "none";
+  /** A saved filter keeps a limit alone. */
+  limitOnly?: boolean;
+}) {
+  const t = useTexts();
+  const offered = useScreen().edition.unlimitedShelves === true && !p.limitOnly;
+  const { limit, unlimited } = p.draft;
+  return (
+    <>
+      <ShSliderRow
+        label={t("limit")}
+        value={limit}
+        min={1}
+        max={SHELF_LIMIT_MAX}
+        step={1}
+        line={offered ? "thick" : p.line}
+        disabled={offered && unlimited}
+        onChange={(next) => p.onChange({ limit: next })}
+      />
+      {offered ? (
+        <ShToggleRow
+          label={t("unlimited")}
+          checked={unlimited}
+          line={p.line}
+          onChange={(next) => p.onChange({ unlimited: next })}
+        />
+      ) : null}
+    </>
+  );
+}
+
+interface SortFieldProps {
   label: string;
   options: ShChoiceOption<string>[];
   sort: Sort;
@@ -110,86 +150,160 @@ export function SortField(p: {
   onReverse: (next: Reverse) => void;
   chain?: boolean;
   line?: "thin" | "thick" | "none";
+}
+
+const reversesOf = (reverse: Reverse, keys: readonly string[]): boolean[] =>
+  Array.isArray(reverse) ? [...reverse] : keys.map(() => !!reverse);
+
+// A chain is kept as a list only while it holds more than one key.
+const alone = <T,>(list: readonly T[], none: T): T | T[] =>
+  list.length <= 1 ? (list[0] ?? none) : [...list];
+
+/** The changes of a chain of keys, each with its own direction. */
+function chainChanges(p: SortFieldProps) {
+  const keys = asList(p.sort);
+  const reverse = reversesOf(p.reverse, keys);
+  const put = (nextKeys: string[], nextReverse: boolean[]) => {
+    p.onSort(alone(nextKeys, "alphabetical"));
+    p.onReverse(alone(nextReverse, false));
+  };
+  return {
+    keys,
+    reverse,
+    setKey(i: number, next: string) {
+      if (i === 0 && SINGLE_KEYS.has(next)) return put([next], reverse.slice(0, 1));
+      p.onSort(
+        alone(
+          keys.map((key, at) => (at === i ? next : key)),
+          next,
+        ),
+      );
+    },
+    setReverse: (i: number, next: boolean) =>
+      p.onReverse(
+        alone(
+          reverse.map((one, at) => (at === i ? next : one)),
+          next,
+        ),
+      ),
+    add: (key: string) => put([...keys, key], [...reverse, false]),
+    remove: (i: number) =>
+      put(
+        keys.filter((_, at) => at !== i),
+        reverse.filter((_, at) => at !== i),
+      ),
+    dropLater: () => put(keys.slice(0, 1), reverse.slice(0, 1)),
+  };
+}
+
+type ChainChanges = ReturnType<typeof chainChanges>;
+
+function SortKeyRow(p: {
+  i: number;
+  /** The place of the last key drawn. */
+  last: number;
+  label: string;
+  line: "thin" | "thick" | "none";
+  options: ShChoiceOption<string>[];
+  chain: ChainChanges;
 }) {
   const t = useTexts();
-  const keys = asList(p.sort);
-  const reverse: boolean[] = Array.isArray(p.reverse)
-    ? [...p.reverse]
-    : keys.map(() => !!p.reverse);
-  const primary = keys[0] ?? "";
-  const several = keys.length > 1;
-  const offered = withUnavailable(t, p.options, keys);
-  const later = offered.filter((o) => !SINGLE_KEYS.has(o.value));
-  const canChain = p.chain === true && !SINGLE_KEYS.has(primary);
-
-  const setKey = (i: number, next: string) => {
-    if (i === 0 && SINGLE_KEYS.has(next)) {
-      p.onSort(next);
-      return p.onReverse(reverse[0] ?? false);
-    }
-    if (!several) return p.onSort(next);
-    const out = [...keys];
-    out[i] = next;
-    p.onSort(out);
-  };
-  const setReverse = (i: number, next: boolean) => {
-    if (!several) return p.onReverse(next);
-    const out = [...reverse];
-    out[i] = next;
-    p.onReverse(out);
-  };
-  const add = () => {
-    p.onSort([...keys, later[0]?.value ?? "alphabetical"]);
-    p.onReverse([...reverse, false]);
-  };
-  const remove = (i: number) => {
-    const nextKeys = keys.filter((_, at) => at !== i);
-    const nextReverse = reverse.filter((_, at) => at !== i);
-    p.onSort(nextKeys.length <= 1 ? (nextKeys[0] ?? "alphabetical") : nextKeys);
-    p.onReverse(nextReverse.length <= 1 ? (nextReverse[0] ?? false) : nextReverse);
-  };
-  const row = (key: string, i: number) => (
+  const { i, last, chain } = p;
+  const key = chain.keys[i] ?? "";
+  return (
     <ShRow
-      key={i}
-      label={several ? `${p.label} (${i + 1})` : p.label}
-      line={several && i < keys.length - 1 ? "none" : (p.line ?? "thick")}
+      label={last > 0 ? `${p.label} (${i + 1})` : p.label}
+      line={i < last ? "none" : p.line}
       after={
         <>
           <ShDropdownBox
-            options={i === 0 ? offered : later}
+            options={p.options}
             value={key}
-            onChange={(next) => setKey(i, next)}
+            onChange={(next) => chain.setKey(i, next)}
             menuTitle={p.label}
           />
-          <Direction sort={key} reverse={reverse[i] ?? false} onChange={(v) => setReverse(i, v)} />
+          <Direction
+            sort={key}
+            reverse={chain.reverse[i] ?? false}
+            onChange={(v) => chain.setReverse(i, v)}
+          />
           {i > 0 ? (
             <ShButton
               shape="square"
               icon={<XIcon color="currentColor" />}
               ariaLabel={t("sort_remove_key")}
               okLabel={t("sort_remove_key")}
-              onActivate={() => remove(i)}
+              onActivate={() => chain.remove(i)}
             />
           ) : null}
         </>
       }
     />
   );
+}
+
+/** "Order by" with its direction button and, when allowed, a chain of further keys, which wait for
+ *  their interface level. */
+export function SortField(p: SortFieldProps) {
+  const t = useTexts();
+  const levels = useLevels();
+  const chain = chainChanges(p);
+  const { keys } = chain;
+  const offered = withUnavailable(t, p.options, keys);
+  const later = offered.filter((o) => !SINGLE_KEYS.has(o.value));
+  const laterShown = levels.shows("shelf:laterKeys");
+  const shown = laterShown ? keys : keys.slice(0, 1);
+  const last = shown.length - 1;
+  const addable = p.chain === true && laterShown && !SINGLE_KEYS.has(keys[0] ?? "");
   return (
     <>
-      {several ? (
+      {last > 0 ? (
         <ShRow label={t("sort_chain_label")} description={t("sort_chain_desc")} line="none" />
       ) : null}
-      {keys.map(row)}
-      {canChain ? (
-        <ShButtonSet fill>
-          <ShButton okLabel={t("sort_add_secondary")} onActivate={add}>
-            {`+ ${t("sort_add_secondary")}`}
-          </ShButton>
-        </ShButtonSet>
-      ) : null}
+      {shown.map((_, i) => (
+        <SortKeyRow
+          key={i}
+          i={i}
+          last={last}
+          chain={chain}
+          label={p.label}
+          line={p.line ?? "thick"}
+          options={i === 0 ? offered : later}
+        />
+      ))}
+      <LaterKeys keys={keys} names={offered} levels={levels} onDrop={chain.dropLater} />
+      {addable ? <AddKey onAdd={() => chain.add(later[0]?.value ?? "alphabetical")} /> : null}
     </>
   );
+}
+
+function AddKey({ onAdd }: { onAdd: () => void }) {
+  const t = useTexts();
+  return (
+    <ShButtonSet fill>
+      <ShButton okLabel={t("sort_add_secondary")} onActivate={onAdd}>
+        {`+ ${t("sort_add_secondary")}`}
+      </ShButton>
+    </ShButtonSet>
+  );
+}
+
+/** The line of the keys after the first, where they wait for a higher level. */
+function LaterKeys(p: {
+  keys: readonly string[];
+  names: readonly ShChoiceOption<string>[];
+  levels: Levels;
+  onDrop: () => void;
+}) {
+  const t = useTexts();
+  const nameOfKey = (key: string) => String(p.names.find((o) => o.value === key)?.label ?? key);
+  if (p.keys.length < 2 || p.levels.shows("shelf:laterKeys")) return null;
+  return p.levels.row("shelf:laterKeys", () => null, {
+    label: t("sort_chain_label"),
+    value: p.keys.slice(1).map(nameOfKey).join(", "),
+    back: p.onDrop,
+    backLabel: t("remove"),
+  });
 }
 
 function Direction(p: { sort: string; reverse: boolean; onChange: (next: boolean) => void }) {
@@ -204,6 +318,35 @@ function Direction(p: { sort: string; reverse: boolean; onChange: (next: boolean
       okLabel={label}
       onActivate={() => p.onChange(!p.reverse)}
     />
+  );
+}
+
+/** Whether a sort is on offer: by hand from its level up, and while it is the one in use. */
+export const offersSort = (levels: Levels, current: Sort, key: string) =>
+  key !== "manual" || levels.shows("shelf:manualOrder") || primarySortKey(current) === "manual";
+
+/** The line of the order under a manual one; none while it is the one it starts with. */
+export function toldBaseSort(
+  t: Translate,
+  options: readonly ShChoiceOption<string>[],
+  sort: Sort,
+  reverse: Reverse,
+  back: () => void,
+) {
+  if (sort === "alphabetical" && !reverse) return false;
+  const nameOfKey = (key: string) => String(options.find((o) => o.value === key)?.label ?? key);
+  const value = asList<string>(sort).map(nameOfKey).join(", ");
+  return { label: t("manual_base_sort"), value, back, backLabel: t("binding_reset") };
+}
+
+/** One card for the games of one name. */
+export function DedupeRow(p: { levels: Levels; on: boolean; onChange: (on: boolean) => void }) {
+  const t = useTexts();
+  const label = t("edit_dedupe_by_name");
+  return p.levels.row(
+    "shelf:dedupeByExactName",
+    () => <ShToggleRow label={label} checked={p.on} onChange={p.onChange} />,
+    p.on && { label, value: onOff(t, true), back: () => p.onChange(false) },
   );
 }
 

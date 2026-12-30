@@ -1,5 +1,5 @@
-// The settings page: ten tabs, which the light, advanced and developer modes and the plugins'
-// registrations show or leave out.
+// The settings page: ten tabs, which the interface level and developer mode show or leave out, but
+// for one that holds something in use.
 import {
   BookmarkIcon,
   GamepadIcon,
@@ -11,31 +11,30 @@ import {
   SparkleIcon,
   ToolsIcon,
 } from "../icons";
-import { useScreen, useTexts } from "../screen";
+import { useTexts } from "../screen";
 import { ShIcon } from "@shelveslabs/ui";
 import { AdvancedTab } from "./advanced";
 import { AlertsTab } from "./alerts";
 import { BackupTab } from "./backup";
 import { BindingsTab } from "./bindings";
 import { DeveloperTab } from "./developer";
-import { hasPluginRegistrations, IntegrationsTab, useRegistrations } from "./integrations";
+import { IntegrationsTab } from "./integrations";
 import { PageFrame, type PageTab, useDoc } from "./page";
 import { ProfilesTab } from "./profiles";
 import { ShelvesTab } from "./shelves";
 import { StatisticsTab } from "./statistics";
 import { useSettingsSearch } from "./search";
 import { SuggestionsTab } from "./suggestions";
-import { settingsTabs } from "./targets";
+import { ToldTab, useToldTab } from "./told-tabs";
+import { SETTINGS_TABS, settingsTabs } from "./targets";
 
 export { settingsTabs };
 
 export function SettingsPage({ initial }: { initial?: string }) {
-  const { facade } = useScreen();
   const t = useTexts();
   const doc = useDoc();
-  useRegistrations(facade);
-  const plugins = hasPluginRegistrations(facade);
-  const search = useSettingsSearch(t, doc ?? {}, plugins);
+  const search = useSettingsSearch(t, doc ?? {});
+  const told = useToldTab(doc ?? {});
   if (!doc) return null;
   const all: Readonly<Record<string, Omit<PageTab, "id">>> = {
     shelves: {
@@ -89,15 +88,19 @@ export function SettingsPage({ initial }: { initial?: string }) {
       content: () => <DeveloperTab />,
     },
   };
-  const ids = settingsTabs(doc, plugins);
-  const light = doc.lightModeEnabled === true;
-  const first = initial === "suggestions" && light ? "shelves" : initial;
+  const drawn = settingsTabs(doc);
+  const tabOf = (id: string): PageTab[] => {
+    const tab = { id, ...(all[id] as Omit<PageTab, "id">) };
+    if (drawn.includes(id)) return [tab];
+    const lines = told(id);
+    return lines.length > 0 ? [{ ...tab, content: () => <ToldTab lines={lines} /> }] : [];
+  };
   return (
     <PageFrame
       title={t("settings_page_title")}
       current="settings"
-      initial={first}
-      tabs={ids.map((id) => ({ id, ...(all[id] as Omit<PageTab, "id">) }))}
+      initial={initial}
+      tabs={SETTINGS_TABS.flatMap(tabOf)}
       search={search}
     />
   );

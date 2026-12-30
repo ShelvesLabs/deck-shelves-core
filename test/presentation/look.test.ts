@@ -10,7 +10,7 @@ import {
   showsMore,
   showsRefresh,
 } from "../../src/presentation/shelf/look";
-import { cardWindow, centeredScroll } from "../../src/shelves/card-window";
+import { cardWindow, centeredScroll, inWindow, sameWindow } from "../../src/shelves/card-window";
 
 const filter = { type: "filter", filter: { condition: { filter: "installed" } } };
 
@@ -81,6 +81,24 @@ describe("the end cards", () => {
     expect(showsRefresh({ source: filter, sort: "random" }, { globalHideRefreshCard: true })).toBe(
       false,
     );
+  });
+
+  it.each([false, true])(
+    "ends a smart shelf with its recipe's cards, never with View more (unlimited: %s)",
+    (unlimited) => {
+      const smart = (mode: string) => ({ mode, limit: 20, unlimited });
+      expect(showsRefresh(smart("random_pick"), {})).toBe(true);
+      expect(showsRefresh({ ...smart("random_pick"), hideRefreshCard: true }, {})).toBe(false);
+      expect(showsRefresh(smart("on_deck"), {})).toBe(false);
+      expect(showsMore(smart("on_deck"), {}, undefined)).toBe(false);
+      expect(showsMore(smart("random_pick"), {}, 300)).toBe(false);
+    },
+  );
+
+  it("keeps View more on an unlimited shelf once every match shows, unless hidden", () => {
+    const shelf = { source: filter, limit: 20, unlimited: true };
+    expect(showsMore(shelf, {}, 3)).toBe(true);
+    expect(showsMore({ ...shelf, hideSeeMore: true }, {}, 3)).toBe(false);
   });
 
   it("ends with View more on a shelf that is not smart, unless every match shows or it is hidden", () => {
@@ -173,7 +191,6 @@ describe("the card window", () => {
     const base = { viewportWidth: 1280, slotWidth: 146, count: 50, overscan: 6 };
     expect(cardWindow({ ...base, scrollLeft: 0 })).toEqual({ start: 0, end: 16 });
     expect(cardWindow({ ...base, scrollLeft: 146 * 40 })).toEqual({ start: 34, end: 50 });
-    expect(cardWindow({ ...base, scrollLeft: 0, anchor: 40 })).toEqual({ start: 0, end: 47 });
     const wide = cardWindow({
       ...base,
       overscan: 9,
@@ -185,13 +202,62 @@ describe("the card window", () => {
     expect(cardWindow({ ...base, count: 0, scrollLeft: 0 })).toEqual({ start: 0, end: 0 });
   });
 
-  it("keeps the reference load of 30 shelves and 17 smart shelves at 50 cards to a bounded count", () => {
-    const rows = 47;
-    const mounted = Array.from({ length: rows }, () =>
-      cardWindow({ viewportWidth: 1280, slotWidth: 146, count: 50, overscan: 6, scrollLeft: 0 }),
-    ).reduce((n, w) => n + (w.end - w.start), 0);
-    expect(mounted).toBe(rows * 16);
-    expect(mounted).toBeLessThan(rows * 50);
+  const fifty = { viewportWidth: 1280, slotWidth: 146, count: 50, overscan: 6, scrollLeft: 0 };
+  const far = cardWindow({ ...fifty, anchors: [40] });
+
+  it("keeps a far anchor with the card on each side, the cards between as slots", () => {
+    expect(far).toEqual({ start: 0, end: 16, anchored: [{ start: 39, end: 42 }] });
+    expect([0, 15, 16, 38, 39, 40, 41, 42].map((i) => inWindow(far, i))).toEqual([
+      true,
+      true,
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+    ]);
+    const atEnd = cardWindow({ ...fifty, scrollLeft: 146 * 40, anchors: [2] });
+    expect(atEnd).toEqual({ start: 34, end: 50, anchored: [{ start: 1, end: 4 }] });
+  });
+
+  it("leaves the window as it is for an anchor in it or out of the row", () => {
+    for (const anchor of [0, 10, 15, -1, 50])
+      expect(cardWindow({ ...fifty, anchors: [anchor] })).toEqual({ start: 0, end: 16 });
+  });
+
+  it("stops an anchor's cards at the row's ends and at the cards near the view", () => {
+    expect(cardWindow({ ...fifty, anchors: [49] }).anchored).toEqual([{ start: 48, end: 50 }]);
+    expect(cardWindow({ ...fifty, anchors: [16] }).anchored).toEqual([{ start: 16, end: 18 }]);
+    const atEnd = { ...fifty, scrollLeft: 146 * 40 };
+    expect(cardWindow({ ...atEnd, anchors: [0] }).anchored).toEqual([{ start: 0, end: 2 }]);
+    expect(cardWindow({ ...atEnd, anchors: [33] }).anchored).toEqual([{ start: 32, end: 34 }]);
+  });
+
+  it("keeps each of several anchors, one span for those that touch", () => {
+    const spans = (...anchors: number[]) =>
+      cardWindow({ ...fifty, count: 90, scrollLeft: 146 * 40, anchors }).anchored;
+    expect(cardWindow({ ...fifty, count: 90, scrollLeft: 146 * 40 })).toEqual({
+      start: 34,
+      end: 56,
+    });
+    expect(spans(80, 5, 20)).toEqual([
+      { start: 4, end: 7 },
+      { start: 19, end: 22 },
+      { start: 79, end: 82 },
+    ]);
+    expect(spans(5, 7, 8, 40)).toEqual([{ start: 4, end: 10 }]);
+    expect(spans(89, 88)).toEqual([{ start: 87, end: 90 }]);
+    expect(spans(5, 5)).toEqual([{ start: 4, end: 7 }]);
+  });
+
+  it("tells two windows apart by the anchor's cards too", () => {
+    expect(sameWindow(far, cardWindow({ ...fifty, anchors: [40] }))).toBe(true);
+    expect(sameWindow(far, cardWindow({ ...fifty, anchors: [41] }))).toBe(false);
+    expect(sameWindow(far, cardWindow({ ...fifty, anchors: [40, 30] }))).toBe(false);
+    expect(sameWindow(far, cardWindow(fifty))).toBe(false);
+    expect(sameWindow(cardWindow(fifty), far)).toBe(false);
+    expect(sameWindow(undefined, far)).toBe(false);
   });
 
   it("centers a card by the widths of the cards before it and its own", () => {
@@ -202,5 +268,14 @@ describe("the card window", () => {
     expect(centeredScroll(mixed, 12)).toBe(3 * 442 + 9 * 146 - (1280 - 134) / 2);
     expect(centeredScroll(mixed, 10)).toBe(2 * 442 + 8 * 146 - (1280 - 430) / 2);
     expect(centeredScroll({ ...plain, isWide: () => true }, 39)).toBe(centeredScroll(plain, 39));
+  });
+
+  it("keeps the reference load of 30 shelves and 17 smart shelves at 50 cards to a bounded count", () => {
+    const rows = 47;
+    const mounted = Array.from({ length: rows }, () =>
+      cardWindow({ viewportWidth: 1280, slotWidth: 146, count: 50, overscan: 6, scrollLeft: 0 }),
+    ).reduce((n, w) => n + (w.end - w.start), 0);
+    expect(mounted).toBe(rows * 16);
+    expect(mounted).toBeLessThan(rows * 50);
   });
 });

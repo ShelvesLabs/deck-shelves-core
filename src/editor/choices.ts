@@ -1,11 +1,13 @@
 // What the shelf editors offer to pick: the source types, the built-in lists, the sort keys and the
 // smart recipes with their parameters. The official ones are named by text key; a plugin's come
 // from its registration, by its own name.
+import type { ShelfSourceParameter } from "@deck-shelves/api";
 import type { Diagnostic } from "@santojon/resolver";
 import type { Condition } from "../conditions";
 import type { Descriptor, Entry, Kind } from "../registry/registry";
 import { CORE } from "../registry/official";
 import { definitionsOf } from "../shelves/aliases";
+import { inLanguage } from "../shelves/client-language";
 import { schemaOf } from "../shelves/schema";
 import { type ConditionField, holdsOnly, type ProviderName, rowFindings } from "./conditions";
 
@@ -38,6 +40,8 @@ export interface Choice {
 /** A plugin's choice, with the data provider it comes from when it is a field. */
 export interface PluginChoice extends Choice {
   readonly provider?: ProviderName;
+  /** The options a plugin's filter type declares, which the editor draws under its row. */
+  readonly options?: readonly ShelfSourceParameter[];
 }
 
 export interface SortChoice extends Choice {
@@ -51,6 +55,7 @@ export const BUILT_IN_LISTS: readonly Choice[] = [
   { id: "history_source", label: { text: "source_v3_history" } },
   { id: "session_queue_source", label: { text: "source_v3_session_queue" } },
   { id: "temporary_queue_source", label: { text: "source_v3_temporary_queue" } },
+  { id: "recommended", label: { text: "source_v3_recommended" } },
 ];
 
 const sort = (id: string, text: string, online?: SortChoice["online"]): SortChoice =>
@@ -304,6 +309,7 @@ interface RecipeDescriptor extends NamedDescriptor {
 }
 
 interface SourceDescriptor extends NamedDescriptor {
+  readonly parameters?: readonly ShelfSourceParameter[];
   readonly context?: { readonly requiresFocusedApp?: boolean };
 }
 
@@ -325,6 +331,7 @@ interface ProviderDescriptor extends NamedDescriptor {
     readonly filterType?: string;
     readonly displayName?: string;
     readonly joined?: boolean;
+    readonly options?: readonly ShelfSourceParameter[];
   }[];
 }
 
@@ -394,9 +401,15 @@ export interface RecipeChoice extends Choice {
   readonly official: boolean;
 }
 
+export interface SourceChoice extends Choice {
+  readonly needsFocus: boolean;
+  /** What the user sets on each shelf over the source, in the order its rows show. */
+  readonly parameters?: readonly ShelfSourceParameter[];
+}
+
 export interface EditorChoices {
   /** The plugins' shelf sources, plain and context-aware. */
-  sources(): readonly (Choice & { readonly needsFocus: boolean })[];
+  sources(): readonly SourceChoice[];
   /** The official recipes the editors offer, then the plugins', in their order of registration. */
   recipes(): readonly RecipeChoice[];
   /** The plugins' sorts: their order providers, then their providers' sort keys and the fields
@@ -423,7 +436,10 @@ export interface EditorChoices {
   rowFindings(condition: Condition): readonly Diagnostic[];
 }
 
-export function editorChoices(registrations: ChoiceRegistrations): EditorChoices {
+export function editorChoices(
+  registrations: ChoiceRegistrations,
+  clientLanguage: () => string | undefined = () => undefined,
+): EditorChoices {
   const foreign = <T extends Descriptor>(kind: Kind): T[] =>
     registrations.list<T>(kind).filter((d) => registrations.find(kind, d.id)?.owner !== CORE);
   const recipe = (id: string) => registrations.find<RecipeDescriptor>("smartSource", id);
@@ -437,7 +453,12 @@ export function editorChoices(registrations: ChoiceRegistrations): EditorChoices
           d,
           needsFocus: d.context?.requiresFocusedApp === true,
         })),
-      ].map(({ d, needsFocus }) => ({ id: d.id, label: nameOf(d), needsFocus })),
+      ].map(({ d, needsFocus }) => ({
+        id: d.id,
+        label: nameOf(d),
+        needsFocus,
+        parameters: d.parameters,
+      })),
     recipes: () => [
       ...SMART_RECIPES.filter(isOfficialRecipe).map((id) => ({
         id,
@@ -500,7 +521,7 @@ export function editorChoices(registrations: ChoiceRegistrations): EditorChoices
     pluginFilters: () =>
       foreign<ProviderDescriptor>("dataProvider").flatMap((p) =>
         (p.aliases ?? []).flatMap((a) =>
-          a.filterType ? [aliasChoice(a.filterType, a.displayName)] : [],
+          a.filterType ? [{ ...aliasChoice(a.filterType, a.displayName), options: a.options }] : [],
         ),
       ),
     conditionFields: () => [
@@ -511,8 +532,9 @@ export function editorChoices(registrations: ChoiceRegistrations): EditorChoices
     ],
     recipeSort: (id) =>
       isOfficialRecipe(id) ? (SORT_OF_RECIPE[id] ?? "alphabetical") : "source_order",
+    // A condition on the client's language is read in it, and cannot be read while none is known.
     rowFindings: (condition) =>
-      rowFindings(condition, {
+      rowFindings(inLanguage(condition, clientLanguage()), {
         definitions: definitionsOf(registrations),
         schema: schemaOf(registrations),
       }),

@@ -66,7 +66,8 @@ describe("the column beside the panel", () => {
     ]);
     const row = p.button(t("qam_sidecar_toggle"), p.container);
     const order = labels(p.container);
-    expect(order.indexOf(t("qam_sidecar_toggle"))).toBe(order.indexOf(t("enabled")) + 1);
+    expect(order.indexOf(t("interface_level"))).toBe(order.indexOf(t("enabled")) + 1);
+    expect(order.indexOf(t("qam_sidecar_toggle"))).toBe(order.indexOf(t("interface_level")) + 1);
     await p.click(row);
     await p.click(row);
     expect(p.columnCalls).toEqual(["open general", "close"]);
@@ -76,7 +77,7 @@ describe("the column beside the panel", () => {
 
   it("draws Native integrations after its row, and first in the column with its eyes", async () => {
     const tabs = fakeTabSections();
-    const on = { ...BASE, nativeIntegrationsEnabled: true, nativeIntegrationsConsented: [] };
+    const on = { ...BASE, advancedModeEnabled: true, nativeIntegrationsEnabled: true };
     const p = await drawPanel(on, { sidecar: true, ports: { tabSections: tabs.port } });
     const order = labels(p.container);
     const column = order.indexOf(t("qam_sidecar_toggle"));
@@ -111,6 +112,33 @@ describe("the column beside the panel", () => {
     expect(sections.length).toBeGreaterThanOrEqual(11);
     const blind = sections.filter((s) => !s.querySelector(`:scope ${SECTION_EYE}`));
     expect(blind.map((s) => s.querySelector(".sh-collapsible__title")?.textContent)).toEqual([]);
+    await p.close();
+  });
+
+  it("draws the copies' switch and cleaning under the sync's row, hidden from the panel by its eye", async () => {
+    const held = new Map<string, string>();
+    const roamingStorage = {
+      read: async (key: string) => held.get(key),
+      write: async (key: string, value: string) => void held.set(key, value),
+      remove: async (key: string) => void held.delete(key),
+    };
+    const doc = { ...BASE, advancedModeEnabled: true, cloudSyncEnabled: true };
+    const p = await drawPanel(doc, { sidecar: true, ports: { roamingStorage } });
+    await p.env.advance(2_000);
+    await act(async () => p.screen().facade.accounts.resumeSync());
+    await p.drawColumn();
+    await openAllSections(p.column, p.click);
+    const row = Array.from(p.column.querySelectorAll<HTMLElement>(".sh-row")).find(
+      (r) => rowLabel(r) === t("cloud_sync_keep_latest"),
+    );
+    expect(row && eyed(row)).toBe(true);
+    expect(p.column.textContent).toContain(t("cloud_sync_clean_now"));
+    await p.openAll();
+    expect(p.container.textContent).toContain(t("cloud_sync_clean_now"));
+    await p.click(row?.querySelector(EYE) as HTMLElement);
+    expect(p.saved().qamHiddenToggles).toEqual(["cloudSyncKeepLatestOnly"]);
+    expect(p.container.textContent).not.toContain(t("cloud_sync_clean_now"));
+    expect(p.column.textContent).toContain(t("cloud_sync_clean_now"));
     await p.close();
   });
 
@@ -208,7 +236,12 @@ describe("the column beside the panel", () => {
 
   it("draws every section in 3.4.2's order, hidden ones too, each with its eye", async () => {
     const p = await drawPanel(
-      { ...BASE, smartShelvesEnabled: true, qamHiddenSections: ["online"] },
+      {
+        ...BASE,
+        advancedModeEnabled: true,
+        smartShelvesEnabled: true,
+        qamHiddenSections: ["online"],
+      },
       { sidecar: true },
     );
     await p.drawColumn();
@@ -233,7 +266,7 @@ describe("the column beside the panel", () => {
   it("hides the interface level's row by the two mode switches' keys", async () => {
     const levelShown = (root: ParentNode) => labels(root).includes(t("interface_level"));
     const p = await drawPanel(
-      { ...BASE, qamHiddenToggles: ["lightModeEnabled"] },
+      { ...BASE, advancedModeEnabled: true, qamHiddenToggles: ["lightModeEnabled"] },
       { sidecar: true },
     );
     await openSections(p.container, p.click);
@@ -254,7 +287,7 @@ describe("the column beside the panel", () => {
   });
 
   it("hides a row and a section from the panel by their eyes, and shows them again", async () => {
-    const p = await drawPanel(BASE, { sidecar: true });
+    const p = await drawPanel({ ...BASE, advancedModeEnabled: true }, { sidecar: true });
     await p.drawColumn();
     await openSections(p.column, p.click);
     const eyeOf = (label: string) =>
@@ -276,6 +309,7 @@ describe("the column beside the panel", () => {
     const p = await drawPanel(
       {
         ...BASE,
+        advancedModeEnabled: true,
         hideRecents: true,
         contextSearchEnabled: true,
         smartShelvesEnabled: true,

@@ -15,6 +15,8 @@ import {
   holdsOnly,
   innerConditions,
   isFilled,
+  JOINED_TYPES,
+  languageNotes,
   officialOffered,
   rowType,
   secondsOf,
@@ -63,7 +65,8 @@ core.runtime.global.api.registerDataProvider({
     },
   ],
 });
-const choices = editorChoices(core.registry);
+// The place says the client is in Brazilian Portuguese.
+const choices = editorChoices(core.registry, () => "pt-BR");
 const isComplete = (c: Condition) => isFilled(c) && choices.rowFindings(c).length === 0;
 const filter = (type: string, options: Record<string, unknown> = {}): Condition => ({
   filter: type,
@@ -111,6 +114,7 @@ const STARTS: Record<string, Record<string, unknown>> = {
   friends: { min: 1 },
   achievements: { min: 1 },
   achievementPercentRange: { min: 0, max: 100 },
+  gameLanguage: { language: "current", subtitles: true, audio: true, match: "any" },
   weightedFilter: { conditions: [], weights: [], threshold: 1 },
   priorityFilter: { conditions: [] },
   exclusionGroup: { conditions: [] },
@@ -139,8 +143,9 @@ const INCOMPLETE_AT_START = [
 ];
 
 describe("the official types", () => {
-  it("are the reference's 55, in its order, each named and defined by the core", () => {
-    expect(FILTER_TYPES).toHaveLength(55);
+  it("are the reference's 55 in its order and the game language, each named and defined by the core", () => {
+    expect(FILTER_TYPES).toHaveLength(56);
+    expect(FILTER_TYPES.at(-1)).toBe("gameLanguage");
     for (const type of FILTER_TYPES) {
       expect(TYPE_TEXTS[type]).toBeDefined();
       if (type !== "group") expect(OFFICIAL_FILTER_TYPES).toContain(type);
@@ -178,6 +183,18 @@ describe("the official types", () => {
     expect(isComplete({ match: "any", conditions: [filter("installed")] })).toBe(true);
   });
 
+  it("read a game language row in the client's language, and not with none known, an unnamed one or no kind", () => {
+    const row = conditionOf("gameLanguage");
+    expect(isComplete(row)).toBe(true);
+    expect(editorChoices(core.registry).rowFindings(row)).not.toEqual([]);
+    expect(editorChoices(core.registry, () => "xx").rowFindings(row)).not.toEqual([]);
+    expect(isComplete(filter("gameLanguage", { language: "ja", audio: true }))).toBe(true);
+    expect(isComplete(filter("gameLanguage", { language: "xx", audio: true }))).toBe(false);
+    expect(isComplete(filter("gameLanguage", { language: "ja" }))).toBe(false);
+    expect(isComplete(filter("gameLanguage", { language: "ja", audio: false }))).toBe(false);
+    expect(isComplete(filter("gameLanguage", { audio: true }))).toBe(false);
+  });
+
   it("are never complete when no alias holds the type, and a plugin's are when one does", () => {
     expect(choices.rowFindings(filter("acme.gone")).map((d) => d.code)).toEqual([
       "filter.undefined",
@@ -195,8 +212,66 @@ describe("the official types", () => {
   });
 });
 
+describe("a game language row's note", () => {
+  const known = { available: true, onlineFeaturesOn: true, pending: 0, unanswered: 0 };
+  const kinds = { interface: true, subtitles: true, audio: true };
+  const some = filter("gameLanguage", { language: "current", ...kinds, match: "any" });
+  const two = conditionOf("gameLanguage");
+  const not = (c: Condition): Condition => ({ ...c, negate: true });
+
+  it("says nothing when the three kinds are asked with at least one, negated or offline too", () => {
+    expect(languageNotes(some, known)).toEqual([]);
+    expect(languageNotes(not(some), { ...known, onlineFeaturesOn: false, pending: 3 })).toEqual([]);
+    expect(languageNotes(filter("gameLanguage", { language: "ja", ...kinds }), known)).toEqual([]);
+  });
+
+  it("says what the store still owes otherwise: all offline, the games being asked online", () => {
+    expect(languageNotes(two, { ...known, onlineFeaturesOn: false, pending: 3 })).toEqual([
+      "offline",
+    ]);
+    expect(languageNotes(two, { ...known, pending: 40 })).toEqual(["asking"]);
+    expect(languageNotes(two, known)).toEqual([]);
+    const every = filter("gameLanguage", { language: "ja", ...kinds, match: "all" });
+    expect(languageNotes(every, { ...known, pending: 1 })).toEqual(["asking"]);
+  });
+
+  it("says the store gave no answer once nothing is being asked, and never offline", () => {
+    expect(languageNotes(two, { ...known, unanswered: 12 })).toEqual(["unanswered"]);
+    expect(languageNotes(two, { ...known, pending: 3, unanswered: 12 })).toEqual(["asking"]);
+    expect(languageNotes(two, { ...known, onlineFeaturesOn: false, unanswered: 12 })).toEqual([
+      "offline",
+    ]);
+    expect(languageNotes(some, { ...known, unanswered: 12 })).toEqual([]);
+    expect(languageNotes(not(two), { ...known, unanswered: 1 })).toEqual(["unanswered", "negated"]);
+  });
+
+  it("adds, in a negated row, that a game nothing is known of is left out", () => {
+    expect(languageNotes(not(two), known)).toEqual(["negated"]);
+    expect(languageNotes(not(two), { ...known, pending: 2 })).toEqual(["asking", "negated"]);
+    expect(languageNotes(not(two), { ...known, onlineFeaturesOn: false })).toEqual([
+      "offline",
+      "negated",
+    ]);
+  });
+
+  it("says only that the type is unavailable where the place gives no languages", () => {
+    const state = { ...known, available: false, onlineFeaturesOn: false };
+    expect(languageNotes(not(two), state)).toEqual(["unavailable"]);
+    expect(languageNotes(some, state)).toEqual(["unavailable"]);
+  });
+});
+
 describe("the types a list offers", () => {
   const offline = { allowOnlineFilters: false, onlineFeaturesOn: false };
+
+  it("offer the game language with the online features off or on, and on a joined result", () => {
+    expect(officialOffered(undefined, offline)).toContain("gameLanguage");
+    const gates = { allowOnlineFilters: true, onlineFeaturesOn: true };
+    expect(officialOffered(undefined, { ...gates, only: JOINED_TYPES })).toContain("gameLanguage");
+    expect(choices.readsJoined({ match: "all", conditions: [conditionOf("gameLanguage")] })).toBe(
+      true,
+    );
+  });
 
   it("follow both online gates and keep the row's own type", () => {
     const local = officialOffered("installed", offline);

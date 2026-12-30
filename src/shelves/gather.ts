@@ -40,8 +40,21 @@ function catalogOf(broker: Broker, wanted: (id: string) => boolean) {
   return { game, device, types };
 }
 
-const byApp = (row: ReadonlyMap<string, CellRead>): Map<ItemId, Cell> =>
-  new Map([...row].map(([entity, cell]) => [Number(entity), cell] as const));
+// Each of these runs for every field of every gathering, over the whole library: the cells go
+// straight into the map, with no list of pairs made on the way.
+function byApp(row: ReadonlyMap<string, CellRead>): Map<ItemId, Cell> {
+  const cells = new Map<ItemId, Cell>();
+  row.forEach((cell, entity) => {
+    cells.set(Number(entity), cell);
+  });
+  return cells;
+}
+
+function onEach(apps: readonly ItemId[], cell: CellRead): Map<ItemId, Cell> {
+  const cells = new Map<ItemId, Cell>();
+  for (const app of apps) cells.set(app, cell);
+  return cells;
+}
 
 // The device's cells, each also put on every app when asked for.
 function onEveryApp(
@@ -54,7 +67,7 @@ function onEveryApp(
   for (const [field, row] of device.cells) {
     const cell = row.get("local") ?? { state: "unknown" };
     own.set(field, cell);
-    if (wanted(field)) cells.set(field, new Map(apps.map((app) => [app, cell] as const)));
+    if (wanted(field)) cells.set(field, onEach(apps, cell));
   }
   return own;
 }
