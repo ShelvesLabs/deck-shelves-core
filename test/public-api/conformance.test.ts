@@ -2,7 +2,7 @@
 // alone, a plugin written for contract 5.0 and an integration of the earlier shape, all against
 // the core.
 import { afterEach, describe, expect, it } from "vitest";
-import { type ActivationOptions, activate } from "../../src/activation";
+import { type ActivationOptions, activate, CONTRACT_VERSION } from "../../src/activation";
 import { editorChoices } from "../../src/editor/choices";
 import { shelfDraft } from "../../src/editor/shelf-draft";
 import { shelfPatch } from "../../src/editor/shelf-save";
@@ -80,7 +80,7 @@ function documentOf(): SettingsDocument {
   }).document;
 }
 
-function world(host: ActivationOptions["host"], contractVersion = "5.0.0") {
+function world(host: ActivationOptions["host"], contractVersion = CONTRACT_VERSION) {
   const env = manualEnvironment(Date.parse("2026-10-15T15:00:00Z"));
   const collections = [
     { id: "uc-couch", name: "Couch", appIds: [6, 1] },
