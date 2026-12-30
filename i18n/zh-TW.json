@@ -1016,6 +1016,7 @@
   "source_smart": "智慧",
   "source_store_hint": "來自 Steam 商店的遊戲；可用折扣或其他篩選縮小範圍。需要開啟線上功能。",
   "source_tab": "遊戲庫區段",
+  "source_tab_to_pick": "選擇一個遊戲庫區段以儲存此遊戲架。",
   "source_wishlist": "願望清單",
   "source_wishlist_hint": "你的 Steam 願望清單 — 你想購買的遊戲。需要啟用線上功能。",
   "template_awaiting_update": "等待更新",

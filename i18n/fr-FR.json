@@ -1016,6 +1016,7 @@
   "source_smart": "Intelligente",
   "source_store_hint": "Jeux de la boutique Steam ; utilisez des filtres de réduction ou autres pour affiner. Nécessite les fonctions en ligne.",
   "source_tab": "Section de la bibliothèque",
+  "source_tab_to_pick": "Choisissez une section de la bibliothèque pour enregistrer cette étagère.",
   "source_wishlist": "Liste de souhaits",
   "source_wishlist_hint": "Ta liste de souhaits Steam — les jeux que tu veux acheter. Nécessite les fonctions en ligne activées.",
   "template_awaiting_update": "En Attente de Mise à Jour",

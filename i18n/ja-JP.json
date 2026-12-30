@@ -1016,6 +1016,7 @@
   "source_smart": "スマート",
   "source_store_hint": "Steamストアのゲーム。割引などのフィルターで絞り込めます。オンライン機能が必要です。",
   "source_tab": "ライブラリセクション",
+  "source_tab_to_pick": "このシェルフを保存するには、ライブラリセクションを選んでください。",
   "source_wishlist": "ウィッシュリスト",
   "source_wishlist_hint": "Steamウィッシュリスト — 購入したいゲーム。オンライン機能が有効である必要があります。",
   "template_awaiting_update": "更新待ち",

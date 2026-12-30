@@ -1016,6 +1016,7 @@
   "source_smart": "스마트",
   "source_store_hint": "Steam 스토어의 게임. 할인 등 필터로 좁힐 수 있습니다. 온라인 기능이 필요합니다.",
   "source_tab": "라이브러리 섹션",
+  "source_tab_to_pick": "이 선반을 저장하려면 라이브러리 섹션을 선택하세요.",
   "source_wishlist": "위시리스트",
   "source_wishlist_hint": "Steam 위시리스트 — 구매하고 싶은 게임. 온라인 기능이 활성화되어야 합니다.",
   "template_awaiting_update": "업데이트 대기 중",

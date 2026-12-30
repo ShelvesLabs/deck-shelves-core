@@ -1016,6 +1016,7 @@
   "source_smart": "Smart",
   "source_store_hint": "Spiele aus dem Steam Store; grenze sie mit Rabatt- oder anderen Filtern ein. Erfordert Online-Funktionen.",
   "source_tab": "Bibliotheksbereich",
+  "source_tab_to_pick": "Wähle einen Bibliotheksbereich, um dieses Regal zu speichern.",
   "source_wishlist": "Wunschliste",
   "source_wishlist_hint": "Deine Steam-Wunschliste — Spiele, die du kaufen möchtest. Benötigt aktivierte Online-Funktionen.",
   "template_awaiting_update": "Update Ausstehend",

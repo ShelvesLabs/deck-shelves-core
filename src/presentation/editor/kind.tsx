@@ -99,6 +99,8 @@ export interface Kind<D extends EditedDraft, X> {
   manual(draft: D): boolean;
   /** A draft that resolves to nothing without asking. */
   empty(draft: D): boolean;
+  /** A draft with a choice still to make, which no save writes. */
+  unfinished(draft: D): boolean;
   /** The source, sort and cards the preview draws the draft with. */
   drawn(draft: D, patch: Doc): Doc;
   reorder(draft: D, next: readonly number[]): D;
@@ -187,7 +189,7 @@ export function KindEditor<D extends EditedDraft, X>(p: Opened & { kind: Kind<D,
         active={e.tab}
         onTab={e.setTab}
         preview={preview}
-        onSave={() => kind.save(e)}
+        onSave={kind.unfinished(e.draft) ? undefined : () => kind.save(e)}
         close={e.close}
         titleNote={kind.titleNote(e)}
       />

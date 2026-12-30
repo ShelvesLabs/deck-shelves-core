@@ -1016,6 +1016,7 @@
   "source_smart": "Smart",
   "source_store_hint": "Games from the Steam Store; use discount or other filters to narrow them down. Requires online features.",
   "source_tab": "Library section",
+  "source_tab_to_pick": "Choose a library section to save this shelf.",
   "source_wishlist": "Wishlist",
   "source_wishlist_hint": "Your Steam wishlist — games you want to buy. Requires online features to be enabled.",
   "template_awaiting_update": "Awaiting Update",

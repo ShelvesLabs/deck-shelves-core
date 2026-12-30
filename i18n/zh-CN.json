@@ -1016,6 +1016,7 @@
   "source_smart": "智能",
   "source_store_hint": "来自 Steam 商店的游戏；可用折扣等筛选器缩小范围。需要在线功能。",
   "source_tab": "库区域",
+  "source_tab_to_pick": "选择一个库区域以保存此书架。",
   "source_wishlist": "愿望单",
   "source_wishlist_hint": "您的Steam愿望单——您想购买的游戏。需要启用在线功能。",
   "template_awaiting_update": "等待更新",

@@ -233,6 +233,7 @@ function TabPicker({ e }: { e: ShelfEditing }) {
         current={e.draft.tab}
         onChange={(id) => e.update((d) => ({ ...d, tab: id, title: titled(id, d.title) }))}
       />
+      {e.draft.tab.trim() ? null : <Hint>{t("source_tab_to_pick")}</Hint>}
       <HiddenSection e={e} tab={e.draft.tab} />
     </>
   );

@@ -825,6 +825,7 @@ export const SMART_KIND: Kind<SmartDraft, SmartOwn> = {
     ),
   manual: manualOf,
   empty: () => false,
+  unfinished: () => false,
   drawn: (draft) => ({ source: smartSource(draft), sort: draft.sort }),
   reorder: (draft, next) => ({ ...draft, manualOrder: reordered(next, []).manualOrder }),
   heading: (e) => smartEditorHeading(e.t, e.opening.savedFilter, String(e.shelf.title ?? "")),

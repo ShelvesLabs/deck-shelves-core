@@ -434,6 +434,23 @@ describe("adding a shelf", () => {
     await p.close();
   });
 
+  it("keeps Save off on a blank shelf until a library section is picked", async () => {
+    const p = await withEditor({ shelves: [shelf("a", { source: installed })] });
+    await p.click(p.button(t("add_shelf")));
+    await p.click(p.button(t("template_blank"), p.dialog()));
+    await p.resolve();
+    const save = () => p.button(t("save"), p.dialog());
+    expect(p.dialog().textContent).toContain(t("source_tab_to_pick"));
+    expect(save().getAttribute("aria-disabled")).toBe("true");
+    await p.click(save());
+    expect(p.written).toHaveLength(0);
+    await p.choose(t("source_tab"), "All Games");
+    expect(p.dialog().textContent).not.toContain(t("source_tab_to_pick"));
+    await p.click(save());
+    expect((p.saved().shelves as Doc[])[0]?.source).toEqual({ type: "tab", tab: "all" });
+    await p.close();
+  });
+
   it("says under the Hidden section that the place leaves the hidden games out", async () => {
     const fields = { shelves: [shelf("a", { source: { type: "tab", tab: "hidden" } })] };
     const said = (p: { dialog(): HTMLElement }) =>

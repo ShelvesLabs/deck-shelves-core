@@ -1016,6 +1016,7 @@
   "source_smart": "Slim",
   "source_store_hint": "Games uit de Steam Store; verfijn ze met korting- of andere filters. Vereist online functies.",
   "source_tab": "Bibliotheeksectie",
+  "source_tab_to_pick": "Kies een bibliotheeksectie om deze plank op te slaan.",
   "source_wishlist": "Verlanglijst",
   "source_wishlist_hint": "Je Steam-verlanglijst — games die je wilt kopen. Vereist ingeschakelde online functies.",
   "template_awaiting_update": "Wacht op update",

@@ -84,6 +84,9 @@ function firstShelfDraft(shelf: Doc, opening: { mode: "create" | "edit" }, facad
 
 const manualOf = (draft: ShelfDraft) => primarySortKey(shownSort(draft)) === "manual";
 
+// A library section still to pick: the model takes no shelf on a section without a name.
+const noSection = (draft: ShelfDraft) => draft.sourceType === "tab" && !draft.tab.trim();
+
 // While "Arrange games" is on, the preview draws that source alone to order it by hand.
 function useShelfPreview(e: ShelfEditing, row: ReactNode) {
   const { own, draft } = e;
@@ -162,7 +165,8 @@ export const SHELF_KIND: Kind<ShelfDraft, ShelfOwn> = {
       parametersOf: (id) => parametersIn(own.lists.externals, id),
     }),
   manual: manualOf,
-  empty: (d) => d.sourceType === "tab" && !d.tab.trim() && d.additionalSources.length === 0,
+  empty: (d) => noSection(d) && d.additionalSources.length === 0,
+  unfinished: noSection,
   drawn: (draft, patch) => ({
     source: patch.source,
     sort: patch.sort,

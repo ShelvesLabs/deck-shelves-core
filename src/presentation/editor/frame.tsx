@@ -42,7 +42,8 @@ export function EditorFrame(p: {
   active: string;
   onTab: (id: string) => void;
   preview: ReactNode;
-  onSave: () => void;
+  /** Unset while the draft cannot be saved: Save is off. */
+  onSave?: () => void;
   close: () => void;
   /** Said under the title field; each new note puts the focus back there. */
   titleNote?: { readonly text: string; readonly times: number };
@@ -69,7 +70,12 @@ export function EditorFrame(p: {
       closeModal={p.close}
       actions={
         <ShButtonSet fill>
-          <ShButton shape="wide" variant="primary" onActivate={p.onSave}>
+          <ShButton
+            shape="wide"
+            variant="primary"
+            disabled={!p.onSave}
+            onActivate={() => p.onSave?.()}
+          >
             {t("save")}
           </ShButton>
           <ShButton shape="wide" onActivate={p.close}>
