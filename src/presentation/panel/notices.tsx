@@ -5,7 +5,7 @@ import { ShBanner, ShButton, ShButtonSet } from "@shelveslabs/ui";
 import { useEffect, useState } from "react";
 import { sizeText } from "../../diagnostics/caches";
 import { isUpdatePending } from "../../panel/notice";
-import type { Cleaned } from "../../sync/copies";
+import type { Cleaned, CopiesFound } from "../../sync/copies";
 import { confirmAction } from "../dialogs";
 import { openExportAndReset } from "../files";
 import { hostPageOpener } from "../host-page";
@@ -14,6 +14,7 @@ import { openSettings } from "../pages/page";
 import { leaveSafeMode, recoveryEntries } from "../recovery";
 import { type Screen, useReading, useScreen } from "../screen";
 import { openRestore, openSnapshotPicker, useSnapshots } from "../snapshots";
+import type { Translate } from "../texts";
 import { Toggle, usePanelView } from "./rows";
 
 const ERROR_LENGTH = 140;
@@ -259,31 +260,44 @@ export function SyncCopies() {
   );
 }
 
-// The cleaning, with what the account held before and holds after. A copy an earlier version wrote
-// lately is asked about first.
+const QUESTIONS = { recent: "cloud_sync_clean_in_use", unsure: "cloud_sync_clean_unsure" } as const;
+
+// The cleaning, with what the account held before and holds after. A copy that may be in use, or
+// hold what this device does not, is asked about first; nothing goes when one cannot be read.
 function CleanCopies() {
   const screen = useScreen();
   const { facade, t } = usePanelView();
-  const [cleaned, setCleaned] = useState<Cleaned>();
-  const clean = () => void facade.syncCopies.clean().then(setCleaned);
-  const ask = () =>
+  const [cleaned, setCleaned] = useState<Cleaned | "unread">();
+  const clean = (found: CopiesFound) =>
+    void found.clean().then((sizes) => setCleaned(sizes ?? "unread"));
+  const ask = (found: CopiesFound, question: string) =>
     confirmAction(screen, {
       title: t("cloud_sync_clean_title"),
-      body: t("cloud_sync_clean_in_use"),
+      body: t(question),
       okText: t("cloud_sync_clean_now"),
       cancelText: t("cancel"),
-      onConfirm: clean,
+      onConfirm: () => clean(found),
     });
-  const press = () => void facade.syncCopies.inUse().then((inUse) => (inUse ? ask() : clean()));
-  const sizes = cleaned && { before: sizeText(cleaned.before), after: sizeText(cleaned.after) };
+  const answer = (found: CopiesFound | undefined) => {
+    if (!found) return setCleaned("unread");
+    return found.question ? ask(found, QUESTIONS[found.question]) : clean(found);
+  };
+  const press = () => void facade.syncCopies.find().then(answer);
   return (
     <div className="ds-note">
-      <span>{sizes ? t("cloud_sync_clean_result", sizes) : t("cloud_sync_keep_latest_desc")}</span>
+      <span>{cleanedText(t, cleaned)}</span>
       <ShButtonSet align="start">
         <ShButton onActivate={press}>{t("cloud_sync_clean_now")}</ShButton>
       </ShButtonSet>
     </div>
   );
+}
+
+function cleanedText(t: Translate, cleaned: Cleaned | "unread" | undefined): string {
+  if (!cleaned) return t("cloud_sync_keep_latest_desc");
+  if (cleaned === "unread") return t("cloud_sync_clean_unread");
+  const sizes = { before: sizeText(cleaned.before), after: sizeText(cleaned.after) };
+  return t("cloud_sync_clean_result", sizes);
 }
 
 /** The sync held back for a new account, with the way to let it run. */

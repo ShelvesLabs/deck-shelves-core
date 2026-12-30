@@ -796,6 +796,8 @@
   "cloud_sync_clean_result": "Önce: {{before}} · Sonra: {{after}}",
   "cloud_sync_clean_title": "Kullanımda olabilecek bir kopya kaldırılsın mı?",
   "cloud_sync_clean_in_use": "Deck Shelves'in eski bir sürümü kopyasını son 30 gün içinde yazdı. Başka bir cihazda hâlâ kuruluysa kopyayı yeniden yazar.",
+  "cloud_sync_clean_unsure": "Bu kopyalardan birinde bu sürümün kopyasında olmayan bir şey bulunabilir veya kopya başka bir cihazda hâlâ kullanılıyor olabilir. Kaldırıldıktan sonra geri getirilemez.",
+  "cloud_sync_clean_unread": "Steam hesabındaki kopyalar şu anda okunamadı. Hiçbir şey kaldırılmadı.",
   "online_hide_owned": "Zaten sahip olduğum oyunları yoksay",
   "online_price_sort": "Fiyat / indirim sıralaması",
   "online_privacy_accept": "Anladım, etkinleştir",

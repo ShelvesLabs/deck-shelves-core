@@ -796,6 +796,8 @@
   "cloud_sync_clean_result": "清理前：{{before}} · 清理後：{{after}}",
   "cloud_sync_clean_title": "要移除可能仍在使用的副本嗎？",
   "cloud_sync_clean_in_use": "舊版 Deck Shelves 在過去 30 天內寫入過它的副本。如果它仍安裝在另一台裝置上，會再次寫入該副本。",
+  "cloud_sync_clean_unsure": "其中一個副本可能包含此版本副本中沒有的內容，或仍在其他裝置上使用。移除後無法復原。",
+  "cloud_sync_clean_unread": "目前無法讀取你 Steam 帳號中的副本。未移除任何內容。",
   "online_hide_owned": "忽略我已擁有的遊戲",
   "online_price_sort": "價格／折扣排序",
   "online_privacy_accept": "知道了，啟用",

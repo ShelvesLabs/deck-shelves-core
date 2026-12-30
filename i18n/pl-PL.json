@@ -796,6 +796,8 @@
   "cloud_sync_clean_result": "Przed: {{before}} · Po: {{after}}",
   "cloud_sync_clean_title": "Usunąć kopię, która może być w użyciu?",
   "cloud_sync_clean_in_use": "Starsza wersja Deck Shelves zapisała swoją kopię w ciągu ostatnich 30 dni. Jeśli nadal jest zainstalowana na innym urządzeniu, zapisze ją ponownie.",
+  "cloud_sync_clean_unsure": "Jedna z tych kopii może zawierać coś, czego nie ma kopia tej wersji, albo być nadal używana na innym urządzeniu. Po usunięciu nie da się jej odzyskać.",
+  "cloud_sync_clean_unread": "Nie udało się teraz odczytać kopii na twoim koncie Steam. Nic nie usunięto.",
   "online_hide_owned": "Ignoruj gry, które już posiadam",
   "online_price_sort": "Sortuj według ceny / rabatu",
   "online_privacy_accept": "Rozumiem, włącz",

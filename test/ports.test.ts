@@ -262,6 +262,30 @@ describe("the port kit", () => {
     expect(await run(async () => {})).toBe(false);
   });
 
+  it("asks a roaming storage that removes to tell a missing key from a read that failed", async () => {
+    const kept = new Map<string, string>();
+    const failed = async (more: object) => {
+      const roamingStorage = {
+        read: async (key: string) => {
+          if (!kept.has(key)) throw new Error("not found");
+          return kept.get(key);
+        },
+        write: async (key: string, value: string) => void kept.set(key, value),
+        ...more,
+      };
+      const ports = { ...bindings(), roamingStorage };
+      const results = await runPortKit(ports, { statedVersion: PORTS_VERSION });
+      return results.filter((r) => !r.ok).map((r) => r.check);
+    };
+    const remove = async (key: string) => void kept.delete(key);
+    expect(await failed({})).toEqual([]);
+    expect(await failed({ remove })).toEqual([
+      "roaming storage keeps a text",
+      "roaming storage reads a missing key as nothing",
+    ]);
+    expect(await failed({ remove, read: async (key: string) => kept.get(key) })).toEqual([]);
+  });
+
   it("lets a library say whether it tells the hidden apps, with a yes or a no", async () => {
     const b = bindings();
     expect(unavailable(b)).toContain("library.tellsHidden");

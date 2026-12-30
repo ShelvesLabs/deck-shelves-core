@@ -532,7 +532,8 @@ export interface EarlierRecordsPort {
 
 /** Text values under keys in the user's per-account storage that follows them across devices. */
 export interface RoamingStoragePort {
-  /** The value under `key`, or undefined when there is none. */
+  /** The value under `key`; undefined when there is none, as after `remove`. It rejects only when
+   *  the place could not read, and the core then takes nothing of the account as known. */
   read(key: string): Promise<string | undefined>;
   /** Stores a value under `key`. */
   write(key: string, value: string): Promise<void>;

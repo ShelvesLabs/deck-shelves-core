@@ -796,6 +796,8 @@
   "cloud_sync_clean_result": "整理前: {{before}} · 整理後: {{after}}",
   "cloud_sync_clean_title": "使用中かもしれないコピーを削除しますか？",
   "cloud_sync_clean_in_use": "Deck Shelves の以前のバージョンが過去 30 日以内にコピーを書き込みました。別のデバイスにまだ入っている場合は、コピーをもう一度書き込みます。",
+  "cloud_sync_clean_unsure": "これらのコピーのいずれかに、このバージョンのコピーにはない内容が含まれているか、別のデバイスでまだ使われている可能性があります。削除すると元に戻せません。",
+  "cloud_sync_clean_unread": "Steamアカウント内のコピーを今は読み取れませんでした。何も削除していません。",
   "online_hide_owned": "所有済みゲームを除外",
   "online_price_sort": "価格・割引で並び替え",
   "online_privacy_accept": "了解、有効にする",

@@ -7,7 +7,7 @@ import { fieldsOf, parseSettings, SCHEMA_VERSION, type SettingsDocument } from "
 import { isParams } from "../settings/source-params";
 import { canonical } from "../settings/stamp";
 import { FIXTURE_TAG, type SaveOptions } from "../settings/store";
-import { type Cleaned, syncCopies } from "./copies";
+import { type CopiesFound, syncCopies } from "./copies";
 import { GAME_LIST_ENTRY, mergeSettings } from "./merge";
 
 export const SYNC_KEY = "deck-shelves-core-sync-v1";
@@ -23,6 +23,7 @@ const CLOCKS = new Set(["rev", "updatedAt", "preferencesUpdatedAt", "syncTombsto
 const SYNC_CLOCKS = new Set(["preferencesUpdatedAt", "syncTombstones"]);
 const VERIFY_WAIT_MS = 200;
 const VERIFY_ATTEMPTS = 5;
+const KEEP_LATEST = "cloudSyncKeepLatestOnly";
 
 type Doc = Record<string, unknown>;
 type CloudCopy = { updatedAt: number; settings: Doc };
@@ -185,11 +186,17 @@ function plan(local: SettingsDocument, remote: Remote, now: number) {
 const isReal = (doc: SettingsDocument) =>
   (doc.shelves?.length ?? 0) > 0 || (doc.smartShelves?.length ?? 0) > 0;
 
-type Read = { cloud?: CloudCopy; earlier?: CloudCopy };
+type Read = {
+  cloud?: CloudCopy;
+  earlier?: CloudCopy;
+  /** The earlier line's copy was asked for and did not come, so it may not be in this pass. */
+  missed?: boolean;
+};
 type Planned = ReturnType<typeof plan> & {
   local: SettingsDocument;
   remote: Remote;
   cloud?: CloudCopy;
+  missed?: boolean;
   mergedJson: string;
   adopted: boolean;
 };
@@ -201,8 +208,39 @@ function planFor(local: SettingsDocument | undefined, read: Read, now: number) {
   if (!isReal(p.merged)) return undefined;
   const mergedJson = payloadJson(p.merged, p.localActive);
   const adopted = mergedJson !== payloadJson(local, p.localActive);
-  const planned: Planned = { ...p, local, remote, cloud: read.cloud, mergedJson, adopted };
+  const { cloud, missed } = read;
+  const planned: Planned = { ...p, local, remote, cloud, missed, mergedJson, adopted };
   return planned;
+}
+
+// What a document says, its own switches turned off among it.
+function said(doc: SettingsDocument): string {
+  const payload = payloadOf(doc, null);
+  const off = Object.keys(payload).filter((field) => payload[field] === false);
+  return JSON.stringify([withoutClocks(payload), off.sort()]);
+}
+
+// Whether the first copy is the newer and holds all of the other: merged either way, it stays as
+// it is. Another active profile kept its own preferences, which no merge would bring.
+export function holdsCopy(own: string, other: string, now: number): boolean {
+  const [a, b] = [cloudOf(own), cloudOf(other)];
+  const [mine, theirs] = [remoteOf(a), remoteOf(b)];
+  if (!a || !b || !mine || !theirs) return false;
+  if (b.updatedAt > a.updatedAt || mine.active !== theirs.active) return false;
+  const [x, y] = [mine.settings, theirs.settings];
+  const all = [mergeSettings(x, y, { now }), mergeSettings(y, x, { now })];
+  return all.every((merged) => said(merged) === said(x));
+}
+
+const keepsAll = (doc: Doc | undefined) => doc?.[KEEP_LATEST] === false;
+
+// One device that keeps the earlier copies keeps them for all, whatever the active profiles: the
+// copy goes on saying so until the user turns the cleaning on again.
+function withKept(planned: Planned, turnedOn: boolean): SettingsDocument {
+  const { publish, merged, remote } = planned;
+  if (keepsAll(merged)) return { ...publish, [KEEP_LATEST]: false };
+  if (!keepsAll(remote?.settings)) return publish;
+  return { ...publish, [KEEP_LATEST]: turnedOn };
 }
 
 function withoutGameLists(payload: Doc): Doc {
@@ -228,8 +266,18 @@ export function cloudSync(options: SyncOptions) {
   let running: Promise<void> | undefined;
   let again = false;
   let tidied = false;
+  let keptAll = false;
+  let turnedOn = false;
   const stops: (() => void)[] = [];
-  const copies = syncCopies({ roaming, inUse: SYNC_KEY, now: environment.clock.now, log });
+  const copies = syncCopies({
+    roaming,
+    inUse: SYNC_KEY,
+    now: environment.clock.now,
+    readable: (text) => cloudOf(text) !== undefined,
+    holds: (own, earlier) => holdsCopy(own, earlier, environment.clock.now()),
+    kept: (own) => keepsAll(cloudOf(own)?.settings),
+    log,
+  });
 
   const enabled = (doc: SettingsDocument | undefined) => doc?.cloudSyncEnabled === true;
   const canSync = () =>
@@ -255,7 +303,7 @@ export function cloudSync(options: SyncOptions) {
     try {
       return { earlier: cloudOf(await options.earlierCopy()) };
     } catch {
-      return {};
+      return { missed: true };
     }
   }
 
@@ -344,27 +392,30 @@ export function cloudSync(options: SyncOptions) {
       );
   }
 
-  // With this line's copy in sync, the earlier ones nothing wrote for a month go, unless the user
-  // keeps them, and only while the pass may still run for its account. Once an activation is
-  // enough: only an earlier version elsewhere writes one again.
-  async function tidy(still: () => boolean) {
-    if (tidied || !still() || store.current()?.cloudSyncKeepLatestOnly === false) return;
+  // With this line's copy in sync, the earlier ones it holds whole go, unless a device keeps them
+  // or the pass missed one, and only while the pass may still run for its account. Once an
+  // activation is enough: only an earlier version elsewhere writes one again.
+  async function tidy({ missed }: Planned, still: () => boolean) {
+    if (tidied || missed || !still() || keepsAll(store.current())) return;
     tidied = true;
-    await copies.removeQuiet();
+    await copies.removeHeld();
   }
 
   async function share(planned: Planned, still: () => boolean) {
-    const { publish: doc, publishActive, cloud, remote } = planned;
+    const { publishActive, cloud, remote } = planned;
+    const doc = withKept(planned, turnedOn);
     const at = still() ? await publish(doc, publishActive, cloud, remote) : undefined;
     if (!at || !still()) return;
+    turnedOn = false;
     await recordSync(at, planned, still);
-    await tidy(still);
+    await tidy(planned, still);
   }
 
   // The merge is built from the shown document once the read answers and adopted before any other
   // wait, so no save made meanwhile is lost under it.
   async function merge(read: Read, still: () => boolean) {
-    const planned = still() ? planFor(store.current(), read, environment.clock.now()) : undefined;
+    if (!still()) return;
+    const planned = planFor(store.current(), read, environment.clock.now());
     if (!planned) return;
     await adopt(planned);
     await share(planned, still);
@@ -408,7 +459,13 @@ export function cloudSync(options: SyncOptions) {
     });
   }
 
+  function hearKept(doc: SettingsDocument): void {
+    if (keptAll && !keepsAll(doc)) turnedOn = true;
+    keptAll = keepsAll(doc);
+  }
+
   function onChange(doc: SettingsDocument): void {
+    hearKept(doc);
     const on = enabled(doc);
     if (on && !wasEnabled) {
       wasEnabled = true;
@@ -445,9 +502,9 @@ export function cloudSync(options: SyncOptions) {
     /** The copies earlier versions left in the account, for the screen that cleans them. */
     copies: {
       available: copies.available,
-      inUse: copies.inUse,
-      /** Removes every earlier copy, while this copy syncs; what the account held and holds. */
-      clean: async (): Promise<Cleaned | undefined> => (canSync() ? copies.clean() : undefined),
+      /** The earlier copies there are, to clean while this copy syncs; undefined when they cannot
+       *  be read. */
+      find: async (): Promise<CopiesFound | undefined> => (canSync() ? copies.find() : undefined),
     },
     start(): () => void {
       // A fixture build never touches the account's copy.

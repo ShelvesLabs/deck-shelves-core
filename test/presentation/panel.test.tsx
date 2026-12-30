@@ -343,8 +343,12 @@ describe("the panel", () => {
   it("keeps only the latest copy by default and cleans now, where the place removes a copy", async () => {
     const DAY = 86_400_000;
     const held = new Map<string, string>();
+    let unread = false;
     const sync = {
-      read: async (key: string) => held.get(key),
+      read: async (key: string) => {
+        if (unread) throw new Error("not read");
+        return held.get(key);
+      },
       write: async (key: string, value: string) => void held.set(key, value),
     };
     const syncing = { ...BASE, advancedModeEnabled: true, cloudSyncEnabled: true };
@@ -369,7 +373,8 @@ describe("the panel", () => {
 
     held.clear();
     const p = await drawSyncing({ ...sync, remove: async (key: string) => void held.delete(key) });
-    const earlier = JSON.stringify({ updatedAt: p.env.clock.now() - DAY, settings: {} });
+    const own = JSON.parse(held.get("deck-shelves-core-sync-v1") ?? "{}");
+    const earlier = JSON.stringify({ ...own, updatedAt: p.env.clock.now() - DAY });
     held.set("deck-shelves-settings-sync-v2", earlier);
     expect(p.row(t("cloud_sync_keep_latest")).getAttribute("aria-checked")).toBe("true");
     expect(p.text()).toContain(t("cloud_sync_keep_latest_desc"));
@@ -380,6 +385,12 @@ describe("the panel", () => {
     await p.flush();
     expect(held.has("deck-shelves-settings-sync-v2")).toBe(false);
     expect(p.text()).toMatch(/Before: [\d.,]+ (B|KB) · After: [\d.,]+ (B|KB)/);
+    unread = true;
+    held.set("deck-shelves-settings-sync-v2", earlier);
+    await p.click(p.button(t("cloud_sync_clean_now")));
+    await p.flush();
+    expect(p.text()).toContain(t("cloud_sync_clean_unread"));
+    expect(held.has("deck-shelves-settings-sync-v2")).toBe(true);
     await p.click(p.row(t("cloud_sync_keep_latest")));
     expect(p.saved().cloudSyncKeepLatestOnly).toBe(false);
     await p.click(p.row(t("cloud_sync_enabled")));

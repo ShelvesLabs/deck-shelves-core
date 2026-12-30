@@ -178,8 +178,16 @@ async function keepsText(roaming: RoamingStoragePort): Promise<Outcome> {
   const kept = (await roaming.read("port-kit-check")) === "text";
   await roaming.remove?.("port-kit-check");
   if (!kept) return "the text did not come back";
-  const gone = !roaming.remove || (await roaming.read("port-kit-check")) === undefined;
-  return gone || "the removed key still reads";
+  return !roaming.remove || readsNothing(roaming, "port-kit-check");
+}
+
+// A key the place holds nothing under is told apart from one it could not read.
+async function readsNothing(roaming: RoamingStoragePort, key: string): Promise<Outcome> {
+  const read = await roaming.read(key).then(
+    (text) => (text === undefined ? "nothing" : "a text"),
+    () => "a failure",
+  );
+  return read === "nothing" || `a key without a value reads as ${read}`;
 }
 
 function writesNothing(earlier: EarlierRecordsPort): Outcome {
@@ -608,6 +616,12 @@ const CHECKS: readonly Check[] = [
   (ports) =>
     when(ports.hostPage?.pages && ports.hostPage, "host page lists only its own pages", ownPages),
   (ports) => when(ports.roamingStorage, "roaming storage keeps a text", keepsText),
+  (ports) =>
+    when(
+      ports.roamingStorage?.remove && ports.roamingStorage,
+      "roaming storage reads a missing key as nothing",
+      (roaming) => readsNothing(roaming, "port-kit-missing"),
+    ),
   (ports) => when(ports.earlierRecords, "earlier records cannot write", writesNothing),
   (ports) => when(ports.steamCollections, "steam collections report what they offer", reportsOffer),
   (ports, { again }) =>
