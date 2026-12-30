@@ -411,7 +411,7 @@ describe("the asks for the languages' lists", () => {
     expect(await p.by(DUBBED)).toEqual(ROW);
     expect(p.languages.asked).toEqual([]);
     const group = p.online.groups.languages;
-    expect(await group.size()).toBeGreaterThan(ROW.length * 40);
+    expect(await group.size()).toBeGreaterThan(ROW.length * 20);
     await group.clear();
     expect(await group.size()).toBe(0);
     p.document.set(OFF);
@@ -421,10 +421,8 @@ describe("the asks for the languages' lists", () => {
   });
 
   // A shelf on screen over a big library, with nothing changing but what the store brings.
-  async function filled(count: number, world: Partial<World> = {}) {
-    const ids = Array.from({ length: count }, (_, i) => 1_000 + i);
-    const long = Array.from({ length: 12 }, (_, i) => `x${String.fromCharCode(97 + i)}`);
-    const lists = listed([...SPOKEN, ...long], ["en", "pt-BR"], [...SPOKEN, ...long]);
+  async function filled(ids: readonly number[], world: Partial<World> = {}) {
+    const lists = listed([...EVERY, ...SPOKEN], SPOKEN, [...EVERY, ...SPOKEN]);
     const p = start({
       apps: games(...ids),
       summaries: spoken(...ids),
@@ -435,11 +433,35 @@ describe("the asks for the languages' lists", () => {
     });
     p.show("dubbed");
     await p.env.advance(10 * 60_000);
-    return { p, ids };
+    return p;
   }
+  const EVERY = "en de fr it ko es es-419 zh-CN zh-TW ru th ja pl da nl fi no sv hu cs tr uk".split(
+    " ",
+  );
+  const from = (first: number, count: number) => Array.from({ length: count }, (_, i) => first + i);
+
+  it("ask nothing in a later session of 12,000 games, nor of two accounts by turns", async () => {
+    const storage = memoryStorage();
+    const accounts = [from(1_000_000, 12_000), from(3_000_000, 6_000)];
+    for (const ids of accounts) {
+      const p = await filled(ids, { storage });
+      expect(p.languages.asked).toEqual([ids]);
+      await p.end();
+    }
+    for (const ids of accounts) {
+      const p = await filled(ids, { storage, at: NOW + DAY });
+      expect(p.languages.asked).toEqual([]);
+      expect(p.drawn("dubbed")).toHaveLength(ids.length);
+      await p.end();
+    }
+  });
 
   it("ask each game once in a session when the record has no room for them all, and list them all", async () => {
-    const { p, ids } = await filled(6_000);
+    const ids = from(1_000, 6_000);
+    const long = Array.from({ length: 12 }, (_, i) => `x${String.fromCharCode(97 + i)}`);
+    const lists = listed([...SPOKEN, ...long], SPOKEN, [...SPOKEN, ...long]);
+    const store = Object.fromEntries(ids.map((id) => [id, lists]));
+    const p = await filled(ids, { store });
     expect(p.languages.asked).toEqual([ids]);
     expect(p.online.languages.pending()).toBe(0);
     expect(ids.filter((id) => !p.online.languages.lists(id))).toEqual([]);

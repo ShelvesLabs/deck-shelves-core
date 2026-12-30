@@ -4,6 +4,7 @@
 import type { Cached, DataCache } from "@shelveslabs/data/cache";
 import type { CacheGroup } from "../diagnostics/caches";
 import type { AppLanguages, EnvironmentPort, LanguageLists, LibraryPort, Logger } from "../ports";
+import { type Lists, packed, unpacked } from "./language-lists";
 
 const DAY = 86_400_000;
 const FRESH_FOR = 14 * DAY;
@@ -23,9 +24,6 @@ const SILENT_FOR = 5 * 60_000;
 const RECORD_BYTES = 1_048_576;
 const FILLED_BYTES = 15 * 65_536;
 
-/** The lists as the record keeps them; the cache holds when the store gave them. */
-type Kept = Omit<LanguageLists, "at">;
-
 /** The games a shelf's language conditions decide for, in the order to ask them. */
 export interface Read {
   readonly unknown: readonly number[];
@@ -34,22 +32,19 @@ export interface Read {
 
 const texts = (value: unknown) => Array.isArray(value) && value.every((x) => typeof x === "string");
 
-function isKept(value: unknown): value is Kept {
-  const kept = value as Partial<Kept> | null | undefined;
-  return (
-    typeof kept?.complete === "boolean" &&
-    texts(kept.interface) &&
-    texts(kept.audio) &&
-    texts(kept.subtitles)
-  );
-}
+const areLists = (value: LanguageLists) =>
+  typeof value.complete === "boolean" &&
+  [value.interface, value.audio, value.subtitles].every(texts);
 
-const keptOf = ({ complete, interface: inInterface, audio, subtitles }: LanguageLists): Kept => ({
-  complete,
-  interface: inInterface,
-  audio,
-  subtitles,
-});
+// Many games come in the same languages, so each text is read once.
+function reader() {
+  const read = new Map<string, Lists>();
+  return (text: string): Lists | undefined => {
+    const lists = read.get(text) ?? unpacked(text);
+    if (lists) read.set(text, lists);
+    return lists;
+  };
+}
 
 // The first group is told at once, the next ones further and further apart, and what is left when
 // the asking ends.
@@ -121,19 +116,20 @@ export interface StoreLanguagesOptions {
 }
 
 export function storeLanguages(o: StoreLanguagesOptions) {
-  const space = o.cache.space<Kept>({
+  const read = reader();
+  const space = o.cache.space<string>({
     name: SPACE,
     version: 1,
     freshFor: FRESH_FOR,
     maxBytes: RECORD_BYTES,
-    validate: isKept,
+    validate: (value): value is string => typeof value === "string" && read(value) !== undefined,
   });
   const now = () => o.environment.clock.now();
   const asking = new Set<number>();
   const missed = missedGames(now);
   // The games the store answered in this session, by this clock, with the lists the record has no
   // room for.
-  const answered = new Map<number, { readonly since: number; readonly lists?: Kept }>();
+  const answered = new Map<number, { readonly since: number; readonly lists?: string }>();
   const askings = new Set<AbortController>();
   let room: number | undefined;
   const heard = new Set<() => void>();
@@ -149,19 +145,24 @@ export function storeLanguages(o: StoreLanguagesOptions) {
     for (const listener of [...heard]) listener();
   };
   // Complete lists with no language are the store's answer, whatever the summary says.
-  const behind = (id: number, kept: Kept) => {
+  const behind = (id: number, kept: Lists) => {
     const listed = new Set([...kept.interface, ...kept.audio, ...kept.subtitles]);
     if (kept.complete && listed.size === 0) return false;
     return (o.library?.languages?.of(id) ?? []).some((language) => !listed.has(language));
   };
-  const listsOf = (id: number) => space.get(String(id))?.value ?? answered.get(id)?.lists;
-  const agedOf = (id: number, held: Cached<Kept>) =>
-    held.stale || (now() - held.at >= BEHIND_FOR && behind(id, held.value));
-  // An answer of this session counts from when it came, whatever the record made of it.
-  const agedSince = (id: number, since: number) => {
-    const lists = listsOf(id);
-    return now() - since >= (lists && behind(id, lists) ? BEHIND_FOR : FRESH_FOR);
+  const listsOf = (id: number) => {
+    const text = space.get(String(id))?.value ?? answered.get(id)?.lists;
+    return text === undefined ? undefined : read(text);
   };
+  const isBehind = (id: number) => {
+    const lists = listsOf(id);
+    return lists !== undefined && behind(id, lists);
+  };
+  const agedOf = (id: number, held: Cached<string>) =>
+    held.stale || (now() - held.at >= BEHIND_FOR && isBehind(id));
+  // An answer of this session counts from when it came, whatever the record made of it.
+  const agedSince = (id: number, since: number) =>
+    now() - since >= (isBehind(id) ? BEHIND_FOR : FRESH_FOR);
   const aged = (id: number) => {
     const answer = answered.get(id);
     if (answer) return agedSince(id, answer.since);
@@ -175,7 +176,7 @@ export function storeLanguages(o: StoreLanguagesOptions) {
       (o.library?.apps() ?? []).filter((app) => app.kind === "shortcut").map((app) => app.appId),
     );
 
-  const sizeOf = (id: number, kept: Kept) => JSON.stringify([String(id), now(), kept]).length;
+  const sizeOf = (id: number, kept: string) => JSON.stringify([String(id), now(), kept]).length;
   const roomLeft = () =>
     (o.library?.apps() ?? []).reduce((left, { appId }) => {
       const held = space.get(String(appId));
@@ -183,7 +184,7 @@ export function storeLanguages(o: StoreLanguagesOptions) {
     }, FILLED_BYTES);
 
   // Whether the record takes the game's lists: it has them already, or room for them.
-  function takes(id: number, kept: Kept): boolean {
+  function takes(id: number, kept: string): boolean {
     if (space.get(String(id))) return true;
     room ??= roomLeft();
     const size = sizeOf(id, kept);
@@ -193,7 +194,7 @@ export function storeLanguages(o: StoreLanguagesOptions) {
   }
 
   // Keeps the lists in the record or, without room there, for the session alone.
-  function store(id: number, kept: Kept, at: number) {
+  function store(id: number, kept: string, at: number) {
     const since = now();
     if (!takes(id, kept)) return answered.set(id, { since, lists: kept });
     space.put([[String(id), kept]], timeOf(at, since));
@@ -201,10 +202,9 @@ export function storeLanguages(o: StoreLanguagesOptions) {
   }
 
   function keep(group: ReadonlyMap<number, LanguageLists>, left: Set<number>) {
-    const read = [...group].map(([id, lists]) => ({ id, at: lists.at, kept: keptOf(lists) }));
-    const whole = read.filter(({ kept }) => isKept(kept));
-    for (const { id, kept, at } of whole) store(id, kept, at);
-    const came = whole.map(({ id }) => id);
+    const whole = [...group].filter(([, lists]) => areLists(lists));
+    for (const [id, lists] of whole) store(id, packed(lists), lists.at);
+    const came = whole.map(([id]) => id);
     for (const id of came) {
       left.delete(id);
       asking.delete(id);
