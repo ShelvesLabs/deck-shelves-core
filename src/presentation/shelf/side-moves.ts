@@ -3,8 +3,10 @@
 // scrolls. A press to a side while the row slides does nothing, as there.
 import { focusElement, type HostUiPort, useSh } from "@shelveslabs/ui";
 import { type RefObject, useEffect, useRef, useState } from "react";
-import type { NavigationPort } from "../../ports";
+import type { AppearancePort, NavigationPort } from "../../ports";
 import { SLIDE, slideAt } from "../../shelves/slide";
+import { lessMotion } from "../motion";
+import { useScreen } from "../screen-context";
 import { jumpTo } from "./card-window";
 
 // A decoration without a link is no focus stop, and has no role.
@@ -35,16 +37,16 @@ interface Place {
 }
 
 // The row in its own window, unless the user asked for less motion.
-function movingIn(row: HTMLElement | null): Place | undefined {
+function movingIn(row: HTMLElement | null, place?: AppearancePort): Place | undefined {
   const view = row?.ownerDocument.defaultView;
-  const still = view?.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  return row && view && !still ? { row, view } : undefined;
+  return row && view && !lessMotion(view, place) ? { row, view } : undefined;
 }
 
-/** How the focus goes to a card of a row. */
+/** How the focus goes to a card of a row, and whether the row may slide there. */
 export interface FocusWays {
   readonly ui: HostUiPort;
   readonly navigation?: NavigationPort;
+  readonly appearance?: AppearancePort;
   readonly shelfId: string;
 }
 
@@ -156,7 +158,7 @@ export function sideMoves(rowNow: () => HTMLElement | null, ways: () => FocusWay
     return current?.isConnected === true && start(place, current, right);
   }
   function aside(right: boolean): boolean {
-    const place = movingIn(rowNow());
+    const place = movingIn(rowNow(), ways().appearance);
     return place !== undefined && next(place, right);
   }
   return {
@@ -180,9 +182,11 @@ export function useSideMoves(
   navigation: NavigationPort | undefined,
 ): SideMoves {
   const { ui } = useSh();
+  const { appearance } = useScreen().facade.ports;
   // The place may hand its members anew on each draw; they keep where the focus is.
-  const ways = useRef<FocusWays>({ ui, navigation, shelfId });
-  ways.current = { ui, navigation, shelfId };
+  const now: FocusWays = { ui, navigation, appearance, shelfId };
+  const ways = useRef(now);
+  ways.current = now;
   const [moves] = useState(() =>
     sideMoves(
       () => scroller.current,

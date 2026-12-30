@@ -26,6 +26,7 @@ import { createShSectionMemory, type HostUiPort, type ShSectionMemory } from "@s
 import type { CacheGroup, EditionCacheId } from "../diagnostics/caches";
 import type { SystemInfo } from "../diagnostics/system";
 import type { Presentation } from "./facade";
+import { stillCss, useLessMotionAsked } from "./motion";
 import type { PageOpener } from "./pages/page";
 import type { PanelPlaces } from "./panel/rows";
 import { ScreenContext, useScreen } from "./screen-context";
@@ -40,6 +41,12 @@ export { useImage, useKeptOpen, useReading, useScreen, useTexts } from "./screen
 export const PLUGIN_ID = "io.github.shelveslabs.deck-shelves";
 /** Every rule the plugin's screens draw with, held by each root in its own document. */
 export const SCREEN_CSS = `${libraryCss}\n${themeCss}\n${shelfCss}\n${overlayCss}`;
+/** The same rules with nothing moving. */
+export const STILL_SCREEN_CSS = `${SCREEN_CSS}\n${stillCss}`;
+
+/** The rules a root of the plugin holds now. */
+export const useScreenCss = ({ facade }: Screen): string =>
+  useLessMotionAsked(facade.ports.appearance) ? STILL_SCREEN_CSS : SCREEN_CSS;
 
 export type DialogContent = (close: () => void) => ReactElement;
 
@@ -359,13 +366,14 @@ export function Surface({
 }) {
   const own = useMemo(() => placeOf(screen, surface, dialogs), [screen, surface, dialogs]);
   const { layer, owner } = own;
+  const css = useScreenCss(screen);
   useLayoutEffect(
     () => (layer && owner ? layer.mount({ owner, kind: surface }) : undefined),
     [own],
   );
   return (
     <ScreenContext.Provider value={own.screen}>
-      <ShProvider pluginId={PLUGIN_ID} ui={screen.ui} surface={surface} css={SCREEN_CSS}>
+      <ShProvider pluginId={PLUGIN_ID} ui={screen.ui} surface={surface} css={css}>
         <Guarded>{children}</Guarded>
         {layer && owner ? <Layer layer={layer} owner={owner} /> : null}
       </ShProvider>

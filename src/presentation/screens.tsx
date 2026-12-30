@@ -26,7 +26,7 @@ import { PanelContext, type PanelPlaces, type PanelState } from "./panel/rows";
 import {
   FailWhen,
   PLUGIN_ID,
-  SCREEN_CSS,
+  useScreenCss,
   type Screen,
   type ScreenEdition,
   screenOf,
@@ -89,9 +89,10 @@ function MarkedTabIcon({ screen }: { screen: Screen }) {
   useReading(facade.notice);
   useHighlight(screen);
   const t = useReading(texts);
+  const css = useScreenCss(screen);
   const mark = (markOf(facade, t) as ShIconMark | undefined) ?? rewindMark(screen, t);
   return (
-    <ShProvider pluginId={PLUGIN_ID} ui={screen.ui} surface="strip" css={SCREEN_CSS}>
+    <ShProvider pluginId={PLUGIN_ID} ui={screen.ui} surface="strip" css={css}>
       <ShMarkedIcon icon={<TabIcon />} size="strip" mark={mark} labelInName />
     </ShProvider>
   );
