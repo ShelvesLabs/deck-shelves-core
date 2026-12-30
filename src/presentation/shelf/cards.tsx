@@ -648,6 +648,7 @@ export function GameCard({
       if (p.button === "DIR_UP" || p.button === "DIR_DOWN") return true;
     }
     if (preview) return false;
+    if (held?.claimed(p.button)) return true;
     const action = (Object.keys(buttons) as CardAction[]).find((a) => buttons[a] === p.button);
     if (!action || (action === "quick" && !quick)) return false;
     run[action]();

@@ -232,17 +232,23 @@ describe("the placed Home", () => {
     expect(focused()).toBeNull();
   });
 
-  it("tells the public API no card on a decoration, Refresh or View more", async () => {
+  it("tells no card, and runs no card action, on a card that is not a game's", async () => {
     const link = { type: "app", value: "105" };
     const shelf = byName("a", {
       limit: 3,
       sort: "random",
       syntheticCards: [{ position: 0, text: "Go", link }],
     });
-    const h = await draw(home(shelf));
+    const fields = { ...home(shelf), buttonBindings: { cardHideRemove: "L4" } };
+    const h = await draw(fields, { input: "no-keyboard" });
     const focused = () => h.start.activation?.focusedCard.current();
     const focus = (card: Element) =>
       act(async () => void card.dispatchEvent(new FocusEvent("focusin", { bubbles: true })));
+    const press = async () => {
+      await h.sendInput({ device: "controller", button: 44, name: "L4", pressed: true });
+      await h.sendInput({ device: "controller", button: 44, name: "L4", pressed: false });
+      await h.flush();
+    };
     const cards = [...h.shelfOf("a").querySelectorAll(".ds-card")];
     const game = cards.find((card) => card.hasAttribute("data-appid")) as Element;
     const others = cards.filter((card) => !card.hasAttribute("data-appid"));
@@ -257,7 +263,12 @@ describe("the placed Home", () => {
       expect(focused()).toEqual({ appid, shelfId: "a" });
       await focus(other);
       expect(focused()).toBeNull();
+      await press();
+      expect(h.written).toHaveLength(0);
     }
+    await focus(game);
+    await press();
+    expect((h.saved().shelves as Doc[])[0]?.hiddenAppIds).toEqual([appid]);
   });
 
   it("asks for the recents row's focus when the plugin is turned off", async () => {
