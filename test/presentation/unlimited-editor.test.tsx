@@ -49,7 +49,8 @@ function open(entry: Doc, more: Partial<Edited> = {}) {
     };
     const save = async () => {
       await p.click(p.button(text("save"), p.dialog()));
-      const list = ("mode" in entry ? p.saved().smartShelves : p.saved().shelves) as Doc[];
+      const doc = p.screen().facade.document.current() as Doc;
+      const list = ("mode" in entry ? doc.smartShelves : doc.shelves) as Doc[];
       return JSON.parse(JSON.stringify(list[0])) as Doc;
     };
     return { ...p, asked, labels, rowOf, flip, save };

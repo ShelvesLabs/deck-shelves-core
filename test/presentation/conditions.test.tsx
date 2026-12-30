@@ -112,7 +112,8 @@ async function withFilters(
   };
   const save = async () => {
     await click(p.button(t("save"), p.dialog()));
-    return p.saved().shelves?.[0]?.source?.filter?.condition as Stored & { conditions: Stored[] };
+    const stored = p.screen().facade.document.current()?.shelves?.[0] as Stored | undefined;
+    return stored?.source?.filter?.condition as Stored & { conditions: Stored[] };
   };
   let closed = false;
   const close = async () => {

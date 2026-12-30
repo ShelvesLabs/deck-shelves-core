@@ -103,8 +103,8 @@ async function open(source: Doc, plugin?: Plugin) {
     row(label, `[role="${role}"]`).getAttribute("aria-checked") === "true";
   const save = async () => {
     await p.click(p.button(text("save"), p.dialog()));
-    const [saved] = p.saved().shelves as Doc[];
-    return JSON.parse(JSON.stringify(saved?.source)) as Doc;
+    const stored = p.screen().facade.document.current()?.shelves?.[0] as Doc | undefined;
+    return JSON.parse(JSON.stringify(stored?.source)) as Doc;
   };
   return { ...p, asked, resolve, labels, row, choose, step, isOn, save };
 }
@@ -123,7 +123,8 @@ describe("the rows of a plugin's source", () => {
       p.isOn("a", "checkbox"),
       p.isOn("b", "checkbox"),
     ]).toEqual([false, true, false]);
-    expect(await p.save()).toEqual(on({ mood: "loud", retired: 1 }));
+    // Saved untouched, what is stored out of range stays.
+    expect(await p.save()).toEqual(on({ few: 99, mood: "loud", retired: 1 }));
     await p.close();
   });
 
