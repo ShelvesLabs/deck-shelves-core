@@ -350,7 +350,7 @@ const Captions = mk(
   <>
     <rect x="2" y="3.5" width="12" height="9" rx="1.5" stroke="currentColor" strokeWidth="1.4" />
     <path
-      d="M4.5 7.5h2M8.5 7.5h3M4.5 10h4M10.5 10h1"
+      d="M4.5 8.3h7M6.3 10.4h3.4"
       stroke="currentColor"
       strokeWidth="1.4"
       strokeLinecap="round"

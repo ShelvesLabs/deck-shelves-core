@@ -339,6 +339,7 @@ export function activate(options: ActivationOptions): Activation {
   const rulesMoved = () => inUse.rulesChanged();
   stops.push(
     document.subscribe(rulesMoved),
+    document.subscribe(() => o.onlineData?.languages.switched()),
     registry.subscribe((entry) => {
       if (entry.kind === "dataProvider") rulesMoved();
     }),

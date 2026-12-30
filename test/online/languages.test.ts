@@ -379,11 +379,10 @@ describe("the asks for the languages' lists", () => {
     expect(await p.by(DUBBED)).toEqual([]);
     await p.env.advance(1_000);
     p.document.set(OFF);
-    await p.env.advance(10_000);
-    expect(await p.by(DUBBED)).toEqual([1, 2, 3, 4]);
+    await p.env.advance(0);
     expect(p.online.languages.pending()).toBe(0);
     await p.env.advance(120_000);
-    expect(await p.by(DUBBED)).toEqual([1, 2, 3, 4]);
+    expect(await p.by(DUBBED)).toEqual([1, 2]);
     expect(p.languages.asked).toEqual([ROW]);
     await p.end();
   });
@@ -396,10 +395,10 @@ describe("the asks for the languages' lists", () => {
     await p.env.advance(10_000);
     expect([p.online.languages.pending(), p.online.languages.unanswered()]).toEqual([0, 0]);
     p.document.set(ON);
-    expect(await p.by(DUBBED)).toEqual([1, 2, 3, 4]);
+    expect(await p.by(DUBBED)).toEqual([1, 2]);
     await p.env.advance(0);
-    expect(p.languages.asked).toEqual([ROW, [5, 6, 7, 8]]);
-    await p.env.advance(2_000);
+    expect(p.languages.asked).toEqual([ROW, [3, 4, 5, 6, 7, 8]]);
+    await p.env.advance(3_000);
     expect(await p.by(DUBBED)).toEqual(ROW);
     await p.end();
   });
@@ -418,6 +417,90 @@ describe("the asks for the languages' lists", () => {
     p.document.set(OFF);
     expect(await p.by(DUBBED)).toEqual([]);
     expect(await p.by(SOME)).toEqual(ROW);
+    await p.end();
+  });
+
+  // A shelf on screen over a big library, with nothing changing but what the store brings.
+  async function filled(count: number, world: Partial<World> = {}) {
+    const ids = Array.from({ length: count }, (_, i) => 1_000 + i);
+    const long = Array.from({ length: 12 }, (_, i) => `x${String.fromCharCode(97 + i)}`);
+    const lists = listed([...SPOKEN, ...long], ["en", "pt-BR"], [...SPOKEN, ...long]);
+    const p = start({
+      apps: games(...ids),
+      summaries: spoken(...ids),
+      store: Object.fromEntries(ids.map((id) => [id, lists])),
+      groupSize: 500,
+      shelves: [{ ...shelf("dubbed", DUBBED), limit: undefined, unlimited: true }],
+      ...world,
+    });
+    p.show("dubbed");
+    await p.env.advance(10 * 60_000);
+    return { p, ids };
+  }
+
+  it("ask each game once in a session when the record has no room for them all, and list them all", async () => {
+    const { p, ids } = await filled(6_000);
+    expect(p.languages.asked).toEqual([ids]);
+    expect(p.online.languages.pending()).toBe(0);
+    expect(ids.filter((id) => !p.online.languages.lists(id))).toEqual([]);
+    expect(await p.online.groups.languages.size()).toBeLessThan(1_048_576);
+    await p.end();
+  });
+
+  it.each([0, Math.floor(NOW / 1_000), Number.NaN])(
+    "ask each game once when the place gives the lists the time %s",
+    async (at) => {
+      const store = Object.fromEntries(ROW.map((id) => [id, { ...listed(SPOKEN, SPOKEN), at }]));
+      const p = start({ apps: games(...ROW), summaries: spoken(...ROW), store, shelves });
+      p.show("dubbed");
+      await p.env.advance(DAY / 2);
+      expect(p.languages.asked).toEqual([ROW]);
+      expect(p.drawn("dubbed")).toEqual(ROW);
+      await p.end();
+    },
+  );
+
+  it("ask a game that does not come further and further apart", async () => {
+    const p = start({ apps: games(1), summaries: spoken(1), store });
+    p.languages.failing.add(1);
+    for (let i = 0; i < 240; i++) {
+      await p.by(DUBBED);
+      await p.env.advance(30_000);
+    }
+    expect(p.languages.asked).toHaveLength(7);
+    await p.end();
+  });
+
+  it("end the asking at once when the online features are turned off", async () => {
+    const p = start({ apps: games(...ROW), summaries: spoken(...ROW), store, groupSize: 2 });
+    await p.by(DUBBED);
+    expect(p.languages.ended()).toEqual([false]);
+    p.document.set(OFF);
+    expect(p.languages.ended()).toEqual([true]);
+    await p.end();
+  });
+
+  it.each([
+    [
+      "throws",
+      () => {
+        throw new Error("no store");
+      },
+    ],
+    ["never ends", () => new Promise<void>(() => {})],
+  ] as const)("give up a call that %s, and ask again later", async (_, lists) => {
+    const p = start({ apps: games(1), summaries: spoken(1), store });
+    const given = p.languages.port.lists;
+    Object.assign(p.languages.port, { lists });
+    await p.by(DUBBED);
+    await p.env.advance(5 * 60_000);
+    expect(p.online.languages.pending()).toBe(0);
+    expect(p.online.languages.unanswered()).toBe(1);
+    Object.assign(p.languages.port, { lists: given });
+    await p.env.advance(60_000);
+    await p.by(DUBBED);
+    await p.env.advance(1_000);
+    expect(await p.by(DUBBED)).toEqual([1]);
     await p.end();
   });
 });

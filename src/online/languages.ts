@@ -8,15 +8,20 @@ import type { AppLanguages, EnvironmentPort, LanguageLists, LibraryPort, Logger 
 const DAY = 86_400_000;
 const FRESH_FOR = 14 * DAY;
 const SPACE = "languages";
-// While groups arrive, the games that came are told at most this often.
-const TELL_EVERY = 5_000;
-// A game whose group failed is asked again no sooner than this.
+// The games that came are told at once, then after a time that doubles while groups arrive.
+const TELL_AFTER = 5_000;
+const LONGEST_TELL = 60_000;
+// A game no group brought is asked again after a time that doubles with each ask in a row.
 const RETRY_AFTER = 60_000;
-// Lists that lack a language of the place's summary are asked again once they are this old.
+const LONGEST_RETRY = 60 * 60_000;
+// Lists that lack a language of the place's summary are asked again once they are this old, and so
+// are those kept of a game no group brings anymore.
 const BEHIND_FOR = DAY;
-// A game asked again that no group brought is answered by the lists kept of it, and asked no sooner
-// than this: a store that lists nothing anymore and a network that failed look the same here.
-const STANDS_FOR = DAY;
+// An asking no group came from for this long is given up.
+const SILENT_FOR = 5 * 60_000;
+// What the record holds, and what of it the lists fill: past that they last for the session.
+const RECORD_BYTES = 1_048_576;
+const FILLED_BYTES = 15 * 65_536;
 
 /** The lists as the record keeps them; the cache holds when the store gave them. */
 type Kept = Omit<LanguageLists, "at">;
@@ -46,31 +51,63 @@ const keptOf = ({ complete, interface: inInterface, audio, subtitles }: Language
   subtitles,
 });
 
-// The first group is told at once, then at most one change every five seconds, and what is left
-// when the asking ends.
+// The first group is told at once, the next ones further and further apart, and what is left when
+// the asking ends.
 function gathered(tell: (ids: readonly number[]) => void, environment: EnvironmentPort) {
   let untold: number[] = [];
-  let last = Number.NEGATIVE_INFINITY;
+  let gap = 0;
   let cancel: (() => void) | undefined;
   const flush = () => {
     cancel?.();
     cancel = undefined;
-    if (untold.length === 0) return;
     const ids = untold;
     untold = [];
-    last = environment.clock.now();
-    tell(ids);
+    if (ids.length > 0) tell(ids);
+  };
+  const next = () => {
+    if (untold.length === 0) gap = 0;
+    flush();
+    if (gap === 0) return;
+    cancel = environment.timers.set(gap, next);
+    gap = Math.min(gap * 2, LONGEST_TELL);
   };
   return {
     add(ids: readonly number[]) {
       untold.push(...ids);
-      const delay = last + TELL_EVERY - environment.clock.now();
-      if (delay <= 0) flush();
-      else cancel ??= environment.timers.set(delay, flush);
+      if (cancel || ids.length === 0) return;
+      flush();
+      gap = TELL_AFTER * 2;
+      cancel = environment.timers.set(TELL_AFTER, next);
     },
-    flush,
+    end() {
+      gap = 0;
+      flush();
+    },
   };
 }
+
+// The games that were asked for and did not come, with how many times in a row.
+function missedGames(now: () => number) {
+  const missed = new Map<number, { readonly at: number; readonly times: number }>();
+  return {
+    add(ids: Iterable<number>) {
+      for (const id of ids) missed.set(id, { at: now(), times: (missed.get(id)?.times ?? 0) + 1 });
+    },
+    delete: (id: number) => missed.delete(id),
+    clear: () => missed.clear(),
+    ids: () => [...missed.keys()],
+    /** Whether the game was asked too lately to ask again. */
+    lately(id: number, answered: boolean): boolean {
+      const last = missed.get(id);
+      if (!last) return false;
+      const wait = Math.min(RETRY_AFTER * 2 ** (last.times - 1), LONGEST_RETRY);
+      return now() - last.at < (answered ? BEHIND_FOR : wait);
+    },
+  };
+}
+
+// The time of the lists, unless the place gives one no answer to a request made now can have.
+const timeOf = (at: number, now: number) => (now - at < DAY ? at : now);
 
 export interface StoreLanguagesOptions {
   readonly cache: DataCache;
@@ -88,12 +125,17 @@ export function storeLanguages(o: StoreLanguagesOptions) {
     name: SPACE,
     version: 1,
     freshFor: FRESH_FOR,
+    maxBytes: RECORD_BYTES,
     validate: isKept,
   });
   const now = () => o.environment.clock.now();
   const asking = new Set<number>();
-  const failed = new Map<number, number>();
-  const stood = new Map<number, number>();
+  const missed = missedGames(now);
+  // The games the store answered in this session, by this clock, with the lists the record has no
+  // room for.
+  const answered = new Map<number, { readonly since: number; readonly lists?: Kept }>();
+  const askings = new Set<AbortController>();
+  let room: number | undefined;
   const heard = new Set<() => void>();
   const moved = new Set<() => void>();
   // The provider first, so a shelf that resolves again for the change reads the lists that came.
@@ -102,7 +144,6 @@ export function storeLanguages(o: StoreLanguagesOptions) {
     for (const listener of [...moved]) listener();
   };
   const told = gathered(tell, o.environment);
-  let ending = new AbortController();
 
   const changed = () => {
     for (const listener of [...heard]) listener();
@@ -113,58 +154,78 @@ export function storeLanguages(o: StoreLanguagesOptions) {
     if (kept.complete && listed.size === 0) return false;
     return (o.library?.languages?.of(id) ?? []).some((language) => !listed.has(language));
   };
-  const outdated = (id: number, held: Cached<Kept>) =>
+  const listsOf = (id: number) => space.get(String(id))?.value ?? answered.get(id)?.lists;
+  const agedOf = (id: number, held: Cached<Kept>) =>
     held.stale || (now() - held.at >= BEHIND_FOR && behind(id, held.value));
-  const within = (asked: ReadonlyMap<number, number>, id: number, time: number) =>
-    now() - (asked.get(id) ?? Number.NEGATIVE_INFINITY) < time;
-  const triedLately = (id: number) =>
-    within(failed, id, RETRY_AFTER) || within(stood, id, STANDS_FOR);
-  const due = (id: number) => {
-    if (asking.has(id) || triedLately(id)) return false;
-    const held = space.get(String(id));
-    return !held || outdated(id, held);
+  // An answer of this session counts from when it came, whatever the record made of it.
+  const agedSince = (id: number, since: number) => {
+    const lists = listsOf(id);
+    return now() - since >= (lists && behind(id, lists) ? BEHIND_FOR : FRESH_FOR);
   };
+  const aged = (id: number) => {
+    const answer = answered.get(id);
+    if (answer) return agedSince(id, answer.since);
+    const held = space.get(String(id));
+    return !held || agedOf(id, held);
+  };
+  const due = (id: number) =>
+    !asking.has(id) && !missed.lately(id, listsOf(id) !== undefined) && aged(id);
   const shortcuts = () =>
     new Set(
       (o.library?.apps() ?? []).filter((app) => app.kind === "shortcut").map((app) => app.appId),
     );
 
-  // Keeps what a group brought and gives the games it named.
-  const put = (group: ReadonlyMap<number, LanguageLists>) =>
-    [...group].flatMap(([id, lists]) => {
-      const kept = keptOf(lists);
-      if (!isKept(kept)) return [];
-      space.put([[String(id), kept]], lists.at);
-      return [id];
-    });
+  const sizeOf = (id: number, kept: Kept) => JSON.stringify([String(id), now(), kept]).length;
+  const roomLeft = () =>
+    (o.library?.apps() ?? []).reduce((left, { appId }) => {
+      const held = space.get(String(appId));
+      return held ? left - sizeOf(appId, held.value) : left;
+    }, FILLED_BYTES);
 
-  const arrive = (id: number, left: Set<number>) => {
-    left.delete(id);
-    asking.delete(id);
-    failed.delete(id);
-    stood.delete(id);
-  };
-
-  function keep(group: ReadonlyMap<number, LanguageLists>, left: Set<number>) {
-    const came = put(group);
-    for (const id of came) arrive(id, left);
-    told.add(came);
-    changed();
-    // Turned off while groups arrive: what came is kept, and the rest is not asked.
-    if (!o.on()) ending.abort();
+  // Whether the record takes the game's lists: it has them already, or room for them.
+  function takes(id: number, kept: Kept): boolean {
+    if (space.get(String(id))) return true;
+    room ??= roomLeft();
+    const size = sizeOf(id, kept);
+    if (size > room) return false;
+    room -= size;
+    return true;
   }
 
-  const fail = (ids: ReadonlySet<number>) => {
-    for (const id of ids) (space.get(String(id)) ? stood : failed).set(id, now());
-  };
+  // Keeps the lists in the record or, without room there, for the session alone.
+  function store(id: number, kept: Kept, at: number) {
+    const since = now();
+    if (!takes(id, kept)) return answered.set(id, { since, lists: kept });
+    space.put([[String(id), kept]], timeOf(at, since));
+    return answered.set(id, { since });
+  }
 
-  // The games no group brought keep what the record held of them; those it held nothing of count
-  // as failed. Neither when the asking was ended here.
-  function settle(left: ReadonlySet<number>, asked: number, ended: boolean) {
-    for (const id of left) asking.delete(id);
-    if (!ended) fail(left);
-    told.flush();
+  function keep(group: ReadonlyMap<number, LanguageLists>, left: Set<number>) {
+    const read = [...group].map(([id, lists]) => ({ id, at: lists.at, kept: keptOf(lists) }));
+    const whole = read.filter(({ kept }) => isKept(kept));
+    for (const { id, kept, at } of whole) store(id, kept, at);
+    const came = whole.map(({ id }) => id);
+    for (const id of came) {
+      left.delete(id);
+      asking.delete(id);
+      missed.delete(id);
+    }
+    told.add(came);
     changed();
+  }
+
+  // The games are asked no more; with the last of them, every game that came is told.
+  function release(ids: Iterable<number>) {
+    for (const id of ids) asking.delete(id);
+    if (asking.size === 0) told.end();
+    changed();
+  }
+
+  // The games no group brought keep the lists held of them; without any they count as unanswered.
+  // Neither when the asking was ended here.
+  function settle(left: ReadonlySet<number>, asked: number, ended: boolean) {
+    if (!ended) missed.add(left);
+    release(left);
     o.log?.debug("online: the store listed languages", {
       games: asked - left.size,
       left: left.size,
@@ -172,24 +233,50 @@ export function storeLanguages(o: StoreLanguagesOptions) {
     void o.cache.expire();
   }
 
+  // Asks and hears each group; settles with the call, once it is ended here, or once it went
+  // silent, whatever the place does of the call.
+  function call(
+    ids: readonly number[],
+    languages: AppLanguages,
+    { signal }: AbortController,
+    arrived: (group: ReadonlyMap<number, LanguageLists>) => void,
+  ): Promise<void> {
+    let cancel: (() => void) | undefined;
+    const over = new Promise<void>((done) => {
+      const listen = () => {
+        cancel?.();
+        cancel = o.environment.timers.set(SILENT_FOR, done);
+      };
+      const hear = (group: ReadonlyMap<number, LanguageLists>) => {
+        listen();
+        arrived(group);
+      };
+      listen();
+      signal.addEventListener("abort", () => done(), { once: true });
+      const asked = async () => languages.lists(ids, { arrived: hear, signal });
+      asked().then(done, () => done());
+    });
+    return over.finally(() => cancel?.());
+  }
+
   async function request(ids: readonly number[], languages: AppLanguages) {
     for (const id of ids) asking.add(id);
     changed();
     const left = new Set(ids);
-    if (ending.signal.aborted) ending = new AbortController();
-    const options = {
-      arrived: (group: ReadonlyMap<number, LanguageLists>) => keep(group, left),
-      signal: ending.signal,
-    };
-    await languages.lists(ids, options).catch(() => {});
-    settle(left, ids.length, options.signal.aborted);
+    const controller = new AbortController();
+    askings.add(controller);
+    await call(ids, languages, controller, (group) => keep(group, left));
+    askings.delete(controller);
+    const ended = controller.signal.aborted;
+    controller.abort();
+    settle(left, ids.length, ended);
   }
 
   // The games to ask for: those with no answer, then those whose kept lists are outdated.
-  function wanted({ unknown, answered }: Read): number[] {
+  function wanted({ unknown, answered: read }: Read): number[] {
     const skipped = shortcuts();
-    const aged = answered.filter((id) => space.get(String(id)) !== undefined);
-    return [...new Set([...unknown, ...aged])].filter((id) => !skipped.has(id) && due(id));
+    const kept = read.filter((id) => listsOf(id) !== undefined);
+    return [...new Set([...unknown, ...kept])].filter((id) => !skipped.has(id) && due(id));
   }
 
   async function ask(read: () => Read, languages: AppLanguages) {
@@ -198,6 +285,10 @@ export function storeLanguages(o: StoreLanguagesOptions) {
     if (ids.length > 0) await request(ids, languages);
   }
 
+  const stop = () => {
+    for (const controller of askings) controller.abort();
+  };
+
   const group: CacheGroup = {
     async size() {
       const measured = await o.cache.measure();
@@ -205,8 +296,9 @@ export function storeLanguages(o: StoreLanguagesOptions) {
     },
     async clear() {
       await o.cache.clear(SPACE);
-      failed.clear();
-      stood.clear();
+      missed.clear();
+      answered.clear();
+      room = undefined;
       changed();
       tell();
     },
@@ -215,8 +307,8 @@ export function storeLanguages(o: StoreLanguagesOptions) {
   return {
     /** Reads the record, once. */
     ready: () => space.ready(),
-    /** A game's kept lists, of any age; none before the record is read. */
-    lists: (appId: number): Kept | undefined => space.get(String(appId))?.value,
+    /** A game's lists, of any age: the record's, once it is read, or the session's. */
+    lists: listsOf,
     /** Asks in the background for the lists of the games a shelf's conditions decide for: those
      *  with no answer, and those answered from kept lists that are outdated. A shortcut and a game
      *  being asked are left out. Nothing is asked, nor read, while the online features are off or
@@ -228,7 +320,7 @@ export function storeLanguages(o: StoreLanguagesOptions) {
     /** How many games are being asked for now. */
     pending: () => asking.size,
     /** How many games the store gave no lists for the last time they were asked. */
-    unanswered: () => failed.size,
+    unanswered: () => missed.ids().filter((id) => !listsOf(id)).length,
     /** Hears either number change. */
     subscribe(listener: () => void) {
       heard.add(listener);
@@ -240,8 +332,12 @@ export function storeLanguages(o: StoreLanguagesOptions) {
       return () => moved.delete(listener);
     },
     group,
+    /** The online features may have been switched: off, they end the asking under way. */
+    switched() {
+      if (!o.on()) stop();
+    },
     /** Ends the asking under way. */
-    stop: () => ending.abort(),
+    stop,
   };
 }
 

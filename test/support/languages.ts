@@ -18,7 +18,7 @@ const NOTHING: Lists = { complete: false, interface: [], audio: [], subtitles: [
 
 export interface LanguageWorld {
   readonly summaries?: Readonly<Record<number, readonly string[]>>;
-  readonly store?: Readonly<Record<number, Lists>>;
+  readonly store?: Readonly<Record<number, Lists & { readonly at?: number }>>;
   /** How many apps a group holds; 30 without it. */
   readonly groupSize?: number;
   /** The time between two groups, in milliseconds; a second without it. */
@@ -31,11 +31,14 @@ export interface FakeLanguages {
   readonly asked: number[][];
   /** The apps whose group fails. */
   readonly failing: Set<number>;
+  /** Whether each call was ended. */
+  ended(): boolean[];
 }
 
 export function fakeLanguages(env: ManualEnvironment, world: LanguageWorld = {}): FakeLanguages {
   const { summaries = {}, store = {}, groupSize = 30, every = 1_000 } = world;
   const asked: number[][] = [];
+  const signals: (AbortSignal | undefined)[] = [];
   const failing = new Set<number>();
   const later = () => new Promise<void>((done) => env.timers.set(every, done));
   const given = (group: readonly number[]) =>
@@ -45,10 +48,12 @@ export function fakeLanguages(env: ManualEnvironment, world: LanguageWorld = {})
   return {
     asked,
     failing,
+    ended: () => signals.map((signal) => signal?.aborted === true),
     port: {
       of: (appId) => summaries[appId],
       async lists(appIds, { arrived, signal }) {
         asked.push([...appIds]);
+        signals.push(signal);
         for (let at = 0; at < appIds.length; at += groupSize) {
           await later();
           const group = appIds.slice(at, at + groupSize);
