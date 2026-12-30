@@ -243,7 +243,8 @@ function useSyncHeld(): boolean {
 export function SyncCopies() {
   const { facade, t, doc, draws, lets } = usePanelView();
   const held = useSyncHeld();
-  if (held || !facade.syncCopies.available || !lets("cloudSyncEnabled")) return null;
+  const syncs = doc.cloudSyncEnabled === true && !held;
+  if (!syncs || !facade.syncCopies.available || !lets("cloudSyncEnabled")) return null;
   return (
     <>
       <Toggle

@@ -233,7 +233,7 @@ export function CloudSync() {
         </Note>
       ) : null}
       {on && draws("cloudSyncEnabled") ? <SyncHold /> : null}
-      {on ? <SyncCopies /> : null}
+      <SyncCopies />
     </>
   );
 }

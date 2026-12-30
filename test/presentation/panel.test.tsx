@@ -382,6 +382,9 @@ describe("the panel", () => {
     expect(p.text()).toMatch(/Before: [\d.,]+ (B|KB) · After: [\d.,]+ (B|KB)/);
     await p.click(p.row(t("cloud_sync_keep_latest")));
     expect(p.saved().cloudSyncKeepLatestOnly).toBe(false);
+    await p.click(p.row(t("cloud_sync_enabled")));
+    expect(p.saved().cloudSyncEnabled).toBe(false);
+    expect(p.text()).not.toContain(t("cloud_sync_clean_now"));
     await p.close();
   });
 
