@@ -131,11 +131,13 @@ function CopyFacts({ plan, mayMiss }: { plan: CopyPlan | undefined; mayMiss: boo
 // are read.
 function useTranslation(p: Opened, found: Found | undefined): Translation | undefined {
   const { facade } = useScreen();
+  const apps = useLibrary(facade.ports.library, appsOf);
   const doc = useReading(facade.document) as Record<string, unknown> | undefined;
   const [made] = useState(() => p.feature.makesDynamic());
   if (!made || !found) return undefined;
   const dedupeAll = doc?.globalDedupeByName === true;
-  const added = placedGames(found, p.shelf.row).length > 0;
+  // One that left the library is not on the shelf anymore.
+  const added = placedGames(found, p.shelf.row).some((id) => apps.has(id));
   return translate(p.shelf.saved, { smart: p.shelf.smart, dedupeAll, added });
 }
 

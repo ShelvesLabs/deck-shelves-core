@@ -451,6 +451,16 @@ describe("a dynamic collection", () => {
     await p.close();
   });
 
+  it("is offered for a shelf with a game added by hand that left the library", async () => {
+    const p = await open(placed([999_999]), { dynamic: true });
+    await p.press(CREATE);
+    expect(p.has("steam_collection_static_only_added")).toBe(false);
+    await p.press(DYNAMIC);
+    await p.press(CONFIRM);
+    expect(p.fake.calls[0]?.[0]).toBe("createDynamic");
+    await p.close();
+  });
+
   it("is made of the shelf's filter in one press, then only shown and unlinked", async () => {
     const p = await open(verified, { dynamic: true });
     await p.press(CREATE);

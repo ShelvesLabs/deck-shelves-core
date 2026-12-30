@@ -1,7 +1,7 @@
 // One copy of the settings in the account's roaming storage, merged with each device's own per
 // entity. Each device keeps its own active profile and the fields local to it, and nothing that
 // names an account leaves the device.
-import type { EnvironmentPort, Logger, RoamingStoragePort } from "../ports";
+import type { EnvironmentPort, Logger, RoamingStoragePort, StoragePort } from "../ports";
 import { takeSnapshot } from "../profiles/profiles";
 import { fieldsOf, parseSettings, SCHEMA_VERSION, type SettingsDocument } from "../settings/model";
 import { isParams } from "../settings/source-params";
@@ -11,6 +11,8 @@ import { type CopiesFound, syncCopies } from "./copies";
 import { GAME_LIST_ENTRY, mergeSettings } from "./merge";
 
 export const SYNC_KEY = "deck-shelves-core-sync-v1";
+/** The accounts whose copy this device last told to keep the earlier ones, on this device. */
+export const KEPT_KEY = "sync-kept-v1";
 /** The longest copy written when the place does not say what it keeps intact. */
 export const DEFAULT_CEILING = 256 * 1024;
 const PUSH_DEBOUNCE_MS = 4_000;
@@ -41,6 +43,8 @@ export interface SyncAccount {
   settled(): Promise<void>;
   /** The settled round, or undefined while the account is read again after a change. */
   round(): number | undefined;
+  /** The settled round's key; undefined while the account is unknown. */
+  currentKey(): string | undefined;
   syncHeld(): boolean;
   markSynced(): void;
   onSyncResumed(listener: () => void): () => void;
@@ -51,6 +55,8 @@ export interface SyncOptions {
   readonly store: SyncStore;
   readonly account: SyncAccount;
   readonly environment: Pick<EnvironmentPort, "clock" | "timers">;
+  /** The plugin's private storage. */
+  readonly storage?: StoragePort;
   readonly isActingCopy: () => boolean;
   /** Hears this copy come to hold the roaming copy, for a pass at once. */
   readonly gained?: (listener: () => void) => () => void;
@@ -87,24 +93,28 @@ export function payloadOf(doc: SettingsDocument, active: string | null): Doc {
 const payloadJson = (doc: SettingsDocument, active: string | null) =>
   JSON.stringify(payloadOf(doc, active));
 
-// False and empty values read as an absent field.
+// Empty values read as an absent field.
 function isEmpty(value: unknown): boolean {
-  if (value === false) return true;
   if (Array.isArray(value)) return value.every((x) => x === false);
   return !!value && typeof value === "object" && Object.keys(value).length === 0;
 }
 
-// The names of a plugin's values say nothing here, so none of them reads as a clock.
-const compared = (record: Doc, key: string): unknown =>
-  isParams(record, key) ? canonical(record[key]) : withoutClocks(record[key]);
+const isOff = (value: unknown) => value === false || isEmpty(value);
 
-function withoutClocks(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(withoutClocks);
+/** Whether a value says nothing, so its field reads as an absent one. */
+type Silent = (value: unknown) => boolean;
+
+// The names of a plugin's values say nothing here, so none of them reads as a clock.
+const compared = (record: Doc, key: string, silent: Silent): unknown =>
+  isParams(record, key) ? canonical(record[key]) : withoutClocks(record[key], silent);
+
+function withoutClocks(value: unknown, silent: Silent = isOff): unknown {
+  if (Array.isArray(value)) return value.map((each) => withoutClocks(each, silent));
   if (!value || typeof value !== "object") return value;
   const out: Doc = {};
   for (const key of Object.keys(value).sort()) {
     const v = (value as Doc)[key];
-    if (!CLOCKS.has(key) && !isEmpty(v)) out[key] = compared(value as Doc, key);
+    if (!CLOCKS.has(key) && !silent(v)) out[key] = compared(value as Doc, key, silent);
   }
   return out;
 }
@@ -213,12 +223,9 @@ function planFor(local: SettingsDocument | undefined, read: Read, now: number) {
   return planned;
 }
 
-// What a document says, its own switches turned off among it.
-function said(doc: SettingsDocument): string {
-  const payload = payloadOf(doc, null);
-  const off = Object.keys(payload).filter((field) => payload[field] === false);
-  return JSON.stringify([withoutClocks(payload), off.sort()]);
-}
+// What a document says, every switch turned off among it.
+const said = (doc: SettingsDocument) =>
+  JSON.stringify(withoutClocks(payloadOf(doc, null), isEmpty));
 
 // Whether the first copy is the newer and holds all of the other: merged either way, it stays as
 // it is. Another active profile kept its own preferences, which no merge would bring.
@@ -254,6 +261,30 @@ function withoutGameLists(payload: Doc): Doc {
   return out;
 }
 
+async function marksIn(storage: StoragePort | undefined): Promise<Doc> {
+  const stored = await storage?.read(KEPT_KEY).catch(() => undefined);
+  return isPayload(stored) ? (stored as Doc) : {};
+}
+
+// The accounts whose copy this device told to keep the earlier ones, so that turning the cleaning
+// on is still told when the plugin starts again before the copy is written.
+function keptBook(storage: StoragePort | undefined, account: SyncAccount, log?: Logger) {
+  const failed = (error: unknown) =>
+    log?.warn("sync: a mark was not kept", { error: String(error) });
+  return {
+    async has(): Promise<boolean> {
+      const key = account.currentKey();
+      return key !== undefined && (await marksIn(storage))[key] === true;
+    },
+    async tell(kept: boolean): Promise<void> {
+      const key = account.currentKey();
+      const marks = await marksIn(storage);
+      if (key === undefined || (marks[key] === true) === kept) return;
+      await storage?.write(KEPT_KEY, { ...marks, [key]: kept }).catch(failed);
+    },
+  };
+}
+
 export function cloudSync(options: SyncOptions) {
   const { roaming, store, account, environment, log } = options;
   const ceiling = roaming?.ceiling ?? DEFAULT_CEILING;
@@ -269,6 +300,7 @@ export function cloudSync(options: SyncOptions) {
   let keptAll = false;
   let turnedOn = false;
   const stops: (() => void)[] = [];
+  const kept = keptBook(options.storage, account, log);
   const copies = syncCopies({
     roaming,
     inUse: SYNC_KEY,
@@ -407,6 +439,7 @@ export function cloudSync(options: SyncOptions) {
     const at = still() ? await publish(doc, publishActive, cloud, remote) : undefined;
     if (!at || !still()) return;
     turnedOn = false;
+    await kept.tell(keepsAll(planned.merged));
     await recordSync(at, planned, still);
     await tidy(planned, still);
   }
@@ -484,8 +517,16 @@ export function cloudSync(options: SyncOptions) {
     });
   }
 
+  // Whether the user turned the cleaning on since this device last told the copy.
+  async function recall(): Promise<void> {
+    keptAll = await kept.has();
+    const doc = store.current();
+    if (doc) hearKept(doc);
+  }
+
   async function firstPass(): Promise<void> {
     await account.settled();
+    await recall();
     wasEnabled = !stopped && enabled(store.current());
     if (wasEnabled) await runPass();
     if (!stopped) stops.push(store.subscribe(onChange));

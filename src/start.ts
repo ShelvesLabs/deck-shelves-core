@@ -109,7 +109,7 @@ import { type RefusedSource, refusedSources } from "./shelves/source-parameters"
 import { type Recents, recentsController } from "./recents/controller";
 import { createRewind, type Rewind } from "./rewind/rewind";
 import { LINKS_KEY } from "./steam-collections/links";
-import { type CloudSync, cloudSync, type SyncNotice } from "./sync/sync";
+import { type CloudSync, cloudSync, KEPT_KEY, type SyncNotice } from "./sync/sync";
 import { type HomeVisibility, homeVisibility } from "./visibility/home";
 import { type LogBook, logBook } from "./diagnostics/log";
 import { type Measures, measures } from "./diagnostics/measures";
@@ -635,6 +635,7 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
     store: savingAs(store, "sync", told),
     account: people,
     environment,
+    storage: userStorage,
     isActingCopy: () => copies.holds("sync"),
     gained: (listener) => onGain(copies, "sync", listener),
     earlierCopy: async () => bindings.roamingStorage?.read(EARLIER_SYNC_KEY),
@@ -939,6 +940,7 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
       BASELINE_KEY,
       ALERT_RECORDS_KEY,
       LINKS_KEY,
+      KEPT_KEY,
     ];
     for (const key of keys) await storage?.remove(key).catch(() => {});
     await (await listsReady).forgetHistory();

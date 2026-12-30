@@ -4,7 +4,12 @@ import { parseSettings, type SettingsDocument } from "../../src/settings/model";
 import type { SaveOptions } from "../../src/settings/store";
 import { EARLIER_COPY_KEYS } from "../../src/sync/copies";
 import { cloudSync, payloadOf, SYNC_KEY, type SyncNotice } from "../../src/sync/sync";
-import { manualEnvironment, recordingLog } from "../support/fakes";
+import {
+  type MemoryStorage,
+  manualEnvironment,
+  memoryStorage,
+  recordingLog,
+} from "../support/fakes";
 import type { Doc } from "../../src/settings/values";
 
 const shelf = (id: string, updatedAt = 10, title = id) => ({
@@ -32,6 +37,8 @@ interface Given {
   others?: Record<string, string>;
   /** The place can remove a key. */
   removes?: boolean;
+  /** The plugin's private storage, which outlives a restart. */
+  storage?: MemoryStorage;
 }
 
 /** The account's roaming storage, with what it holds and every call made to it. */
@@ -103,6 +110,7 @@ function harness(given: Given = {}) {
   const account = {
     settled: () => settled,
     round: () => round,
+    currentKey: () => "acc-1",
     syncHeld: () => held,
     markSynced: () => {
       synced += 1;
@@ -119,6 +127,7 @@ function harness(given: Given = {}) {
     store,
     account,
     environment,
+    storage: given.storage,
     isActingCopy: () => acting,
     gained(listener) {
       gains.add(listener);
@@ -323,6 +332,56 @@ describe("the copies earlier versions left in the account", () => {
     await one.edit({ cloudSyncKeepLatestOnly: true });
     await one.environment.advance(5_000);
     expect(one.cloud().settings.cloudSyncKeepLatestOnly).toBe(true);
+  });
+
+  it("go once the user stops keeping them, though the plugin starts again before the copy says so", async () => {
+    const storage = memoryStorage();
+    const local = { cloudSyncKeepLatestOnly: false, ...OURS, preferencesUpdatedAt: NOW - 1 };
+    const kept = await synced({ removes: true, others: others(31), local, storage });
+    expect(kept.cloud().settings.cloudSyncKeepLatestOnly).toBe(false);
+    await kept.edit({ cloudSyncKeepLatestOnly: true, preferencesUpdatedAt: NOW });
+    const cloud = kept.values.get(SYNC_KEY);
+    const on = { ...OURS, cloudSyncKeepLatestOnly: true, preferencesUpdatedAt: NOW };
+    // With another profile active the copy keeps its own preferences, and says it for all.
+    for (const more of [{}, { activeProfileName: "Desk" }]) {
+      const again = { removes: true, cloud, others: others(31), local: { ...on, ...more } };
+      const h = await synced({
+        ...again,
+        storage: memoryStorage(Object.fromEntries(storage.entries)),
+      });
+      expect(h.cloud().settings.cloudSyncKeepLatestOnly).toBe(true);
+      await h.environment.advance(3 * 60_000);
+      expect(removed(h)).toEqual([`remove ${V2}`]);
+    }
+  });
+
+  it("stay after a restart of a device that never kept them, while another keeps them", async () => {
+    const storage = memoryStorage();
+    const theirs = { ...OURS, cloudSyncKeepLatestOnly: false, activeProfileName: "Couch" };
+    const cloud = copy(payloadOf(doc(theirs), "Couch"), NOW - 1_000);
+    for (let start = 0; start < 3; start++) {
+      const h = await synced({ removes: true, cloud, others: others(31), storage });
+      expect(h.cloud().settings.cloudSyncKeepLatestOnly).toBe(false);
+      expect(removed(h)).toEqual([]);
+    }
+  });
+
+  it("stay while this line's copy lacks an option turned off in them later", async () => {
+    const at = NOW - 40 * DAY;
+    const ours = { shelves: [shelf("a", at)] };
+    const parsed = payloadOf(doc(ours), null);
+    const { matchNativeSize: _, ...bare } = (parsed.shelves as Doc[])[0] ?? {};
+    const mine: Doc = { ...parsed, shelves: [bare] };
+    const later = { ...bare, updatedAt: at + DAY };
+    const others = (option: Doc) => ({
+      [V2]: copy({ ...mine, shelves: [{ ...later, ...option }] }, NOW - 31 * DAY),
+    });
+    const given = { removes: true, local: ours, cloud: copy(mine, NOW) };
+    const same = await synced({ ...given, others: others({}) });
+    expect(removed(same)).toEqual([`remove ${V2}`]);
+    const h = await synced({ ...given, others: others({ matchNativeSize: false }) });
+    expect((await h.sync.copies.find())?.question).toBe("unsure");
+    expect(removed(h)).toEqual([]);
   });
 
   it("count a date that cannot be as none", async () => {
