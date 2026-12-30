@@ -11,8 +11,8 @@ import { type CopiesFound, syncCopies } from "./copies";
 import { GAME_LIST_ENTRY, mergeSettings } from "./merge";
 
 export const SYNC_KEY = "deck-shelves-core-sync-v1";
-/** The accounts whose copy this device last told to keep the earlier ones, on this device. */
-export const KEPT_KEY = "sync-kept-v1";
+/** The accounts the user keeps only the latest copy of, as chosen on this device. */
+export const LATEST_KEY = "sync-latest-v1";
 /** The longest copy written when the place does not say what it keeps intact. */
 export const DEFAULT_CEILING = 256 * 1024;
 const PUSH_DEBOUNCE_MS = 4_000;
@@ -90,8 +90,9 @@ export function payloadOf(doc: SettingsDocument, active: string | null): Doc {
   return payload;
 }
 
-const payloadJson = (doc: SettingsDocument, active: string | null) =>
-  JSON.stringify(payloadOf(doc, active));
+// What a push is due for: the payload, and the choice the account hears of beside it.
+const toldJson = (doc: SettingsDocument) =>
+  JSON.stringify([payloadOf(doc, activeOf(doc)), doc[KEEP_LATEST] ?? null]);
 
 // Empty values read as an absent field.
 function isEmpty(value: unknown): boolean {
@@ -216,8 +217,8 @@ function planFor(local: SettingsDocument | undefined, read: Read, now: number) {
   const remote = remoteOf(read.cloud ?? read.earlier);
   const p = plan(local, remote, now);
   if (!isReal(p.merged)) return undefined;
-  const mergedJson = payloadJson(p.merged, p.localActive);
-  const adopted = mergedJson !== payloadJson(local, p.localActive);
+  const mergedJson = toldJson(p.merged);
+  const adopted = mergedJson !== toldJson(local);
   const { cloud, missed } = read;
   const planned: Planned = { ...p, local, remote, cloud, missed, mergedJson, adopted };
   return planned;
@@ -239,16 +240,16 @@ export function holdsCopy(own: string, other: string, now: number): boolean {
   return all.every((merged) => said(merged) === said(x));
 }
 
+// The user's own word on this device, off until given: on cleans, and off keeps the earlier copies
+// for every device of the account.
+const keepsLatest = (doc: Doc | undefined) => doc?.[KEEP_LATEST] === true;
 const keepsAll = (doc: Doc | undefined) => doc?.[KEEP_LATEST] === false;
 
-// One device that keeps the earlier copies keeps them for all, whatever the active profiles: the
-// copy goes on saying so until the user turns the cleaning on again.
-function withKept(planned: Planned, turnedOn: boolean): SettingsDocument {
-  const { publish, merged, remote } = planned;
-  if (keepsAll(merged)) return { ...publish, [KEEP_LATEST]: false };
-  if (!keepsAll(remote?.settings)) return publish;
-  return { ...publish, [KEEP_LATEST]: turnedOn };
-}
+// The copy with whether a device keeps the earlier ones, which none sends of itself.
+const copyOf = (doc: SettingsDocument, active: string | null, kept: boolean): Doc => ({
+  ...payloadOf(doc, active),
+  ...(kept && { [KEEP_LATEST]: false }),
+});
 
 function withoutGameLists(payload: Doc): Doc {
   const out: Doc = { ...payload };
@@ -261,26 +262,36 @@ function withoutGameLists(payload: Doc): Doc {
   return out;
 }
 
-async function marksIn(storage: StoragePort | undefined): Promise<Doc> {
-  const stored = await storage?.read(KEPT_KEY).catch(() => undefined);
-  return isPayload(stored) ? (stored as Doc) : {};
-}
+/** A choice the account's copy was not told of yet, or was. */
+type Choice = "new" | "told";
 
-// The accounts whose copy this device told to keep the earlier ones, so that turning the cleaning
-// on is still told when the plugin starts again before the copy is written.
-function keptBook(storage: StoragePort | undefined, account: SyncAccount, log?: Logger) {
+const isChoice = (value: unknown): value is Choice => value === "new" || value === "told";
+
+// The accounts the choice was made for, so another account of the device cleans nothing by it, and
+// the copy hears of it even when the plugin starts again first.
+function choiceBook(storage: StoragePort | undefined, log?: Logger) {
   const failed = (error: unknown) =>
-    log?.warn("sync: a mark was not kept", { error: String(error) });
+    log?.warn("sync: a choice was not kept", { error: String(error) });
+  async function read(): Promise<Record<string, Choice>> {
+    const stored = await storage?.read(LATEST_KEY).catch(() => undefined);
+    const entries = Object.entries(isPayload(stored) ? (stored as Doc) : {});
+    return Object.fromEntries(
+      entries.filter((entry): entry is [string, Choice] => isChoice(entry[1])),
+    );
+  }
+  let held: Promise<Record<string, Choice>> | undefined;
+  const all = () => (held ??= read());
   return {
-    async has(): Promise<boolean> {
-      const key = account.currentKey();
-      return key !== undefined && (await marksIn(storage))[key] === true;
+    /** The account's; new when none was made for any, so the document alone tells it. */
+    async of(key: string): Promise<Choice | undefined> {
+      const choices = await all();
+      return Object.keys(choices).length === 0 ? "new" : choices[key];
     },
-    async tell(kept: boolean): Promise<void> {
-      const key = account.currentKey();
-      const marks = await marksIn(storage);
-      if (key === undefined || (marks[key] === true) === kept) return;
-      await storage?.write(KEPT_KEY, { ...marks, [key]: kept }).catch(failed);
+    async set(key: string, choice: Choice | undefined): Promise<void> {
+      const { [key]: _, ...others } = await all();
+      const next = choice ? { ...others, [key]: choice } : others;
+      held = Promise.resolve(next);
+      await storage?.write(LATEST_KEY, next).catch(failed);
     },
   };
 }
@@ -297,10 +308,11 @@ export function cloudSync(options: SyncOptions) {
   let running: Promise<void> | undefined;
   let again = false;
   let tidied = false;
-  let keptAll = false;
-  let turnedOn = false;
+  let heard = false;
+  let chosen: Choice | undefined;
+  let choosing = Promise.resolve();
   const stops: (() => void)[] = [];
-  const kept = keptBook(options.storage, account, log);
+  const book = choiceBook(options.storage, log);
   const copies = syncCopies({
     roaming,
     inUse: SYNC_KEY,
@@ -310,6 +322,10 @@ export function cloudSync(options: SyncOptions) {
     kept: (own) => keepsAll(cloudOf(own)?.settings),
     log,
   });
+
+  // Empty where the place tells no account, and none while a switch settles.
+  const accountNow = () =>
+    account.round() === undefined ? undefined : (account.currentKey() ?? "");
 
   const enabled = (doc: SettingsDocument | undefined) => doc?.cloudSyncEnabled === true;
   const canSync = () =>
@@ -342,10 +358,11 @@ export function cloudSync(options: SyncOptions) {
   async function writeCloud(
     doc: SettingsDocument,
     active: string | null,
+    kept: boolean,
   ): Promise<number | undefined> {
     if (!roaming) return undefined;
     const updatedAt = environment.clock.now();
-    let settings = payloadOf(doc, active);
+    let settings = copyOf(doc, active, kept);
     let text = JSON.stringify({ updatedAt, settings });
     if (text.length > ceiling) {
       const lighter = withoutGameLists(settings);
@@ -392,15 +409,11 @@ export function cloudSync(options: SyncOptions) {
     return (await patchOnce(patch, check)) || patchVerified(patch, check, still, tries - 1);
   }
 
-  async function publish(
-    doc: SettingsDocument,
-    active: string | null,
-    cloud: CloudCopy | undefined,
-    remote: Remote,
-  ) {
-    if (cloud && remote && payloadJson(doc, active) === payloadJson(remote.settings, remote.active))
+  async function publish({ publish: doc, publishActive, cloud, remote }: Planned, kept: boolean) {
+    const held = remote && copyOf(remote.settings, remote.active, keepsAll(remote.settings));
+    if (cloud && JSON.stringify(copyOf(doc, publishActive, kept)) === JSON.stringify(held))
       return cloud.updatedAt;
-    return writeCloud(doc, active);
+    return writeCloud(doc, publishActive, kept);
   }
 
   async function adopt(planned: Planned) {
@@ -424,24 +437,49 @@ export function cloudSync(options: SyncOptions) {
       );
   }
 
-  // With this line's copy in sync, the earlier ones it holds whole go, unless a device keeps them
-  // or the pass missed one, and only while the pass may still run for its account. Once an
-  // activation is enough: only an earlier version elsewhere writes one again.
+  const latestDoc = () => {
+    const doc = store.current();
+    return keepsLatest(doc) ? doc : undefined;
+  };
+
+  // The choice for the account in use. One made for another account of the device goes off here.
+  async function choice(): Promise<Choice | undefined> {
+    await choosing;
+    const key = accountNow();
+    const doc = latestDoc();
+    if (key === undefined || !doc) return undefined;
+    const made = await book.of(key);
+    if (!made) await store.save({ ...doc, [KEEP_LATEST]: undefined });
+    return made;
+  }
+
+  // With this line's copy in sync, the earlier ones it holds whole go where the user chose so on
+  // this device, unless a device keeps them or the pass missed one, and only while the pass may
+  // still run for its account. Once an activation is enough: only an earlier version elsewhere
+  // writes one again.
   async function tidy({ missed }: Planned, still: () => boolean) {
-    if (tidied || missed || !still() || keepsAll(store.current())) return;
+    if (tidied || missed || !still() || !keepsLatest(store.current())) return;
     tidied = true;
     await copies.removeHeld();
   }
 
+  // One device that keeps the earlier copies keeps them for all, whatever the active profiles: the
+  // copy goes on saying so until the user turns the cleaning on, there or on another device.
+  const keptBy = ({ merged, remote }: Planned, made: Choice | undefined) =>
+    keepsAll(merged) || (keepsAll(remote?.settings) && made !== "new");
+
+  async function told(made: Choice | undefined): Promise<void> {
+    const key = accountNow();
+    if (made === "new" && key !== undefined) await book.set(key, "told");
+  }
+
   async function share(planned: Planned, still: () => boolean) {
-    const { publishActive, cloud, remote } = planned;
-    const doc = withKept(planned, turnedOn);
-    const at = still() ? await publish(doc, publishActive, cloud, remote) : undefined;
+    const made = await choice();
+    const at = still() ? await publish(planned, keptBy(planned, made)) : undefined;
     if (!at || !still()) return;
-    turnedOn = false;
-    await kept.tell(keepsAll(planned.merged));
+    await told(made);
     await recordSync(at, planned, still);
-    await tidy(planned, still);
+    await tidy(planned, () => made !== undefined && still());
   }
 
   // The merge is built from the shown document once the read answers and adopted before any other
@@ -484,7 +522,7 @@ export function cloudSync(options: SyncOptions) {
 
   function schedulePush(doc: SettingsDocument): void {
     if (stopped || !roaming) return;
-    if (payloadJson(doc, activeOf(doc)) === lastKnown) return;
+    if (toldJson(doc) === lastKnown) return;
     cancelDebounce?.();
     cancelDebounce = environment.timers.set(PUSH_DEBOUNCE_MS, () => {
       cancelDebounce = undefined;
@@ -492,13 +530,20 @@ export function cloudSync(options: SyncOptions) {
     });
   }
 
-  function hearKept(doc: SettingsDocument): void {
-    if (keptAll && !keepsAll(doc)) turnedOn = true;
-    keptAll = keepsAll(doc);
+  function choose(made: Choice | undefined): void {
+    const key = accountNow();
+    if (key !== undefined) choosing = choosing.then(() => book.set(key, made));
+  }
+
+  // The user's word as it changes; no merge, profile or import brings it.
+  function hearChoice(doc: SettingsDocument): void {
+    const made = keepsLatest(doc) ? "new" : undefined;
+    if (heard && made !== chosen) choose(made);
+    heard = true;
+    chosen = made;
   }
 
   function onChange(doc: SettingsDocument): void {
-    hearKept(doc);
     const on = enabled(doc);
     if (on && !wasEnabled) {
       wasEnabled = true;
@@ -517,19 +562,17 @@ export function cloudSync(options: SyncOptions) {
     });
   }
 
-  // Whether the user turned the cleaning on since this device last told the copy.
-  async function recall(): Promise<void> {
-    keptAll = await kept.has();
-    const doc = store.current();
-    if (doc) hearKept(doc);
+  function hearWhileOn(listener: (doc: SettingsDocument) => void): void {
+    if (!stopped) stops.push(store.subscribe(listener));
   }
 
   async function firstPass(): Promise<void> {
     await account.settled();
-    await recall();
+    // Heard from before the first pass, so a choice made during it counts.
+    hearWhileOn(hearChoice);
     wasEnabled = !stopped && enabled(store.current());
     if (wasEnabled) await runPass();
-    if (!stopped) stops.push(store.subscribe(onChange));
+    hearWhileOn(onChange);
   }
 
   function stop(): void {

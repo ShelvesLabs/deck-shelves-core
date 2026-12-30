@@ -105,6 +105,7 @@ describe("settings model", () => {
       expect.arrayContaining(["setupWizardSeen", "betaChannelEnabled", ...fieldsOf("deviceLocal")]),
     );
     expect(fieldsOf("notExported")).toEqual([
+      "cloudSyncKeepLatestOnly",
       "nativeIntegrationsEnabled",
       "nativeIntegrationAreas",
       "nativeIntegrationsConsented",

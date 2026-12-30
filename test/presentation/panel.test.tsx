@@ -376,7 +376,7 @@ describe("the panel", () => {
     const own = JSON.parse(held.get("deck-shelves-core-sync-v1") ?? "{}");
     const earlier = JSON.stringify({ ...own, updatedAt: p.env.clock.now() - DAY });
     held.set("deck-shelves-settings-sync-v2", earlier);
-    expect(p.row(t("cloud_sync_keep_latest")).getAttribute("aria-checked")).toBe("true");
+    expect(p.row(t("cloud_sync_keep_latest")).getAttribute("aria-checked")).toBe("false");
     expect(p.text()).toContain(t("cloud_sync_keep_latest_desc"));
     await p.click(p.button(t("cloud_sync_clean_now")));
     expect(p.dialog().textContent).toContain(t("cloud_sync_clean_in_use"));
@@ -392,7 +392,7 @@ describe("the panel", () => {
     expect(p.text()).toContain(t("cloud_sync_clean_unread"));
     expect(held.has("deck-shelves-settings-sync-v2")).toBe(true);
     await p.click(p.row(t("cloud_sync_keep_latest")));
-    expect(p.saved().cloudSyncKeepLatestOnly).toBe(false);
+    expect(p.saved().cloudSyncKeepLatestOnly).toBe(true);
     await p.click(p.row(t("cloud_sync_enabled")));
     expect(p.saved().cloudSyncEnabled).toBe(false);
     expect(p.text()).not.toContain(t("cloud_sync_clean_now"));

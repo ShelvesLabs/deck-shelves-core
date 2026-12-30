@@ -251,8 +251,7 @@ export function SyncCopies() {
       <Toggle
         field="cloudSyncKeepLatestOnly"
         label={t("cloud_sync_keep_latest")}
-        checked={doc.cloudSyncKeepLatestOnly !== false}
-        startsOn
+        checked={doc.cloudSyncKeepLatestOnly === true}
         indent={1}
       />
       {draws("cloudSyncKeepLatestOnly") ? <CleanCopies /> : null}

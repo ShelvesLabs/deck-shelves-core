@@ -325,14 +325,14 @@ describe("the rows the panel hides", () => {
     expect(await toldOf({ home: undefined, recents: undefined })).toEqual([]);
   });
 
-  it("tell that the account keeps every copy, and clean only at the level of the switch", async () => {
+  it("tell that the account keeps only the latest copy, and clean only at the level of the switch", async () => {
     const held = new Map<string, string>();
     const roamingStorage = {
       read: async (key: string) => held.get(key),
       write: async (key: string, value: string) => void held.set(key, value),
       remove: async (key: string) => void held.delete(key),
     };
-    const fields = { ...LEVELS.light, cloudSyncEnabled: true, cloudSyncKeepLatestOnly: false };
+    const fields = { ...LEVELS.light, cloudSyncEnabled: true, cloudSyncKeepLatestOnly: true };
     const p = await drawn(fields, { roamingStorage });
     await p.env.advance(2_000);
     await act(async () => p.screen().facade.accounts.resumeSync());
@@ -342,7 +342,7 @@ describe("the rows the panel hides", () => {
     expect(line()).toBeDefined();
     expect(p.text()).not.toContain(t("cloud_sync_clean_now"));
     await p.click(backOf(line() as HTMLElement) as HTMLElement);
-    expect(p.saved().cloudSyncKeepLatestOnly).toBe(true);
+    expect(p.saved().cloudSyncKeepLatestOnly).toBe(false);
     expect(line()).toBeUndefined();
     await p.close();
   });

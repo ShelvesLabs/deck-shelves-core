@@ -109,7 +109,7 @@ import { type RefusedSource, refusedSources } from "./shelves/source-parameters"
 import { type Recents, recentsController } from "./recents/controller";
 import { createRewind, type Rewind } from "./rewind/rewind";
 import { LINKS_KEY } from "./steam-collections/links";
-import { type CloudSync, cloudSync, KEPT_KEY, type SyncNotice } from "./sync/sync";
+import { type CloudSync, cloudSync, LATEST_KEY, type SyncNotice } from "./sync/sync";
 import { type HomeVisibility, homeVisibility } from "./visibility/home";
 import { type LogBook, logBook } from "./diagnostics/log";
 import { type Measures, measures } from "./diagnostics/measures";
@@ -940,7 +940,7 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
       BASELINE_KEY,
       ALERT_RECORDS_KEY,
       LINKS_KEY,
-      KEPT_KEY,
+      LATEST_KEY,
     ];
     for (const key of keys) await storage?.remove(key).catch(() => {});
     await (await listsReady).forgetHistory();
@@ -984,7 +984,11 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
     mounts.report("home", false);
     mounts.report("recents", false);
     // The 3.x reset wrote the showcase's panning off where the defaults have it on.
-    return store.save({ ...resetAll(live), showcasePanCards: false } as SettingsDocument);
+    return store.save({
+      ...resetAll(live),
+      showcasePanCards: false,
+      cloudSyncKeepLatestOnly: undefined,
+    } as SettingsDocument);
   }
 
   const features: CoreFeatures = {

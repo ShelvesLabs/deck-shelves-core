@@ -3,7 +3,7 @@ import type { RoamingStoragePort } from "../../src/ports";
 import { parseSettings, type SettingsDocument } from "../../src/settings/model";
 import type { SaveOptions } from "../../src/settings/store";
 import { EARLIER_COPY_KEYS } from "../../src/sync/copies";
-import { cloudSync, payloadOf, SYNC_KEY, type SyncNotice } from "../../src/sync/sync";
+import { cloudSync, LATEST_KEY, payloadOf, SYNC_KEY, type SyncNotice } from "../../src/sync/sync";
 import {
   type MemoryStorage,
   manualEnvironment,
@@ -202,6 +202,12 @@ describe("the copies earlier versions left in the account", () => {
   const DAY = 86_400_000;
   const [V2, V1] = EARLIER_COPY_KEYS as [string, string];
   const OURS = { shelves: [shelf("a")] };
+  /** The user chose to keep only the latest copy on this device. */
+  const LATEST = { cloudSyncKeepLatestOnly: true };
+  const chose = (given: Given): Given => ({
+    ...given,
+    local: { ...LATEST, ...(given.local ?? OURS) },
+  });
   /** An earlier copy of that age, of the harness's own settings unless given others. */
   const aged = (days: number, fields: Doc = OURS) =>
     copy(payloadOf(doc(fields), null), NOW - days * DAY);
@@ -213,7 +219,7 @@ describe("the copies earlier versions left in the account", () => {
     "another-plugin-settings": "another's",
   });
   const synced = async (given: Given) => {
-    const h = harness(given);
+    const h = harness(chose(given));
     h.sync.start();
     h.settle();
     await h.environment.advance(1_000);
@@ -241,7 +247,7 @@ describe("the copies earlier versions left in the account", () => {
     type Harness = ReturnType<typeof harness>;
     const events = [(h: Harness) => h.changeAccount(), (h: Harness) => h.holdSync()];
     for (const event of events) {
-      const h = harness({ removes: true, others: others(31) });
+      const h = harness(chose({ removes: true, others: others(31) }));
       h.sync.start();
       h.settle();
       await h.environment.advance(1);
@@ -249,7 +255,7 @@ describe("the copies earlier versions left in the account", () => {
       await h.environment.advance(1_000);
       expect(removed(h)).toEqual([]);
     }
-    const h = harness({ removes: true, others: others(31) });
+    const h = harness(chose({ removes: true, others: others(31) }));
     h.sync.start();
     h.settle();
     await h.environment.advance(1);
@@ -293,7 +299,7 @@ describe("the copies earlier versions left in the account", () => {
   });
 
   it("stay for the pass whose reading of them failed, and while any key cannot be read", async () => {
-    const h = harness({ removes: true, others: others(31), earlier: "" });
+    const h = harness(chose({ removes: true, others: others(31), earlier: "" }));
     h.failEarlier();
     h.sync.start();
     h.settle();
@@ -302,7 +308,7 @@ describe("the copies earlier versions left in the account", () => {
     await h.environment.advance(3 * 60_000);
     expect(removed(h)).toEqual([`remove ${V2}`]);
     for (const key of [SYNC_KEY, V1, V2]) {
-      const g = harness({ removes: true, others: others(31) });
+      const g = harness(chose({ removes: true, others: others(31) }));
       g.failReads((read, writes) => read === key && writes > 0 && key !== SYNC_KEY);
       g.sync.start();
       g.settle();
@@ -314,6 +320,35 @@ describe("the copies earlier versions left in the account", () => {
     }
   });
 
+  const NEVER = { cloudSyncKeepLatestOnly: undefined };
+
+  it("stay while nobody chose on this device, whatever the profile and the other devices chose", async () => {
+    for (const activeProfileName of [undefined, "Desk"]) {
+      const settings = { ...payloadOf(doc(OURS), null), ...LATEST, preferencesUpdatedAt: NOW };
+      const cloud = copy(settings, NOW - 1_000);
+      const local = { ...OURS, ...NEVER, activeProfileName };
+      const h = await synced({ removes: true, cloud, others: others(31), local });
+      await h.edit({ shelves: [shelf("a", 20, "A")] });
+      await h.environment.advance(10 * 60_000);
+      expect(removed(h)).toEqual([]);
+      expect(h.shown().cloudSyncKeepLatestOnly).toBeUndefined();
+    }
+  });
+
+  it("tell the account nothing of a choice to clean, which stays on its device", async () => {
+    const h = await synced({ removes: true, others: others(31) });
+    expect(removed(h)).toEqual([`remove ${V2}`]);
+    expect(h.cloud().settings).not.toHaveProperty("cloudSyncKeepLatestOnly");
+  });
+
+  it("go once the user chooses so, and stay after another device's merge with no choice", async () => {
+    const h = await synced({ removes: true, others: others(31), local: { ...OURS, ...NEVER } });
+    expect(removed(h)).toEqual([]);
+    await h.edit(LATEST);
+    await h.environment.advance(5_000);
+    expect(removed(h)).toEqual([`remove ${V2}`]);
+  });
+
   it("stay on every device while one keeps them, whatever their active profiles", async () => {
     const keeps = { ...OURS, cloudSyncKeepLatestOnly: false, activeProfileName: "Couch" };
     const theirs = copy(payloadOf(doc(OURS), null), NOW - 1_000);
@@ -322,48 +357,47 @@ describe("the copies earlier versions left in the account", () => {
     expect(one.cloud().settings.syncActiveProfile).toBeUndefined();
     const given = { removes: true, cloud: one.values.get(SYNC_KEY), others: others(31) };
     for (const activeProfileName of [undefined, "Desk"]) {
-      const other = await synced({ ...given, local: { ...OURS, activeProfileName } });
+      // It chose to clean, and told the account, before the other chose to keep them.
+      const storage = memoryStorage({ [LATEST_KEY]: { "acc-1": "told" } });
+      const other = await synced({ ...given, local: { ...OURS, activeProfileName }, storage });
       await other.edit({ shelves: [shelf("a", 20, "A")] });
       await other.environment.advance(5_000);
       expect(removed(other)).toEqual([]);
       expect(other.cloud().settings.shelves[0].title).toBe("A");
       expect(other.cloud().settings.cloudSyncKeepLatestOnly).toBe(false);
     }
-    await one.edit({ cloudSyncKeepLatestOnly: true });
+    await one.edit(LATEST);
     await one.environment.advance(5_000);
-    expect(one.cloud().settings.cloudSyncKeepLatestOnly).toBe(true);
+    expect(one.cloud().settings).not.toHaveProperty("cloudSyncKeepLatestOnly");
+    expect(removed(one)).toEqual([`remove ${V2}`]);
   });
 
   it("go once the user stops keeping them, though the plugin starts again before the copy says so", async () => {
     const storage = memoryStorage();
-    const local = { cloudSyncKeepLatestOnly: false, ...OURS, preferencesUpdatedAt: NOW - 1 };
+    const local = { ...OURS, cloudSyncKeepLatestOnly: false };
     const kept = await synced({ removes: true, others: others(31), local, storage });
     expect(kept.cloud().settings.cloudSyncKeepLatestOnly).toBe(false);
-    await kept.edit({ cloudSyncKeepLatestOnly: true, preferencesUpdatedAt: NOW });
+    await kept.edit(LATEST);
+    await kept.environment.advance(0);
     const cloud = kept.values.get(SYNC_KEY);
-    const on = { ...OURS, cloudSyncKeepLatestOnly: true, preferencesUpdatedAt: NOW };
-    // With another profile active the copy keeps its own preferences, and says it for all.
     for (const more of [{}, { activeProfileName: "Desk" }]) {
-      const again = { removes: true, cloud, others: others(31), local: { ...on, ...more } };
-      const h = await synced({
-        ...again,
-        storage: memoryStorage(Object.fromEntries(storage.entries)),
-      });
-      expect(h.cloud().settings.cloudSyncKeepLatestOnly).toBe(true);
-      await h.environment.advance(3 * 60_000);
+      const entries = Object.fromEntries(storage.entries);
+      const again = { removes: true, cloud, others: others(31), local: { ...OURS, ...more } };
+      const h = await synced({ ...again, storage: memoryStorage(entries) });
+      expect(h.cloud().settings).not.toHaveProperty("cloudSyncKeepLatestOnly");
       expect(removed(h)).toEqual([`remove ${V2}`]);
     }
   });
 
-  it("stay after a restart of a device that never kept them, while another keeps them", async () => {
-    const storage = memoryStorage();
-    const theirs = { ...OURS, cloudSyncKeepLatestOnly: false, activeProfileName: "Couch" };
-    const cloud = copy(payloadOf(doc(theirs), "Couch"), NOW - 1_000);
-    for (let start = 0; start < 3; start++) {
-      const h = await synced({ removes: true, cloud, others: others(31), storage });
-      expect(h.cloud().settings.cloudSyncKeepLatestOnly).toBe(false);
-      expect(removed(h)).toEqual([]);
-    }
+  it("stay for another account of the device, where the choice goes off", async () => {
+    const storage = memoryStorage({ [LATEST_KEY]: { "acc-2": "told" } });
+    const h = await synced({ removes: true, others: others(31), storage });
+    await h.environment.advance(10 * 60_000);
+    expect(removed(h)).toEqual([]);
+    expect(h.shown().cloudSyncKeepLatestOnly).toBeUndefined();
+    await h.edit(LATEST);
+    await h.environment.advance(5_000);
+    expect(removed(h)).toEqual([`remove ${V2}`]);
   });
 
   it("stay while this line's copy lacks an option turned off in them later", async () => {

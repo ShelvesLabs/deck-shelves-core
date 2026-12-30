@@ -12,6 +12,8 @@ const CARD = 103;
 const NATIVE = { X: "SECONDARY", Y: "OPTIONS", VIEW: "SELECT" } as const;
 type Order = "card first" | "port first";
 
+// Three games, the last one CARD, then View more.
+const LIMITED = byName("a", { limit: 3 });
 const NO_MODIFIERS = { ctrl: false, shift: false, alt: false, meta: false };
 const keyboard = { device: "keyboard", pressed: true, repeat: false } as const;
 
@@ -107,6 +109,29 @@ describe.each<Order>(["card first", "port first"])("a press told to the %s", (or
   });
 });
 
+describe.each<Order>(["card first", "port first"])("a combination told to the %s", (order) => {
+  it.each<[string, readonly ControllerButton[]]>([
+    ["L3", ["L3"]],
+    ["R3", ["R3"]],
+    ["L4", ["L4"]],
+    ["L5", ["L5"]],
+    ["R4", ["R4"]],
+    ["R5", ["R5"]],
+    ["L2+R2", ["L2", "R2"]],
+    ["X+Y", ["X", "Y"]],
+    ["X+X", ["X", "X"]],
+    ["Y+Y", ["Y", "Y"]],
+  ])("runs the action of %s, and nothing with the card shortcuts off", async (combo, names) => {
+    const buttonBindings = { cardHideRemove: combo, cardHighlightToggle: null };
+    const p = await home({ buttonBindings });
+    for (const name of names) await p.press(name, order);
+    expect(p.did()).toEqual(HIDDEN);
+    const off = await home({ buttonBindings, cardActionShortcutsEnabled: false });
+    for (const name of names) await off.press(name, order);
+    expect(off.did()).toEqual(NOTHING);
+  });
+});
+
 describe("a key bound to a card's action", () => {
   it.each([
     ["its default button", {}],
@@ -116,6 +141,17 @@ describe("a key bound to a card's action", () => {
     const p = await home({ ...fields, keyboardBindings: { cardHideRemove: "KeyF" } });
     await p.key("KeyF");
     expect(p.did()).toEqual(HIDDEN);
+  });
+
+  it("runs nothing while it is cleared, or on a card that is not a game's", async () => {
+    const cleared = await home({ keyboardBindings: { cardHideRemove: null } });
+    await cleared.key("KeyF");
+    expect(cleared.did()).toEqual(NOTHING);
+    const p = await home({ keyboardBindings: { cardHideRemove: "KeyF" }, shelves: [LIMITED] });
+    const more = p.h.shelfOf("a").querySelector('[data-ds-card="more"]') as Element;
+    await act(async () => void more.dispatchEvent(new FocusEvent("focusin", { bubbles: true })));
+    await p.key("KeyF");
+    expect(p.did()).toEqual(NOTHING);
   });
 
   it("does nothing with the card shortcuts off, or in a text field", async () => {
