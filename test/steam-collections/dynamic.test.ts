@@ -201,6 +201,10 @@ describe("a shelf as a dynamic collection", () => {
       ok: false,
       why: "hidden",
     });
+    expect(translate(shelfOf(verified), { ...PLAIN, added: true })).toEqual({
+      ok: false,
+      why: "added",
+    });
     expect(translate(shelfOf(verified, { hiddenAppIds: [] }), PLAIN).ok).toBe(true);
     expect(translate(shelfOf(verified, { dedupeByExactName: true }), PLAIN)).toEqual({
       ok: false,
@@ -232,5 +236,10 @@ describe("a shelf as a dynamic collection", () => {
     expect(sameFilter(a, b)).toBe(true);
     expect(sameFilter(a, { ...b, tags: { all: [1, 2] } })).toBe(false);
     expect(sameFilter(a, { features: a.features })).toBe(false);
+  });
+
+  it("has no pair for a condition of no known shape", () => {
+    for (const tree of ["installed", 7, { match: "all", conditions: [null] }])
+      expect(translate(shelfOf(tree as never), PLAIN)).toEqual({ ok: false, why: "filter" });
   });
 });

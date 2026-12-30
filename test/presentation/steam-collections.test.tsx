@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import type { LibraryApp, LibraryList } from "../../src/ports";
 import { openEditor } from "../../src/presentation/editor/editor";
 import type { Doc } from "../../src/settings/values";
+import { COPY_LIMIT } from "../../src/steam-collections/copy";
 import { LINKS_KEY, linksOf } from "../../src/steam-collections/links";
 import { text } from "../support/editor";
 import { memoryStorage } from "../support/fakes";
@@ -321,6 +322,41 @@ describe("creating a Steam collection from a shelf", () => {
     await p.close();
   });
 
+  it("says when the shelf's link could not be kept on the device", async () => {
+    const p = await open(installed);
+    p.storage.write = async () => {
+      throw new Error("full");
+    };
+    await p.press(CREATE);
+    await p.press(CONFIRM);
+    expect(p.toast()).toBe(text("steam_collection_created_unkept"));
+    await p.close();
+  });
+
+  it("says that games may come out for being past the limit alone", async () => {
+    const many = games(COPY_LIMIT + 20, () => ({ installed: true }));
+    const all = many.map((app) => app.appId);
+    const lists = [cozy(all)];
+    const p = await open(installed, {
+      links: { cozy: link(all) },
+      ports: {
+        library: fakeLibrary(many, { collections: lists }),
+        steamCollections: fakeSteamCollections(lists).port,
+      },
+    });
+    await p.press(UPDATE);
+    expect(p.has("steam_collection_update_limit")).toBe(true);
+    await p.close();
+    const few = await open(installed, {
+      lists: [cozy(ids(0, 32))],
+      links: { cozy: link(ids(0, 32)) },
+    });
+    await few.press(UPDATE);
+    expect(few.has("steam_collection_update_remove")).toBe(true);
+    expect(few.has("steam_collection_update_limit")).toBe(false);
+    await few.close();
+  });
+
   it("says a refusal in the dialog, links nothing and tries nothing again by itself", async () => {
     const p = await open(installed);
     await p.press(CREATE);
@@ -387,6 +423,31 @@ describe("a dynamic collection", () => {
     expect(p.dialog().querySelectorAll('[role="radio"]')).toHaveLength(2);
     await p.press(CONFIRM);
     expect(p.fake.calls[0]?.[0]).toBe("create");
+    await p.close();
+  });
+
+  // The first six games pass the filter of the shelf.
+  const placed = (manualOrder: number[]) => ({ ...verified, sort: "manual", manualOrder });
+
+  it("is offered for a shelf with games placed by hand that its filters find", async () => {
+    const p = await open(placed(ids(2, 4)), { dynamic: true });
+    await p.press(CREATE);
+    expect(p.has("steam_collection_static_only_added")).toBe(false);
+    await p.press(DYNAMIC);
+    expect(p.fact(text("steam_collection_scope_all"))).toBe("6");
+    await p.press(CONFIRM);
+    expect(p.fake.calls[0]?.[0]).toBe("createDynamic");
+    await p.close();
+  });
+
+  it("is not offered for a shelf with a game added by hand that its filters do not find", async () => {
+    const p = await open(placed(ids(9, 10)), { dynamic: true });
+    await p.press(CREATE);
+    expect(p.has("steam_collection_static_only_added")).toBe(true);
+    await p.press(CONFIRM);
+    const games = p.fake.calls[0]?.[2];
+    expect(p.fake.calls[0]?.[0]).toBe("create");
+    expect(games).toEqual(expect.arrayContaining([...ids(0, 6), ...ids(9, 10)]));
     await p.close();
   });
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { LibraryList } from "../../src/ports";
 import { steamCollections } from "../../src/steam-collections/collections";
-import { LINKS_KEY, linksOf } from "../../src/steam-collections/links";
+import { LINKS_KEY, linkOf, linksOf } from "../../src/steam-collections/links";
 import { memoryStorage } from "../support/fakes";
 import { fakeLibrary } from "../support/library";
 import { fakeSteamCollections } from "../support/steam-collections";
@@ -43,6 +43,27 @@ describe("creating a collection from a shelf", () => {
     const outcome = await w.feature.create("s1", "Cozy", { games: [1, 2, 3, 4], scope: "shown" });
     expect(outcome).toEqual({ ok: true, left: 2 });
     expect(w.record().s1).toMatchObject({ scope: "shown", written: [1, 4] });
+  });
+
+  it("says when the link could not be kept, which lasts until the next start", async () => {
+    const w = world();
+    w.storage.write = async () => {
+      throw new Error("full");
+    };
+    const outcome = await w.feature.create("s1", "Cozy", { games: [1], scope: "all" });
+    expect(outcome).toEqual({ ok: true, left: 0, unkept: true });
+    expect(w.feature.links()?.s1).toBeDefined();
+    expect(w.record()).toEqual({});
+  });
+
+  it("reads no link for a shelf whose id is the name of an object's own member", async () => {
+    const w = world();
+    await w.feature.load();
+    for (const id of ["constructor", "toString"]) {
+      expect(await w.feature.rename(id, "Other")).toEqual({ ok: false, reason: "not-found" });
+      expect(linkOf(w.feature.links(), id)).toBeUndefined();
+    }
+    expect(w.fake.calls).toEqual([]);
   });
 
   it("links nothing when the place refuses, and tells when the name is there anyway", async () => {

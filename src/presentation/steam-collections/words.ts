@@ -38,6 +38,7 @@ const STATIC_ONLY: Readonly<Record<Exclude<NoPair["why"], "filter">, string>> = 
   unfiltered: "steam_collection_static_only_unfiltered",
   joined: "steam_collection_static_only_joined",
   hidden: "steam_collection_static_only_hidden",
+  added: "steam_collection_static_only_added",
   "same-name": "steam_collection_static_only_same_name",
 };
 

@@ -45,12 +45,18 @@ export interface CopyPlan {
   readonly nonSteam: number;
 }
 
-/** Every game the shelf finds: those read, then the placed games the source does not hold. */
-export function allGames(found: Found, row: RowPick): number[] {
-  if (!row.manual) return [...found.ids];
+/** The games placed by hand that the source does not hold, among those read. */
+export function placedGames(found: Found, row: RowPick): number[] {
+  if (!row.manual) return [];
   const read = new Set(found.ids);
-  return [...found.ids, ...row.manualOrder.filter((id) => id >= 0 && !read.has(id))];
+  return row.manualOrder.filter((id) => id >= 0 && !read.has(id));
 }
+
+/** Every game the shelf finds: those read, then the placed games the source does not hold. */
+export const allGames = (found: Found, row: RowPick): number[] => [
+  ...found.ids,
+  ...placedGames(found, row),
+];
 
 /** The games of the shelf's row, as the editor's preview draws them. */
 export function shownGames(found: Found, row: RowPick): number[] {

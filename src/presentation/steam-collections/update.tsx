@@ -41,17 +41,25 @@ type Close = { close(): void };
 const told = (screen: Screen, key: string, values?: Record<string, unknown>) =>
   toast(screen, "success", screen.texts.current()(key, values), "shelves");
 
+interface Planned {
+  readonly plan?: UpdatePlan;
+  readonly apps: ReadonlyMap<number, LibraryApp>;
+  /** The shelf finds more games than a collection takes. */
+  readonly capped: boolean;
+}
+
 /** What an update of the shelf's collection changes now; unset while the shelf's games are read. */
 export function useUpdatePlan(shelf: EditedShelf, link: CollectionLink, held: LibraryList) {
   const { library } = useScreen().facade.ports;
   const apps = useLibrary(library, appsOf);
   const found = useFound(shelf);
   const loaded = library?.loaded === true;
-  return (scope: CopyScope): { plan?: UpdatePlan; apps: ReadonlyMap<number, LibraryApp> } => {
-    if (!found) return { apps };
+  return (scope: CopyScope): Planned => {
+    if (!found) return { apps, capped: false };
     const copy = copyPlan(found, shelf.row, scope, apps);
     const collection = { appIds: held.appIds, written: link.written, loaded };
-    return { plan: updateFor(copy, found.mayMiss, collection), apps };
+    const plan = updateFor(copy, found.mayMiss, collection);
+    return { plan, apps, capped: copy.more || copy.pastLimit > 0 };
   };
 }
 
@@ -70,6 +78,7 @@ function ChangeFacts(p: {
   plan: UpdatePlan;
   apps: ReadonlyMap<number, LibraryApp>;
   out: readonly number[];
+  capped: boolean;
 }) {
   const t = useTexts();
   const { plan, apps } = p;
@@ -83,7 +92,12 @@ function ChangeFacts(p: {
           nonSteamCount(plan.add, apps),
           t("steam_collection_non_steam_note"),
         ),
-        games(t("steam_collection_update_remove"), p.out, apps),
+        games(
+          t("steam_collection_update_remove"),
+          p.out,
+          apps,
+          p.capped ? t("steam_collection_update_limit") : undefined,
+        ),
         games(t("steam_collection_update_foreign"), kept, apps),
       ]}
       footer={plan.certain ? undefined : t("steam_collection_update_adds_only")}
@@ -101,7 +115,7 @@ function UpdateDialog(p: Linked & Close) {
   const t = useTexts();
   const [scope, setScope] = useState(p.link.scope);
   const [withForeign, setWithForeign] = useState(false);
-  const { plan, apps } = useUpdatePlan(p.shelf, p.link, p.collection)(scope);
+  const { plan, apps, capped } = useUpdatePlan(p.shelf, p.link, p.collection)(scope);
   const out = plan ? takenOut(plan, withForeign) : [];
   const press = usePress((outcome) => {
     p.close();
@@ -141,7 +155,7 @@ function UpdateDialog(p: Linked & Close) {
     >
       <Problem text={press.problem} />
       <ScopeRow scope={scope} onChange={setScope} />
-      <UpdateBody plan={plan} apps={apps} out={out} ready={ready} />
+      <UpdateBody plan={plan} apps={apps} out={out} ready={ready} capped={capped} />
       {plan?.certain && plan.foreign.length > 0 ? (
         <ShToggleRow
           label={t("steam_collection_update_take_foreign")}
@@ -159,13 +173,14 @@ function UpdateBody(p: {
   apps: ReadonlyMap<number, LibraryApp>;
   out: readonly number[];
   ready: boolean;
+  capped: boolean;
 }) {
   const t = useTexts();
   if (!p.plan) return <ShStatusLine state="off" label={t("loading")} />;
   return (
     <>
       {p.ready ? null : <ShStatusLine state="ok" label={t("steam_collection_update_nothing")} />}
-      <ChangeFacts plan={p.plan} apps={p.apps} out={p.out} />
+      <ChangeFacts plan={p.plan} apps={p.apps} out={p.out} capped={p.capped} />
     </>
   );
 }

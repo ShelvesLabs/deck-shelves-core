@@ -25,6 +25,10 @@ export interface CollectionLink {
 /** One account's links, by shelf id. */
 export type Links = Readonly<Record<string, CollectionLink>>;
 
+/** A shelf's own link; an imported shelf may have any text for its id. */
+export const linkOf = (links: Links | undefined, shelf: string): CollectionLink | undefined =>
+  links && Object.hasOwn(links, shelf) ? links[shelf] : undefined;
+
 type Doc = Record<string, unknown>;
 
 const isRecord = (value: unknown): value is Doc =>
@@ -76,10 +80,14 @@ export function linkBook(storage: StoragePort) {
     async read(account: string): Promise<Links> {
       return linksOf(await storage.read(LINKS_KEY).catch(() => undefined), account);
     },
-    async write(account: string, links: Links): Promise<void> {
+    /** Whether the links were kept. */
+    async write(account: string, links: Links): Promise<boolean> {
       const stored = await storage.read(LINKS_KEY).catch(() => undefined);
       const all = isRecord(stored) ? stored : {};
-      await storage.write(LINKS_KEY, { ...all, [account]: links }).catch(() => {});
+      return storage.write(LINKS_KEY, { ...all, [account]: links }).then(
+        () => true,
+        () => false,
+      );
     },
   };
 }

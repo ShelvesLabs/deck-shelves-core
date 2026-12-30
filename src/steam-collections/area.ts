@@ -1,7 +1,7 @@
 // What the Steam collection area of a shelf's editor draws, from the link, the library and what
 // the place offers.
 import type { LibraryList } from "../ports";
-import type { CollectionLink, Links } from "./links";
+import { type CollectionLink, type Links, linkOf } from "./links";
 
 export type AreaState =
   /** Nothing of the feature is drawn. */
@@ -57,7 +57,7 @@ function linked(link: CollectionLink, facts: AreaFacts): AreaState {
 
 /** The area of one shelf. Without a link it draws only at the level of its controls. */
 export function areaState(facts: AreaFacts): AreaState {
-  const link = facts.links?.[facts.shelf];
+  const link = linkOf(facts.links, facts.shelf);
   if (link) return linked(link, facts);
   if (!facts.advanced) return NONE;
   if (!facts.confirmed) return { kind: "unconfirmed" };

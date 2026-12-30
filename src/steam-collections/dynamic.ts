@@ -14,7 +14,9 @@ type Choice<T> = SteamCollectionChoice<T>;
 
 /** Why a shelf has no dynamic collection of the same games. */
 export type NoPair =
-  | { readonly why: "smart" | "source" | "unfiltered" | "joined" | "hidden" | "same-name" }
+  | {
+      readonly why: "smart" | "source" | "unfiltered" | "joined" | "hidden" | "added" | "same-name";
+    }
   /** A condition Steam has no filter for, by its filter type when it has one. */
   | { readonly why: "filter"; readonly type?: string };
 
@@ -27,6 +29,8 @@ export interface ShelfFacts {
   readonly smart: boolean;
   /** Same-name games are removed on every shelf. */
   readonly dedupeAll: boolean;
+  /** Games were placed by hand that its filters do not find. */
+  readonly added?: boolean;
 }
 
 type Pair = (options: Doc) => SteamCollectionFilter | undefined;
@@ -94,8 +98,18 @@ const PAIRS: Readonly<Record<string, Pair>> = {
   },
 };
 
+// A shelf from elsewhere may hold anything where a condition goes.
+const isObject = (value: unknown) => typeof value === "object" && value !== null;
+
+const treeList = (tree: Condition | undefined) =>
+  tree && !isObject(tree) ? { match: "all", conditions: [tree] } : asList(tree);
+
 function pairOf(c: Condition): SteamCollectionFilter | NoPair {
-  if (isGroup(c)) return { why: "joined" };
+  if (!isObject(c)) return { why: "filter" };
+  return isGroup(c) ? { why: "joined" } : filterPair(c);
+}
+
+function filterPair(c: Condition): SteamCollectionFilter | NoPair {
   if (!("filter" in c)) return { why: "filter" };
   const pair = c.negate ? undefined : own(PAIRS, c.filter)?.({ ...c.options });
   return pair ?? { why: "filter", type: c.filter };
@@ -152,7 +166,7 @@ function filterOf(
 }
 
 function conditionsFilter(tree: Condition | undefined): SteamCollectionFilter | NoPair {
-  const list = asList(tree);
+  const list = treeList(tree);
   if (list.conditions.length === 0) return { why: "unfiltered" };
   const pairs = list.conditions.map(pairOf);
   const without = pairs.find((pair): pair is NoPair => "why" in pair);
@@ -164,9 +178,10 @@ function conditionsFilter(tree: Condition | undefined): SteamCollectionFilter | 
 
 const hasGames = (value: unknown) => Array.isArray(value) && value.length > 0;
 
-// What the shelf itself takes out of what its filters find.
-function takenOut(shelf: Doc, facts: ShelfFacts): NoPair | undefined {
+// What the shelf itself takes out of what its filters find, or adds to it.
+function changedByHand(shelf: Doc, facts: ShelfFacts): NoPair | undefined {
   if (hasGames(shelf.hiddenAppIds)) return { why: "hidden" };
+  if (facts.added) return { why: "added" };
   if (shelf.dedupeByExactName === true || facts.dedupeAll) return { why: "same-name" };
   return undefined;
 }
@@ -175,8 +190,8 @@ function filterShelf(shelf: Doc, source: Doc, facts: ShelfFacts): Translation {
   const tree = (source.filter as Doc | undefined)?.condition as Condition | undefined;
   const filter = conditionsFilter(tree);
   if ("why" in filter) return { ok: false, ...filter };
-  const taken = takenOut(shelf, facts);
-  return taken ? { ok: false, ...taken } : { ok: true, filter };
+  const changed = changedByHand(shelf, facts);
+  return changed ? { ok: false, ...changed } : { ok: true, filter };
 }
 
 /** The shelf as a save writes it, as the filter of a dynamic collection or as what prevents it. */

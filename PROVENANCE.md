@@ -38,7 +38,8 @@ rule lists, the decoration cards, the profile trigger dialog and the condition e
 had written from a description of its behavior; the rows the condition editor generates for a
 plugin's fields are written from the core's specifications. The game language filter, its record of
 the store's lists, its editor row and its three templates with their icons are written from the core's
-specifications. The settings and documentation pages,
+specifications, and so are the Steam collection tab, its dialogs and the arithmetic of a collection's
+copy and filter. The settings and documentation pages,
 the first-run assistant with its packs and the first run's tour follow the author's 3.4.2 screens; the
 usage counts, the statistics and suggestions, the button and keyboard bindings with their capture,
 the cache groups, the diagnostics with the problem report and the system and hardware readings of the

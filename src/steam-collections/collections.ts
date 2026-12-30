@@ -10,7 +10,7 @@ import type {
   StoragePort,
 } from "../ports";
 import { nameTaken } from "./copy";
-import { type CollectionLink, type CopyScope, type Links, linkBook } from "./links";
+import { type CollectionLink, type CopyScope, type Links, linkBook, linkOf } from "./links";
 
 export interface CollectionsDeps {
   readonly port: SteamCollectionsPort;
@@ -27,6 +27,8 @@ export type ChangeOutcome =
       readonly ok: true;
       /** How many games stayed as they were. */
       readonly left: number;
+      /** The link to the new collection could not be kept: it lasts until the next start. */
+      readonly unkept?: true;
     }
   | {
       readonly ok: false;
@@ -115,7 +117,7 @@ async function applyUpdate(
   port: SteamCollectionsPort,
   link: CollectionLink,
   asked: UpdateAsked,
-  keep: (written: readonly number[]) => Promise<void>,
+  keep: (written: readonly number[]) => Promise<unknown>,
 ): Promise<ChangeOutcome> {
   const held = new Set(asked.held);
   const added = await send(asked.add, (ids) => port.add(link.id, ids));
@@ -127,6 +129,9 @@ async function applyUpdate(
   await keep(without(written, removed.moved));
   return { ok: true, left: added.left + removed.left };
 }
+
+const linkedOutcome = (left: number, kept: boolean): ChangeOutcome =>
+  kept ? { ok: true, left } : { ok: true, left, unkept: true };
 
 function safely<T>(read: () => T): T | undefined {
   try {
@@ -159,13 +164,14 @@ export function steamCollections(deps: CollectionsDeps): SteamCollections {
   async function put(account: string, shelf: string, link: CollectionLink | undefined) {
     const { [shelf]: _earlier, ...others } = await book.read(account);
     const next = link ? { ...others, [shelf]: link } : others;
-    await book.write(account, next);
+    const kept = await book.write(account, next);
     show(account, next);
+    return kept;
   }
 
   async function linked(shelf: string) {
     const account = deps.account();
-    const link = account ? (await book.read(account))[shelf] : undefined;
+    const link = account ? linkOf(await book.read(account), shelf) : undefined;
     return account && link ? { account, link } : undefined;
   }
 
@@ -182,15 +188,15 @@ export function steamCollections(deps: CollectionsDeps): SteamCollections {
     shelf: string,
     name: string,
     change: () => Promise<SteamCollectionChange>,
-    linkOf: (left: readonly number[]) => Omit<CollectionLink, "id" | "at">,
+    made: (left: readonly number[]) => Omit<CollectionLink, "id" | "at">,
   ): Promise<ChangeOutcome> {
     const account = deps.account();
     if (!account) return refused("account-changed");
     const answer = await ask(change);
     if (!answer.ok) return unmade(answer.reason, name);
     const left = leftOf(answer);
-    await put(account, shelf, { ...linkOf(left), id: answer.id, at: deps.now() });
-    return { ok: true, left: left.length };
+    const kept = await put(account, shelf, { ...made(left), id: answer.id, at: deps.now() });
+    return linkedOutcome(left.length, kept);
   }
 
   // The shelf's collection when it is one to change from here: Steam alone fills and changes a

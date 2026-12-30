@@ -10,8 +10,16 @@ import {
   ShTextBlock,
 } from "@shelveslabs/ui";
 import { useState } from "react";
-import type { SteamCollections } from "../../steam-collections/collections";
-import { type CopyPlan, copyPlan, freeName, nameTaken } from "../../steam-collections/copy";
+import type { ChangeOutcome, SteamCollections } from "../../steam-collections/collections";
+import {
+  COPY_LIMIT,
+  type CopyPlan,
+  copyPlan,
+  type Found,
+  freeName,
+  nameTaken,
+  placedGames,
+} from "../../steam-collections/copy";
 import { type Translation, translate } from "../../steam-collections/dynamic";
 import type { CopyScope } from "../../steam-collections/links";
 import { type Screen, useReading, useScreen, useTexts } from "../screen";
@@ -119,27 +127,32 @@ function CopyFacts({ plan, mayMiss }: { plan: CopyPlan | undefined; mayMiss: boo
   );
 }
 
-// The draft as a dynamic collection, read where the place makes them now.
-function useTranslation(p: Opened): Translation | undefined {
+// The draft as a dynamic collection, read where the place makes them now, once the shelf's games
+// are read.
+function useTranslation(p: Opened, found: Found | undefined): Translation | undefined {
   const { facade } = useScreen();
   const doc = useReading(facade.document) as Record<string, unknown> | undefined;
   const [made] = useState(() => p.feature.makesDynamic());
-  if (!made) return undefined;
+  if (!made || !found) return undefined;
   const dedupeAll = doc?.globalDedupeByName === true;
-  return translate(p.shelf.saved, { smart: p.shelf.smart, dedupeAll });
+  const added = placedGames(found, p.shelf.row).length > 0;
+  return translate(p.shelf.saved, { smart: p.shelf.smart, dedupeAll, added });
 }
 
 function useCopy(shelf: EditedShelf, scope: CopyScope) {
   const { library } = useScreen().facade.ports;
   const apps = useLibrary(library, appsOf);
   const found = useFound(shelf);
-  return { plan: found && copyPlan(found, shelf.row, scope, apps), mayMiss: found?.mayMiss };
+  return { found, plan: found && copyPlan(found, shelf.row, scope, apps) };
 }
 
-function created(screen: Screen, left: number) {
+type Made = Extract<ChangeOutcome, { ok: true }>;
+
+function created(screen: Screen, { left, unkept }: Made) {
   const t = screen.texts.current();
-  const text = left > 0 ? t("steam_collection_created_left", { n: left }) : undefined;
-  toast(screen, "success", text ?? t("steam_collection_created"), "shelves");
+  if (unkept) return toast(screen, "warning", t("steam_collection_created_unkept"), "shelves");
+  const key = left > 0 ? "steam_collection_created_left" : "steam_collection_created";
+  return toast(screen, "success", t(key, { n: left }), "shelves");
 }
 
 interface Sending {
@@ -170,7 +183,23 @@ function StaticBody(p: {
   return (
     <>
       <ScopeRow scope={p.scope} onChange={p.onScope} />
-      <CopyFacts plan={p.copy.plan} mayMiss={p.copy.mayMiss === true} />
+      <CopyFacts plan={p.copy.plan} mayMiss={p.copy.found?.mayMiss === true} />
+    </>
+  );
+}
+
+// Steam fills the collection by itself: the number is what the shelf finds now.
+function DynamicBody({ found }: { found: Found | undefined }) {
+  const t = useTexts();
+  const read = found?.ids.length ?? 0;
+  const count = found?.total ?? (read < COPY_LIMIT ? read : `${COPY_LIMIT}+`);
+  return (
+    <>
+      <Facts
+        facts={[{ label: t("steam_collection_scope_all"), value: count }]}
+        footer={found?.mayMiss ? t("steam_collection_may_miss") : undefined}
+      />
+      <ShTextBlock>{t("steam_collection_dynamic_note")}</ShTextBlock>
     </>
   );
 }
@@ -182,11 +211,11 @@ function CreateDialog(p: Opened) {
   const name = useName(p.shelf.title, names);
   const [kind, setKind] = useState<Kind>("static");
   const [scope, setScope] = useState<CopyScope>("all");
-  const translation = useTranslation(p);
   const copy = useCopy(p.shelf, scope);
+  const translation = useTranslation(p, copy.found);
   const press = usePress((outcome) => {
     p.close();
-    created(screen, outcome.left);
+    created(screen, outcome);
     p.onDone();
   });
   const sending =
@@ -220,7 +249,7 @@ function CreateDialog(p: Opened) {
       {kind === "static" ? (
         <StaticBody copy={copy} scope={scope} onScope={setScope} />
       ) : (
-        <ShTextBlock>{t("steam_collection_dynamic_note")}</ShTextBlock>
+        <DynamicBody found={copy.found} />
       )}
       <ShTextBlock>{t("steam_collection_account_note")}</ShTextBlock>
     </ShModal>

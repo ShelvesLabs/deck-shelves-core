@@ -4,6 +4,7 @@
 import { ShBanner, ShButton, ShButtonSet, ShStatusLine, ShTextBlock } from "@shelveslabs/ui";
 import { type ReactNode, useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { previewLimit } from "../../editor/preview";
+import { primarySortKey } from "../../editor/shelf-draft";
 import type { LibraryList } from "../../ports";
 import { levelAbove } from "../../settings/controls";
 import { type AreaState, areaState, drawsTab } from "../../steam-collections/area";
@@ -32,6 +33,8 @@ import {
   useUpdatePlan,
 } from "./update";
 import { appsOf, type EditedShelf, listsOf, useLibrary } from "./use";
+
+type Doc = Record<string, unknown>;
 
 const TAB = "steamCollection";
 // The area's controls on the list that gives each its interface level.
@@ -129,6 +132,14 @@ function useCollectionArea(base: Opened): CollectionArea | undefined {
 const shown = (area: CollectionArea | undefined) =>
   area !== undefined && (drawsTab(area.state) || area.kept);
 
+// Adding a game from its menu makes a filter shelf manual by its own sort alone, which its editor
+// does not draw: the shelf shows the game all the same.
+function placedFromMenu({ sort, source }: Doc): boolean {
+  const { type, filter } = (source ?? {}) as Doc;
+  const own = primarySortKey((filter as Doc | undefined)?.sort);
+  return type === "filter" && primarySortKey(sort) === "manual" && own !== "manual";
+}
+
 function editedOf<D extends EditedDraft, X>(
   e: Editing<D, X>,
   kind: Kind<D, X>,
@@ -141,7 +152,7 @@ function editedOf<D extends EditedDraft, X>(
     smart: kind.smart,
     row: {
       limit: previewLimit(e.draft),
-      manual: kind.manual(e.draft),
+      manual: kind.manual(e.draft) || placedFromMenu(e.shelf),
       manualOrder: e.draft.manualOrder,
     },
   };
