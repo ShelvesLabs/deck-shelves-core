@@ -24,7 +24,7 @@ export interface HomeView {
   readonly held?: { readonly shelfId: string; readonly appId: number };
   /** The card that held the focus when it last went out of the area. */
   readonly leftFrom?: { readonly shelfId: string; readonly appId: number };
-  /** One of the area's cards holds the focus. */
+  /** The focus came to a game's card and is still in the area. */
   readonly holding: boolean;
   /** The focus last went from the area to another block of the Home. */
   readonly elsewhere?: boolean;
@@ -43,7 +43,8 @@ export function homeTracker(hooks: {
   readonly completed: () => void;
   readonly askFirstFocus: (plain: boolean, first: string | undefined) => void;
   readonly rooted?: () => void;
-  /** Hears the card that holds the focus, and none once the focus leaves the area. */
+  /** Hears the game's card that holds the focus, and none once the focus goes to another card or
+   *  leaves the area. */
   readonly holding?: (card: HomeView["lastFocus"]) => void;
 }): HomeTracker & { view(): HomeView; root(): HTMLElement | undefined } {
   let view: HomeView = { shows: false, games: false, drawn: new Set(), holding: false };
@@ -70,6 +71,7 @@ export function homeTracker(hooks: {
       const held = { shelfId, appId };
       if (!(appId > 0)) {
         view = { ...view, held };
+        hooks.holding?.(undefined);
         return;
       }
       view = { ...view, held, lastFocus: held, holding: true, elsewhere: false };

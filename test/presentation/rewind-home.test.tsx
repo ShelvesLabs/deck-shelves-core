@@ -277,6 +277,22 @@ describe("the recap's card on its year's shelf", () => {
     expect(opened).toEqual([]);
   });
 
+  it("is no focused card to a plugin", async () => {
+    const { h } = await draw(yearShelf());
+    await later(h, TO_RELEASE);
+    await hold(h, released);
+    const focused = () => h.start.activation?.focusedCard.current();
+    const focus = (kind: string) =>
+      act(async () => {
+        const at = h.shelfOf("year").querySelector(`[data-ds-card="${kind}"]`);
+        at?.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+      });
+    await focus("game");
+    expect(focused()).toMatchObject({ shelfId: "year" });
+    await focus("rewind");
+    expect(focused()).toBeNull();
+  });
+
   it("goes without Refresh and View more, held or not, which other shelves keep", async () => {
     const { h } = await draw(yearShelf());
     expect(ends(h, "year")).toEqual(["game", "decoration"]);

@@ -232,6 +232,34 @@ describe("the placed Home", () => {
     expect(focused()).toBeNull();
   });
 
+  it("tells the public API no card on a decoration, Refresh or View more", async () => {
+    const link = { type: "app", value: "105" };
+    const shelf = byName("a", {
+      limit: 3,
+      sort: "random",
+      syntheticCards: [{ position: 0, text: "Go", link }],
+    });
+    const h = await draw(home(shelf));
+    const focused = () => h.start.activation?.focusedCard.current();
+    const focus = (card: Element) =>
+      act(async () => void card.dispatchEvent(new FocusEvent("focusin", { bubbles: true })));
+    const cards = [...h.shelfOf("a").querySelectorAll(".ds-card")];
+    const game = cards.find((card) => card.hasAttribute("data-appid")) as Element;
+    const others = cards.filter((card) => !card.hasAttribute("data-appid"));
+    const appid = Number(game.getAttribute("data-appid"));
+    expect(others.map((card) => card.getAttribute("data-ds-card"))).toEqual([
+      "decoration",
+      "refresh",
+      "more",
+    ]);
+    for (const other of others) {
+      await focus(game);
+      expect(focused()).toEqual({ appid, shelfId: "a" });
+      await focus(other);
+      expect(focused()).toBeNull();
+    }
+  });
+
   it("asks for the recents row's focus when the plugin is turned off", async () => {
     const h = await draw(home(byName("a")));
     h.nav.length = 0;

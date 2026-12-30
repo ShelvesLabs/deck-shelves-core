@@ -166,12 +166,11 @@ export function mountHome(home: HomePort, screen: Screen, facade: Presentation):
         environment,
         document: doc,
         act(action) {
-          const view = tracker.view();
-          if (!(CARD_ACTIONS as readonly string[]).includes(action) || !view.holding) return false;
+          const { held: focus } = tracker.view();
+          if (!(CARD_ACTIONS as readonly string[]).includes(action) || !focus) return false;
           // A single button the card's own presses name reaches the card already.
           if (cardButtons(doc())[action as CardAction]) return false;
-          const focus = view.lastFocus;
-          const run = focus && held.of(focus.shelfId, focus.appId)?.[action as CardAction];
+          const run = held.of(focus.shelfId, focus.appId)?.[action as CardAction];
           run?.();
           return !!run;
         },
