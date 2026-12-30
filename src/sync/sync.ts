@@ -7,6 +7,7 @@ import { fieldsOf, parseSettings, SCHEMA_VERSION, type SettingsDocument } from "
 import { isParams } from "../settings/source-params";
 import { canonical } from "../settings/stamp";
 import { FIXTURE_TAG, type SaveOptions } from "../settings/store";
+import { type Cleaned, syncCopies } from "./copies";
 import { GAME_LIST_ENTRY, mergeSettings } from "./merge";
 
 export const SYNC_KEY = "deck-shelves-core-sync-v1";
@@ -112,11 +113,15 @@ const visibleChange = (before: SettingsDocument, after: SettingsDocument, active
   JSON.stringify(withoutClocks(payloadOf(before, active))) !==
   JSON.stringify(withoutClocks(payloadOf(after, active)));
 
+// A null and a list are objects too, and neither is a payload.
+const isPayload = (value: unknown): boolean =>
+  !!value && typeof value === "object" && !Array.isArray(value);
+
 function cloudOf(raw: unknown): CloudCopy | undefined {
   if (typeof raw !== "string" || !raw) return undefined;
   try {
     const parsed = JSON.parse(raw) as Partial<CloudCopy> | null;
-    if (!parsed || typeof parsed.updatedAt !== "number" || typeof parsed.settings !== "object")
+    if (!parsed || typeof parsed.updatedAt !== "number" || !isPayload(parsed.settings))
       return undefined;
     return parsed as CloudCopy;
   } catch {
@@ -222,7 +227,9 @@ export function cloudSync(options: SyncOptions) {
   let earlierRead = false;
   let running: Promise<void> | undefined;
   let again = false;
+  let tidied = false;
   const stops: (() => void)[] = [];
+  const copies = syncCopies({ roaming, inUse: SYNC_KEY, now: environment.clock.now, log });
 
   const enabled = (doc: SettingsDocument | undefined) => doc?.cloudSyncEnabled === true;
   const canSync = () =>
@@ -337,10 +344,21 @@ export function cloudSync(options: SyncOptions) {
       );
   }
 
+  // With this line's copy in sync, the earlier ones nothing wrote for a month go, unless the user
+  // keeps them, and only while the pass may still run for its account. Once an activation is
+  // enough: only an earlier version elsewhere writes one again.
+  async function tidy(still: () => boolean) {
+    if (tidied || !still() || store.current()?.cloudSyncKeepLatestOnly === false) return;
+    tidied = true;
+    await copies.removeQuiet();
+  }
+
   async function share(planned: Planned, still: () => boolean) {
     const { publish: doc, publishActive, cloud, remote } = planned;
     const at = still() ? await publish(doc, publishActive, cloud, remote) : undefined;
-    if (at && still()) await recordSync(at, planned, still);
+    if (!at || !still()) return;
+    await recordSync(at, planned, still);
+    await tidy(still);
   }
 
   // The merge is built from the shown document once the read answers and adopted before any other
@@ -424,6 +442,13 @@ export function cloudSync(options: SyncOptions) {
   }
 
   return {
+    /** The copies earlier versions left in the account, for the screen that cleans them. */
+    copies: {
+      available: copies.available,
+      inUse: copies.inUse,
+      /** Removes every earlier copy, while this copy syncs; what the account held and holds. */
+      clean: async (): Promise<Cleaned | undefined> => (canSync() ? copies.clean() : undefined),
+    },
     start(): () => void {
       // A fixture build never touches the account's copy.
       if (options.fixtureBuild) return () => {};

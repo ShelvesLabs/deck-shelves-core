@@ -1,7 +1,8 @@
 // Gathers the history's records in memory and writes them together, 4 s after the last one, at
-// once when a thousand are queued, before a screen reads them and at the teardown. Nothing is kept
-// for an account that is not settled: counts wait while it is read and go when it settles unknown.
-// Only the copy holding the `history` effect counts, and only while the history is on.
+// once when a thousand are queued, before a screen reads them and at the teardown, where the write
+// starts in the turn of the close. Nothing is kept for an account that is not settled: counts wait
+// while it is read and go when it settles unknown. Only the copy holding the `history` effect
+// counts, and only while the history is on.
 import type { Clock, Data } from "@shelveslabs/data";
 import {
   type Entry,
@@ -49,6 +50,7 @@ interface Waiting {
 interface Deferred {
   readonly account: string;
   readonly change: DocumentWrite;
+  readonly document?: string;
 }
 
 /** A change of a document of the history, run at the next write, answering whether it was kept. */
@@ -59,8 +61,9 @@ export type DocumentWrite = (
 export interface Collector {
   /** Gathers one value; dropped while this copy does not count. */
   record(dataset: HistoryDataset, entry: Entry): void;
-  /** Gathers a document change for the settled account; false when dropped, as `record` drops. */
-  defer(change: DocumentWrite): boolean;
+  /** Gathers a document change for the settled account; false when dropped, as `record` drops.
+   *  The changes of one `document` are written in the order they were made. */
+  defer(change: DocumentWrite, document?: string): boolean;
   /** Marks today as collected for the settled account, once a day. */
   touch(): void;
   /** The settled account's key; undefined while none is. */
@@ -69,7 +72,8 @@ export interface Collector {
   flush(): Promise<void>;
   /** How many records wait for a write. */
   waiting(): number;
-  /** Writes what waits and stops. */
+  /** Stops, and writes what waits: in this turn unless a write runs, so a place that ends the
+   *  view once the teardown returns still gets it. */
   close(): Promise<void>;
 }
 
@@ -121,6 +125,7 @@ export function historyCollector(o: CollectorOptions): Collector {
   let writing: Promise<void> = Promise.resolve();
   // A write is chained and has not taken the queue yet: it takes what comes meanwhile.
   let queued = false;
+  let running = false;
   let closed = false;
   // Why the last write of the records and of the documents failed, each told in the log once until
   // it changes or a write goes through.
@@ -201,18 +206,30 @@ export function historyCollector(o: CollectorOptions): Collector {
     failures.set(line, code);
   }
 
-  /** Why the change was not kept; nothing when it was. */
-  async function writeChange(deferred: Deferred): Promise<string | undefined> {
+  const documentOf = (deferred: Deferred) => `${deferred.account}/${deferred.document}`;
+
+  /** Why the change was not kept; nothing when it was. One behind a change of its document that
+   *  failed waits, for the same reason. */
+  async function writeChange(deferred: Deferred, held: ReadonlyMap<string, string>) {
+    const ahead = held.get(documentOf(deferred));
+    if (ahead) return ahead;
     const kept = await deferred.change(deferred.account).catch(() => FAILED);
-    if (kept.ok) return undefined;
-    if (changes.length < WAITING_MAX) changes.push(deferred);
-    return kept.code ?? FAILED.code;
+    return kept.ok ? undefined : kept.code || FAILED.code;
   }
 
+  // A change that fails holds back the later ones of its document, so none of them is written
+  // ahead of it; they wait for the next write, before what came since.
   async function writeChanges(taken: readonly Deferred[]) {
-    let code: string | undefined;
-    for (const deferred of taken) code = (await writeChange(deferred)) ?? code;
-    return code;
+    const held = new Map<string, string>();
+    const left: Deferred[] = [];
+    for (const deferred of taken) {
+      const failed = await writeChange(deferred, held);
+      if (!failed) continue;
+      held.set(documentOf(deferred), failed);
+      left.push(deferred);
+    }
+    changes = [...left, ...changes].slice(-WAITING_MAX);
+    return [...held.values()].at(-1);
   }
 
   async function writeAll(origin: Origin) {
@@ -232,10 +249,12 @@ export function historyCollector(o: CollectorOptions): Collector {
     o.written?.();
   }
 
-  /** Why the last part that failed did; nothing when each went through. */
+  /** Why the last part that failed did; nothing when each went through. Every part is handed
+   *  over before the first answer. */
   async function writeParts(origin: Origin, parts: readonly Part[]) {
+    const sent = parts.map((part) => writePart(origin, part));
     let code: string | undefined;
-    for (const part of parts) code = (await writePart(origin, part)) ?? code;
+    for (const answer of sent) code = (await answer) ?? code;
     return code;
   }
 
@@ -244,18 +263,31 @@ export function historyCollector(o: CollectorOptions): Collector {
     if (taken.length > 0) told(DOCUMENTS_WAIT, await writeChanges(taken));
   }
 
+  async function run(origin: Origin) {
+    running = true;
+    await writeAll(origin).catch(() => {});
+    running = false;
+  }
+
   function flush(): Promise<void> {
     cancel?.();
     cancel = undefined;
     const origin = o.origin();
     if (!origin || queued) return writing;
     queued = true;
-    writing = writing
-      .then(() => {
-        queued = false;
-        return writeAll(origin);
-      })
-      .catch(() => {});
+    writing = writing.then(() => {
+      queued = false;
+      return run(origin);
+    });
+    return writing;
+  }
+
+  function lastWrite(): Promise<void> {
+    const origin = o.origin();
+    if (!origin || queued || running) return flush();
+    cancel?.();
+    cancel = undefined;
+    writing = run(origin);
     return writing;
   }
 
@@ -270,10 +302,10 @@ export function historyCollector(o: CollectorOptions): Collector {
       if (closed || !o.counting()) return;
       take({ dataset, entry: { ...entry, at: entry.at ?? o.clock.now() } });
     },
-    defer(change) {
+    defer(change, document) {
       const key = settled();
       if (!key || closed || !o.counting()) return false;
-      changes.push({ account: key, change });
+      changes.push({ account: key, change, document });
       soon();
       return true;
     },
@@ -284,10 +316,10 @@ export function historyCollector(o: CollectorOptions): Collector {
     account: settled,
     flush,
     waiting: () => queue.length + early.length + changes.length,
-    async close() {
+    close() {
       unheard();
-      await flush();
       closed = true;
+      return lastWrite();
     },
   };
 }

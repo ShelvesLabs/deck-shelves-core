@@ -235,6 +235,7 @@
     "lastSetupApply": { "category": "behavior", "maxLength": 64, "maxItems": 64 },
     "cloudSyncEnabled": { "category": "behavior", "classes": ["localOnly"], "default": false },
     "cloudSyncLastSyncedAt": { "category": "behavior", "classes": ["localOnly"] },
+    "cloudSyncKeepLatestOnly": { "category": "behavior" },
     "historyEnabled": { "category": "data", "classes": ["localOnly"] },
     "rewindSeasonalEntry": { "category": "data" },
     "rewindReducedMotion": { "category": "data" },

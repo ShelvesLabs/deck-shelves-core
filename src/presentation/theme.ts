@@ -376,6 +376,19 @@ ${rewindCss}
   justify-content: center;
   background: rgba(0, 0, 0, 0.6);
 }
+/* The library's menu hangs from its trigger. Opened for a card it has none: it sits in the middle
+ * of what the client's bars leave, which scrolls a menu taller than it. */
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-own-menu {
+  position: fixed;
+  inset: var(--ds-status-bar-height, 40px) 0 var(--ds-footer-bar-height, 42px);
+  display: flex;
+  overflow-y: auto;
+}
+:where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-own-menu > .sh-menu {
+  position: relative;
+  inset: auto;
+  margin: auto;
+}
 :where([data-sh-plugin="io.github.shelveslabs.deck-shelves"]) .ds-recovery {
   margin-top: 14px;
 }

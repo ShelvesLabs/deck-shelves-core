@@ -12,6 +12,7 @@ import type { RestorePointQuestion } from "../backups/restore-point";
 import type { CopiesRead } from "../coexistence/copies";
 import type { SettingsFiles } from "../backups/files";
 import type { EarlierSettings } from "../earlier-line/records";
+import type { CloudSync } from "../sync/sync";
 import type { CatalogField } from "../broker/broker";
 import { type EditorChoices, editorChoices } from "../editor/choices";
 import type { GameLists } from "../game-lists/lists";
@@ -154,6 +155,8 @@ export interface Presentation {
     | "resumeSync"
     | "onSyncResumed"
   >;
+  /** The copies earlier versions left in the account's roaming storage, and their cleaning. */
+  readonly syncCopies: CloudSync["copies"];
   /** The backups and restore points of the settings. */
   readonly backups: Backups;
   /** The question whether an import or a restore goes on without a restore point. */
@@ -476,6 +479,7 @@ export function presentation(start: CoreStart, ports: CoreBindings): Presentatio
     },
     profiles: counting(features.profiles, { apply: "profile", applyFactory: "profile" }, usage),
     accounts: features.accounts,
+    syncCopies: features.sync.copies,
     backups: features.backups,
     restorePoint: features.restorePoint,
     earlier: features.earlier,

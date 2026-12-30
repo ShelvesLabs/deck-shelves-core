@@ -258,6 +258,21 @@ describe("the condition editor", () => {
     await open.close();
   });
 
+  it("says under Visibility that the place leaves the hidden games out, and keeps the filter", async () => {
+    const stored = { match: "all", conditions: [{ filter: "hidden", options: { mode: "only" } }] };
+    const drawnWith = async (library: Doc) => {
+      const p = await withFilters(stored, {}, { library });
+      await p.click(p.headers()[0] as HTMLElement);
+      const said = (p.dialog().textContent ?? "").includes(t("filter_hidden_unavailable"));
+      const kept = await p.save();
+      await p.close();
+      return [said, kept];
+    };
+    expect(await drawnWith({ tellsHidden: () => false })).toEqual([true, stored]);
+    expect(await drawnWith({ tellsHidden: () => true })).toEqual([false, stored]);
+    expect(await drawnWith({})).toEqual([false, stored]);
+  });
+
   it("starts each official type with its options and draws its fields", async () => {
     const p = await withFilters({ match: "all", conditions: [{ filter: "installed" }] });
     await p.click(p.headers()[0] as HTMLElement);

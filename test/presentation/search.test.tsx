@@ -69,6 +69,19 @@ describe("the panel's search", () => {
     await p.close();
   });
 
+  it("finds no row the place leaves out for lack of what it acts through", async () => {
+    const p = await drawPanel(BASE, { ports: { home: undefined, appMenu: undefined } });
+    await search(p, "recent");
+    expect(labelsOf(p)).not.toContain(t("hide_recents"));
+    await search(p, "game menu");
+    expect(labelsOf(p)).not.toContain(t("game_context_menu_enabled"));
+    await p.close();
+    const whole = await drawPanel(BASE);
+    await search(whole, "recent");
+    expect(labelsOf(whole)).toContain(t("hide_recents"));
+    await whole.close();
+  });
+
   it("draws the field first once the document is read, Enabled off too", async () => {
     const p = await drawPanel({ ...BASE, enabled: false });
     const field = p.container.querySelector(".sh-search");

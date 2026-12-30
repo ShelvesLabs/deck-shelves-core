@@ -100,6 +100,19 @@ describe("the shelf editor", () => {
     await p.close();
   });
 
+  it("says the library is not available where the place gives none, in place of no match", async () => {
+    const fields = { shelves: [shelf("a", { source: { type: "tab", tab: "all" } })] };
+    const countWith = async (lib: object | undefined) => {
+      const p = await withEditor(fields, { ports: { library: lib } });
+      await openEdit(p);
+      const count = p.dialog().querySelector(".ds-editor-count")?.textContent;
+      await p.close();
+      return count;
+    };
+    expect(await countWith(undefined)).toBe(`⚠️ ${t("place_without_library")}`);
+    expect(await countWith(fakeLibrary([]))).toBe(`⚠️ ${t("preview_empty")}`);
+  });
+
   it("tells the place what the open preview reads, and resolves again when the place loads it", async () => {
     const told: string[][] = [];
     const lib = Object.assign(library(), {
@@ -419,6 +432,23 @@ describe("adding a shelf", () => {
       },
     });
     await p.close();
+  });
+
+  it("says under the Hidden section that the place leaves the hidden games out", async () => {
+    const fields = { shelves: [shelf("a", { source: { type: "tab", tab: "hidden" } })] };
+    const said = (p: { dialog(): HTMLElement }) =>
+      (p.dialog().textContent ?? "").includes(t("filter_hidden_unavailable"));
+    const leftOut = Object.assign(library(), { tellsHidden: () => false });
+    const p = await withEditor(fields, { ports: { library: leftOut } });
+    await openEdit(p);
+    expect(said(p)).toBe(true);
+    await p.choose(t("source_tab"), "All Games");
+    expect(said(p)).toBe(false);
+    await p.close();
+    const told = await withEditor(fields);
+    await openEdit(told);
+    expect(said(told)).toBe(false);
+    await told.close();
   });
 
   it("adds a smart shelf first from the smart list, on the Smart tab", async () => {

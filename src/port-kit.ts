@@ -172,9 +172,14 @@ async function keepsValue(storage: StoragePort): Promise<Outcome> {
   );
 }
 
+// The check's own key is taken back where the place can, so the account keeps nothing of it.
 async function keepsText(roaming: RoamingStoragePort): Promise<Outcome> {
   await roaming.write("port-kit-check", "text");
-  return (await roaming.read("port-kit-check")) === "text" || "the text did not come back";
+  const kept = (await roaming.read("port-kit-check")) === "text";
+  await roaming.remove?.("port-kit-check");
+  if (!kept) return "the text did not come back";
+  const gone = !roaming.remove || (await roaming.read("port-kit-check")) === undefined;
+  return gone || "the removed key still reads";
 }
 
 function writesNothing(earlier: EarlierRecordsPort): Outcome {
@@ -323,6 +328,9 @@ function quickActionShaped(library: LibraryPort): Outcome {
   return typeof action.run === "function" || "no run";
 }
 
+const hiddenAnswered = (library: LibraryPort): Outcome =>
+  typeof library.tellsHidden?.() === "boolean" || "not a yes or a no";
+
 const textOrNone = (value: unknown) => value === undefined || typeof value === "string";
 
 async function descriptionsAreTexts(library: LibraryPort): Promise<Outcome> {
@@ -377,10 +385,20 @@ function tabsTakenBack(sidecar: SidecarPort): Outcome {
   return givesBack(sidecar.tabs([tab], { backLabel: "port-kit-check" }), "putting the tabs");
 }
 
+// A binding written for earlier ports says nothing of these, and they count as not offered.
+const LATER_ANCHORS: readonly QamSectionAnchor[] = ["before-overlay-level"];
+
+// How many times the answer speaks of the anchor: as offered, and with a reason.
+const saidOf = (answer: QamAnchors, anchor: QamSectionAnchor) =>
+  Number(answer.anchors.includes(anchor)) + Number(answer.reasons[anchor] !== undefined);
+
+const leftOut = (answer: QamAnchors, anchor: QamSectionAnchor) =>
+  LATER_ANCHORS.includes(anchor) && saidOf(answer, anchor) === 0;
+
 // Every anchor of the tab either offered or given a reason, and nothing else.
 function answeredWhole(tab: QamTab, answer: QamAnchors): boolean {
   const own = QAM_SECTION_ANCHORS[tab];
-  const once = own.every((a) => answer.anchors.includes(a) !== (answer.reasons[a] !== undefined));
+  const once = own.every((a) => saidOf(answer, a) === 1 || leftOut(answer, a));
   return once && answer.anchors.every((a) => own.includes(a));
 }
 
@@ -394,7 +412,9 @@ const KIT_SECTION = { id: "port-kit-check", label: "port-kit-check", content: ()
 function anchorWhere(sections: TabSectionsPort, offered: boolean) {
   for (const tab of QAM_TABS) {
     const answer = sections.anchors(tab);
-    const anchor = QAM_SECTION_ANCHORS[tab].find((a) => answer.anchors.includes(a) === offered);
+    const anchor = QAM_SECTION_ANCHORS[tab].find(
+      (a) => answer.anchors.includes(a) === offered && !leftOut(answer, a),
+    );
     if (anchor) return { tab, anchor };
   }
   return undefined;
@@ -636,6 +656,12 @@ const CHECKS: readonly Check[] = [
       ports.library?.quickAction && ports.library,
       "library quick action has a kind and a run",
       quickActionShaped,
+    ),
+  (ports) =>
+    when(
+      ports.library?.tellsHidden && ports.library,
+      "library says whether it tells the hidden apps",
+      hiddenAnswered,
     ),
   (ports) =>
     when(

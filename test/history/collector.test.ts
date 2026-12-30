@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { WAITING_MAX } from "../../src/history/collector";
-import { USAGE } from "../../src/history/datasets";
+import { SEGMENTED, USAGE } from "../../src/history/datasets";
 import { memoryStorage } from "../support/fakes";
 import { ACCOUNT, memoryHistory, valuesOf } from "./support";
 
@@ -35,6 +35,30 @@ describe("the history's collector", () => {
     const segment = month.ok ? month.value?.value : undefined;
     expect(segment?.records.map((r) => r.period)).toEqual([day]);
     expect(segment?.coverage.map((c) => c.range.from)).toEqual([day]);
+  });
+
+  it("hands every dataset's write over in the turn it closes, and keeps no timer", async () => {
+    const h = await memoryHistory();
+    const handed = vi.spyOn(h.data, "transaction");
+    h.collector.record(USAGE, feature("search"));
+    const closed = h.collector.close();
+    expect(handed).toHaveBeenCalledTimes(SEGMENTED.length);
+    expect(h.env.pending).toBe(0);
+    await closed;
+    expect(await valuesOf(h.data, USAGE, "feature")).toEqual({ search: 1 });
+  });
+
+  it("closes after a write that runs, with what came during it, and takes nothing after", async () => {
+    const h = await memoryHistory();
+    h.collector.record(USAGE, feature("search"));
+    void h.collector.flush();
+    await Promise.resolve();
+    h.collector.record(USAGE, feature("panel"));
+    const closed = h.collector.close();
+    h.collector.record(USAGE, feature("late"));
+    await closed;
+    expect(await valuesOf(h.data, USAGE, "feature")).toEqual({ search: 1, panel: 1 });
+    expect(h.collector.waiting()).toBe(0);
   });
 
   it("holds the counts while the account is read, then keeps them under it", async () => {
@@ -127,6 +151,51 @@ describe("the history's collector", () => {
     });
     await h.collector.flush();
     expect(h.log.at(-1)).toEqual([...line, { code: "failed" }]);
+  });
+
+  it("writes a document's changes in the order they were made after the first failed", async () => {
+    const h = await memoryHistory();
+    const written: string[] = [];
+    let fits = false;
+    const change =
+      (name: string, goes = () => true) =>
+      async () => {
+        if (goes()) written.push(name);
+        return { ok: goes() };
+      };
+    h.collector.defer(
+      change("first", () => fits),
+      "2026-12",
+    );
+    h.collector.defer(change("second"), "2026-12");
+    h.collector.defer(change("another month"), "2027-01");
+    await h.collector.flush();
+    expect(written).toEqual(["another month"]);
+    expect(h.collector.waiting()).toBe(2);
+    expect(h.log).toEqual([
+      ["history: a document was not written; it waits for the next write", { code: "failed" }],
+    ]);
+    fits = true;
+    h.collector.defer(change("third"), "2026-12");
+    await h.collector.flush();
+    expect(written).toEqual(["another month", "first", "second", "third"]);
+    expect(h.collector.waiting()).toBe(0);
+  });
+
+  it("keeps the newest changes within the cap while they fail", async () => {
+    const h = await memoryHistory();
+    const written: number[] = [];
+    let fits = false;
+    for (let i = 0; i < WAITING_MAX + 5; i++)
+      h.collector.defer(async () => {
+        if (fits) written.push(i);
+        return { ok: fits };
+      }, "2026-12");
+    await h.collector.flush();
+    expect(h.collector.waiting()).toBe(WAITING_MAX);
+    fits = true;
+    await h.collector.flush();
+    expect([written.length, written[0], written.at(-1)]).toEqual([WAITING_MAX, 5, WAITING_MAX + 4]);
   });
 
   it("covers today in every dataset once, so a quiet day reads as known", async () => {

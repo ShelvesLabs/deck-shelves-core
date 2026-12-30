@@ -114,6 +114,33 @@ describe("the column beside the panel", () => {
     await p.close();
   });
 
+  it("draws the copies' switch and cleaning under the sync's row, hidden from the panel by its eye", async () => {
+    const held = new Map<string, string>();
+    const roamingStorage = {
+      read: async (key: string) => held.get(key),
+      write: async (key: string, value: string) => void held.set(key, value),
+      remove: async (key: string) => void held.delete(key),
+    };
+    const doc = { ...BASE, advancedModeEnabled: true, cloudSyncEnabled: true };
+    const p = await drawPanel(doc, { sidecar: true, ports: { roamingStorage } });
+    await p.env.advance(2_000);
+    await act(async () => p.screen().facade.accounts.resumeSync());
+    await p.drawColumn();
+    await openAllSections(p.column, p.click);
+    const row = Array.from(p.column.querySelectorAll<HTMLElement>(".sh-row")).find(
+      (r) => rowLabel(r) === t("cloud_sync_keep_latest"),
+    );
+    expect(row && eyed(row)).toBe(true);
+    expect(p.column.textContent).toContain(t("cloud_sync_clean_now"));
+    await p.openAll();
+    expect(p.container.textContent).toContain(t("cloud_sync_clean_now"));
+    await p.click(row?.querySelector(EYE) as HTMLElement);
+    expect(p.saved().qamHiddenToggles).toEqual(["cloudSyncKeepLatestOnly"]);
+    expect(p.container.textContent).not.toContain(t("cloud_sync_clean_now"));
+    expect(p.column.textContent).toContain(t("cloud_sync_clean_now"));
+    await p.close();
+  });
+
   it("leaves Native integrations' hidden rows and section out of the panel", async () => {
     const tabs = fakeTabSections();
     const doc = {

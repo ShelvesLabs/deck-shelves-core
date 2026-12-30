@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import type { DataProviderDescriptor, DataQuery } from "@deck-shelves/api";
 import type { Result } from "@santojon/resolver";
 import { describe, expect, it } from "vitest";
+import { LAUNCHES } from "../src/history/datasets";
 import { type LibraryApp, NetworkError } from "../src/ports";
 import type { Registry } from "../src/registry/registry";
 import { parseSettings } from "../src/settings/model";
@@ -195,6 +196,44 @@ describe("the whole start", () => {
     expect(s.listening()).toBe(0);
     expect(s.activation.registry.owned("core")).toEqual([]);
     expect(await features.store.save(FILE)).toBe(false);
+  });
+
+  it("releases what the place gave in the turn of the teardown, and keeps the last launch", async () => {
+    const s = await started();
+    s.features.history.cardLaunched(10, "installed");
+    const ended = s.start.teardown();
+    expect([s.env.pending, s.listening()]).toEqual([0, 0]);
+    await ended;
+    const kept = [...s.bindings.storage.entries.keys()];
+    expect(kept.some((key) => key.startsWith(`history-v1/${LAUNCHES.id}:`))).toBe(true);
+  });
+
+  it("waits for an integration's unmount with no listener of the place held", async () => {
+    const k = kit();
+    const host = fakeHost();
+    const start = startCore(k.bindings, { host });
+    await settled(k.env, start.features?.started ?? Promise.resolve(), 1_000);
+    let unmounted = () => {};
+    const slow = new Promise<void>((resolve) => {
+      unmounted = resolve;
+    });
+    host.deckShelves?.register({
+      name: "slow",
+      apiRange: ">=5.0.0-0 <6.0.0",
+      onMount() {},
+      onUnmount: () => slow,
+    });
+    await k.env.advance(0);
+    let ended = false;
+    const teardown = start.teardown().then(() => {
+      ended = true;
+    });
+    expect(k.listening()).toBe(0);
+    await k.env.advance(0);
+    expect(ended).toBe(false);
+    unmounted();
+    await teardown;
+    expect(k.env.pending).toBe(0);
   });
 
   it("keeps a line in its log once every part started", async () => {

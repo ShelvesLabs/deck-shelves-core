@@ -11,6 +11,7 @@ import {
 import { type ReactNode, useId } from "react";
 import type { FoundLine } from "../../editor/preview";
 import { useTexts } from "../screen";
+import { useNoGamesText } from "./preview";
 
 export interface EditorTab {
   readonly id: string;
@@ -21,11 +22,12 @@ export interface EditorTab {
 
 function CountLine({ line }: { line: FoundLine | null }) {
   const t = useTexts();
+  const none = useNoGamesText();
   const empty = line?.key === "preview_empty";
   const text = line ? t(line.key, { count: line.count }) : t("preview_loading");
   return (
     <div className="ds-editor-count" data-ds-empty={empty ? "true" : undefined}>
-      {empty ? `⚠️ ${text}` : text}
+      {empty ? `⚠️ ${none}` : text}
     </div>
   );
 }

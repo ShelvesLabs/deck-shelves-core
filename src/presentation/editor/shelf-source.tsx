@@ -51,7 +51,7 @@ import {
 import { patchSourceOrder } from "../../editor/shelf-save";
 import { withParam } from "../../editor/source-params";
 import { nativeTabText } from "../../editor/tabs";
-import type { LibraryList } from "../../ports";
+import { hiddenLeftOut, type LibraryList } from "../../ports";
 import { confirmAction } from "../dialogs";
 import { onOff } from "../in-use";
 import { BoltIcon, SteamIcon } from "../icons";
@@ -209,6 +209,14 @@ function CollectionPicker({ e }: { e: ShelfEditing }) {
   );
 }
 
+/** Under the client's hidden section, where the place does not tell the hidden apps. */
+function HiddenSection({ e, tab }: { e: ShelfEditing; tab: string }) {
+  const found = e.own.lists.tabs.find((item) => item.id === tab) ?? { id: tab, name: "" };
+  const hidden = nativeTabText(found) === "tab_hidden";
+  if (!hidden || !hiddenLeftOut(e.screen.facade.ports.library)) return null;
+  return <Hint>{e.t("filter_hidden_unavailable")}</Hint>;
+}
+
 function TabPicker({ e }: { e: ShelfEditing }) {
   const { t } = e;
   const { lists } = e.own;
@@ -217,13 +225,16 @@ function TabPicker({ e }: { e: ShelfEditing }) {
     return found ? tabName(t, found) : title;
   };
   return (
-    <ListPicker
-      e={e}
-      label="source_tab"
-      all={lists.tabs.map((item) => tabOption(t, lists, item.id))}
-      current={e.draft.tab}
-      onChange={(id) => e.update((d) => ({ ...d, tab: id, title: titled(id, d.title) }))}
-    />
+    <>
+      <ListPicker
+        e={e}
+        label="source_tab"
+        all={lists.tabs.map((item) => tabOption(t, lists, item.id))}
+        current={e.draft.tab}
+        onChange={(id) => e.update((d) => ({ ...d, tab: id, title: titled(id, d.title) }))}
+      />
+      <HiddenSection e={e} tab={e.draft.tab} />
+    </>
   );
 }
 
@@ -539,15 +550,19 @@ function ExtraValue(p: { e: ShelfEditing; child: Doc; type: ChildType; row: numb
   const { e, type, row } = p;
   const { t, draft } = e;
   if (!childNeedsValue(type)) return null;
+  const value = childValue(p.child, type);
   return (
-    <ShDropdownRow
-      label={t(`source_${type}`)}
-      menuTitle={t(`source_${type}`)}
-      options={valueOptions(e, type, childValues(draft, e.own.lists.options, type, row))}
-      value={childValue(p.child, type)}
-      line="none"
-      onChange={(value) => e.update(atRow(row, (s) => withChildValue(s, type, value)))}
-    />
+    <>
+      <ShDropdownRow
+        label={t(`source_${type}`)}
+        menuTitle={t(`source_${type}`)}
+        options={valueOptions(e, type, childValues(draft, e.own.lists.options, type, row))}
+        value={value}
+        line="none"
+        onChange={(next) => e.update(atRow(row, (s) => withChildValue(s, type, next)))}
+      />
+      {type === "tab" ? <HiddenSection e={e} tab={value} /> : null}
+    </>
   );
 }
 

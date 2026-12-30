@@ -41,7 +41,7 @@ import {
   withBounds,
 } from "../../editor/conditions";
 import { STATUS_GROUPS } from "../../providers/game";
-import type { LibraryFolder, LibraryList } from "../../ports";
+import { hiddenLeftOut, type LibraryFolder, type LibraryList } from "../../ports";
 import { InternalDriveIcon, NetworkDriveIcon, SdCardIcon } from "../icons";
 import { useScreen } from "../screen";
 import type { Translate } from "../texts";
@@ -314,16 +314,19 @@ const FIELDS: Readonly<Record<string, (c: Ctx) => ReactNode>> = {
     </>
   ),
   hidden: ({ t, o, patch }) => (
-    <Choice
-      label={t("filter_type_hidden")}
-      options={[
-        { value: "any", label: t("filter_hidden_any") },
-        { value: "only", label: t("filter_hidden_only") },
-        { value: "exclude", label: t("filter_hidden_exclude") },
-      ]}
-      value={String(o.mode ?? "exclude")}
-      onChange={(mode) => patch({ mode })}
-    />
+    <>
+      <Choice
+        label={t("filter_type_hidden")}
+        options={[
+          { value: "any", label: t("filter_hidden_any") },
+          { value: "only", label: t("filter_hidden_only") },
+          { value: "exclude", label: t("filter_hidden_exclude") },
+        ]}
+        value={String(o.mode ?? "exclude")}
+        onChange={(mode) => patch({ mode })}
+      />
+      <HiddenLeftOut />
+    </>
   ),
   collection: (c) => <CollectionPicker {...c} />,
   deckCompatibility: compatibility,
@@ -801,6 +804,13 @@ const FOLDER_ICONS = {
   external: SdCardIcon,
   network: NetworkDriveIcon,
 } as const;
+
+/** Says so where the place does not tell the hidden apps: the filter is kept and finds none. */
+function HiddenLeftOut() {
+  const { facade } = useScreen();
+  const { t } = useEditing();
+  return hiddenLeftOut(facade.ports.library) ? <Dim>{t("filter_hidden_unavailable")}</Dim> : null;
+}
 
 function FolderPicker(p: { picked: readonly string[]; onChange: (next: string[]) => void }) {
   const { facade } = useScreen();

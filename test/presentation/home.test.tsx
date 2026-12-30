@@ -1,14 +1,16 @@
 // @vitest-environment jsdom
 import type { Result } from "@santojon/resolver";
-import { act } from "react";
+import React, { act, type ReactElement, type ReactNode } from "react";
+import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 import { BOOTS_KEY, boots } from "../../src/home/boots";
 import type { AppMenuContext, AppMenuEntry } from "../../src/ports";
 import { firstRow } from "../../src/presentation/home/area";
+import { PLUGIN_ID } from "../../src/presentation/screen";
 import { focusAfterLeaving } from "../../src/presentation/home/leaving";
 import { type HomeRow, surpriseModes } from "../../src/visibility/home";
 import { memoryStorage } from "../support/fakes";
-import { byName, drawHome, games } from "../support/rows";
+import { byName, drawHome, games, hostComponents } from "../support/rows";
 import en from "../../i18n/en-US.json";
 import type { Doc } from "../../src/settings/values";
 
@@ -572,6 +574,22 @@ describe("the game menu", () => {
     });
     await opened.press(opened.card("a", 101), "START");
     expect(opened.container.querySelectorAll('[role="menuitem"]')).toHaveLength(0);
+  });
+
+  it("draws its own menu in a root of its own on a stack that frames its dialogs", async () => {
+    const stack = document.body.appendChild(document.createElement("div"));
+    const root = createRoot(stack);
+    const dialogs = {
+      open: (dialog: ReactElement) => root.render(dialog),
+      DialogFrame: (p: { children?: ReactNode }) => <div>{p.children}</div>,
+    };
+    const ui = { components: { ...hostComponents, dialogs }, react: React };
+    const h = await draw(home(byName("a")), { ports: { appMenu: undefined, ui } });
+    await h.press(h.card("a", 101), "START");
+    const box = stack.querySelector('[role="menu"]')?.closest(".ds-own-menu");
+    expect(box?.parentElement?.getAttribute("data-sh-plugin")).toBe(PLUGIN_ID);
+    await act(async () => root.unmount());
+    stack.remove();
   });
 
   it("asks before Delete and Compose, and keeps the tags a game is given", async () => {

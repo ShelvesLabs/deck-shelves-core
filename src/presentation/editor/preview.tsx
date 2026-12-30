@@ -67,6 +67,12 @@ function useKept(asked: DraftAsked, shelf: Doc) {
   };
 }
 
+/** The text of a count that found no game: none matches, or the place gives no library to match. */
+export function useNoGamesText(): string {
+  const { facade } = useScreen();
+  return useTexts()(facade.ports.library ? "preview_empty" : "place_without_library");
+}
+
 const NOTHING_FOUND: FoundLine = { key: "preview_empty", count: 0 };
 
 /** The draft's result, resolved 500 ms after the last change, an earlier resolve cancelled. */

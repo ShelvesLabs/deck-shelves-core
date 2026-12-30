@@ -11,6 +11,7 @@ import {
   ShToggleRow,
 } from "@shelveslabs/ui";
 import { createContext, type ReactNode, useContext, useState } from "react";
+import { placeGives } from "../../panel/place";
 import { levelDraws } from "../../settings/controls";
 import { hiddenRowKeys } from "../../settings/level";
 import { TABLE } from "../../settings/table";
@@ -148,9 +149,11 @@ export interface PanelView {
   isHidden(key: string): boolean;
   /** Whether a control drawn for being on stays, turned off since, until the user leaves. */
   stays(id: string): boolean;
-  /** Whether the interface level draws a control here, or it stays. */
+  /** Whether the place gives what a control acts through and the interface level draws it here,
+   *  or it stays. */
   shows(id: string): boolean;
-  /** Whether the user lets a row show here: the column has every row. */
+  /** Whether the place gives what a row acts through and the user lets it show here: the column
+   *  has every row the place gives. */
   lets(hideKey: string): boolean;
   /** Whether a row draws here: its level does, and in the panel the user did not hide it. */
   draws(field: string, hideKey?: string): boolean;
@@ -200,8 +203,10 @@ export function usePanelDocument(column = false): PanelView | undefined {
   const isHidden = (key: string) =>
     column ? hidden.includes(key) : hiddenWithParents(key, hidden);
   const stays = (id: string) => staying.has(id);
-  const shows = (id: string) => stays(id) || levelDraws(doc, surface, id);
-  const lets = (hideKey: string) => column || !isHidden(hideKey);
+  const leveled = (id: string) => stays(id) || levelDraws(doc, surface, id);
+  const shows = (id: string) => placeGives(facade.ports, id) && leveled(id);
+  const lets = (hideKey: string) =>
+    placeGives(facade.ports, hideKey) && (column || !isHidden(hideKey));
   return {
     facade,
     t,

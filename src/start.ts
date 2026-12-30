@@ -2,8 +2,9 @@
 // Environment nothing starts; any other port left out keeps only the features that need it off.
 // With a backend the user's state starts too, each part after the ones it reads: the store, the
 // earlier line's records, the account, the game lists, the sync, the domain over them, the rules,
-// the profiles and their triggers. The teardown stops them in the reverse order. With other copies
-// of the plugin running, each effect waits until this copy holds it.
+// the profiles and their triggers. The teardown stops them in the reverse order, all in the turn
+// it is called. With other copies of the plugin running, each effect waits until this copy holds
+// it.
 import { type Activation, type ActivationOptions, activate } from "./activation";
 import { type Accounts, accounts } from "./accounts/accounts";
 import { type Alerts, createAlerts } from "./alerts/alerts";
@@ -1068,17 +1069,20 @@ function compose({ bindings, options, backend, copies, version }: Parts) {
     ),
   };
 
-  async function teardown(): Promise<void> {
+  // A place may end the view as soon as this returns: everything it gave is released and the
+  // history's write is sent before the first wait. The copy withdraws only once that write and
+  // the integrations' unmounts are done, so the next one reads what this one gathered.
+  function teardown(): Promise<void> {
     ended = true;
-    // What the history gathered is written before the copy withdraws, so the next one reads it.
-    await history?.close();
+    const written = history?.close();
     tab.stop();
     for (const stop of stops.splice(0).reverse()) stop();
     home.teardown();
-    await activation.teardown();
-    await online.end();
+    const unmounted = activation.teardown();
+    const kept = online.end();
     images?.end();
     store.stop();
+    return Promise.all([written, unmounted, kept]).then(() => {});
   }
 
   return { activation, features, teardown, unavailable: art.unavailable, ownTab: tab.tab };

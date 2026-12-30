@@ -8,7 +8,7 @@ import { openOnlinePrivacy } from "../dialogs";
 import { CloudIcon, OnlineIcon, PlusCircleIcon, SearchIcon, SlidersIcon, WandIcon } from "../icons";
 import { dateTimeOf } from "../dates";
 import { useReading, useScreen } from "../screen";
-import { SyncHold } from "./notices";
+import { SyncCopies, SyncHold } from "./notices";
 import {
   Choice,
   Note,
@@ -233,6 +233,7 @@ export function CloudSync() {
         </Note>
       ) : null}
       {on && draws("cloudSyncEnabled") ? <SyncHold /> : null}
+      {on ? <SyncCopies /> : null}
     </>
   );
 }

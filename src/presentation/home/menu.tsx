@@ -6,17 +6,18 @@ import {
   ShButtonSet,
   type ShMenuAction,
   ShModal,
+  ShProvider,
   ShTextField,
   useShActionMenu,
 } from "@shelveslabs/ui";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { GameLists, ListId } from "../../game-lists/lists";
 import type { AppMenuEntry } from "../../ports";
 import { isOnlineSource } from "../../settings/sources";
 import { confirmAction, confirmDelete } from "../dialogs";
 import { levelDraws } from "../../settings/controls";
 import { kindOf, openEditor } from "../editor/open";
-import { type Screen, useTexts } from "../screen";
+import { PLUGIN_ID, SCREEN_CSS, type Screen, useScreen, useTexts } from "../screen";
 import { collapsedRows } from "../shelf/collapsed";
 import type { Stored } from "../../settings/values";
 
@@ -447,6 +448,17 @@ function asActions(entries: readonly AppMenuEntry[], prefix = "", group?: string
   });
 }
 
+// A place's stack may hand a dialog no root of the library, so the menu brings its own, as the
+// dialogs do.
+function MenuRoot({ children }: { children: ReactNode }) {
+  const { ui } = useScreen();
+  return (
+    <ShProvider pluginId={PLUGIN_ID} ui={ui} surface="modal" css={SCREEN_CSS}>
+      <div className="ds-own-menu">{children}</div>
+    </ShProvider>
+  );
+}
+
 function OwnMenu(p: {
   title: string;
   entries: readonly AppMenuEntry[];
@@ -471,7 +483,7 @@ function OwnMenu(p: {
     if (menu.expanded) shown.current = true;
     else if (shown.current) p.close();
   }, [menu.expanded, p]);
-  return <div className="ds-own-menu">{menu.list}</div>;
+  return menu.list ? <MenuRoot>{menu.list}</MenuRoot> : null;
 }
 
 function wrap(a: ShMenuAction, close: () => void): ShMenuAction {

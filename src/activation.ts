@@ -467,14 +467,16 @@ export function activate(options: ActivationOptions): Activation {
         inUse.end();
         answers.teardown();
         draws.teardown();
-        await runtime.teardown();
-        official.invalidate();
-        official.release();
+        // The integrations' unmounts are waited for after everything the place gave is released.
+        const unmounted = runtime.teardown();
         for (const stop of stops) stop();
         session.teardown();
         broker.teardown();
         art.end();
         focused.set(null);
+        await unmounted;
+        official.invalidate();
+        official.release();
       })();
       return ended;
     },

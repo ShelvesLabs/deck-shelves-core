@@ -76,6 +76,24 @@ export interface PanelOptions {
   readonly focus?: boolean;
 }
 
+/** A Home, a recents row and an app menu that do nothing: what the panel's rows act through. A
+ *  test of a place without one leaves it out through `ports`. */
+export const inertPlace = () => ({
+  home: {
+    mount: () => ({ ready() {}, remove() {} }),
+    hideNative: () => () => {},
+    overlay: () => undefined,
+  },
+  recents: {
+    claim: () => true as const,
+    holder: { current: () => "self" as const, subscribe: () => () => {}, release() {} },
+    provide: () => () => {},
+    statuses: () => () => {},
+    requestRender: () => true,
+  },
+  appMenu: { entries: () => () => {} },
+});
+
 // The place's components: none, or focus targets whose handlers a test reads.
 const uiOf = (focus?: boolean) => ({ components: focus ? hostComponents : {}, react: React });
 
@@ -249,6 +267,7 @@ export async function drawPanel(fields: Doc = BASE, options: PanelOptions = {}) 
   };
   const bindings = {
     ...k.bindings,
+    ...inertPlace(),
     environment,
     backend,
     ui: uiOf(options.focus),

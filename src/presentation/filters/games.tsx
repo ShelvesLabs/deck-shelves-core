@@ -3,7 +3,7 @@
 import { FILTER_CARDS } from "../../editor/saved-filter";
 import { filterShelf } from "../../shelves/saved-filters";
 import { useTexts } from "../screen";
-import { type DraftResult, EditorPreview, useDraftResult } from "../editor/preview";
+import { type DraftResult, EditorPreview, useDraftResult, useNoGamesText } from "../editor/preview";
 
 type Doc = Record<string, unknown>;
 
@@ -25,11 +25,12 @@ export function useFilterResult(filter: Doc, blocked: boolean): DraftResult {
 /** The count, as the shelf editor writes it. */
 export function CountLine({ count }: { count: number | null }) {
   const t = useTexts();
+  const none = useNoGamesText();
   const text =
     count === null
       ? t("preview_loading")
       : count === 0
-        ? `⚠️ ${t("preview_empty")}`
+        ? `⚠️ ${none}`
         : t("preview_count", { count });
   return (
     <div className="ds-editor-count" data-ds-empty={count === 0 ? "true" : undefined}>

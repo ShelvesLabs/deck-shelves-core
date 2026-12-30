@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { RoamingStoragePort } from "../../src/ports";
 import { parseSettings, type SettingsDocument } from "../../src/settings/model";
 import type { SaveOptions } from "../../src/settings/store";
+import { EARLIER_COPY_KEYS } from "../../src/sync/copies";
 import { cloudSync, payloadOf, SYNC_KEY, type SyncNotice } from "../../src/sync/sync";
 import { manualEnvironment, recordingLog } from "../support/fakes";
 import type { Doc } from "../../src/settings/values";
@@ -27,14 +28,19 @@ interface Given {
   standing?: boolean;
   /** How many saves of "last synced" a concurrent save drops. */
   drops?: number;
+  /** Other keys the account holds. */
+  others?: Record<string, string>;
+  /** The place can remove a key. */
+  removes?: boolean;
 }
 
-function harness(given: Given = {}) {
-  const environment = manualEnvironment(Date.parse("2026-10-15T15:00:00Z"));
-  const values = new Map<string, string>(given.cloud ? [[SYNC_KEY, given.cloud]] : []);
+/** The account's roaming storage, with what it holds and every call made to it. */
+function accountOf(given: Given) {
+  const values = new Map<string, string>(Object.entries(given.others ?? {}));
+  if (given.cloud) values.set(SYNC_KEY, given.cloud);
   const calls: string[] = [];
   const gates: Partial<Record<"read" | "write", Promise<void>>> = {};
-  const roaming: RoamingStoragePort = {
+  const fixed: RoamingStoragePort = {
     ceiling: given.ceiling,
     async read(key) {
       calls.push(`read ${key}`);
@@ -47,6 +53,16 @@ function harness(given: Given = {}) {
       if (!given.noReadBack) values.set(key, value);
     },
   };
+  const remove = async (key: string) => {
+    calls.push(`remove ${key}`);
+    values.delete(key);
+  };
+  return { values, calls, gates, roaming: given.removes ? { ...fixed, remove } : fixed };
+}
+
+function harness(given: Given = {}) {
+  const environment = manualEnvironment(Date.parse("2026-10-15T15:00:00Z"));
+  const { values, calls, gates, roaming } = accountOf(given);
   let shown: SettingsDocument = doc(given.local ?? { shelves: [shelf("a")] });
   let drops = given.drops ?? 0;
   const dropped = (next: SettingsDocument): SettingsDocument => {
@@ -154,6 +170,110 @@ function harness(given: Given = {}) {
 }
 
 const copy = (settings: Doc, updatedAt = 1) => JSON.stringify({ updatedAt, settings });
+
+describe("the copies earlier versions left in the account", () => {
+  const NOW = Date.parse("2026-10-15T15:00:00Z");
+  const DAY = 86_400_000;
+  const [V2, V1] = EARLIER_COPY_KEYS as [string, string];
+  const others = (v2Days: number, v1 = copy({}, NOW - DAY)) => ({
+    [V2]: copy({}, NOW - v2Days * DAY),
+    [V1]: v1,
+    [`${V2}-kept`]: "another's",
+    "another-plugin-settings": "another's",
+  });
+  const synced = async (given: Given) => {
+    const h = harness(given);
+    h.sync.start();
+    h.settle();
+    await h.environment.advance(1_000);
+    return h;
+  };
+  const keys = (h: { values: Map<string, string> }) => [...h.values.keys()].sort();
+
+  it("are the two keys the earlier lines wrote, by exact name", () => {
+    expect(EARLIER_COPY_KEYS).toEqual([
+      "deck-shelves-settings-sync-v2",
+      "deck-shelves-settings-sync-v1",
+    ]);
+  });
+
+  it("lose the one nothing wrote for a month once in sync, and no other key goes", async () => {
+    const h = await synced({ removes: true, others: others(31) });
+    expect(h.calls.filter((c) => c.startsWith("remove"))).toEqual([`remove ${V2}`]);
+    expect(keys(h)).toEqual([SYNC_KEY, V1, `${V2}-kept`, "another-plugin-settings"].sort());
+    h.calls.length = 0;
+    await h.environment.advance(3 * 60_000);
+    expect(h.calls).toEqual([`read ${SYNC_KEY}`]);
+  });
+
+  it("stay when the account changes or the sync is held before the pass ends, and go at the next", async () => {
+    type Harness = ReturnType<typeof harness>;
+    const events = [(h: Harness) => h.changeAccount(), (h: Harness) => h.holdSync()];
+    for (const event of events) {
+      const h = harness({ removes: true, others: others(31) });
+      h.sync.start();
+      h.settle();
+      await h.environment.advance(1);
+      event(h);
+      await h.environment.advance(1_000);
+      expect(h.calls.filter((c) => c.startsWith("remove"))).toEqual([]);
+    }
+    const h = harness({ removes: true, others: others(31) });
+    h.sync.start();
+    h.settle();
+    await h.environment.advance(1);
+    h.holdSync();
+    await h.environment.advance(1_000);
+    h.lift();
+    await h.environment.advance(1_000);
+    expect(h.calls.filter((c) => c.startsWith("remove"))).toEqual([`remove ${V2}`]);
+  });
+
+  it("go at the first pass after the user stops keeping them", async () => {
+    const local = { cloudSyncKeepLatestOnly: false, shelves: [shelf("a")] };
+    const h = await synced({ removes: true, others: others(31), local });
+    await h.edit({ cloudSyncKeepLatestOnly: true });
+    await h.environment.advance(5_000);
+    expect(h.calls.filter((c) => c.startsWith("remove"))).toEqual([`remove ${V2}`]);
+  });
+
+  it("stay while written within the month, without a date, or kept by the user", async () => {
+    const lately = await synced({ removes: true, others: others(29, "no date") });
+    expect(lately.calls.filter((c) => c.startsWith("remove"))).toEqual([]);
+    const local = { cloudSyncKeepLatestOnly: false, shelves: [shelf("a")] };
+    const kept = await synced({ removes: true, others: others(31), local });
+    expect(kept.calls.filter((c) => c.startsWith("remove"))).toEqual([]);
+  });
+
+  it("are cleaned at once on request, with what the account held before and holds after", async () => {
+    const h = await synced({ removes: true, others: others(2) });
+    expect(h.sync.copies.available).toBe(true);
+    expect(await h.sync.copies.inUse()).toBe(true);
+    const own = h.values.get(SYNC_KEY)?.length ?? 0;
+    const earlier = (h.values.get(V2)?.length ?? 0) + (h.values.get(V1)?.length ?? 0);
+    expect(await h.sync.copies.clean()).toEqual({ before: own + earlier, after: own });
+    expect(keys(h)).toEqual([SYNC_KEY, `${V2}-kept`, "another-plugin-settings"].sort());
+    expect(await h.sync.copies.inUse()).toBe(false);
+  });
+
+  it("stay where the place removes no key, and while this line has no copy of its own", async () => {
+    const fixed = await synced({ others: others(31) });
+    expect(fixed.sync.copies.available).toBe(false);
+    expect(await fixed.sync.copies.clean()).toBeUndefined();
+    const off = { cloudSyncEnabled: false, shelves: [shelf("a")] };
+    const none = await synced({ removes: true, others: others(31), local: off });
+    expect(await none.sync.copies.clean()).toBeUndefined();
+    expect(keys(none)).toContain(V2);
+    const unsent = await synced({ removes: true, others: others(31), noReadBack: true });
+    const held = [...unsent.values.values()].reduce((total, text) => total + text.length, 0);
+    const theirs = "another's".length * 2;
+    expect(await unsent.sync.copies.clean()).toEqual({
+      before: held - theirs,
+      after: held - theirs,
+    });
+    expect(keys(unsent)).toContain(V2);
+  });
+});
 
 describe("when a pass runs", () => {
   it("runs once the account is settled, 4 s after a change and every 3 minutes", async () => {
@@ -352,6 +472,35 @@ describe("the payload", () => {
       expect((h.shown().shelves as Doc[]).map((s: Doc) => s.id)).toEqual(["a"]);
       expect(h.cloud().settings.shelves.map((s: Doc) => s.id)).toEqual(["a"]);
     }
+  });
+
+  it("counts a copy whose settings are null, or a list, as no copy, and writes over it", async () => {
+    for (const settings of [null, []]) {
+      const unreadable = JSON.stringify({ updatedAt: 9, settings });
+      for (const given of [{ cloud: unreadable }, { earlier: unreadable }]) {
+        const h = harness(given);
+        h.sync.start();
+        h.settle();
+        await h.environment.advance(1);
+        expect(h.cloud().settings.shelves.map((s: Doc) => s.id)).toEqual(["a"]);
+      }
+    }
+  });
+
+  it("adopts a shelf the copy holds without a clock, and keeps it in the copy", async () => {
+    const { schemaVersion } = doc({});
+    const undated = { id: "z", title: "Z", source: { type: "tab", tab: "all" } };
+    const h = harness({ cloud: copy({ schemaVersion, shelves: [undated] }) });
+    h.sync.start();
+    h.settle();
+    await h.environment.advance(1);
+    expect((h.shown().shelves as Doc[]).map((s: Doc) => s.id).sort()).toEqual(["a", "z"]);
+    expect(
+      h
+        .cloud()
+        .settings.shelves.map((s: Doc) => s.id)
+        .sort(),
+    ).toEqual(["a", "z"]);
   });
 
   it("writes nothing above the ceiling, and leaves the game lists out when that fits", async () => {

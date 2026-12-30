@@ -197,6 +197,7 @@ export const CONTROLS: Readonly<Record<string, Control>> = {
     section: "online",
   },
   cloudSyncEnabled: { panel: "normal", column: "normal", section: "online" },
+  cloudSyncKeepLatestOnly: { panel: "normal", column: "normal", section: "online" },
   onlineWishlistEnabled: {
     panel: "normal",
     column: "normal",

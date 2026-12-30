@@ -1,6 +1,7 @@
 // The search field at the top of the panel: its sections, rows and lists found by their texts,
 // and a pick that opens the way to the row and focuses it.
 import { useContext, useEffect, useMemo, useRef } from "react";
+import { placeGives } from "../../panel/place";
 import { type Hit, type SearchIndex, searchIndex, type Target } from "../../search/search";
 import { developerMode } from "../../settings/controls";
 import { hiddenRowKeys, levelFields } from "../../settings/level";
@@ -57,18 +58,20 @@ function foundOf(hit: Hit, view: PanelView, index: SearchIndex, column: boolean)
 // The index lives while the language does; a kind's entities are read again when its list changes.
 function useIndex(view: PanelView): SearchIndex {
   const { t, doc } = view;
+  const { ports } = view.facade;
   const current = useRef(doc);
   current.current = doc;
   const index = useMemo(
     () =>
       searchIndex({
-        targets: panelTargets,
+        // What the place does not give is not there to find.
+        targets: () => panelTargets().filter((target) => placeGives(ports, rowOf(target))),
         entities: panelEntities(() => current.current),
         texts: () => ({ user: t, english: englishTexts }),
         technical: () => developerMode(current.current),
         limit: MOST,
       }),
-    [t],
+    [t, ports],
   );
   const developer = developerMode(doc);
   useEffect(() => index.dropTexts(), [index, developer]);

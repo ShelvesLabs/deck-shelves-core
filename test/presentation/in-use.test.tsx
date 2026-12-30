@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // What is in use above the interface level: `test/fixtures/in-use.json` names each line with its
 // value and the levels it shows at, over a document with everything on.
+import { act } from "react";
 import { describe, expect, it } from "vitest";
 import english from "../../i18n/en-US.json";
 import { STOP } from "../../src/presentation/search-field";
@@ -74,8 +75,9 @@ const IN_USE: Doc = {
   verboseLoggingEnabled: true,
 };
 
-async function drawn(fields: Doc) {
-  const p = await drawPanel({ ...PLAIN, ...fields }, OPTIONS);
+async function drawn(fields: Doc, ports: Doc = {}) {
+  const options = { ...OPTIONS, ports: { ...OPTIONS.ports, ...ports } };
+  const p = await drawPanel({ ...PLAIN, ...fields }, options);
   // The question about the account's settings would hold the focus.
   await p.click(p.button(t("account_choice_later")));
   return p;
@@ -125,6 +127,14 @@ async function* partsOf(p: Drawn, surface: SurfaceName) {
     await openAll(p, part);
     yield part;
   }
+}
+
+/** The ids of the lines a surface draws. */
+async function toldOn(p: Drawn, surface: SurfaceName) {
+  const ids: (string | undefined)[] = [];
+  for await (const part of partsOf(p, surface))
+    ids.push(...lines(part).map((line) => line.dataset.dsInUse));
+  return ids;
 }
 
 const told = (surface: SurfaceName, level: string) =>
@@ -300,6 +310,40 @@ describe("the rows the panel hides", () => {
     });
     await p.drawColumn();
     expect(lines(p.column).map((one) => one.dataset.dsInUse)).not.toContain("panelEyes");
+    await p.close();
+  });
+
+  it("tell nothing of a control the place does not give", async () => {
+    const lacking = ["shelfHeroBackground", "recentsReplaceSource", "contextSearchLook"];
+    const toldOf = async (ports?: Doc) => {
+      const p = await drawn({ ...IN_USE, ...LEVELS.light }, ports);
+      const found = [...(await toldOn(p, "panel")), ...(await toldOn(p, "column"))];
+      await p.close();
+      return lacking.filter((id) => found.includes(id));
+    };
+    expect(await toldOf()).toEqual(lacking);
+    expect(await toldOf({ home: undefined, recents: undefined })).toEqual([]);
+  });
+
+  it("tell that the account keeps every copy, and clean only at the level of the switch", async () => {
+    const held = new Map<string, string>();
+    const roamingStorage = {
+      read: async (key: string) => held.get(key),
+      write: async (key: string, value: string) => void held.set(key, value),
+      remove: async (key: string) => void held.delete(key),
+    };
+    const fields = { ...LEVELS.light, cloudSyncEnabled: true, cloudSyncKeepLatestOnly: false };
+    const p = await drawn(fields, { roamingStorage });
+    await p.env.advance(2_000);
+    await act(async () => p.screen().facade.accounts.resumeSync());
+    await openAll(p, p.container);
+    const line = () =>
+      lines(p.container).find((l) => l.dataset.dsInUse === "cloudSyncKeepLatestOnly");
+    expect(line()).toBeDefined();
+    expect(p.text()).not.toContain(t("cloud_sync_clean_now"));
+    await p.click(backOf(line() as HTMLElement) as HTMLElement);
+    expect(p.saved().cloudSyncKeepLatestOnly).toBe(true);
+    expect(line()).toBeUndefined();
     await p.close();
   });
 });

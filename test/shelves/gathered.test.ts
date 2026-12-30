@@ -6,6 +6,7 @@ import type { LibraryApp } from "../../src/ports";
 import { recipeReads } from "../../src/providers/recipes";
 import { definitionsOf } from "../../src/shelves/aliases";
 import { NAME_SORT } from "../../src/providers/definitions";
+import { gatherer } from "../../src/shelves/gather";
 import { gatheredFields, shelfDependencies } from "../../src/shelves/resolve";
 import { schemaOf } from "../../src/shelves/schema";
 import type { Stored } from "../../src/settings/values";
@@ -77,6 +78,62 @@ describe("what a shelf's snapshot gathers", () => {
       source: { type: "composite", sources: [{ type: "wishlist" }] },
     });
     expect(wishlist).toContain("game.inLibrary");
+  });
+
+  it("holds each game cell under its app's number, and a device cell asked for under every app", async () => {
+    const known = (value: unknown) => ({ state: "known", value }) as const;
+    const field = (type: string, scope: string) => ({ type, descriptor: { scope } });
+    const broker = {
+      fields: () =>
+        new Map([
+          ["game.name", field("string", "game")],
+          ["device.docked", field("boolean", "device")],
+          ["device.charging", field("boolean", "device")],
+        ]),
+      snapshot: async (query: { scope: string }) => ({
+        completeness: "complete",
+        cells:
+          query.scope === "game"
+            ? new Map([
+                [
+                  "game.name",
+                  new Map([
+                    ["20", known("B")],
+                    ["10", known("A")],
+                  ]),
+                ],
+              ])
+            : new Map([
+                ["device.docked", new Map([["local", known(true)]])],
+                ["device.charging", new Map()],
+              ]),
+      }),
+    };
+    const gather = gatherer(broker as never, () => [10, 20, 30]);
+    const got = await gather([20, 10], undefined, new Set(["game.name", "device.docked"]));
+    const cells = [...got.snapshot.cells].map(([id, row]) => [id, [...row]]);
+    expect(cells).toEqual([
+      [
+        "game.name",
+        [
+          [20, known("B")],
+          [10, known("A")],
+        ],
+      ],
+      [
+        "device.docked",
+        [
+          [20, known(true)],
+          [10, known(true)],
+        ],
+      ],
+    ]);
+    expect([...got.device]).toEqual([
+      ["device.docked", known(true)],
+      ["device.charging", { state: "unknown" }],
+    ]);
+    expect(got.snapshot.items).toEqual([10, 20, 30]);
+    expect(got.snapshot.loading).toBe(false);
   });
 
   it("leaves out a sort key no field or definition holds", () => {

@@ -492,6 +492,8 @@ export interface LibraryPort {
   quickAction?(appId: number): QuickAction | undefined;
   /** The library folders, listed again on each call. */
   folders?(): Promise<readonly LibraryFolder[]>;
+  /** Whether the place tells which apps the user hid; it does without the member. */
+  tellsHidden?(): boolean;
   /** The client's own names of the Steam features, by the store's id. */
   featureNames?(): Readonly<Record<string, string>>;
   /** The client's recent games, newest first. */
@@ -509,6 +511,10 @@ export interface LibraryPort {
    *  changed, all when left out. An empty `apps` tells that every app's art was renewed. */
   subscribe(listener: (change: { readonly apps?: readonly number[] }) => void): () => void;
 }
+
+/** Whether the place leaves the hidden apps out of what it tells. */
+export const hiddenLeftOut = (library: LibraryPort | undefined): boolean =>
+  library?.tellsHidden?.() === false;
 
 /** The signed-in account, as the place knows it. */
 export interface AccountPort {
@@ -530,6 +536,8 @@ export interface RoamingStoragePort {
   read(key: string): Promise<string | undefined>;
   /** Stores a value under `key`. */
   write(key: string, value: string): Promise<void>;
+  /** Removes `key` and its value; left out where the place cannot. */
+  remove?(key: string): Promise<void>;
   /** The longest value, in characters, the place stores intact, when it knows. */
   readonly ceiling?: number;
 }
@@ -821,16 +829,16 @@ export const QAM_TABS = [
 /** One of the client's Quick Access tabs, by name. */
 export type QamTab = (typeof QAM_TABS)[number];
 
-/** A place among a tab's rows: below what the tab keeps in place, after the control that sets the
- *  performance overlay's level, or after the last row. */
-export type QamSectionAnchor = "top" | "after-overlay-level" | "end";
+/** A place among a tab's rows: below what the tab keeps in place, before or after the control that
+ *  sets the performance overlay's level, or after the last row. */
+export type QamSectionAnchor = "top" | "before-overlay-level" | "after-overlay-level" | "end";
 
 /** Each tab's anchors in on-screen order. */
 export const QAM_SECTION_ANCHORS: Readonly<Record<QamTab, readonly QamSectionAnchor[]>> = {
   notifications: ["top", "end"],
   friends: ["top", "end"],
   "quick-settings": ["top", "end"],
-  performance: ["top", "after-overlay-level", "end"],
+  performance: ["top", "before-overlay-level", "after-overlay-level", "end"],
   soundtrack: ["top", "end"],
   help: ["top", "end"],
 };

@@ -5,9 +5,9 @@ import english from "../../i18n/en-US.json";
 import { sharedCoexistence } from "../../src/coexistence/shared";
 import { settingsTabs } from "../../src/presentation/pages/settings";
 import type { AppLanguages, ControllerButton, InputEvent, StoragePort } from "../../src/ports";
-import { fakeLibrary } from "../support/library";
 import { memoryStorage } from "../support/fakes";
-import { focusProps, pressOn } from "../support/rows";
+import { fakeLibrary } from "../support/library";
+import { focusProps, games, pressOn } from "../support/rows";
 import { BASE, drawPanel, type PanelOptions } from "../support/screens";
 import type { Doc } from "../../src/settings/values";
 
@@ -1301,6 +1301,26 @@ describe("the Statistics and Suggestions tabs", () => {
     await p.press(t("settings_statistics_usage_clear"), p.dialog());
     expect(usage?.summary().totalDays).toBe(0);
     await p.close();
+  });
+
+  it("count no hidden games where the place leaves them out", async () => {
+    const bars = async (more: object) => {
+      const library = Object.assign(fakeLibrary(games(3, (i) => ({ favorite: i === 0 }))), more);
+      const p = await settingsPage(SHELVES, { ports: { library } });
+      await p.tab(t("settings_card_statistics_title"));
+      await p.wait(100);
+      const list = named(p.page, '[role="list"]', t("settings_statistics_lib_composition"));
+      const text = list?.textContent ?? "";
+      await p.close();
+      return text;
+    };
+    const told = await bars({});
+    expect(told).toContain(t("stat_favorite_games"));
+    expect(told).toContain(t("stat_hidden_games"));
+    const leftOut = await bars({ tellsHidden: () => false });
+    expect(leftOut).toContain(t("stat_favorite_games"));
+    expect(leftOut).not.toContain(t("stat_hidden_games"));
+    expect(leftOut).not.toContain("hidden_games");
   });
 
   it("ask no provider and read no usage at Light, whose tab holds the recap alone", async () => {

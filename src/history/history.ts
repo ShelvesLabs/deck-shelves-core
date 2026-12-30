@@ -453,6 +453,11 @@ export function createHistory(o: HistoryOptions) {
     });
   }
 
+  function ended(made: Parts): Promise<void> {
+    made.launches.stop();
+    return made.collector.close();
+  }
+
   async function unassignedPending(made: Parts) {
     if ((await read(o.storage, DECISION_KEY)) !== undefined) return false;
     if (await holdsAny(made.data, USAGE, UNASSIGNED)) return true;
@@ -589,11 +594,11 @@ export function createHistory(o: HistoryOptions) {
       changed.tell();
     },
     subscribe: changed.add,
-    async close() {
+    /** Stops hearing the place and writes what waits, both in this turn once the history is
+     *  open. */
+    close(): Promise<void> {
       for (const stop of stops.splice(0)) stop();
-      const made = await opened;
-      made?.launches.stop();
-      await made?.collector.close();
+      return parts ? ended(parts) : opened.then((made) => made && ended(made));
     },
   };
 }

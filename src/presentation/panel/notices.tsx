@@ -3,7 +3,9 @@
 // sync waiting for the account and, once, what the play history keeps.
 import { ShBanner, ShButton, ShButtonSet } from "@shelveslabs/ui";
 import { useEffect, useState } from "react";
+import { sizeText } from "../../diagnostics/caches";
 import { isUpdatePending } from "../../panel/notice";
+import type { Cleaned } from "../../sync/copies";
 import { confirmAction } from "../dialogs";
 import { openExportAndReset } from "../files";
 import { hostPageOpener } from "../host-page";
@@ -12,7 +14,7 @@ import { openSettings } from "../pages/page";
 import { leaveSafeMode, recoveryEntries } from "../recovery";
 import { type Screen, useReading, useScreen } from "../screen";
 import { openRestore, openSnapshotPicker, useSnapshots } from "../snapshots";
-import { usePanelView } from "./rows";
+import { Toggle, usePanelView } from "./rows";
 
 const ERROR_LENGTH = 140;
 
@@ -228,14 +230,66 @@ export function SmartFirstRunNotice({ onAdd }: { onAdd?: () => void }) {
   );
 }
 
+function useSyncHeld(): boolean {
+  const { facade } = usePanelView();
+  return useReading({
+    current: facade.accounts.syncHeld,
+    subscribe: facade.accounts.onSyncResumed,
+  });
+}
+
+/** Under the sync's row, where the place can remove a copy and the sync runs: the switch that
+ *  keeps only the latest copy in the account, and the cleaning at once. */
+export function SyncCopies() {
+  const { facade, t, doc, draws, lets } = usePanelView();
+  const held = useSyncHeld();
+  if (held || !facade.syncCopies.available || !lets("cloudSyncEnabled")) return null;
+  return (
+    <>
+      <Toggle
+        field="cloudSyncKeepLatestOnly"
+        label={t("cloud_sync_keep_latest")}
+        checked={doc.cloudSyncKeepLatestOnly !== false}
+        startsOn
+        indent={1}
+      />
+      {draws("cloudSyncKeepLatestOnly") ? <CleanCopies /> : null}
+    </>
+  );
+}
+
+// The cleaning, with what the account held before and holds after. A copy an earlier version wrote
+// lately is asked about first.
+function CleanCopies() {
+  const screen = useScreen();
+  const { facade, t } = usePanelView();
+  const [cleaned, setCleaned] = useState<Cleaned>();
+  const clean = () => void facade.syncCopies.clean().then(setCleaned);
+  const ask = () =>
+    confirmAction(screen, {
+      title: t("cloud_sync_clean_title"),
+      body: t("cloud_sync_clean_in_use"),
+      okText: t("cloud_sync_clean_now"),
+      cancelText: t("cancel"),
+      onConfirm: clean,
+    });
+  const press = () => void facade.syncCopies.inUse().then((inUse) => (inUse ? ask() : clean()));
+  const sizes = cleaned && { before: sizeText(cleaned.before), after: sizeText(cleaned.after) };
+  return (
+    <div className="ds-note">
+      <span>{sizes ? t("cloud_sync_clean_result", sizes) : t("cloud_sync_keep_latest_desc")}</span>
+      <ShButtonSet align="start">
+        <ShButton onActivate={press}>{t("cloud_sync_clean_now")}</ShButton>
+      </ShButtonSet>
+    </div>
+  );
+}
+
 /** The sync held back for a new account, with the way to let it run. */
 export function SyncHold() {
   const screen = useScreen();
   const { facade, t } = usePanelView();
-  const held = useReading({
-    current: facade.accounts.syncHeld,
-    subscribe: facade.accounts.onSyncResumed,
-  });
+  const held = useSyncHeld();
   if (!held) return null;
   const ask = () =>
     confirmAction(screen, {

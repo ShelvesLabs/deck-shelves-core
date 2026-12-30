@@ -316,6 +316,13 @@ function cellValue(field: string, entity: string, app: LibraryApp | undefined, s
   return READ[field.slice("game.".length)]?.(app, s);
 }
 
+// Every call reads the whole library: the apps go straight into the map.
+function byEntity(listed: readonly LibraryApp[]): Map<string, LibraryApp> {
+  const apps = new Map<string, LibraryApp>();
+  for (const app of listed) apps.set(String(app.appId), app);
+  return apps;
+}
+
 export function gameProvider(sources: GameSources): DataProviderDescriptor {
   return {
     id: "game",
@@ -324,7 +331,7 @@ export function gameProvider(sources: GameSources): DataProviderDescriptor {
     aliases: OFFICIAL_ALIASES,
     async resolve(query): Promise<DataEnvelope> {
       await sources.ready?.(query.fields);
-      const apps = new Map(sources.library.apps().map((a) => [String(a.appId), a] as const));
+      const apps = byEntity(sources.library.apps());
       const read = reading(sources);
       const cells: Record<string, Record<string, DataCell>> = {};
       for (const entity of query.entities) {

@@ -3,7 +3,15 @@ import { describe, expect, it } from "vitest";
 import * as integrations from "../src/integrations";
 import { kitPassed, runPortKit } from "../src/port-kit";
 import { incomplete, PORTS, PORTS_VERSION, unavailable } from "../src/port-set";
-import { type InputEvent, NETWORK_HOSTS, NetworkError, type QamSection } from "../src/ports";
+import {
+  hiddenLeftOut,
+  type InputEvent,
+  NETWORK_HOSTS,
+  NetworkError,
+  QAM_SECTION_ANCHORS,
+  type QamSection,
+  type QamTab,
+} from "../src/ports";
 import { startCore } from "../src/start";
 import { backendHosts } from "./support/backend";
 import { manualEnvironment, memoryStorage } from "./support/fakes";
@@ -229,6 +237,74 @@ describe("the port kit", () => {
       expect.arrayContaining(["appearance.theme", "appearance.reducedMotion"]),
     );
     expect(incomplete({ ...bindings(), appearance: {} })).toEqual([]);
+  });
+
+  it("takes its own key back from a roaming storage that removes, and fails one that keeps it", async () => {
+    const check = "roaming storage keeps a text";
+    const kept = new Map<string, string>();
+    const roaming = {
+      read: async (key: string) => kept.get(key),
+      write: async (key: string, value: string) => void kept.set(key, value),
+    };
+    const run = async (remove?: (key: string) => Promise<void>) => {
+      const roamingStorage = remove ? { ...roaming, remove } : roaming;
+      const results = await runPortKit(
+        { ...bindings(), roamingStorage },
+        { statedVersion: PORTS_VERSION },
+      );
+      return results.find((r) => r.check === check)?.ok;
+    };
+    expect(unavailable(bindings())).toContain("roamingStorage.remove");
+    expect(await run(async (key) => void kept.delete(key))).toBe(true);
+    expect([...kept.keys()]).toEqual([]);
+    expect(await run()).toBe(true);
+    expect([...kept.keys()]).toEqual(["port-kit-check"]);
+    expect(await run(async () => {})).toBe(false);
+  });
+
+  it("lets a library say whether it tells the hidden apps, with a yes or a no", async () => {
+    const b = bindings();
+    expect(unavailable(b)).toContain("library.tellsHidden");
+    expect(incomplete(b)).toEqual([]);
+    const check = "library says whether it tells the hidden apps";
+    const said = async (answer?: unknown) => {
+      const library = Object.assign(
+        fakeLibrary([]),
+        answer === undefined ? {} : { tellsHidden: () => answer },
+      );
+      const results = await runPortKit({ ...b, library }, { statedVersion: PORTS_VERSION });
+      return results.filter((r) => r.check === check).map((r) => r.ok);
+    };
+    expect(await said()).toEqual([]);
+    expect(await said(false)).toEqual([true]);
+    expect(await said(true)).toEqual([true]);
+    expect(await said("no")).toEqual([false]);
+    expect(hiddenLeftOut(b.library)).toBe(false);
+    expect(hiddenLeftOut({ ...b.library, tellsHidden: () => true })).toBe(false);
+    expect(hiddenLeftOut({ ...b.library, tellsHidden: () => false })).toBe(true);
+  });
+
+  it("lists the place before the overlay level, which earlier bindings leave unanswered", async () => {
+    expect(QAM_SECTION_ANCHORS.performance).toEqual([
+      "top",
+      "before-overlay-level",
+      "after-overlay-level",
+      "end",
+    ]);
+    const known = fakeTabSections();
+    const earlier = {
+      ...known.port,
+      anchors(tab: QamTab) {
+        const answer = known.port.anchors(tab);
+        const anchors = answer.anchors.filter((anchor) => anchor !== "before-overlay-level");
+        return { ...answer, anchors };
+      },
+    };
+    const results = await runPortKit(
+      { ...bindings(), tabSections: earlier },
+      { statedVersion: "2.10.0" },
+    );
+    expect(results.filter((r) => !r.ok)).toEqual([]);
   });
 
   it("fails another major, a missing Lifecycle, a writing Earlier records and an id that changes", async () => {

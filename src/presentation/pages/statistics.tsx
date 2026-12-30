@@ -495,8 +495,11 @@ function LibraryTrends({ groups }: { groups: readonly StatisticsGroup[] | undefi
   const total = num("total_games");
   if (total <= 0) return null;
   const slice = (id: string) => ({ key: id, label: label(id), value: num(id) });
+  // An entry the provider left out has no row.
   const rows = (ids: readonly [string, number?][]) =>
-    ids.map(([id, value]) => ({ key: id, label: label(id), value: value ?? num(id) }));
+    ids
+      .filter(([id]) => byId.has(id))
+      .map(([id, value]) => ({ key: id, label: label(id), value: value ?? num(id) }));
   return (
     <PageSection
       id="stat-library"

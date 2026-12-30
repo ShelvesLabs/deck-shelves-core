@@ -43,6 +43,7 @@ export const PORTS = {
       "descriptions",
       "quickAction",
       "folders",
+      "tellsHidden",
       "featureNames",
       "recent",
       "screenshots",
@@ -60,6 +61,7 @@ export const PORTS = {
       "descriptions",
       "quickAction",
       "folders",
+      "tellsHidden",
       "featureNames",
       "recent",
       "screenshots",
@@ -102,7 +104,10 @@ export const PORTS = {
     optional: ["screensaverShown"],
   },
   appearance: { members: ["theme", "reducedMotion"], optional: ["theme", "reducedMotion"] },
-  roamingStorage: { members: ["read", "write", "ceiling"], optional: ["ceiling"] },
+  roamingStorage: {
+    members: ["read", "write", "remove", "ceiling"],
+    optional: ["remove", "ceiling"],
+  },
   steamCollections: {
     members: ["create", "createDynamic", "rename", "add", "remove", "delete", "report"],
     optional: ["createDynamic"],

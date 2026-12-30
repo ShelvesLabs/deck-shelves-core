@@ -351,7 +351,7 @@ export function startRuntime(options: RuntimeOptions): Runtime {
 
   // Ends every mount and clears each entry's live unsubscribe, so the next drain judges it again.
   async function endMounts() {
-    await bounded(() => Promise.all([...mounts.keys()].map(end)), WAIT);
+    if (mounts.size > 0) await bounded(() => Promise.all([...mounts.keys()].map(end)), WAIT);
     for (const m of mounts.values()) release(m);
     mounts.clear();
     forgetUnsubscribes();

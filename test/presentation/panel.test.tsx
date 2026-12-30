@@ -286,6 +286,105 @@ describe("the panel", () => {
     await p.close();
   });
 
+  it("leaves out the rows of a place with no Home, recents row or app menu, and says so", async () => {
+    const bare = { home: undefined, recents: undefined, appMenu: undefined };
+    const p = await drawPanel(EVERYTHING, { ports: bare });
+    await p.openAll();
+    const labels = p.rows().map((row) => row.querySelector(".sh-row__label")?.textContent);
+    const gone = [
+      "enabled",
+      "game_context_menu_enabled",
+      "hide_recents",
+      "shelf_hero_background",
+      "recents_replace_source",
+      "hide_home_tabs",
+      "context_search_toggle",
+      "context_search_keyboard",
+      "context_search_on_enter",
+      "side_nav_toggle",
+    ];
+    expect(gone.filter((key) => labels.includes(t(key)))).toEqual([]);
+    expect(labels).toContain(t("auto_collapse_enabled"));
+    expect(labels).toContain(t("check_for_updates"));
+    expect(p.text()).toContain(t("place_without_home"));
+    expect(p.text()).not.toContain(t("place_controls_left_out"));
+    expect(p.text()).not.toContain(t("section_navigation"));
+    expect(p.text()).not.toContain(t("context_search_look"));
+    await p.close();
+  });
+
+  it("leaves out only what the place's Home and app menu lack, with one line for it", async () => {
+    const home = { mount: () => ({ ready() {}, remove() {} }), overlay: () => undefined };
+    const p = await drawPanel(EVERYTHING, { ports: { home, appMenu: {} } });
+    await p.openAll();
+    const labels = p.rows().map((row) => row.querySelector(".sh-row__label")?.textContent);
+    const drawn = (key: string) => labels.includes(t(key));
+    expect(["enabled", "context_search_toggle", "side_nav_toggle"].filter(drawn)).toHaveLength(3);
+    expect(
+      [
+        "game_context_menu_enabled",
+        "hide_recents",
+        "shelf_hero_background",
+        "hide_home_tabs",
+      ].filter(drawn),
+    ).toEqual([]);
+    expect(p.text()).toContain(t("place_controls_left_out"));
+    expect(p.text()).not.toContain(t("place_without_home"));
+    await p.close();
+  });
+
+  it("says nothing of its place where every row has what it acts through", async () => {
+    const p = await drawPanel(EVERYTHING);
+    expect(p.text()).not.toContain(t("place_controls_left_out"));
+    expect(p.text()).not.toContain(t("place_without_home"));
+    await p.close();
+  });
+
+  it("keeps only the latest copy by default and cleans now, where the place removes a copy", async () => {
+    const DAY = 86_400_000;
+    const held = new Map<string, string>();
+    const sync = {
+      read: async (key: string) => held.get(key),
+      write: async (key: string, value: string) => void held.set(key, value),
+    };
+    const syncing = { ...BASE, advancedModeEnabled: true, cloudSyncEnabled: true };
+    /** The panel with the sync let run for this account, and its copy in the account. */
+    const drawSyncing = async (roamingStorage: Doc) => {
+      const p = await drawPanel(syncing, { ports: { roamingStorage } });
+      await p.openAll();
+      await p.env.advance(2_000);
+      expect(p.text()).not.toContain(t("cloud_sync_keep_latest"));
+      await p.click(p.button(t("cloud_sync_account_resume")));
+      await p.click(p.button(t("cloud_sync_account_resume"), p.dialog()));
+      await p.env.advance(2_000);
+      await p.flush();
+      expect(held.has("deck-shelves-core-sync-v1")).toBe(true);
+      return p;
+    };
+    const fixed = await drawSyncing(sync);
+    expect(fixed.text()).toContain(t("cloud_sync_enabled"));
+    expect(fixed.text()).not.toContain(t("cloud_sync_keep_latest"));
+    expect(fixed.text()).not.toContain(t("cloud_sync_clean_now"));
+    await fixed.close();
+
+    held.clear();
+    const p = await drawSyncing({ ...sync, remove: async (key: string) => void held.delete(key) });
+    const earlier = JSON.stringify({ updatedAt: p.env.clock.now() - DAY, settings: {} });
+    held.set("deck-shelves-settings-sync-v2", earlier);
+    expect(p.row(t("cloud_sync_keep_latest")).getAttribute("aria-checked")).toBe("true");
+    expect(p.text()).toContain(t("cloud_sync_keep_latest_desc"));
+    await p.click(p.button(t("cloud_sync_clean_now")));
+    expect(p.dialog().textContent).toContain(t("cloud_sync_clean_in_use"));
+    expect(held.has("deck-shelves-settings-sync-v2")).toBe(true);
+    await p.click(p.button(t("cloud_sync_clean_now"), p.dialog()));
+    await p.flush();
+    expect(held.has("deck-shelves-settings-sync-v2")).toBe(false);
+    expect(p.text()).toMatch(/Before: [\d.,]+ (B|KB) · After: [\d.,]+ (B|KB)/);
+    await p.click(p.row(t("cloud_sync_keep_latest")));
+    expect(p.saved().cloudSyncKeepLatestOnly).toBe(false);
+    await p.close();
+  });
+
   it("keeps a row's field in the settings table", async () => {
     const table = await import("../../backend/deck_shelves_backend/sanitizer/settings-fields.json");
     for (const [, field] of ROWS) expect(Object.keys(table.fields)).toContain(field);

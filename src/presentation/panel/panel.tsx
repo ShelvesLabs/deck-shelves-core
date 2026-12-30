@@ -2,6 +2,7 @@
 // its title row.
 import { ShButton, ShFocusable, ShNavRow } from "@shelveslabs/ui";
 import { useContext, useEffect, useState } from "react";
+import { placeLine } from "../../panel/place";
 import { isVisibleShelf } from "../../settings/preferences";
 import { GearIcon, WandIcon } from "../icons";
 import { NativeIntegrations } from "../native/block";
@@ -23,7 +24,7 @@ import {
 import { Profiles } from "./profiles";
 import { RewindPanelRow } from "../rewind/entries";
 import { type Landing, type Seek, seekTo, useSeekEnd } from "../search-field";
-import { PanelContext, Toggle, usePanelDocument, ViewProvider } from "./rows";
+import { Note, PanelContext, Toggle, usePanelDocument, ViewProvider } from "./rows";
 import { PanelSearch } from "./search";
 import { Additional, Behavior, Experimental, Navigation, Online } from "./sections";
 import { GlobalVisual } from "./visual";
@@ -74,6 +75,14 @@ function ColumnRow() {
   );
 }
 
+/** The one line the panel says of a place that does not give all its controls act through. */
+function PlaceLine() {
+  const { facade } = useScreen();
+  const t = useTexts();
+  const line = placeLine(facade.ports);
+  return line ? <Note>{t(line)}</Note> : null;
+}
+
 // Left out by the user's eye in the column; the section itself knows its interface level.
 const hiddenByUser = (doc: Doc, id: string, meanwhile: ReadonlySet<string>) =>
   !meanwhile.has(id) &&
@@ -118,6 +127,7 @@ export function Panel() {
         checked={on && failure === undefined}
         disabled={failure !== undefined}
       />
+      <PlaceLine />
       <ColumnRow />
       {failure !== undefined ? <MountFailureNotice error={failure} /> : null}
       <SafeModeNotice />

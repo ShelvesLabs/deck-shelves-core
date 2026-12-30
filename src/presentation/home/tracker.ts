@@ -6,6 +6,7 @@ export interface HomeTracker {
   completed(): void;
   /** Asks for the first focus: the first visible row's under plain hiding, else the recents row's. */
   askFirstFocus(plain: boolean, first: string | undefined): void;
+  /** A card of the row took the focus; at app 0, one that is not a game's. */
   focused(shelfId: string, appId: number): void;
   /** The focus went out of the area, `elsewhere` when to another block of the Home. */
   left(elsewhere?: boolean): void;
@@ -19,6 +20,8 @@ export interface HomeView {
   readonly drawn: ReadonlySet<string>;
   readonly first?: string;
   readonly lastFocus?: { readonly shelfId: string; readonly appId: number };
+  /** The card that holds the focus; at app 0, one that is not a game's. */
+  readonly held?: { readonly shelfId: string; readonly appId: number };
   /** The card that held the focus when it last went out of the area. */
   readonly leftFrom?: { readonly shelfId: string; readonly appId: number };
   /** One of the area's cards holds the focus. */
@@ -64,12 +67,17 @@ export function homeTracker(hooks: {
     completed: () => hooks.completed(),
     askFirstFocus: (plain, first) => hooks.askFirstFocus(plain, first),
     focused(shelfId, appId) {
-      view = { ...view, lastFocus: { shelfId, appId }, holding: true, elsewhere: false };
-      hooks.holding?.(view.lastFocus);
+      const held = { shelfId, appId };
+      if (!(appId > 0)) {
+        view = { ...view, held };
+        return;
+      }
+      view = { ...view, held, lastFocus: held, holding: true, elsewhere: false };
+      hooks.holding?.(held);
     },
     left(elsewhere = false) {
       const leftFrom = view.holding ? view.lastFocus : view.leftFrom;
-      view = { ...view, holding: false, leftFrom, elsewhere };
+      view = { ...view, held: undefined, holding: false, leftFrom, elsewhere };
       hooks.holding?.(undefined);
     },
   };

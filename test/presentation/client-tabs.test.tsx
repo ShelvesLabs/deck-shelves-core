@@ -84,7 +84,7 @@ describe("the Tab sections port over the client's tabs", () => {
     t.set("help/end", "unsupported");
     expect(t.port.anchors("quick-settings")).toEqual({ anchors: ["top", "end"], reasons: {} });
     expect(t.port.anchors("performance")).toEqual({
-      anchors: ["top", "end"],
+      anchors: ["top", "before-overlay-level", "end"],
       reasons: { "after-overlay-level": "not-found" },
     });
     expect(t.port.anchors("help")).toEqual({
@@ -92,6 +92,13 @@ describe("the Tab sections port over the client's tabs", () => {
       reasons: { top: "unsupported", end: "unsupported" },
     });
     expect(t.port.anchors("voice-chat" as QamTab)).toEqual({ anchors: [], reasons: {} });
+  });
+
+  it("takes a section before the overlay level, on the performance tab alone", () => {
+    const t = start();
+    const before = { ...SECTION, anchor: "before-overlay-level" } as const;
+    expect(() => t.port.add({ ...before, tab: "help" })).toThrow("a tab and one of");
+    t.port.add({ ...before, tab: "performance" }).remove();
   });
 
   it("refuses a section by its first fault, an anchor not offered by its reason, and a fifth", () => {
