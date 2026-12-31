@@ -21,8 +21,7 @@ export type NoPair =
   | { readonly why: "filter"; readonly type?: string };
 
 export type Translation =
-  | { readonly ok: true; readonly filter: SteamCollectionFilter }
-  | ({ readonly ok: false } & NoPair);
+  { readonly ok: true; readonly filter: SteamCollectionFilter } | ({ readonly ok: false } & NoPair);
 
 export interface ShelfFacts {
   /** A smart shelf: its games come from a recipe. */

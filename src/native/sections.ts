@@ -12,14 +12,7 @@ import { AREA_PLACES, NATIVE_AREAS, type NativeArea, switchedOn } from "./areas"
 type Doc = Record<string, unknown>;
 
 export type NativeStatus =
-  | "off"
-  | "paused"
-  | "standing-by"
-  | "waiting"
-  | "unsupported"
-  | "unavailable"
-  | "failed"
-  | "live";
+  "off" | "paused" | "standing-by" | "waiting" | "unsupported" | "unavailable" | "failed" | "live";
 
 /** What decides whether a section is wanted, besides its switches. */
 export interface NativeConditions {

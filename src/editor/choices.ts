@@ -12,14 +12,7 @@ import { schemaOf } from "../shelves/schema";
 import { type ConditionField, holdsOnly, type ProviderName, rowFindings } from "./conditions";
 
 export type SourceType =
-  | "collection"
-  | "tab"
-  | "filter"
-  | "external"
-  | "wishlist"
-  | "store"
-  | "builtin"
-  | "smart";
+  "collection" | "tab" | "filter" | "external" | "wishlist" | "store" | "builtin" | "smart";
 
 export const SHELF_LIMIT_MAX = 50;
 export const DEFAULT_SHELF_LIMIT = 20;
