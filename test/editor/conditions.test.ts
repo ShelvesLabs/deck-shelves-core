@@ -63,6 +63,13 @@ core.runtime.global.api.registerDataProvider({
       filterType: "acme.short",
       condition: { field: "acme.score", operator: "lessThan", value: 10 },
     },
+    {
+      filterType: "acme.atLeast",
+      condition: { field: "acme.score", operator: "greaterThanOrEqual", value: { option: "min" } },
+      options: [
+        { name: "min", label: "Min", type: "number", min: 0, max: 10, step: 1, default: 1 },
+      ],
+    },
   ],
 });
 // The place says the client is in Brazilian Portuguese.
@@ -200,6 +207,14 @@ describe("the official types", () => {
       "filter.undefined",
     ]);
     expect(isComplete(filter("acme.short"))).toBe(true);
+  });
+
+  it("read a plugin's declared options as a shelf does, and not outside their shape", () => {
+    expect(isComplete(conditionOf("acme.atLeast"))).toBe(true);
+    expect(isComplete(filter("acme.atLeast", { min: 4 }))).toBe(true);
+    expect(choices.rowFindings(filter("acme.atLeast", { min: 11 })).map((d) => d.code)).toEqual([
+      "filter.unreadable",
+    ]);
   });
 
   it("leave a group's row as it is when a condition inside does not read, and a composite's not", () => {

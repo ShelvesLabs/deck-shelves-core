@@ -5,6 +5,7 @@ import type { DataProviderDescriptor, FilterAlias, RuleAlias, SortAlias } from "
 import type { Condition, Result } from "@santojon/resolver";
 import { describe, expect, it } from "vitest";
 import { activate } from "../../src/activation";
+import { conditionOf } from "../../src/editor/conditions";
 import {
   OFFICIAL_ALIASES,
   OFFICIAL_FILTER_TYPES,
@@ -95,6 +96,44 @@ const twoOfThree: DataProviderDescriptor = {
   ],
   async resolve(query) {
     const row = (id: string) => Object.fromEntries(flags(id).map((v, i) => [FLAGS[i], cell(v)]));
+    return { cells: Object.fromEntries(query.entities.map((id) => [id, row(id)])), complete: true };
+  },
+};
+
+// Players online per app, from 0 to 6.
+const players = (id: string) => Number(id) % 7;
+
+const club: DataProviderDescriptor = {
+  id: "club",
+  displayName: "Club",
+  fields: [
+    {
+      id: "club.playersOnline",
+      scope: "game",
+      type: "number",
+      displayName: "Players online",
+      uses: ["filter", "sort"],
+      dependsOnAccount: false,
+    },
+  ],
+  aliases: [
+    {
+      filterType: "club.playingNow",
+      displayName: "Playing now at least",
+      condition: {
+        field: "club.playersOnline",
+        operator: "greaterThanOrEqual",
+        value: { option: "min" },
+      },
+      options: [
+        { name: "min", label: "At least", type: "number", min: 0, max: 100, step: 1, default: 1 },
+      ],
+    },
+  ],
+  async resolve(query) {
+    const row = (id: string) => ({
+      "club.playersOnline": { known: true as const, value: players(id) },
+    });
     return { cells: Object.fromEntries(query.entities.map((id) => [id, row(id)])), complete: true };
   },
 };
@@ -204,6 +243,26 @@ describe("one path for the official ids and a plugin's aliases", () => {
     });
     expect(same(counted)).toEqual(same(pairs));
     expect(counted.ids.length).toBeGreaterThan(0);
+    await core.teardown();
+  });
+
+  it("reads a plugin's at-least option as the condition on its field, from a new row", async () => {
+    const { core, shelf } = start();
+    core.runtime.global.api.registerDataProvider(club);
+    const filtered = (condition: Condition) => shelf({ type: "filter", filter: { condition } });
+    const atLeast = (value: number) =>
+      filtered({ field: "club.playersOnline", operator: "greaterThanOrEqual", value });
+    const row = conditionOf("club.playingNow");
+    const set = (min: number) => ({
+      ...row,
+      options: { ...(row as { options: Doc }).options, min },
+    });
+    expect(same(await filtered(row))).toEqual(same(await atLeast(1)));
+    const five = await filtered(set(5));
+    expect(same(five)).toEqual(same(await atLeast(5)));
+    expect(five.ids.length).toBeGreaterThan(0);
+    // Past the option's maximum the type cannot be read, as one nothing defines.
+    expect(same(await filtered(set(500)))).toEqual(same(await filtered({ filter: "club.gone" })));
     await core.teardown();
   });
 
