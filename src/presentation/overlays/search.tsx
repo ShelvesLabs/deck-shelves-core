@@ -58,7 +58,8 @@ function typeKey(input: HTMLInputElement, field: Field, key: string) {
 
 function opened(input: HTMLInputElement, latest: RefObject<Field>): () => void {
   const { p } = latest.current;
-  if (input.value) input.select();
+  // A query given back goes on where it stopped: the caret after its last character.
+  input.setSelectionRange(input.value.length, input.value.length);
   if (p.keyboardOn) p.keyboard?.show(input);
   const release = keepFocus(input);
   const give = p.keyboard?.take?.((key) => typeKey(input, latest.current, key));

@@ -4,6 +4,7 @@
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import english from "../../i18n/en-US.json";
+import { shelfCss } from "../../src/presentation/shelf/styles";
 import { editShelf } from "../support/editor";
 import { fakeLibrary } from "../support/library";
 import { byName, drawHome, games, pressOn } from "../support/rows";
@@ -126,5 +127,20 @@ describe("the card grabbed in the preview", () => {
     await tell(cardIn(p, 109), "focusin");
     await scrollTo(rowIn(p), 35 * 86);
     expect(p.cards().slice(0, 7)).toEqual([102, 103, 104, 108, 109, 110, 130]);
+  });
+});
+
+describe("the editor's preview at its scale", () => {
+  it("shrinks its badges with its cards and keeps only a gap at its sides", async () => {
+    const p = await byHand();
+    const shelf = rowIn(p).closest(".ds-shelf") as HTMLElement;
+    expect(shelf.style.getPropertyValue("--ds-card-scale")).toBe("0.582");
+    for (const rule of [
+      ".ds-editor-preview .ds-new-badge-band { transform: scale(var(--ds-card-scale, 1)); transform-origin: 50% 0; }",
+      ".ds-editor-preview .ds-row-scroll { padding-inline-start: var(--ds-card-gap, 12px); }",
+      ".ds-editor-preview .ds-row-end { min-width: var(--ds-card-gap, 12px); }",
+    ])
+      expect(shelfCss).toContain(rule);
+    await p.close();
   });
 });

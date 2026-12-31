@@ -204,6 +204,20 @@ describe("the search", () => {
     expect((h.overlayBox.querySelector("input") as HTMLInputElement).value).toBe("");
   });
 
+  it("gives the query back with the caret after its last character, nothing selected", async () => {
+    const h = await draw(onHome());
+    await pressBoth(h, focusCard(h, "b", 102), "BUMPER_LEFT", "BUMPER_RIGHT");
+    await h.drawOverlay();
+    await typeInto(h, "zzzz");
+    await h.closeOverlay("back");
+    await later(h, 1_000);
+    await pressBoth(h, focusCard(h, "b", 102), "BUMPER_LEFT", "BUMPER_RIGHT");
+    await h.drawOverlay();
+    const input = h.overlayBox.querySelector("input") as HTMLInputElement;
+    expect(input.value).toBe("zzzz");
+    expect([input.selectionStart, input.selectionEnd]).toEqual([4, 4]);
+  });
+
   it("asks no focus back as it closes from a card that is not a game's, which the place returns to", async () => {
     const { h, more } = await onMoreCard("b");
     await pressBoth(h, more, "BUMPER_LEFT", "BUMPER_RIGHT");
