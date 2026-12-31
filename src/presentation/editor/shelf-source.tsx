@@ -64,6 +64,7 @@ import {
   nameOf,
   offersSort,
   onlineMark,
+  pluginOptions,
   pluginSortsOf,
   SortField,
   sortOptions,
@@ -377,7 +378,7 @@ function orderSorts(e: ShelfEditing, type: string) {
     ...SORT_KEYS.filter((k) =>
       k.online === "price" ? isOnlineType(type) : online || !k.online,
     ).map((k) => ({ value: k.id, label: nameOf(t, k.label) })),
-    ...pluginSortsOf(e.screen, t).map((p) => ({ value: p.id, label: p.label })),
+    ...pluginOptions(pluginSortsOf(e.screen, t)),
   ];
   if (!followsShelf(e.draft)) return sorts;
   return [{ value: FOLLOW_SHELF, label: t("composite_source_sort_shelf") }, ...sorts];

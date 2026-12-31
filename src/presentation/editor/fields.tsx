@@ -53,11 +53,26 @@ export function pluginName(t: Translate, label: Named, id: string, provider?: Pr
   });
 }
 
+/** A plugin's sort by its name; one with `listed` false is offered only while it is in use. */
+interface PluginSort {
+  readonly id: string;
+  readonly label: string;
+  readonly listed?: false;
+}
+
 /** The plugins' sorts in the user's language, by name. */
-export function pluginSortOptions(t: Translate, sorts: readonly PluginChoice[], language: string) {
+export function pluginSortOptions(
+  t: Translate,
+  sorts: readonly PluginChoice[],
+  language: string,
+): PluginSort[] {
   const collator = new Intl.Collator(language);
   return sorts
-    .map((s) => ({ id: s.id, label: pluginName(t, s.label, s.id, s.provider) }))
+    .map(({ id, label, provider, listed }) => ({
+      id,
+      label: pluginName(t, label, id, provider),
+      ...(listed === false && { listed }),
+    }))
     .sort((a, b) => collator.compare(a.label, b.label));
 }
 
@@ -69,19 +84,24 @@ export function pluginSortsOf(screen: Screen, t: Translate) {
 
 export const onlineMark = (): ShChoiceOption<string>["icon"] => <OnlineIcon size={14} />;
 
+export type SortOption = ShChoiceOption<string> & Pick<PluginSort, "listed">;
+
+export const pluginOptions = (plugins: readonly PluginSort[]): SortOption[] =>
+  plugins.map(({ id, ...rest }) => ({ value: id, ...rest }));
+
 /** The sort keys a list offers, with the plugins' after them. */
 export function sortOptions(
   t: Translate,
-  plugins: readonly { id: string; label: string }[],
+  plugins: readonly PluginSort[],
   keep: (key: (typeof SORT_KEYS)[number]) => boolean,
-): ShChoiceOption<string>[] {
+): SortOption[] {
   return [
     ...SORT_KEYS.filter(keep).map((k) => ({
       value: k.id,
       label: nameOf(t, k.label),
       icon: k.online ? onlineMark() : undefined,
     })),
-    ...plugins.map((p) => ({ value: p.id, label: p.label })),
+    ...pluginOptions(plugins),
   ];
 }
 
@@ -143,7 +163,7 @@ export function LimitRows(p: {
 
 interface SortFieldProps {
   label: string;
-  options: ShChoiceOption<string>[];
+  options: readonly SortOption[];
   sort: Sort;
   reverse: Reverse;
   onSort: (next: Sort) => void;
@@ -249,7 +269,8 @@ export function SortField(p: SortFieldProps) {
   const levels = useLevels();
   const chain = chainChanges(p);
   const { keys } = chain;
-  const offered = withUnavailable(t, p.options, keys);
+  const listed = p.options.filter((o) => o.listed !== false || keys.includes(o.value));
+  const offered = withUnavailable(t, listed, keys);
   const later = offered.filter((o) => !SINGLE_KEYS.has(o.value));
   const laterShown = levels.shows("shelf:laterKeys");
   const shown = laterShown ? keys : keys.slice(0, 1);

@@ -585,6 +585,26 @@ describe("the plugins' types and fields", () => {
     expect(choices.knowsFilter("acme.gone")).toBe(false);
   });
 
+  it("marks an alias that is no longer listed, a type and a sort key alike", () => {
+    const retired = {
+      ...provider,
+      aliases: [
+        { ...provider.aliases[0], listed: false },
+        { sortKey: "acme.order", parts: [{ field: "acme.score" }], listed: false },
+        { sortKey: "acme.first", parts: [{ field: "acme.score" }] },
+      ],
+    };
+    const { choices } = registrations([{ kind: "dataProvider", d: retired }]);
+    expect(choices.pluginFilters()).toEqual([
+      { id: "acme.short", label: { name: "acme.short" }, listed: false },
+    ]);
+    expect(choices.pluginSorts().slice(0, 2)).toEqual([
+      { id: "acme.order", label: { name: "acme.order" }, listed: false },
+      { id: "acme.first", label: { name: "acme.first" } },
+    ]);
+    expect(choices.knowsFilter("acme.short")).toBe(true);
+  });
+
   it("reads a joined result through a composite's conditions", () => {
     const { choices } = registrations([{ kind: "dataProvider", d: provider }]);
     const inComposite = {

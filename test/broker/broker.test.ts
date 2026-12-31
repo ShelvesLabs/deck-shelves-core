@@ -360,6 +360,29 @@ describe("the data broker", () => {
     expect(absent.cells.get("z.none")?.get("1")?.state).toBe("absent");
   });
 
+  it("keeps an offline answer in place of a known value until a change is named", async () => {
+    let offline = false;
+    const a = recording("a", [field("a.x", { maxAge: 60 })], (q) =>
+      offline ? { cells: {}, complete: false, offline } : each(q, () => 1),
+    );
+    const { env, broker } = brokerWith([a.descriptor]);
+    const query = { scope: "game" as const, entities: ["1"], fields: ["a.x"] };
+    const read = async () =>
+      (await settled(env, broker.snapshot(query))).cells.get("a.x")?.get("1")?.state;
+    expect(await read()).toBe("known");
+    offline = true;
+    await env.advance(61_000);
+    expect(await read()).toBe("offline");
+    offline = false;
+    await env.advance(3_600_000);
+    broker.suspend();
+    broker.resume();
+    expect(await read()).toBe("offline");
+    expect(a.calls).toHaveLength(2);
+    a.notify({ fields: ["a.x"] });
+    expect(await read()).toBe("known");
+  });
+
   it("reads any truthy offline mark, as a plugin without types may send", async () => {
     const answer = { cells: {}, complete: true, offline: "yes" } as unknown as DataEnvelope;
     const a = recording("a", [field("a.x")], () => answer);

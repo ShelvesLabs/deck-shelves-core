@@ -83,7 +83,8 @@ describe("the public registry", () => {
       { ...provider("b"), fields: [{ ...provider("b").fields[0], scope: "session" }] },
       { ...provider("b"), fields: [{ ...provider("b").fields[0], type: "enum" }] },
       { ...provider("b"), fields: [{ ...provider("b").fields[0], type: "duration" }] },
-      { ...provider("b"), fields: [{ ...provider("b").fields[0], uses: [] }] },
+      { ...provider("b"), fields: [{ ...provider("b").fields[0], uses: ["shelf"] }] },
+      { ...provider("b"), fields: [{ ...provider("b").fields[0], uses: undefined }] },
       provider("b", {
         aliases: [
           { filterType: "installed", condition: { field: "b.length", operator: "isKnown" } },
@@ -156,6 +157,7 @@ describe("the public registry", () => {
       "field-enum-values",
       "field-duration-unit",
       "field-uses",
+      "field-uses",
       "alias-official",
       "alias-official",
       "alias-official",
@@ -169,6 +171,17 @@ describe("the public registry", () => {
       "alias-invalid",
       "parameter-list",
     ]);
+  });
+
+  it("takes a field without a use, for the provider's own aliases", () => {
+    const registry = createRegistry({ dataProvider: dataProviderReason });
+    const quiet = {
+      ...provider("b", { aliases: [{ sortKey: "ext.order", parts: [{ field: "b.length" }] }] }),
+      fields: [{ ...provider("b").fields[0], uses: [] }],
+    };
+    registry.register("dataProvider", "b", quiet);
+    expect(registry.refusals()).toEqual([]);
+    expect(registry.find("dataProvider", "b")?.descriptor).toBe(quiet);
   });
 });
 

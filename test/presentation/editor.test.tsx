@@ -318,6 +318,55 @@ describe("the shelf editor", () => {
     await p.close();
   });
 
+  it("offers a plugin's sort key no longer listed only on the shelf that sorts by it", async () => {
+    const tab = { type: "tab", tab: "all" };
+    const offered = async (sort: string) => {
+      const p = await withEditor({ shelves: [shelf("a", { source: tab, sort })] });
+      p.start.activation?.runtime.global.api.registerDataProvider({
+        id: "acme",
+        displayName: "Acme",
+        fields: [
+          {
+            id: "acme.rating",
+            displayName: "Rating",
+            scope: "game",
+            type: "number",
+            uses: [],
+            dependsOnAccount: false,
+          },
+        ],
+        aliases: [
+          {
+            sortKey: "acme.best",
+            displayName: "Best first",
+            parts: [{ field: "acme.rating" }],
+            listed: false,
+          },
+        ],
+        resolve: async () => ({ cells: {}, complete: true }),
+      });
+      await p.flush();
+      await openEdit(p);
+      const row = Array.from(p.dialog().querySelectorAll<HTMLElement>(".sh-row__label"))
+        .find((el) => el.textContent === t("filter_mode"))
+        ?.closest(".sh-row");
+      const box = row?.querySelector<HTMLElement>("[aria-haspopup]") as HTMLElement;
+      const shown = box.textContent;
+      await p.click(box);
+      const options = Array.from(p.dialog().querySelectorAll<HTMLElement>("[role='option']"));
+      const names = options.map((o) => o.textContent?.replace(/^✓/, "").trim() ?? "");
+      await p.close();
+      return { shown, names };
+    };
+    const using = await offered("acme.best");
+    expect(using.shown).toContain("Best first");
+    expect(using.names).toContain("Best first");
+    const other = await offered("recent");
+    expect(other.names.length).toBeGreaterThan(1);
+    expect(other.names).not.toContain("Best first");
+    expect(other.names.join()).not.toContain("Rating");
+  });
+
   it("offers how long a random order holds only under a random order, and saves the choice", async () => {
     const tab = { type: "tab", tab: "all" };
     const recent = await withEditor({ shelves: [shelf("a", { source: tab, sort: "recent" })] });

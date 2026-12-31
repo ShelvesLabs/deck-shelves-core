@@ -661,6 +661,38 @@ describe("plugins' conditions", () => {
     await p.close();
   });
 
+  it("offers a type no longer listed only on the condition that uses it, named and editable", async () => {
+    const p = await withFilters({
+      match: "all",
+      conditions: [{ filter: "acme.short", options: { minutes: 30 } }, { filter: "installed" }],
+    });
+    const { aliases, ...rest } = provider(FIELDS, "Short games");
+    const options = [
+      { name: "minutes", label: "Up to", type: "number", min: 5, max: 90, step: 5, default: 60 },
+    ];
+    const retired = { ...rest, aliases: [{ ...aliases[0], options, listed: false }] };
+    p.start.activation?.runtime.global.api.registerDataProvider(retired as never);
+    await p.flush();
+    const offered = async (at: number) => {
+      await p.click(p.headers()[at] as HTMLElement);
+      await p.click(p.listRow(t("filter_condition_type")));
+      const names = Array.from(p.dialog().querySelectorAll<HTMLElement>("[role='option']"));
+      return names.map((o) => o.textContent?.replace(/^✓/, "").trim() ?? "");
+    };
+    const [stored] = p.headers();
+    expect(p.title(stored as HTMLElement)).toContain("Short games");
+    expect(p.mark(stored as HTMLElement)).toBe(t("filter_condition_complete"));
+    expect(await offered(1)).not.toContain("Short games");
+    await p.click(p.headers()[1] as HTMLElement);
+    expect(await offered(0)).toContain("Short games");
+    expect(p.dialog().textContent).toContain("Up to");
+    expect((await p.save()).conditions).toEqual([
+      { filter: "acme.short", options: { minutes: 30 } },
+      { filter: "installed" },
+    ]);
+    await p.close();
+  });
+
   it("names a stored type nothing holds as unavailable and keeps its options", async () => {
     const p = await withFilters({
       match: "all",
