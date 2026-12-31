@@ -8,6 +8,7 @@ import {
   levelRowHidden,
   levelShowing,
 } from "../../src/settings/level";
+import { levelDraws } from "../../src/settings/controls";
 import { defaultSettings, migrate, type SettingsDocument } from "../../src/settings/model";
 import { preferences } from "../../src/settings/preferences";
 import type { Doc } from "../../src/settings/values";
@@ -97,5 +98,22 @@ describe("the interface level", () => {
     expect(already).not.toHaveProperty("lightModeEnabled");
     const chosen = migrate({ ...earlier({ showcaseModeEnabled: true }), ...levelFields("normal") });
     expect(levelOf(chosen)).toBe("normal");
+  });
+});
+
+describe("the online section at Light", () => {
+  const light = { lightModeEnabled: true, onlineFeaturesEnabled: true, onlineHideOwnedGames: true };
+  const own = [
+    "cloudSyncEnabled",
+    "onlineWishlistEnabled",
+    "onlinePriceSortEnabled",
+    "onlineHideOwnedGames",
+    "onlineHideOwnedNonSteam",
+  ];
+
+  it("draws the sync and the online options at every level, in the panel and the column", () => {
+    for (const surface of ["panel", "column"] as const)
+      expect(own.filter((id) => !levelDraws(light, surface, id))).toEqual([]);
+    expect(levelDraws(light, "panel", "onlineMetadataEnabled")).toBe(false);
   });
 });

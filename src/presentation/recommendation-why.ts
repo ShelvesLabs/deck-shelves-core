@@ -6,9 +6,7 @@ import type { Stored } from "../settings/values";
 import type { Translate } from "./texts";
 
 export type WhyPlace =
-  | "recommendationWhyOnCard"
-  | "recommendationWhyInMenu"
-  | "recommendationWhyInHero";
+  "recommendationWhyOnCard" | "recommendationWhyInMenu" | "recommendationWhyInHero";
 
 export const WHY_DEFAULTS: Readonly<Record<WhyPlace, boolean>> = {
   recommendationWhyOnCard: true,

@@ -1,8 +1,8 @@
 // What an alias's optional members ask of a reading, done before the resolver reads, which knows
-// only an option's default, table and factor. A stored option read trimmed, only as a number or
-// without the members its table does not name is read here and handed to the resolver under a
-// name of its own; a type's answer for options it cannot read stands in for the condition; a sort
-// key on a source of another kind orders by name.
+// only an option's default, table and factor. A stored option read trimmed, only as a number,
+// without the members its table does not name or in the shape the type declares for it is read
+// here and handed to the resolver under a name of its own; a type's answer for options it cannot
+// read stands in for the condition; a sort key on a source of another kind orders by name.
 import type {
   AliasChoice,
   AliasCondition,
@@ -10,6 +10,7 @@ import type {
   AliasOption,
   AliasValue,
   FilterAlias,
+  ShelfSourceParameter,
   SortAlias,
 } from "@deck-shelves/api";
 import {
@@ -21,8 +22,9 @@ import {
 } from "@santojon/resolver";
 import { NAME_SORT } from "../providers/definitions";
 import { isRecord } from "../settings/values";
+import { takenBy } from "./source-parameters";
 
-type Readable = Pick<FilterAlias, "condition" | "joined" | "ifUnreadable">;
+type Readable = Pick<FilterAlias, "condition" | "joined" | "ifUnreadable" | "options">;
 
 export interface Aliases {
   readonly filters?: Readonly<Record<string, Readable>>;
@@ -42,15 +44,19 @@ export interface Prepared<D extends Aliases> {
 interface Handed {
   readonly name: string;
   readonly option: AliasOption;
+  readonly shape: ShelfSourceParameter | undefined;
 }
 
-// What a filter type's alias needs of a stored condition: the options read here, and the options
-// that hold stored conditions.
+// What a filter type's alias needs of a stored condition: the options read here, the options
+// that hold stored conditions, and the options the type declares, by name.
 interface Plan {
   readonly handed: Handed[];
   readonly held: string[];
+  readonly declared: ReadonlyMap<string, ShelfSourceParameter>;
 }
 
+// A stored value outside the shape its type declares for the option.
+const OUTSIDE = Symbol("outside");
 const PASSES: Condition = { match: "all", conditions: [] };
 // Not an empty `any`: a request reads a stored group without conditions as passing.
 const FAILS: Condition = { match: "any", conditions: [PASSES], negate: true };
@@ -67,10 +73,12 @@ const isAgo = (v: unknown): v is { secondsAgo: AliasValue } => isRecord(v) && "s
 const refines = (o: AliasOption) =>
   o.trim === true || o.strictNumbers === true || o.dropUnmapped === true;
 
+const readHere = (o: AliasOption, plan: Plan) => refines(o) || plan.declared.has(o.option);
+
 // No stored option holds a NUL, so the name is the core's alone.
 function handOver(o: AliasOption, plan: Plan): AliasOption {
   const name = `\u0000${plan.handed.length}`;
-  plan.handed.push({ name, option: o });
+  plan.handed.push({ name, option: o, shape: plan.declared.get(o.option) });
   const map = o.map ? { map: o.map } : {};
   return o.times === undefined
     ? { option: name, ...map }
@@ -78,7 +86,7 @@ function handOver(o: AliasOption, plan: Plan): AliasOption {
 }
 
 function valueIn(v: AliasValue | undefined, plan: Plan): AliasValue | undefined {
-  if (isOption(v)) return refines(v) ? handOver(v, plan) : v;
+  if (isOption(v)) return readHere(v, plan) ? handOver(v, plan) : v;
   if (Array.isArray(v)) return v.map((x) => valueIn(x, plan)) as AliasValue;
   return isAgo(v) ? { secondsAgo: valueIn(v.secondsAgo, plan) as number | AliasOption } : v;
 }
@@ -144,9 +152,18 @@ function mappedOnly(v: unknown, o: AliasOption): unknown {
   return kept.length > 0 ? kept : undefined;
 }
 
+// A declared option reads as the editor shows it: its default while unset.
+function inShape(stored: unknown, shape: ShelfSourceParameter | undefined): unknown {
+  if (!shape) return stored;
+  if (missing(stored)) return shape.default;
+  return takenBy(shape, stored) ?? OUTSIDE;
+}
+
 // What the resolver is handed for the option: undefined, which it cannot read, when unreadable.
-function optionRead(options: Readonly<Record<string, unknown>>, o: AliasOption): unknown {
-  const value = mappedOnly(withDefault(trimmed(own(options, o.option), o), o), o);
+function optionRead(options: Readonly<Record<string, unknown>>, { option: o, shape }: Handed) {
+  const stored = inShape(own(options, o.option), shape);
+  if (stored === OUTSIDE) return undefined;
+  const value = mappedOnly(withDefault(trimmed(stored, o), o), o);
   const counted = o.strictNumbers === true && o.times !== undefined && !o.map;
   return counted && typeof value !== "number" ? undefined : value;
 }
@@ -155,7 +172,8 @@ function planned(definitions: Aliases) {
   const plans = new Map<string, Plan>();
   const filters: Record<string, Readable> = {};
   for (const [type, alias] of Object.entries(definitions.filters ?? {})) {
-    const plan: Plan = { handed: [], held: [] };
+    const declared = new Map((alias.options ?? []).map((p) => [p.name, p]));
+    const plan: Plan = { handed: [], held: [], declared };
     const condition = conditionIn(alias.condition, plan);
     plans.set(type, plan);
     filters[type] = plan.handed.length > 0 ? { ...alias, condition } : alias;
@@ -167,7 +185,7 @@ function holdsMembers(plans: ReadonlyMap<string, Plan>, d: Aliases): boolean {
   const filters = Object.values(d.filters ?? {});
   const sorts = Object.values(d.sorts ?? {});
   return (
-    [...plans.values()].some((p) => p.handed.length > 0) ||
+    [...plans.values()].some((p) => p.handed.length > 0 || p.declared.size > 0) ||
     filters.some((a) => typeof a.ifUnreadable === "boolean") ||
     sorts.some((s) => Array.isArray(s.sourceTypes))
   );
@@ -195,14 +213,21 @@ interface Ready {
   readonly definitions: Aliases;
 }
 
+// The stored options, each declared one that is unset at its default.
+function withDeclared(options: Readonly<Record<string, unknown>>, plan: Plan) {
+  const out: Record<string, unknown> = { ...options };
+  for (const [name, shape] of plan.declared) if (missing(out[name])) out[name] = shape.default;
+  return out;
+}
+
 const heldIn = (ready: Ready, held: unknown, joined: boolean, depth: number) =>
   Array.isArray(held) ? held.map((x) => within(ready, x, joined, depth + 1)) : held;
 
 function optionsOf(ready: Ready, c: FilterCondition, plan: Plan, joined: boolean, depth: number) {
   const options: Readonly<Record<string, unknown>> = isRecord(c.options) ? c.options : {};
-  const out: Record<string, unknown> = { ...options };
+  const out = withDeclared(options, plan);
   for (const name of plan.held) out[name] = heldIn(ready, own(options, name), joined, depth);
-  for (const { name, option } of plan.handed) out[name] = optionRead(options, option);
+  for (const handed of plan.handed) out[handed.name] = optionRead(options, handed);
   return out;
 }
 
@@ -217,7 +242,7 @@ function answered(ready: Ready, c: FilterCondition, read: FilterCondition, joine
 function filterIn(ready: Ready, c: FilterCondition, joined: boolean, depth: number): Condition {
   const plan = ready.plans.get(c.filter);
   if (!plan) return c;
-  const options = plan.handed.length + plan.held.length > 0;
+  const options = plan.handed.length + plan.held.length + plan.declared.size > 0;
   return answered(
     ready,
     c,

@@ -209,8 +209,12 @@ button.ds-shelf-title {
 .ds-badge-lifted { position: absolute; perspective: 300px; }
 .ds-badge-lifted > .ds-new-badge-band { transition: transform 0.32s cubic-bezier(0, 0.73, 0.48, 1); }
 .ds-badge-lifted[data-ds-badge-risen="true"] > .ds-new-badge-band { transform: translateZ(28px); }
-.ds-editor-preview .ds-new-badge.ds-new-badge--split { white-space: nowrap; }
-.ds-editor-preview .ds-new-badge--split > span { padding: 1px 3px; }
+/* The editor's preview is the row at a smaller scale: its badges shrink with its cards, and it keeps
+ * only a gap at its sides, the dialog's own room being around it. */
+.ds-editor-preview .ds-new-badge-band { transform: scale(var(--ds-card-scale, 1)); transform-origin: 50% 0; }
+.ds-editor-preview .ds-shelf-title { padding-inline: var(--ds-card-gap, 12px); }
+.ds-editor-preview .ds-row-scroll { padding-inline-start: var(--ds-card-gap, 12px); }
+.ds-editor-preview .ds-row-end { min-width: var(--ds-card-gap, 12px); }
 
 .ds-compat {
   position: absolute;

@@ -15,7 +15,7 @@ import { leaveSafeMode, recoveryEntries } from "../recovery";
 import { type Screen, useReading, useScreen } from "../screen";
 import { openRestore, openSnapshotPicker, useSnapshots } from "../snapshots";
 import type { Translate } from "../texts";
-import { Toggle, usePanelView } from "./rows";
+import { Note, Toggle, usePanelView } from "./rows";
 
 const ERROR_LENGTH = 140;
 
@@ -282,13 +282,16 @@ function CleanCopies() {
     return found.question ? ask(found, QUESTIONS[found.question]) : clean(found);
   };
   const press = () => void facade.syncCopies.find().then(answer);
+  // The words and the button stand under the switch they belong to, one above the other.
   return (
-    <div className="ds-note">
-      <span>{cleanedText(t, cleaned)}</span>
-      <ShButtonSet align="start">
-        <ShButton onActivate={press}>{t("cloud_sync_clean_now")}</ShButton>
-      </ShButtonSet>
-    </div>
+    <>
+      <Note indent={1}>{cleanedText(t, cleaned)}</Note>
+      <div className="ds-note" data-sh-indent={1}>
+        <ShButtonSet align="start">
+          <ShButton onActivate={press}>{t("cloud_sync_clean_now")}</ShButton>
+        </ShButtonSet>
+      </div>
+    </>
   );
 }
 

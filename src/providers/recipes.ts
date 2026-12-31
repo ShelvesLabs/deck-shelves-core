@@ -30,6 +30,8 @@ export interface Recipe {
   readonly reads?: readonly string[];
   /** The device's fields it reads, which the resolve context carries. */
   readonly deviceReads?: readonly string[];
+  /** Whether it reads the online switches, which the settings hold. */
+  readonly online?: true;
   /** The hours its smart shelves show at when they set none. */
   readonly windows?: readonly { readonly start: number; readonly end: number }[];
   /** The pool in the recipe's order; `params` as the shelf stores them. */
@@ -491,6 +493,7 @@ export const RECIPES: Readonly<Record<string, Recipe>> = {
   friends_playing: {
     defaults: FRIENDS,
     reads: FRIENDS_FIELDS,
+    online: true,
     pick(ctx, params) {
       if (!ctx.online) return [];
       const r = reader(ctx);
@@ -538,6 +541,9 @@ export function recipeReads(mode: string): readonly string[] {
   const recipe = RECIPES[mode];
   return recipe ? [...READ_BY_ALL, ...(recipe.reads ?? [])] : [];
 }
+
+/** Whether a recipe reads the online switches. */
+export const recipeReadsOnline = (mode: string): boolean => RECIPES[mode]?.online === true;
 
 /** The device's fields a recipe reads. */
 export const recipeDeviceReads = (mode: string): readonly string[] =>

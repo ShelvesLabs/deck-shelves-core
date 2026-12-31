@@ -396,6 +396,15 @@ describe("the panel", () => {
     held.set("deck-shelves-settings-sync-v2", earlier);
     expect(p.row(t("cloud_sync_keep_latest")).getAttribute("aria-checked")).toBe("false");
     expect(p.text()).toContain(t("cloud_sync_keep_latest_desc"));
+    // The words and the button sit one above the other, under the switch, as its other rows do.
+    const words = Array.from(p.container.querySelectorAll(".ds-note")).find((el) =>
+      el.textContent?.includes(t("cloud_sync_keep_latest_desc")),
+    );
+    expect(words?.getAttribute("data-sh-indent")).toBe("1");
+    expect(words?.querySelector("button")).toBeNull();
+    expect(
+      p.button(t("cloud_sync_clean_now")).closest(".ds-note")?.getAttribute("data-sh-indent"),
+    ).toBe("1");
     await p.click(p.button(t("cloud_sync_clean_now")));
     expect(p.dialog().textContent).toContain(t("cloud_sync_clean_in_use"));
     expect(held.has("deck-shelves-settings-sync-v2")).toBe(true);

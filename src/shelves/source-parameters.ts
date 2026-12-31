@@ -70,6 +70,9 @@ const RULES: { readonly [T in Type]: TypeRules<T> } = {
 
 const rulesOf = (p: ShelfSourceParameter) => RULES[p.type] as TypeRules<Type>;
 
+/** The value as the parameter takes it; undefined when it does not. */
+export const takenBy = (p: ShelfSourceParameter, value: unknown) => rulesOf(p).taken(p, value);
+
 // A set's default holds declared values alone, each once.
 function takesDefault(p: ShelfSourceParameter): boolean {
   const taken = rulesOf(p).taken(p, p.default);

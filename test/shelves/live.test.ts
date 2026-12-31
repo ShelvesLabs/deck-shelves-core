@@ -6,6 +6,7 @@ import { activate } from "../../src/activation";
 import type {
   AppEvent,
   DeviceReadings,
+  FriendsActivity,
   LibraryApp,
   LibraryList,
   StoragePort,
@@ -54,7 +55,8 @@ const shelf = (id: string, source: Doc, more: Doc = {}) => ({
   ...more,
 });
 
-function start(extra: Doc = {}, storage = memoryStorage()) {
+// With friends' activity, the online features are on.
+function start(extra: Doc = {}, storage = memoryStorage(), friends?: FriendsActivity) {
   const env = manualEnvironment(Date.parse("2026-10-15T15:00:00Z"));
   let readings: DeviceReadings = { batteryLevel: 80 };
   const deviceListeners = new Set<() => void>();
@@ -69,7 +71,7 @@ function start(extra: Doc = {}, storage = memoryStorage()) {
     },
   };
   const collections: LibraryList[] = [{ id: "c1", name: "Weekend", appIds: [1, 2] }];
-  const library = fakeLibrary(APPS, { collections });
+  const library = fakeLibrary(APPS, { collections, friends });
   const lists: Record<string, number[]> = { pinned_games: [4], history_source: [2] };
   const listListeners = new Set<(ids: readonly string[]) => void>();
   const eventListeners = new Set<(e: AppEvent) => void>();
@@ -84,6 +86,7 @@ function start(extra: Doc = {}, storage = memoryStorage()) {
     storage,
     journal: { records: [], next: 1 },
     lists: (id) => lists[id],
+    online: () => friends !== undefined,
     appEvents: {
       subscribe(l) {
         eventListeners.add(l);
@@ -267,6 +270,30 @@ describe("live shelves", () => {
     expect(t.heard.battery?.at(-1)?.ids).toEqual([1, 2, 3, 4]);
   });
 
+  it("resolves a shelf on an official recipe only for what the recipe reads", async () => {
+    const t = start({
+      smartShelves: [
+        { id: "quick", enabled: true, mode: "quick_play" },
+        { id: "battery", enabled: true, mode: "low_battery_mode" },
+      ],
+    });
+    t.show("quick");
+    t.show("battery");
+    await t.settle();
+    t.calls.length = 0;
+    t.listsChanged(["pinned_games"]);
+    t.core.runtime.global.api.registerShelfSource({ id: "acme.other", resolve: () => [] });
+    await t.settle();
+    expect(t.calls).toEqual([]);
+    t.battery(10);
+    await t.settle();
+    expect(t.calls).toEqual(["battery"]);
+    t.calls.length = 0;
+    t.launch();
+    await t.settle();
+    expect(new Set(t.calls)).toEqual(new Set(["quick", "battery"]));
+  });
+
   it("reuses a shelf's result when it is shown again and nothing it reads changed", async () => {
     const t = start({ shelves: [shelf("s1", byPlaytime)] });
     const stop = t.show("s1");
@@ -373,6 +400,52 @@ describe("live shelves", () => {
     }
     expect(await again("m1", () => t.core.answers.clear()), "cleared").toBe(1);
     expect(await again("random", () => t.core.draws.drop("random")), "dropped").toBe(1);
+  });
+
+  it("reuses the friends shelf until their activity or the online switches change", async () => {
+    const friends = { playingNow: { 2: 1 } as Record<string, number>, playedRecently: [] };
+    const doc = { smartShelves: [{ id: "f", enabled: true, mode: "friends_playing" }] };
+    const t = start(doc, memoryStorage(), friends);
+    const again = async (between: () => unknown) => {
+      const stop = t.show("f");
+      await t.settle();
+      stop();
+      const before = t.count("f");
+      await between();
+      await t.settle();
+      const shown = t.show("f");
+      await t.settle();
+      shown();
+      return t.count("f") - before;
+    };
+    const playing = () => {
+      friends.playingNow[4] = 2;
+      t.library.change();
+    };
+    expect(await again(() => t.env.advance(20 * 60_000))).toBe(0);
+    expect(await again(playing)).toBe(1);
+    t.show("f");
+    await t.settle();
+    expect(t.live.current("f")?.ids).toEqual([2, 4]);
+    expect(await again(() => t.document.set({ hideHomeTabs: true }))).toBe(0);
+    expect(await again(() => t.document.set({ onlineFeaturesEnabled: true }))).toBe(1);
+  });
+
+  it("resolves the friends shelf on show only for a change of the online switches", async () => {
+    const doc = { smartShelves: [{ id: "f", enabled: true, mode: "friends_playing" }] };
+    const t = start(doc, memoryStorage(), { playingNow: { 2: 1 }, playedRecently: [] });
+    t.show("f");
+    await t.settle();
+    t.document.set({ shelves: [shelf("other", byPlaytime)] });
+    await t.settle();
+    t.document.set({ globalHideGameNames: true });
+    await t.settle();
+    expect(t.count("f")).toBe(1);
+    t.document.set({ onlineFeaturesEnabled: true });
+    await t.settle();
+    t.document.set({ offlineModeEnabled: true });
+    await t.settle();
+    expect(t.count("f")).toBe(3);
   });
 
   it("lets go of a parked shelf the document no longer has", async () => {
@@ -810,8 +883,61 @@ describe("live shelves", () => {
     t.calls.length = 0;
     tell({ fields: ["acme.a"] });
     await t.settle();
-    // The refill after the notice may resolve once more, to an equal result.
-    expect(new Set(t.calls)).toEqual(new Set(["on-a"]));
+    expect(t.calls).toEqual(["on-a"]);
+  });
+
+  it("resolves again for a cell that changes just after the shelf read it", async () => {
+    let tell: (change: DataChange) => void = () => {};
+    let value = true;
+    let armed = false;
+    const t = start({
+      shelves: [
+        shelf("on-a", {
+          type: "filter",
+          filter: { condition: { field: "acme.a", operator: "equals", value: true } },
+        }),
+      ],
+    });
+    const provider: DataProviderDescriptor = {
+      id: "acme",
+      displayName: "Acme",
+      fields: [
+        {
+          id: "acme.a",
+          scope: "game",
+          type: "boolean",
+          displayName: "A",
+          uses: ["filter"],
+          dependsOnAccount: false,
+        },
+      ],
+      async resolve(query) {
+        const row = { "acme.a": { known: true as const, value } };
+        // The cell changes at the next turn, once this answer is read.
+        if (armed) {
+          armed = false;
+          t.env.timers.set(0, () => {
+            value = false;
+            tell({ fields: ["acme.a"] });
+          });
+        }
+        return { cells: Object.fromEntries(query.entities.map((e) => [e, row])), complete: true };
+      },
+      subscribe(onChange) {
+        tell = onChange;
+        return () => {};
+      },
+    };
+    t.core.runtime.global.api.registerDataProvider(provider);
+    t.show("on-a");
+    await t.settle();
+    expect(t.live.current("on-a")?.ids.length).toBeGreaterThan(0);
+    const before = t.count("on-a");
+    armed = true;
+    tell({ fields: ["acme.a"] });
+    await t.settle();
+    expect(t.count("on-a")).toBe(before + 2);
+    expect(t.live.current("on-a")?.ids).toEqual([]);
   });
 });
 
@@ -1132,21 +1258,21 @@ describe("a provider that tells its changes in a burst at the start", () => {
     return { t, provider, stop };
   }
 
-  it("resolves twice for each notice, and follows a burst of 20 in 10 s", async () => {
-    const { t } = await burst(9, 400);
+  it("resolves once for each notice, and follows a burst of 20 in 10 s", async () => {
+    const { t } = await burst(19, 400);
     expect(t.count("playing")).toBe(20);
     expect(t.core.stopped.list()).toEqual([]);
   });
 
-  it("stops the shelf at its tenth notice in 10 s and keeps its last result", async () => {
-    const { t } = await burst(10, 400);
+  it("stops the shelf at its twentieth notice in 10 s and keeps its last result", async () => {
+    const { t } = await burst(20, 400);
     expect(t.core.stopped.list()).toEqual(["playing"]);
     expect(t.count("playing")).toBe(20);
     expect(t.heard.playing?.at(-1)?.ids).toEqual(t.live.current("playing")?.ids);
   });
 
   it("comes back once the window passes, and a second stop holds until its refresh", async () => {
-    const { t, provider } = await burst(10, 400);
+    const { t, provider } = await burst(20, 400);
     expect(t.count("playing")).toBe(20);
     await t.env.advance(10_000);
     expect(t.core.stopped.list()).toEqual([]);
@@ -1154,8 +1280,8 @@ describe("a provider that tells its changes in a burst at the start", () => {
     expect(back).toBeGreaterThan(20);
     provider.tell();
     await t.env.advance(JOIN_MS + 10);
-    expect(t.count("playing")).toBe(back + 2);
-    for (let n = 0; n < 10; n++) {
+    expect(t.count("playing")).toBe(back + 1);
+    for (let n = 0; n < 20; n++) {
       provider.tell();
       await t.env.advance(400);
     }
@@ -1167,15 +1293,16 @@ describe("a provider that tells its changes in a burst at the start", () => {
     expect(t.count("playing")).toBe(held);
     t.live.refresh("playing");
     await t.env.advance(JOIN_MS + 10);
-    expect(t.count("playing")).toBe(held + 2);
+    expect(t.count("playing")).toBe(held + 1);
   });
 
   it("drops the pending return at a refresh, so a later stop keeps its own time", async () => {
-    const { t, provider } = await burst(10, 100);
+    const { t, provider } = await burst(20, 400);
+    expect(t.core.stopped.list()).toEqual(["playing"]);
     await t.env.advance(6_000);
     t.live.refresh("playing");
     await t.env.advance(10);
-    for (let n = 0; n < 10; n++) {
+    for (let n = 0; n < 20; n++) {
       provider.tell();
       await t.env.advance(JOIN_MS + 10);
     }

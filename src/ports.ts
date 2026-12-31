@@ -395,13 +395,7 @@ export interface FriendInApp {
 
 /** What the quick action of an app does. */
 export type QuickActionKind =
-  | "play"
-  | "resume"
-  | "install"
-  | "update"
-  | "pause"
-  | "stream"
-  | "uninstall";
+  "play" | "resume" | "install" | "update" | "pause" | "stream" | "uninstall";
 
 /** What one press does for an app in its state now. */
 export interface QuickAction {
@@ -510,8 +504,14 @@ export interface LibraryPort {
   /** The languages apps come in. */
   readonly languages?: AppLanguages;
   /** Hears the library load and change, friends' activity included; `apps` names the apps that
-   *  changed, all when left out. An empty `apps` tells that every app's art was renewed. */
-  subscribe(listener: (change: { readonly apps?: readonly number[] }) => void): () => void;
+   *  changed, all when left out. An empty `apps` tells that every app's art was renewed. The core
+   *  adds `listed`, those of `apps` whose listing moved, to what it passes on. */
+  subscribe(
+    listener: (change: {
+      readonly apps?: readonly number[];
+      readonly listed?: readonly number[];
+    }) => void,
+  ): () => void;
 }
 
 /** Whether the place leaves the hidden apps out of what it tells. */
@@ -595,8 +595,7 @@ export interface SteamCollectionsReport {
 
 /** Every one of the values, or any one of them. */
 export type SteamCollectionChoice<T> =
-  | { readonly all: readonly T[] }
-  | { readonly any: readonly T[] };
+  { readonly all: readonly T[] } | { readonly any: readonly T[] };
 
 /** Where an app is, or whether it was ever played, as a dynamic collection asks it. */
 export type SteamCollectionState = "installed" | "ready" | "played" | "never-played";
@@ -848,13 +847,7 @@ export const QAM_SECTION_ANCHORS: Readonly<Record<QamTab, readonly QamSectionAnc
 
 /** Why an anchor is not offered on this device. */
 export type QamAnchorReason =
-  | "unsupported"
-  | "not-found"
-  | "conflict"
-  | "turned-off"
-  | "paused"
-  | "failed"
-  | "pending";
+  "unsupported" | "not-found" | "conflict" | "turned-off" | "paused" | "failed" | "pending";
 
 /** What one tab offers now: the anchors in on-screen order, and why each other one is not. */
 export interface QamAnchors {

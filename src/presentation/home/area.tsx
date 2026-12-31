@@ -10,6 +10,7 @@ import type { HeroPlace } from "../shelf/hero";
 import { RewindPlayer } from "../shelf/rewind-card";
 import { LiveShelfRow, ShelfRow } from "../shelf/row";
 import { clientRecents } from "../shelf/theme-hooks";
+import { scrollerOf } from "../shelf/top-reach";
 import { SingleHero } from "./backdrop";
 import { DebugPanel } from "./debug";
 import type { HomeTracker } from "./tracker";
@@ -79,16 +80,10 @@ function useReached(root: { readonly current: HTMLElement | null }, order: reado
   return reached;
 }
 
-const SCROLLS = new Set(["auto", "scroll"]);
-
 // The Home's list is the area's nearest ancestor that scrolls up and down; the client's other
 // blocks sit in it beside the area, and a page opened from a card does not.
 function onHome(area: HTMLElement, to: Node | null): boolean {
-  const view = area.ownerDocument.defaultView;
-  if (!to || !view) return false;
-  for (let at = area.parentElement; at; at = at.parentElement)
-    if (SCROLLS.has(view.getComputedStyle(at).overflowY)) return at.contains(to);
-  return false;
+  return !!to && scrollerOf(area)?.contains(to) === true;
 }
 
 // The plugin's own block at the top of the Home, above the recents row.

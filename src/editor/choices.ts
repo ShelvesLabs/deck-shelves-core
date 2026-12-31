@@ -8,18 +8,12 @@ import type { Descriptor, Entry, Kind } from "../registry/registry";
 import { CORE } from "../registry/official";
 import { definitionsOf } from "../shelves/aliases";
 import { inLanguage } from "../shelves/client-language";
+import { prepared } from "../shelves/prepared";
 import { schemaOf } from "../shelves/schema";
 import { type ConditionField, holdsOnly, type ProviderName, rowFindings } from "./conditions";
 
 export type SourceType =
-  | "collection"
-  | "tab"
-  | "filter"
-  | "external"
-  | "wishlist"
-  | "store"
-  | "builtin"
-  | "smart";
+  "collection" | "tab" | "filter" | "external" | "wishlist" | "store" | "builtin" | "smart";
 
 export const SHELF_LIMIT_MAX = 50;
 export const DEFAULT_SHELF_LIMIT = 20;
@@ -532,11 +526,12 @@ export function editorChoices(
     ],
     recipeSort: (id) =>
       isOfficialRecipe(id) ? (SORT_OF_RECIPE[id] ?? "alphabetical") : "source_order",
-    // A condition on the client's language is read in it, and cannot be read while none is known.
-    rowFindings: (condition) =>
-      rowFindings(inLanguage(condition, clientLanguage()), {
-        definitions: definitionsOf(registrations),
-        schema: schemaOf(registrations),
-      }),
+    // A condition on the client's language is read in it, and cannot be read while none is known;
+    // a type's options read as a shelf reads them.
+    rowFindings: (condition) => {
+      const ready = prepared(definitionsOf(registrations));
+      const read = ready.condition(inLanguage(condition, clientLanguage())) ?? condition;
+      return rowFindings(read, { definitions: ready.definitions, schema: schemaOf(registrations) });
+    },
   };
 }

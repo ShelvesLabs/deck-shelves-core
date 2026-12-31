@@ -81,6 +81,33 @@ describe("prepared aliases", () => {
     });
   });
 
+  it("reads a declared option at its default while unset, and not outside its shape", () => {
+    const alias: FilterAlias = {
+      filterType: "acme.least",
+      condition: {
+        match: "all",
+        conditions: [
+          field({ option: "n" }),
+          { option: "mode", cases: { wide: field(0) }, otherwise: field(1) },
+        ],
+      },
+      options: [
+        { name: "n", label: "N", type: "number", min: 0, max: 10, step: 1, default: 3 },
+        { name: "mode", label: "Mode", type: "enum", values: ["wide", "narrow"], default: "wide" },
+      ],
+    };
+    const read = (options: Record<string, unknown>) =>
+      readAs(alias, { filter: "acme.least", options });
+    expect(read({})).toMatchObject({ conditions: [{ value: 3 }, { value: 0 }] });
+    expect(read({ n: 7, mode: "narrow" })).toMatchObject({
+      conditions: [{ value: 7 }, { value: 1 }],
+    });
+    const outside: Condition = { filter: "acme.least", options: { n: 11 } };
+    const ready = prepared(aliases(alias));
+    const c = ready.condition(outside) as Condition;
+    expect(expandCondition(c, ready.definitions, CLOCK)).toBe(c);
+  });
+
   it("prepares the stored conditions a plugin's type holds, and answers only where the type may be read", () => {
     const inner: FilterAlias = {
       filterType: "acme.inner",

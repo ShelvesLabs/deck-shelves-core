@@ -3,12 +3,7 @@
 import table from "../../backend/deck_shelves_backend/sanitizer/settings-fields.json";
 
 export type FieldClass =
-  | "account"
-  | "deviceLocal"
-  | "localOnly"
-  | "notExported"
-  | "syncList"
-  | "bookkeeping";
+  "account" | "deviceLocal" | "localOnly" | "notExported" | "syncList" | "bookkeeping";
 
 export interface FieldRule {
   readonly category?: string;

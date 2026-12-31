@@ -1,7 +1,7 @@
 // What a stored shelf reads, so a change resolves only the shelves it can move, and the inputs
 // whose change makes it a different request.
 import type { Dependencies } from "@santojon/resolver";
-import { recipeReads } from "../providers/recipes";
+import { recipeDeviceReads, recipeReads, recipeReadsOnline } from "../providers/recipes";
 import { OFFICIAL_LISTS } from "../registry/official";
 import { isUnlimited } from "../settings/shelves";
 import type { Stored } from "../settings/values";
@@ -27,6 +27,11 @@ export interface ShelfReads {
   /** Set for a condition on the languages of games, whose lists the store gives after the
    *  shelf resolved. */
   languages?: true;
+  /** Set for a recipe that reads the online switches, whose request moves with them. */
+  settings?: true;
+  /** Data that differs between two accounts on one library: game lists, recipes, a field that
+   *  depends on the account, a source the core does not read itself. */
+  account: boolean;
 }
 
 const LISTS = new Set<string>(OFFICIAL_LISTS);
@@ -78,12 +83,25 @@ export const recipeModes = (source: Stored): string[] =>
     (mode): mode is string => typeof mode === "string",
   );
 
-// A recipe is named for the registry, and reads the fields it declares, whose changes the broker
-// tells.
+// An official recipe reads the library, the fields it declares, whose changes the broker tells, and
+// the clock; a plugin's declares no data, so it may read any of it.
+function readRecipe(mode: string, r: ShelfReads) {
+  const fields = [...recipeReads(mode), ...recipeDeviceReads(mode)];
+  if (fields.length === 0) r.everything = true;
+  for (const field of fields) r.fields.add(field);
+  r.library = true;
+  r.time = true;
+  r.launches = true;
+  r.account = true;
+  r.device ||= recipeDeviceReads(mode).length > 0;
+  if (recipeReadsOnline(mode)) r.settings = true;
+}
+
+// A recipe is named for the registry.
 function readRecipes(source: Stored, r: ShelfReads) {
   for (const mode of recipeModes(source)) {
     r.named.add(mode);
-    for (const field of recipeReads(mode)) r.fields.add(field);
+    readRecipe(mode, r);
   }
 }
 
@@ -110,6 +128,7 @@ function readSource(s: unknown, r: ShelfReads, depth = 0) {
     case "external": {
       const id = String(source.sourceId ?? "");
       r.named.add(id);
+      r.account = true;
       if (LISTS.has(id)) {
         r.gameLists.add(id);
         if (id === "history_source") r.launches = true;
@@ -120,17 +139,23 @@ function readSource(s: unknown, r: ShelfReads, depth = 0) {
     case "smart":
       readRecipes(source, r);
       readCondition(source.condition, r);
-      // A recipe declares no data, so it may read any of it.
-      r.everything = true;
       break;
     case "composite":
       for (const child of source.sources ?? []) readSource(child, r, depth + 1);
       break;
+    default:
+      r.account = true;
   }
 }
 
-/** What a stored shelf, or a smart shelf as its source, reads, with what its request reads. */
-export function readsOf(shelf: Stored, source: Stored | undefined, read: Dependencies): ShelfReads {
+/** What a stored shelf, or a smart shelf as its source, reads, with what its request reads;
+ *  `byAccount` tells the fields that depend on the account. */
+export function readsOf(
+  shelf: Stored,
+  source: Stored | undefined,
+  read: Dependencies,
+  byAccount: (field: string) => boolean = () => true,
+): ShelfReads {
   const r: ShelfReads = {
     everything: false,
     library: false,
@@ -141,11 +166,13 @@ export function readsOf(shelf: Stored, source: Stored | undefined, read: Depende
     device: false,
     launches: false,
     time: false,
+    account: false,
   };
   readSource(source, r);
   readRequest(read, r);
   readSort(shelf.sort, r);
   readSort(shelf.manualBaseSort, r);
+  r.account ||= [...read.fields, ...r.fields].some(byAccount);
   return r;
 }
 

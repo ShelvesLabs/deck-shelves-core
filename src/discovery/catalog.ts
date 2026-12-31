@@ -4,14 +4,7 @@ import type { Condition } from "@santojon/resolver";
 
 /** The part of a game's reason each discovery shows, in order. */
 export type ReasonPart =
-  | "played"
-  | "added"
-  | "hours"
-  | "compatibility"
-  | "like"
-  | "session"
-  | "battery"
-  | "offline";
+  "played" | "added" | "hours" | "compatibility" | "like" | "session" | "battery" | "offline";
 
 export interface Discovery {
   readonly id: string;

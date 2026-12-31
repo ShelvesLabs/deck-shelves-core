@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LibraryApp, LibraryList } from "../src/ports";
-import { steadyLibrary } from "../src/steady-library";
+import { listingMoved, steadyLibrary } from "../src/steady-library";
 import { fakeLibrary } from "./support/library";
 
 const APPS: LibraryApp[] = [
@@ -13,7 +13,7 @@ function heard(collections: LibraryList[] = []) {
   const place = fakeLibrary([...APPS], { collections });
   const library = steadyLibrary(place);
   if (!library) throw new Error("no library");
-  const told: { apps?: readonly number[] }[] = [];
+  const told: { apps?: readonly number[]; listed?: readonly number[] }[] = [];
   const stop = library.subscribe((change) => told.push(change));
   return { place, library, told, stop };
 }
@@ -42,7 +42,7 @@ describe("the steady library", () => {
     h.place.change();
     h.place.change([3]);
     h.place.change([]);
-    expect(h.told).toEqual([{}, { apps: [3] }, { apps: [] }]);
+    expect(h.told).toEqual([{}, { apps: [3], listed: [] }, { apps: [], listed: [] }]);
   });
 
   it("reads again only the apps a notice names, while the library lists the same apps", () => {
@@ -57,7 +57,7 @@ describe("the steady library", () => {
     const apps = APPS.map(counted);
     const place = fakeLibrary(apps);
     const library = steadyLibrary(place);
-    const told: { apps?: readonly number[] }[] = [];
+    const told: { apps?: readonly number[]; listed?: readonly number[] }[] = [];
     library?.subscribe((change) => told.push(change));
     read.length = 0;
     apps[2] = counted({ ...APPS[2], installed: true });
@@ -65,8 +65,26 @@ describe("the steady library", () => {
     expect(read).toEqual([3]);
     place.change();
     place.change([5]);
-    expect(told).toEqual([{ apps: [3] }, { apps: [5] }]);
+    expect(told).toEqual([
+      { apps: [3], listed: [3] },
+      { apps: [5], listed: [5] },
+    ]);
     expect(read).toEqual([3, 1, 2, 3, 1, 2, 3]);
+  });
+
+  it("says which named apps' listing moved, all of them when the lists moved", () => {
+    const collections: LibraryList[] = [{ id: "c1", name: "Weekend", appIds: [1] }];
+    const h = heard(collections);
+    const apps = h.place.apps() as LibraryApp[];
+    h.place.change([1, 2]);
+    apps[1] = { ...APPS[1], installed: true };
+    h.place.change([1, 2]);
+    collections[0] = { id: "c1", name: "Weekend", appIds: [1, 3] };
+    h.place.change([1]);
+    expect(h.told.map((c) => c.listed)).toEqual([[], [2], [1]]);
+    expect(h.told.map(listingMoved)).toEqual([false, true, true]);
+    expect(listingMoved({})).toBe(true);
+    expect(listingMoved({ apps: [4] })).toBe(true);
   });
 
   it("keeps every other member of the place, and stops hearing it with its last listener", () => {
