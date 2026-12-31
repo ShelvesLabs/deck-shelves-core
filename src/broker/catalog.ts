@@ -46,8 +46,8 @@ function fieldReason(
   if (field.type === "enum" && !(Array.isArray(field.values) && field.values.length > 0))
     return "field-enum-values";
   if (field.type === "duration" && !UNITS.has(field.unit)) return "field-duration-unit";
-  if (!Array.isArray(field.uses) || field.uses.length === 0) return "field-uses";
-  if (!field.uses.every((use) => USES.has(use))) return "field-uses";
+  // Without a use, only the provider's own aliases read the field.
+  if (!Array.isArray(field.uses) || !field.uses.every((use) => USES.has(use))) return "field-uses";
   return undefined;
 }
 
@@ -166,17 +166,15 @@ function nameReason(alias: unknown, owner: string, taken: ReadonlySet<string>) {
 // Each alias's id: one of a kind it names, official for another owner, or taken by another
 // provider.
 function namesReason(provider: DataProviderDescriptor, owner: string, registry: Registry) {
+  const aliases: unknown = provider.aliases ?? [];
+  if (!Array.isArray(aliases)) return "alias-invalid";
   const taken = new Set(
     registry
       .list<DataProviderDescriptor>("dataProvider")
       .filter((p) => p.id !== provider.id)
       .flatMap((p) => (p.aliases ?? []).map((a: Alias) => aliasKey(aliasOf(a)))),
   );
-  for (const alias of provider.aliases ?? []) {
-    const reason = nameReason(alias, owner, taken);
-    if (reason) return reason;
-  }
-  return undefined;
+  return aliases.map((alias) => nameReason(alias, owner, taken)).find(Boolean);
 }
 
 /** Why a data provider is refused whole, or nothing. */

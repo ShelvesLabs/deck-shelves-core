@@ -38,6 +38,7 @@ export type RegistrationState = "mounting" | "mounted" | "refused" | "failed" | 
 export interface RegistrationRecord {
   readonly id: string;
   readonly name: string;
+  readonly displayName?: string;
   readonly version?: string;
   readonly range?: string;
   readonly state: RegistrationState;
@@ -84,6 +85,25 @@ export interface Runtime {
   diagnostics(): readonly RegistrationRecord[];
   teardown(): Promise<void>;
 }
+
+// The integration is the plugin's own object, which may throw as it is read.
+function memberOf(i: DeckShelvesIntegration, key: keyof DeckShelvesIntegration): unknown {
+  try {
+    return i?.[key];
+  } catch {
+    return undefined;
+  }
+}
+
+// What the integration says of itself, each where it is text.
+const textsOf = (i: DeckShelvesIntegration): Partial<RegistrationRecord> =>
+  Object.fromEntries(
+    Object.entries({
+      displayName: memberOf(i, "displayName") || undefined,
+      version: memberOf(i, "version"),
+      range: memberOf(i, "apiRange"),
+    }).filter(([, text]) => typeof text === "string"),
+  );
 
 const messageOf = (error: unknown) => {
   try {
@@ -142,18 +162,10 @@ export function startRuntime(options: RuntimeOptions): Runtime {
     state: RegistrationState,
     extra: Partial<RegistrationRecord> = {},
   ): Mutable<RegistrationRecord> {
-    const read = (key: keyof DeckShelvesIntegration) => {
-      try {
-        return i?.[key];
-      } catch {
-        return undefined;
-      }
-    };
     const r: Mutable<RegistrationRecord> = {
       id: `r${journal.next++}`,
-      name: String(read("name") ?? ""),
-      ...(typeof read("version") === "string" ? { version: read("version") as string } : {}),
-      ...(typeof read("apiRange") === "string" ? { range: read("apiRange") as string } : {}),
+      name: String(memberOf(i, "name") ?? ""),
+      ...textsOf(i),
       state,
       inertCalls: 0,
       ...extra,

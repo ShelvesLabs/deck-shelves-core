@@ -85,6 +85,21 @@ describe("the result read", () => {
     expect(t.read("first")?.ids).toEqual([1, 2]);
   });
 
+  it("answers and follows with Deck Shelves' Home turned off", async () => {
+    const t = shownWorld({ ...DOC, enabled: false });
+    const heard: PublicShelfResult[] = [];
+    const { api } = t.mount("one", (mounted) => {
+      mounted.subscribeShelfResult("first", (result) => heard.push(result));
+    });
+    await t.settle();
+    expect(api.getSettingsSnapshot().enabled).toBe(false);
+    expect(heard.at(-1)).toMatchObject({ state: "ready", stale: false, ids: [1, 2] });
+    expect(api.getShelfResult("first")?.ids).toEqual([1, 2]);
+    t.collect([3]);
+    await t.settle();
+    expect(heard.at(-1)?.ids).toEqual([3]);
+  });
+
   it("answers none at a change of account, then the new account's result", async () => {
     const t = await reading();
     t.switchAccount("b");

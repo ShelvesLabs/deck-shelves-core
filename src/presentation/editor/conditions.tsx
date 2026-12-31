@@ -367,9 +367,11 @@ const fieldChoice = (field: ConditionField): TypeChoice => ({
       : fieldCondition(field, from.negate === true),
 });
 
-/** The plugins' filter types and fields, named by the plugin. */
-function pluginChoices(editing: Editing): TypeChoice[] {
-  const types = editing.pluginFilters.map(({ id }) => ({
+/** The plugins' filter types and fields, named by the plugin; a type no longer listed, only on a
+ *  condition that uses it. */
+function pluginChoices(editing: Editing, current?: string): TypeChoice[] {
+  const offered = editing.pluginFilters.filter((c) => c.listed !== false || c.id === current);
+  const types = offered.map(({ id }) => ({
     key: `type:${id}`,
     name: typeName(editing, conditionOf(id)),
     online: false,
@@ -398,7 +400,7 @@ function typeChoices(editing: Editing, condition: Condition, gates: Gates): Type
     choices.sort((a, b) => collator.compare(a.name, b.name));
   const more = gates.only
     ? { catalog: [], plugins: [] }
-    : { catalog: catalogChoices(editing), plugins: pluginChoices(editing) };
+    : { catalog: catalogChoices(editing), plugins: pluginChoices(editing, currentId) };
   const choices = [
     ...byName([
       ...official.map((id) => ({

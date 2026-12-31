@@ -1,7 +1,9 @@
-// What contract 5.1 adds to what a plugin reads: the capabilities, who registered each listed
-// descriptor, texts it takes back, an integration's status and why a game is on a shelf.
+// What the contracts after 5.0 add: the capabilities, who registered each listed descriptor, texts
+// a plugin takes back, an integration's status and shown name, a field only an alias reads and why
+// a game is on a shelf.
 import type { DataProviderDescriptor, DeckShelvesPublicAPI } from "@deck-shelves/api";
 import { describe, expect, it } from "vitest";
+import { editorChoices } from "../../src/editor/choices";
 import { OFFICIAL_SEMANTICS } from "../../src/rewind/edition";
 import { collection, shelf, shownWorld } from "../support/shown";
 
@@ -130,6 +132,70 @@ describe("the integration status", () => {
     cancel();
     await t.settle();
     expect(status()).toEqual({ club: "absent", broken: "failing" });
+  });
+});
+
+describe("the integration's shown name", () => {
+  const RANGE = ">=5.0.0-0 <6.0.0";
+
+  it("is its text in the language, else its displayName, else its name", () => {
+    const t = shownWorld();
+    const register = (name: string, displayName?: unknown) =>
+      t.host.deckShelves?.register({
+        name,
+        displayName: displayName as string,
+        apiRange: RANGE,
+        onMount(api) {
+          if (name === "told") api.registerTranslations("en", { integration_told: "Told" });
+        },
+      });
+    register("plain");
+    register("club", "Game club");
+    register("told", "Never shown");
+    register("empty", "");
+    register("odd", 5);
+    const shown = () => t.global.getIntegrations().map((i) => [i.id, i.displayName]);
+    expect(shown()).toEqual([
+      ["plain", "plain"],
+      ["club", "Game club"],
+      ["told", "Told"],
+      ["empty", "empty"],
+      ["odd", "odd"],
+    ]);
+  });
+
+  it("is the one of the registration that stands, whatever a refused one says", async () => {
+    const t = shownWorld();
+    const register = (displayName: string) =>
+      t.host.deckShelves?.register({ name: "club", displayName, apiRange: RANGE, onMount() {} });
+    const cancel = register("Game club");
+    register("Another club");
+    const club = () => t.global.getIntegrations().find((i) => i.id === "club");
+    expect(club()).toMatchObject({ displayName: "Game club", installed: true, status: "ready" });
+    cancel?.();
+    await t.settle();
+    expect(club()).toMatchObject({ installed: false, status: "absent" });
+  });
+});
+
+describe("a field without a use", () => {
+  it("orders through the alias that reads it, and no editor offers it", async () => {
+    const [rank] = ranks.fields;
+    const sorted = shelf("sorted", collection(), { sort: "club.order", sortReverse: false });
+    const t = shownWorld({ shelves: [sorted] });
+    t.mount("club", (api) =>
+      api.registerDataProvider({
+        ...ranks,
+        fields: [{ ...rank, uses: [] }] as DataProviderDescriptor["fields"],
+        aliases: [{ sortKey: "club.order", parts: [{ field: "club.rank", descending: true }] }],
+      }),
+    );
+    t.show("sorted");
+    await t.settle();
+    expect(t.core.live.current("sorted")?.ids).toEqual([2, 1]);
+    const choices = editorChoices(t.core.registry);
+    expect(choices.conditionFields().map((f) => f.id)).not.toContain("club.rank");
+    expect(choices.pluginSorts().map((s) => s.id)).toEqual(["club.order"]);
   });
 });
 

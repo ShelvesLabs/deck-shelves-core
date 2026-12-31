@@ -36,6 +36,8 @@ export interface PluginChoice extends Choice {
   readonly provider?: ProviderName;
   /** The options a plugin's filter type declares, which the editor draws under its row. */
   readonly options?: readonly ShelfSourceParameter[];
+  /** False on one a list offers only while it is in use. */
+  readonly listed?: false;
 }
 
 export interface SortChoice extends Choice {
@@ -326,6 +328,7 @@ interface ProviderDescriptor extends NamedDescriptor {
     readonly displayName?: string;
     readonly joined?: boolean;
     readonly options?: readonly ShelfSourceParameter[];
+    readonly listed?: false;
   }[];
 }
 
@@ -373,16 +376,20 @@ function ownFields(registrations: ChoiceRegistrations): ConditionField[] {
 }
 
 /** An alias's filter type or sort key, by the alias's name, else by itself. */
-const aliasChoice = (id: string, displayName?: string): Choice => ({
+const aliasChoice = (
+  id: string,
+  { displayName, listed }: { readonly displayName?: string; readonly listed?: false },
+): PluginChoice => ({
   id,
   label: { name: displayName || id },
+  ...(listed === false && { listed }),
 });
 
 /** A provider's sorts: its sort keys, then its fields declared for sorting. */
 function providerSorts(p: ProviderDescriptor): PluginChoice[] {
   const provider = providerOf(p);
   return [
-    ...(p.aliases ?? []).flatMap((a) => (a.sortKey ? [aliasChoice(a.sortKey, a.displayName)] : [])),
+    ...(p.aliases ?? []).flatMap((a) => (a.sortKey ? [aliasChoice(a.sortKey, a)] : [])),
     ...fieldsFor(p, "sort").map((f) => ({
       id: f.id,
       label: { name: f.displayName || f.id },
@@ -515,7 +522,7 @@ export function editorChoices(
     pluginFilters: () =>
       foreign<ProviderDescriptor>("dataProvider").flatMap((p) =>
         (p.aliases ?? []).flatMap((a) =>
-          a.filterType ? [{ ...aliasChoice(a.filterType, a.displayName), options: a.options }] : [],
+          a.filterType ? [{ ...aliasChoice(a.filterType, a), options: a.options }] : [],
         ),
       ),
     conditionFields: () => [

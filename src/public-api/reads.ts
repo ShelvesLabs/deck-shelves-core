@@ -194,19 +194,26 @@ const STATUS: Readonly<Record<RegistrationState, IntegrationInfo["status"]>> = {
   unmounted: "absent",
 };
 
-// One entry per name, in the order first received, installed while any of them stands.
+// One entry per name, in the order first received, installed while any of its registrations stands
+// and named by the last that stands, else by the last.
 function integrationsOf(
   records: readonly RegistrationRecord[],
   on: (name: string) => boolean,
-  nameOf: (name: string) => string,
+  nameOf: (record: RegistrationRecord) => string,
 ): IntegrationInfo[] {
-  const byName = new Map<string, IntegrationInfo>();
-  for (const r of records.filter((record) => record.name)) {
-    const installed = byName.get(r.name)?.installed === true || standing(r);
-    const entry = { id: r.name, displayName: nameOf(r.name), enabled: on(r.name) };
-    byName.set(r.name, { ...entry, installed, status: installed ? "ready" : STATUS[r.state] });
-  }
-  return [...byName.values()];
+  const names = new Set(records.map((r) => r.name).filter(Boolean));
+  return [...names].map((name) => {
+    const named = records.filter((r) => r.name === name);
+    const last = named.at(-1) as RegistrationRecord;
+    const held = named.filter(standing).at(-1);
+    return {
+      id: name,
+      displayName: nameOf(held ?? last),
+      installed: held !== undefined,
+      enabled: on(name),
+      status: held ? "ready" : STATUS[last.state],
+    };
+  });
 }
 
 export interface DocumentReadsOptions {
@@ -234,10 +241,10 @@ export function documentReads(o: DocumentReadsOptions): Reads {
     ...list(doc(), "savedFilters").map(savedOf),
     ...o.registry.list<PublicSavedFilter & Doc>("savedFilter").map(savedOf),
   ];
-  const nameOf = (name: string) => {
+  const nameOf = ({ name, displayName }: RegistrationRecord) => {
     const key = `integration_${name}`;
     const language = languageOf(o.environment().locale);
-    return o.texts.find(language, key) ?? o.texts.find(ENGLISH, key) ?? name;
+    return o.texts.find(language, key) ?? o.texts.find(ENGLISH, key) ?? displayName ?? name;
   };
   const integrations = () =>
     integrationsOf(o.integrations.records(), (name) => integrationOn(doc(), name), nameOf);

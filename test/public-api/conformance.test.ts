@@ -12,6 +12,7 @@ import { parseSettings, type SettingsDocument } from "../../src/settings/model";
 import type { Doc, Stored } from "../../src/settings/values";
 import { LOG_START, SESSIONS, startConsumerB } from "../consumers/client-consumer";
 import { startClub } from "../consumers/contract-5.0";
+import { startGuild } from "../consumers/contract-5.1";
 import { earlierShape } from "../consumers/earlier-shape";
 import { startConsumerA } from "../consumers/global-consumer";
 import { manualEnvironment } from "../support/fakes";
@@ -73,6 +74,8 @@ function documentOf(): SettingsDocument {
       },
       { id: "s-club", title: "Club", source: { type: "external", sourceId: "club/top" } },
       filter("s-club-top", { filter: "club.top", options: { places: 3 } }, { sort: "club.order" }),
+      { id: "s-guild", title: "Guild", source: { type: "external", sourceId: "guild/picks" } },
+      filter("s-guild-top", { filter: "guild.top" }),
     ],
     smartShelves: [
       { id: "m-rest", title: "Rest", mode: "refa.clubRest", smartParams: { from: 3 } },
@@ -333,7 +336,7 @@ describe("reference consumer B, through the client", () => {
 });
 
 describe("a plugin written for contract 5.0", () => {
-  it.each(["5.0.0", "5.1.0"])(
+  it.each(["5.0.0", "5.1.0", "5.2.0"])(
     "mounts and behaves as it did, on a core whose contract is %s",
     async (contractVersion) => {
       pageEvents();
@@ -360,6 +363,38 @@ describe("a plugin written for contract 5.0", () => {
   );
 });
 
+describe("a plugin written for contract 5.1", () => {
+  it.each(["5.1.0", "5.2.0"])(
+    "mounts and behaves as it did, on a core whose contract is %s",
+    async (contractVersion) => {
+      pageEvents();
+      const guild = startGuild("s-guild");
+      const w = world(globalThis as never, contractVersion);
+      const core = w.open();
+      await w.env.advance(0);
+      expect(core.runtime.diagnostics().map((r) => r.state)).toEqual(["mounted"]);
+      expect(core.runtime.global.api.getIntegrations()).toMatchObject([
+        { id: "guild", displayName: "guild", status: "ready" },
+      ]);
+      expect(guild.seen.contract).toBe(contractVersion);
+      expect(guild.seen.followed.at(-1)?.ids).toEqual([3, 5]);
+      // The declared default holds for a condition that stores none.
+      const top = await settled(w.env, core.shelves.resolveShelf(w.shelf("s-guild-top")));
+      expect(top.ids).toEqual([3]);
+      const { pluginFilters, pluginSorts } = editorChoices(core.registry);
+      expect(pluginFilters().map((f) => f.id)).toEqual(["guild.top"]);
+      expect(pluginSorts().map((s) => s.id)).toEqual(["guild.rank"]);
+      guild.setRank(6, 1);
+      await w.env.advance(0);
+      expect(guild.seen.followed.at(-1)?.ids).toEqual([3, 6, 5]);
+      guild.cancel();
+      await w.env.advance(0);
+      expect(core.registry.find("source", "guild/picks")).toBeUndefined();
+      await core.teardown();
+    },
+  );
+});
+
 describe("an integration of the earlier shape", () => {
   it("is refused whole, through the global and from the queue, and none of its calls run", async () => {
     const host = fakeHost();
@@ -375,7 +410,7 @@ describe("an integration of the earlier shape", () => {
     expect(core.runtime.diagnostics().map((r) => r.reason)).toEqual(["no-range", "no-range"]);
     expect(core.registry.list("source")).toHaveLength(sourcesBefore);
     expect(core.broker.fields().size).toBe(fieldsBefore);
-    expect(w.document.shelves).toHaveLength(11);
+    expect(w.document.shelves).toHaveLength(13);
     await core.teardown();
   });
 });
