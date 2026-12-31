@@ -10,12 +10,14 @@ const MAX_DEPTH = 8;
 
 /** The recipes whose answer follows data that changes from one minute to the next: it is never
  *  kept, and a result resting on it holds for as long as nothing it reads changes. */
-export const FOLLOWING_RECIPES: ReadonlySet<unknown> = new Set(["friends_playing"]);
+export const FOLLOWING_RECIPES: ReadonlySet<string> = new Set(["friends_playing"]);
 
 const sortKeys = (sort: unknown): unknown[] => (Array.isArray(sort) ? sort : [sort]);
 
 const keptMode = (node: Stored) =>
-  [node.mode, ...(node.compositeModes ?? [])].some((mode) => !FOLLOWING_RECIPES.has(mode));
+  [node.mode, ...(node.compositeModes ?? [])].some(
+    (mode) => typeof mode !== "string" || !FOLLOWING_RECIPES.has(mode),
+  );
 
 const timedNode = (node: Stored, randomHeld: boolean) =>
   (node.type === "smart" && keptMode(node)) ||

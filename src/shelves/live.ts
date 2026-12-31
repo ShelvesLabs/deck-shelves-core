@@ -8,6 +8,8 @@ import { localClock, nextMidnight } from "../local-time";
 import type { AccountPort, AppEventsPort, EnvironmentPort, LibraryPort, Logger } from "../ports";
 import type { DocumentSource } from "../public-api/reads";
 import type { Registry } from "../registry/registry";
+import { onlineOn, type OnlineSwitches } from "../online/online";
+import { listingMoved } from "../steady-library";
 import { SURPRISE_MODES, SURPRISE_PREFIX } from "../visibility/home";
 import { definitionsOf } from "./aliases";
 import { type CanonicalShelf, canonicalShelf, requestParts, shelfOf } from "./canonical";
@@ -236,7 +238,9 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
     const found = find(live.id);
     if (!found) return undefined;
     const doc = o.document.current() as Stored;
-    return requestKey(found, doc.globalDedupeByName === true, accountFor(live), languageOf());
+    const key = requestKey(found, doc.globalDedupeByName === true, accountFor(live), languageOf());
+    // A recipe that reads the online switches is another request when they move.
+    return live.reads?.settings ? `${key}\u0000${onlineOn(doc as OnlineSwitches)}` : key;
   }
 
   const accountField = (field: string) =>
@@ -295,7 +299,7 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
     const definitions = definitionsOf(o.registry);
     const read = shelfDependencies(shelf, source, definitions, schemaOf(o.registry), dedupe);
     live.reads = readsOf(shelf, source, read, accountField);
-    live.key = requestKey(found, dedupe, accountFor(live), languageOf());
+    live.key = keyOf(live);
     live.lists = listsOf(live.reads);
     o.fieldsInUse?.show(live.id, found);
     followFields(live);
@@ -470,8 +474,8 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
     lives.delete(live.id);
   }
 
-  // A shelf whose request is another one resolves again, as one that reads the settings' switches.
-  const moved = (live: Live) => keyOf(live) !== live.key || live.reads?.settings === true;
+  // A shelf whose request is another one resolves again.
+  const moved = (live: Live) => keyOf(live) !== live.key;
   function rekeyOne(live: Live) {
     if (live.parked && !find(live.id)) forget(live);
     else if (moved(live)) schedule(live.id);
@@ -482,7 +486,9 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
   follow(o.environment.clientLanguage?.subscribe(rekey));
   stops.push(
     o.document.subscribe(rekey),
-    o.library.subscribe(() => {
+    // A notice of apps whose listing did not move, as for their art, changes no shelf.
+    o.library.subscribe((change) => {
+      if (!listingMoved(change)) return;
       scheduleWhere((r, live) => r.library || listsOf(r) !== live.lists);
       for (const live of lives.values()) followFields(live);
     }),

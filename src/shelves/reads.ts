@@ -27,7 +27,7 @@ export interface ShelfReads {
   /** Set for a condition on the languages of games, whose lists the store gives after the
    *  shelf resolved. */
   languages?: true;
-  /** Set for a recipe that reads the online switches, which any change of the settings may move. */
+  /** Set for a recipe that reads the online switches, whose request moves with them. */
   settings?: true;
   /** Data that differs between two accounts on one library: game lists, recipes, a field that
    *  depends on the account, a source the core does not read itself. */

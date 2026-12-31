@@ -402,7 +402,7 @@ describe("live shelves", () => {
     expect(await again("random", () => t.core.draws.drop("random")), "dropped").toBe(1);
   });
 
-  it("reuses the friends shelf shown again until their activity or the settings change", async () => {
+  it("reuses the friends shelf until their activity or the online switches change", async () => {
     const friends = { playingNow: { 2: 1 } as Record<string, number>, playedRecently: [] };
     const doc = { smartShelves: [{ id: "f", enabled: true, mode: "friends_playing" }] };
     const t = start(doc, memoryStorage(), friends);
@@ -427,7 +427,25 @@ describe("live shelves", () => {
     t.show("f");
     await t.settle();
     expect(t.live.current("f")?.ids).toEqual([2, 4]);
-    expect(await again(() => t.document.set({ onlineFeaturesEnabled: false }))).toBe(1);
+    expect(await again(() => t.document.set({ hideHomeTabs: true }))).toBe(0);
+    expect(await again(() => t.document.set({ onlineFeaturesEnabled: true }))).toBe(1);
+  });
+
+  it("resolves the friends shelf on show only for a change of the online switches", async () => {
+    const doc = { smartShelves: [{ id: "f", enabled: true, mode: "friends_playing" }] };
+    const t = start(doc, memoryStorage(), { playingNow: { 2: 1 }, playedRecently: [] });
+    t.show("f");
+    await t.settle();
+    t.document.set({ shelves: [shelf("other", byPlaytime)] });
+    await t.settle();
+    t.document.set({ globalHideGameNames: true });
+    await t.settle();
+    expect(t.count("f")).toBe(1);
+    t.document.set({ onlineFeaturesEnabled: true });
+    await t.settle();
+    t.document.set({ offlineModeEnabled: true });
+    await t.settle();
+    expect(t.count("f")).toBe(3);
   });
 
   it("lets go of a parked shelf the document no longer has", async () => {
@@ -866,6 +884,60 @@ describe("live shelves", () => {
     tell({ fields: ["acme.a"] });
     await t.settle();
     expect(t.calls).toEqual(["on-a"]);
+  });
+
+  it("resolves again for a cell that changes just after the shelf read it", async () => {
+    let tell: (change: DataChange) => void = () => {};
+    let value = true;
+    let armed = false;
+    const t = start({
+      shelves: [
+        shelf("on-a", {
+          type: "filter",
+          filter: { condition: { field: "acme.a", operator: "equals", value: true } },
+        }),
+      ],
+    });
+    const provider: DataProviderDescriptor = {
+      id: "acme",
+      displayName: "Acme",
+      fields: [
+        {
+          id: "acme.a",
+          scope: "game",
+          type: "boolean",
+          displayName: "A",
+          uses: ["filter"],
+          dependsOnAccount: false,
+        },
+      ],
+      async resolve(query) {
+        const row = { "acme.a": { known: true as const, value } };
+        // The cell changes at the next turn, once this answer is read.
+        if (armed) {
+          armed = false;
+          t.env.timers.set(0, () => {
+            value = false;
+            tell({ fields: ["acme.a"] });
+          });
+        }
+        return { cells: Object.fromEntries(query.entities.map((e) => [e, row])), complete: true };
+      },
+      subscribe(onChange) {
+        tell = onChange;
+        return () => {};
+      },
+    };
+    t.core.runtime.global.api.registerDataProvider(provider);
+    t.show("on-a");
+    await t.settle();
+    expect(t.live.current("on-a")?.ids.length).toBeGreaterThan(0);
+    const before = t.count("on-a");
+    armed = true;
+    tell({ fields: ["acme.a"] });
+    await t.settle();
+    expect(t.count("on-a")).toBe(before + 2);
+    expect(t.live.current("on-a")?.ids).toEqual([]);
   });
 });
 

@@ -504,8 +504,14 @@ export interface LibraryPort {
   /** The languages apps come in. */
   readonly languages?: AppLanguages;
   /** Hears the library load and change, friends' activity included; `apps` names the apps that
-   *  changed, all when left out. An empty `apps` tells that every app's art was renewed. */
-  subscribe(listener: (change: { readonly apps?: readonly number[] }) => void): () => void;
+   *  changed, all when left out. An empty `apps` tells that every app's art was renewed. The core
+   *  adds `listed`, those of `apps` whose listing moved, to what it passes on. */
+  subscribe(
+    listener: (change: {
+      readonly apps?: readonly number[];
+      readonly listed?: readonly number[];
+    }) => void,
+  ): () => void;
 }
 
 /** Whether the place leaves the hidden apps out of what it tells. */

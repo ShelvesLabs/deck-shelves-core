@@ -37,6 +37,7 @@ import type { CatalogEntry } from "../online/catalog";
 import type { StoreDetails } from "../online/details";
 import { type OnlineChange, OUTSIDE_FIELDS } from "../online/online";
 import type { LibraryApp, LibraryPort } from "../ports";
+import { type LibraryChange, listingMoved } from "../steady-library";
 import { OFFICIAL_ALIASES } from "./definitions";
 
 // For the editor, which offers the groups the `appStatus` type reads.
@@ -323,6 +324,10 @@ function byEntity(listed: readonly LibraryApp[]): Map<string, LibraryApp> {
   return apps;
 }
 
+// The games whose listing moved; every game for a change of the whole library.
+const movedEntities = (change: LibraryChange) =>
+  change.apps ? { entities: (change.listed ?? change.apps).map(String) } : {};
+
 export function gameProvider(sources: GameSources): DataProviderDescriptor {
   return {
     id: "game",
@@ -346,9 +351,9 @@ export function gameProvider(sources: GameSources): DataProviderDescriptor {
     },
     subscribe(onChange) {
       const stops = [
-        sources.library.subscribe((change) =>
-          onChange(change.apps ? { entities: change.apps.map(String) } : {}),
-        ),
+        sources.library.subscribe((change) => {
+          if (listingMoved(change)) onChange(movedEntities(change));
+        }),
         sources.onlineChanges?.((change) =>
           onChange({
             fields: change.fields,
