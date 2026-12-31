@@ -8,6 +8,7 @@ import type { ArtBook } from "../../shelves/art";
 import { useShortDescription } from "../description";
 import { useReading, useScreen } from "../screen";
 import type { RowLook } from "./look";
+import { useReach } from "./top-reach";
 
 type Doc = Record<string, unknown>;
 type Position = "left" | "center" | "right";
@@ -404,6 +405,14 @@ export function Hero(p: HeroProps) {
 
   const label = game && p.hero.label ? p.labelOf(game) : undefined;
   const labelRef = useRef<HTMLDivElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const reach = useReach({
+    shelf: p.outer,
+    art: boxRef,
+    first: p.place === "first",
+    drawn: p.hero.art,
+    again: rebuilt,
+  });
   const [left, setLeft] = useState<number>();
   useEffect(() => {
     const shelf = p.outer.current;
@@ -431,7 +440,8 @@ export function Hero(p: HeroProps) {
   const gone = p.hero.art && art.gone;
   const column =
     (p.hero.logo && !!lastGame.current) || (p.hero.descriptionInColumn && !!description);
-  const up = rise(p.hero, p.place);
+  // Over a layer drawn behind the Home the first row's art rises to the top of the free room.
+  const up = Math.max(rise(p.hero, p.place), reach);
   const box = {
     "--ds-hero-rise": `${up}px`,
     "--ds-hero-fade": `${p.hero.fullPage ? 80 : 140}px`,
@@ -447,6 +457,7 @@ export function Hero(p: HeroProps) {
     <>
       {p.hero.art ? (
         <div
+          ref={boxRef}
           className={cx("ds-hero-box", p.place === "first" && "ds-hero-box--first")}
           data-ds-part="hero"
           data-ds-hero-shown={art.front.src && !gone ? "true" : undefined}
