@@ -105,6 +105,8 @@ interface Live {
   from?: { readonly generation: number; readonly limit?: number };
   generation: number;
   controller?: AbortController;
+  /** Its resolution has not read its snapshot yet: the cells it hears meanwhile are those it reads. */
+  reading?: boolean;
   /** When it last resolved, within the window below. */
   runs: number[];
   /** It was stopped once and came back after the window. */
@@ -227,12 +229,18 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
   const naming = (kind: SourceKind, id: string) =>
     [...lives.values()].filter((live) => namesSource(find(live.id)?.source, kind, id));
 
-  function keyOf(id: string): string | undefined {
-    const found = find(id);
+  // A shelf that reads nothing of the account is the same request for any of them.
+  const accountFor = (live: Live) => (live.reads?.account === false ? "" : accountOf());
+
+  function keyOf(live: Live): string | undefined {
+    const found = find(live.id);
     if (!found) return undefined;
     const doc = o.document.current() as Stored;
-    return requestKey(found, doc.globalDedupeByName === true, accountOf(), languageOf());
+    return requestKey(found, doc.globalDedupeByName === true, accountFor(live), languageOf());
   }
+
+  const accountField = (field: string) =>
+    o.broker.fields().get(field)?.descriptor.dependsOnAccount === true;
 
   function listsOf(reads: ShelfReads): string {
     if (reads.libraryLists.size === 0) return "";
@@ -255,7 +263,9 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
     if (text === live.fields) return;
     live.stopFields?.();
     live.fields = text;
-    const heard = () => schedule(live.id, true);
+    const heard = () => {
+      if (!live.reading) schedule(live.id, true);
+    };
     const subs = [
       game.length
         ? o.broker.subscribe(
@@ -278,14 +288,14 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
 
   // What the shelf reads now, and the notices it hears for it; true when the shelves share their
   // names.
-  function track(live: Live, found: CanonicalShelf, account: string): boolean {
+  function track(live: Live, found: CanonicalShelf): boolean {
     const doc = o.document.current() as Stored;
     const dedupe = doc.globalDedupeByName === true;
-    live.key = requestKey(found, dedupe, account, languageOf());
     const { shelf, source } = requestParts(found);
     const definitions = definitionsOf(o.registry);
     const read = shelfDependencies(shelf, source, definitions, schemaOf(o.registry), dedupe);
-    live.reads = readsOf(shelf, source, read);
+    live.reads = readsOf(shelf, source, read, accountField);
+    live.key = requestKey(found, dedupe, accountFor(live), languageOf());
     live.lists = listsOf(live.reads);
     o.fieldsInUse?.show(live.id, found);
     followFields(live);
@@ -294,25 +304,35 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
   }
 
   // A resolution a newer one or the release aborted gives nothing.
-  function resolve(live: Live, found: CanonicalShelf, globalDedupe: boolean) {
+  async function resolve(live: Live, found: CanonicalShelf, globalDedupe: boolean) {
     live.controller?.abort();
     const controller = new AbortController();
     live.controller = controller;
     const { signal } = controller;
-    return o.resolver.resolve(found, { signal, globalDedupe }).catch(unlessAborted(signal));
+    const generation = live.generation;
+    const read = () => {
+      if (live.generation === generation) live.reading = false;
+    };
+    live.reading = true;
+    const options = { signal, globalDedupe, inspect: read };
+    try {
+      return await o.resolver.resolve(found, options).catch(unlessAborted(signal));
+    } finally {
+      read();
+    }
   }
 
   // A result for an earlier request, another account or an earlier activation is dropped.
   function isLatest(live: Live, generation: number, account: string): boolean {
     if (ended || lives.get(live.id) !== live || generation !== live.generation) return false;
-    return accountOf() === account && keyOf(live.id) === live.key;
+    return accountFor(live) === account && keyOf(live) === live.key;
   }
 
   async function run(live: Live) {
     const found = find(live.id);
     if (!found) return;
-    const account = accountOf();
-    const globalDedupe = track(live, found, account);
+    const globalDedupe = track(live, found);
+    const account = accountFor(live);
     const generation = ++live.generation;
     const started = o.environment.clock.now();
     const result = await resolve(live, found, globalDedupe);
@@ -450,10 +470,11 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
     lives.delete(live.id);
   }
 
-  // A shelf whose request is another one resolves again.
+  // A shelf whose request is another one resolves again, as one that reads the settings' switches.
+  const moved = (live: Live) => keyOf(live) !== live.key || live.reads?.settings === true;
   function rekeyOne(live: Live) {
     if (live.parked && !find(live.id)) forget(live);
-    else if (keyOf(live.id) !== live.key) schedule(live.id);
+    else if (moved(live)) schedule(live.id);
   }
   const rekey = () => {
     for (const live of lives.values()) rekeyOne(live);
@@ -493,7 +514,7 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
     stops.push(
       o.listChanges((lists) => scheduleWhere((r) => lists.some((id) => r.gameLists.has(id)))),
     );
-  // A shelf on a device field hears its cells through the broker; a recipe declares none.
+  // A shelf on a device field hears its cells through the broker; a plugin's recipe declares none.
   if (o.environment.device)
     stops.push(o.environment.device.subscribe(() => scheduleWhere(() => false)));
   follow(o.released?.(() => scheduleWhere(stillLoading)));
@@ -510,15 +531,21 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
   };
   follow(o.languageChanges?.(languagesChanged));
   // A result made for another account goes at once; one made while no account was known stays
-  // on screen until the shelf resolves again.
+  // on screen until the shelf resolves again. Until the first account is known, a shelf that reads
+  // nothing of it keeps its result as it is.
+  function accountMoved(live: Live, known: boolean, first: boolean) {
+    if (first && live.reads?.account === false) return;
+    if (known) live.result = undefined;
+    schedule(live.id);
+  }
   let lastAccount = accountOf();
+  let anyKnown = lastAccount !== "";
   const accountChanged = () => {
     const known = lastAccount !== "";
+    const first = !anyKnown;
     lastAccount = accountOf();
-    for (const live of lives.values()) {
-      if (known) live.result = undefined;
-      schedule(live.id);
-    }
+    anyKnown ||= lastAccount !== "";
+    for (const live of lives.values()) accountMoved(live, known, first);
   };
   if (o.account) stops.push(o.account.subscribe(accountChanged));
 
@@ -527,7 +554,7 @@ export function liveShelves(o: LiveShelvesOptions): LiveShelves {
   // a shelf shown for the first time.
   function reusable(live: Live, found: CanonicalShelf): boolean {
     if (live.stale || !SETTLED.has(live.result?.state ?? "")) return false;
-    return keyOf(live.id) === live.key && holds(live, found);
+    return keyOf(live) === live.key && holds(live, found);
   }
 
   const holds = (live: Live, found: CanonicalShelf) =>

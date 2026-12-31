@@ -8,10 +8,18 @@ import { isRecord, type Stored } from "../settings/values";
 
 const MAX_DEPTH = 8;
 
+/** The recipes whose answer follows data that changes from one minute to the next: it is never
+ *  kept, and a result resting on it holds for as long as nothing it reads changes. */
+export const FOLLOWING_RECIPES: ReadonlySet<unknown> = new Set(["friends_playing"]);
+
 const sortKeys = (sort: unknown): unknown[] => (Array.isArray(sort) ? sort : [sort]);
 
+const keptMode = (node: Stored) =>
+  [node.mode, ...(node.compositeModes ?? [])].some((mode) => !FOLLOWING_RECIPES.has(mode));
+
 const timedNode = (node: Stored, randomHeld: boolean) =>
-  node.type === "smart" || (randomHeld && sortKeys(node.sort).includes("random"));
+  (node.type === "smart" && keptMode(node)) ||
+  (randomHeld && sortKeys(node.sort).includes("random"));
 
 function names(value: unknown, randomHeld: boolean, depth: number): boolean {
   if (depth > MAX_DEPTH) return false;
@@ -51,7 +59,8 @@ export function stillHeld(held: readonly HeldAnswer[] | undefined, k: Keepers): 
   return held?.every((h) => k.now < h.until && keptAt(h, k) === h.at) === true;
 }
 
-/** True for a shelf with a recipe, or with a random order whose draw holds for some hours. */
+/** True for a shelf with a recipe whose answer is kept, or with a random order whose draw holds for
+ *  some hours. */
 export function restsOnHeldAnswers(shelf: CanonicalShelf): boolean {
   const { shelf: fields, source } = requestParts(shelf);
   return names({ ...fields, source }, holdOf(fields.randomHoldHours) > 0, 0);

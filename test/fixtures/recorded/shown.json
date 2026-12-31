@@ -2117,24 +2117,6 @@
     "viewId": "m-quick_play",
     "seed": 1,
     "orders": {}
-   },
-   {
-    "source": {
-     "kind": "provided",
-     "id": "quick_play",
-     "family": "smart",
-     "items": [
-      1025,
-      1005,
-      1024,
-      1017
-     ]
-    },
-    "limit": 10,
-    "dedupeByName": false,
-    "viewId": "m-quick_play",
-    "seed": 1,
-    "orders": {}
    }
   ],
   "state": "ready",
@@ -2165,24 +2147,6 @@
     "viewId": "m-not_started",
     "seed": 1,
     "orders": {}
-   },
-   {
-    "source": {
-     "kind": "provided",
-     "id": "not_started",
-     "family": "smart",
-     "items": [
-      1003,
-      1018,
-      1024,
-      1009
-     ]
-    },
-    "limit": 10,
-    "dedupeByName": false,
-    "viewId": "m-not_started",
-    "seed": 1,
-    "orders": {}
    }
   ],
   "state": "ready",
@@ -2196,30 +2160,6 @@
  {
   "id": "smart-deck_picks",
   "requests": [
-   {
-    "source": {
-     "kind": "provided",
-     "id": "deck_picks",
-     "family": "smart",
-     "items": [
-      1015,
-      1001,
-      1025,
-      1016,
-      1005,
-      1019,
-      1022,
-      1008,
-      1020,
-      1003
-     ]
-    },
-    "limit": 10,
-    "dedupeByName": false,
-    "viewId": "m-deck_picks",
-    "seed": 1,
-    "orders": {}
-   },
    {
     "source": {
      "kind": "provided",
@@ -2277,22 +2217,6 @@
     "viewId": "m-rediscover",
     "seed": 1,
     "orders": {}
-   },
-   {
-    "source": {
-     "kind": "provided",
-     "id": "rediscover",
-     "family": "smart",
-     "items": [
-      1020,
-      1007
-     ]
-    },
-    "limit": 10,
-    "dedupeByName": false,
-    "viewId": "m-rediscover",
-    "seed": 1,
-    "orders": {}
    }
   ],
   "state": "ready",
@@ -2304,22 +2228,6 @@
  {
   "id": "smart-best_unplayed",
   "requests": [
-   {
-    "source": {
-     "kind": "provided",
-     "id": "best_unplayed",
-     "family": "smart",
-     "items": [
-      1024,
-      1009
-     ]
-    },
-    "limit": 10,
-    "dedupeByName": false,
-    "viewId": "m-best_unplayed",
-    "seed": 1,
-    "orders": {}
-   },
    {
     "source": {
      "kind": "provided",
@@ -2364,25 +2272,6 @@
     "viewId": "m-interrupted",
     "seed": 1,
     "orders": {}
-   },
-   {
-    "source": {
-     "kind": "provided",
-     "id": "interrupted",
-     "family": "smart",
-     "items": [
-      1016,
-      1005,
-      1023,
-      1004,
-      1017
-     ]
-    },
-    "limit": 10,
-    "dedupeByName": false,
-    "viewId": "m-interrupted",
-    "seed": 1,
-    "orders": {}
    }
   ],
   "state": "ready",
@@ -2397,30 +2286,6 @@
  {
   "id": "smart-time_of_day",
   "requests": [
-   {
-    "source": {
-     "kind": "provided",
-     "id": "time_of_day",
-     "family": "smart",
-     "items": [
-      1015,
-      1001,
-      1025,
-      1016,
-      1005,
-      1019,
-      1022,
-      1008,
-      1020,
-      1003
-     ]
-    },
-    "limit": 10,
-    "dedupeByName": false,
-    "viewId": "m-time_of_day",
-    "seed": 1,
-    "orders": {}
-   },
    {
     "source": {
      "kind": "provided",
@@ -2486,30 +2351,6 @@
     "viewId": "m-daily_pick",
     "seed": 1,
     "orders": {}
-   },
-   {
-    "source": {
-     "kind": "provided",
-     "id": "daily_pick",
-     "family": "smart",
-     "items": [
-      3100000001,
-      3100000002,
-      3100000003,
-      3100000004,
-      3100000005,
-      1001,
-      1002,
-      1004,
-      1005,
-      1006
-     ]
-    },
-    "limit": 10,
-    "dedupeByName": false,
-    "viewId": "m-daily_pick",
-    "seed": 1,
-    "orders": {}
    }
   ],
   "state": "ready",
@@ -2529,30 +2370,6 @@
  {
   "id": "smart-on_deck",
   "requests": [
-   {
-    "source": {
-     "kind": "provided",
-     "id": "on_deck",
-     "family": "smart",
-     "items": [
-      1015,
-      1001,
-      1025,
-      1016,
-      1005,
-      1019,
-      1022,
-      1008,
-      1020,
-      1024
-     ]
-    },
-    "limit": 10,
-    "dedupeByName": false,
-    "viewId": "m-on_deck",
-    "seed": 1,
-    "orders": {}
-   },
    {
     "source": {
      "kind": "provided",
@@ -2618,30 +2435,6 @@
     "viewId": "m-recently_played",
     "seed": 1,
     "orders": {}
-   },
-   {
-    "source": {
-     "kind": "provided",
-     "id": "recently_played",
-     "family": "smart",
-     "items": [
-      1015,
-      1001,
-      1025,
-      1021,
-      1016,
-      3100000001,
-      1005,
-      3100000003,
-      1019,
-      1022
-     ]
-    },
-    "limit": 10,
-    "dedupeByName": false,
-    "viewId": "m-recently_played",
-    "seed": 1,
-    "orders": {}
    }
   ],
   "state": "ready",
@@ -2661,30 +2454,6 @@
  {
   "id": "smart-long_session",
   "requests": [
-   {
-    "source": {
-     "kind": "provided",
-     "id": "long_session",
-     "family": "smart",
-     "items": [
-      1015,
-      1002,
-      1006,
-      1019,
-      1001,
-      1020,
-      3100000003,
-      1022,
-      1008,
-      3100000001
-     ]
-    },
-    "limit": 10,
-    "dedupeByName": false,
-    "viewId": "m-long_session",
-    "seed": 1,
-    "orders": {}
-   },
    {
     "source": {
      "kind": "provided",
@@ -2746,26 +2515,6 @@
     "viewId": "m-non_steam",
     "seed": 1,
     "orders": {}
-   },
-   {
-    "source": {
-     "kind": "provided",
-     "id": "non_steam",
-     "family": "smart",
-     "items": [
-      3100000001,
-      3100000003,
-      3100000002,
-      3100000004,
-      3100000005,
-      3100000006
-     ]
-    },
-    "limit": 10,
-    "dedupeByName": false,
-    "viewId": "m-non_steam",
-    "seed": 1,
-    "orders": {}
    }
   ],
   "state": "ready",
@@ -2781,30 +2530,6 @@
  {
   "id": "smart-random_pick",
   "requests": [
-   {
-    "source": {
-     "kind": "provided",
-     "id": "random_pick",
-     "family": "smart",
-     "items": [
-      1016,
-      1004,
-      1015,
-      1018,
-      1001,
-      1005,
-      1008,
-      3100000006,
-      1019,
-      1024
-     ]
-    },
-    "limit": 10,
-    "dedupeByName": false,
-    "viewId": "m-random_pick",
-    "seed": 1,
-    "orders": {}
-   },
    {
     "source": {
      "kind": "provided",
@@ -2859,19 +2584,6 @@
     "viewId": "m-forgotten",
     "seed": 1,
     "orders": {}
-   },
-   {
-    "source": {
-     "kind": "provided",
-     "id": "forgotten",
-     "family": "smart",
-     "items": []
-    },
-    "limit": 10,
-    "dedupeByName": false,
-    "viewId": "m-forgotten",
-    "seed": 1,
-    "orders": {}
    }
   ],
   "state": "empty",
@@ -2880,28 +2592,6 @@
  {
   "id": "smart-spare_time",
   "requests": [
-   {
-    "source": {
-     "kind": "provided",
-     "id": "spare_time",
-     "family": "smart",
-     "items": [
-      1025,
-      1016,
-      1005,
-      1024,
-      1017,
-      1004,
-      1023,
-      1009
-     ]
-    },
-    "limit": 10,
-    "dedupeByName": false,
-    "viewId": "m-spare_time",
-    "seed": 1,
-    "orders": {}
-   },
    {
     "source": {
      "kind": "provided",
@@ -2954,21 +2644,6 @@
     "viewId": "m-soundtracks",
     "seed": 1,
     "orders": {}
-   },
-   {
-    "source": {
-     "kind": "provided",
-     "id": "soundtracks",
-     "family": "smart",
-     "items": [
-      1011
-     ]
-    },
-    "limit": 10,
-    "dedupeByName": false,
-    "viewId": "m-soundtracks",
-    "seed": 1,
-    "orders": {}
    }
   ],
   "state": "ready",
@@ -2993,21 +2668,6 @@
     "viewId": "m-videos",
     "seed": 1,
     "orders": {}
-   },
-   {
-    "source": {
-     "kind": "provided",
-     "id": "videos",
-     "family": "smart",
-     "items": [
-      1012
-     ]
-    },
-    "limit": 10,
-    "dedupeByName": false,
-    "viewId": "m-videos",
-    "seed": 1,
-    "orders": {}
    }
   ],
   "state": "ready",
@@ -3018,21 +2678,6 @@
  {
   "id": "smart-demos",
   "requests": [
-   {
-    "source": {
-     "kind": "provided",
-     "id": "demos",
-     "family": "smart",
-     "items": [
-      1010
-     ]
-    },
-    "limit": 10,
-    "dedupeByName": false,
-    "viewId": "m-demos",
-    "seed": 1,
-    "orders": {}
-   },
    {
     "source": {
      "kind": "provided",
@@ -3072,22 +2717,6 @@
     "viewId": "m-cloud_games",
     "seed": 1,
     "orders": {}
-   },
-   {
-    "source": {
-     "kind": "provided",
-     "id": "cloud_games",
-     "family": "smart",
-     "items": [
-      3100000003,
-      3100000004
-     ]
-    },
-    "limit": 10,
-    "dedupeByName": false,
-    "viewId": "m-cloud_games",
-    "seed": 1,
-    "orders": {}
    }
   ],
   "state": "ready",
@@ -3099,25 +2728,6 @@
  {
   "id": "smart-backlog_rescue",
   "requests": [
-   {
-    "source": {
-     "kind": "provided",
-     "id": "backlog_rescue",
-     "family": "smart",
-     "items": [
-      1002,
-      1006,
-      1020,
-      1008,
-      1004
-     ]
-    },
-    "limit": 10,
-    "dedupeByName": false,
-    "viewId": "m-backlog_rescue",
-    "seed": 1,
-    "orders": {}
-   },
    {
     "source": {
      "kind": "provided",
@@ -3164,21 +2774,6 @@
     "viewId": "m-forgotten_gems",
     "seed": 1,
     "orders": {}
-   },
-   {
-    "source": {
-     "kind": "provided",
-     "id": "forgotten_gems",
-     "family": "smart",
-     "items": [
-      1003
-     ]
-    },
-    "limit": 10,
-    "dedupeByName": false,
-    "viewId": "m-forgotten_gems",
-    "seed": 1,
-    "orders": {}
    }
   ],
   "state": "ready",
@@ -3189,30 +2784,6 @@
  {
   "id": "smart-weekly_rotation",
   "requests": [
-   {
-    "source": {
-     "kind": "provided",
-     "id": "weekly_rotation",
-     "family": "smart",
-     "items": [
-      1015,
-      1016,
-      1017,
-      1019,
-      1020,
-      1021,
-      1022,
-      1023,
-      1024,
-      1025
-     ]
-    },
-    "limit": 10,
-    "dedupeByName": false,
-    "viewId": "m-weekly_rotation",
-    "seed": 1,
-    "orders": {}
-   },
    {
     "source": {
      "kind": "provided",
@@ -3271,23 +2842,6 @@
     "viewId": "m-short_battery",
     "seed": 1,
     "orders": {}
-   },
-   {
-    "source": {
-     "kind": "provided",
-     "id": "short_battery",
-     "family": "smart",
-     "items": [
-      1025,
-      1016,
-      1017
-     ]
-    },
-    "limit": 10,
-    "dedupeByName": false,
-    "viewId": "m-short_battery",
-    "seed": 1,
-    "orders": {}
    }
   ],
   "state": "ready",
@@ -3300,30 +2854,6 @@
  {
   "id": "smart-long_session_night",
   "requests": [
-   {
-    "source": {
-     "kind": "provided",
-     "id": "long_session",
-     "family": "smart",
-     "items": [
-      1015,
-      1002,
-      1006,
-      1019,
-      1001,
-      1020,
-      3100000003,
-      1022,
-      1008,
-      3100000001
-     ]
-    },
-    "limit": 10,
-    "dedupeByName": false,
-    "viewId": "m-long_session_night",
-    "seed": 1,
-    "orders": {}
-   },
    {
     "source": {
      "kind": "provided",
@@ -3384,25 +2914,6 @@
     "viewId": "m-travel_mode",
     "seed": 1,
     "orders": {}
-   },
-   {
-    "source": {
-     "kind": "provided",
-     "id": "travel_mode",
-     "family": "smart",
-     "items": [
-      1017,
-      1025,
-      1021,
-      1016,
-      1008
-     ]
-    },
-    "limit": 10,
-    "dedupeByName": false,
-    "viewId": "m-travel_mode",
-    "seed": 1,
-    "orders": {}
    }
   ],
   "state": "ready",
@@ -3417,21 +2928,6 @@
  {
   "id": "smart-hidden_gems",
   "requests": [
-   {
-    "source": {
-     "kind": "provided",
-     "id": "hidden_gems",
-     "family": "smart",
-     "items": [
-      1003
-     ]
-    },
-    "limit": 10,
-    "dedupeByName": false,
-    "viewId": "m-hidden_gems",
-    "seed": 1,
-    "orders": {}
-   },
    {
     "source": {
      "kind": "provided",
@@ -3468,19 +2964,6 @@
     "viewId": "m-never_touched_classics",
     "seed": 1,
     "orders": {}
-   },
-   {
-    "source": {
-     "kind": "provided",
-     "id": "forgotten",
-     "family": "smart",
-     "items": []
-    },
-    "limit": 10,
-    "dedupeByName": false,
-    "viewId": "m-never_touched_classics",
-    "seed": 1,
-    "orders": {}
    }
   ],
   "state": "empty",
@@ -3501,19 +2984,6 @@
     "viewId": "m-recent_hidden_installs",
     "seed": 1,
     "orders": {}
-   },
-   {
-    "source": {
-     "kind": "provided",
-     "id": "recent_hidden_installs",
-     "family": "smart",
-     "items": []
-    },
-    "limit": 10,
-    "dedupeByName": false,
-    "viewId": "m-recent_hidden_installs",
-    "seed": 1,
-    "orders": {}
    }
   ],
   "state": "empty",
@@ -3522,30 +2992,6 @@
  {
   "id": "smart-monthly_spotlight",
   "requests": [
-   {
-    "source": {
-     "kind": "provided",
-     "id": "weekly_rotation",
-     "family": "smart",
-     "items": [
-      1008,
-      1009,
-      1015,
-      1016,
-      1017,
-      1019,
-      1020,
-      1021,
-      1022,
-      1023
-     ]
-    },
-    "limit": 10,
-    "dedupeByName": false,
-    "viewId": "m-monthly_spotlight",
-    "seed": 1,
-    "orders": {}
-   },
    {
     "source": {
      "kind": "provided",
@@ -3611,30 +3057,6 @@
     "viewId": "m-seasonal_rotation",
     "seed": 1,
     "orders": {}
-   },
-   {
-    "source": {
-     "kind": "provided",
-     "id": "weekly_rotation",
-     "family": "smart",
-     "items": [
-      1022,
-      1023,
-      1024,
-      1025,
-      3100000001,
-      3100000002,
-      3100000003,
-      3100000004,
-      3100000005,
-      1001
-     ]
-    },
-    "limit": 10,
-    "dedupeByName": false,
-    "viewId": "m-seasonal_rotation",
-    "seed": 1,
-    "orders": {}
    }
   ],
   "state": "ready",
@@ -3654,23 +3076,6 @@
  {
   "id": "smart-low_battery_mode",
   "requests": [
-   {
-    "source": {
-     "kind": "provided",
-     "id": "low_battery_mode",
-     "family": "smart",
-     "items": [
-      1025,
-      1016,
-      1017
-     ]
-    },
-    "limit": 10,
-    "dedupeByName": false,
-    "viewId": "m-low_battery_mode",
-    "seed": 1,
-    "orders": {}
-   },
    {
     "source": {
      "kind": "provided",
@@ -3711,19 +3116,6 @@
     "viewId": "m-almost_finished",
     "seed": 1,
     "orders": {}
-   },
-   {
-    "source": {
-     "kind": "provided",
-     "id": "almost_finished",
-     "family": "smart",
-     "items": []
-    },
-    "limit": 10,
-    "dedupeByName": false,
-    "viewId": "m-almost_finished",
-    "seed": 1,
-    "orders": {}
    }
   ],
   "state": "empty",
@@ -3732,19 +3124,6 @@
  {
   "id": "smart-couch_gaming",
   "requests": [
-   {
-    "source": {
-     "kind": "provided",
-     "id": "couch_gaming",
-     "family": "smart",
-     "items": []
-    },
-    "limit": 10,
-    "dedupeByName": false,
-    "viewId": "m-couch_gaming",
-    "seed": 1,
-    "orders": {}
-   },
    {
     "source": {
      "kind": "provided",
@@ -3777,19 +3156,6 @@
     "viewId": "m-coop_ready",
     "seed": 1,
     "orders": {}
-   },
-   {
-    "source": {
-     "kind": "provided",
-     "id": "coop_ready",
-     "family": "smart",
-     "items": []
-    },
-    "limit": 10,
-    "dedupeByName": false,
-    "viewId": "m-coop_ready",
-    "seed": 1,
-    "orders": {}
    }
   ],
   "state": "empty",
@@ -3798,19 +3164,6 @@
  {
   "id": "smart-party_games",
   "requests": [
-   {
-    "source": {
-     "kind": "provided",
-     "id": "party_games",
-     "family": "smart",
-     "items": []
-    },
-    "limit": 10,
-    "dedupeByName": false,
-    "viewId": "m-party_games",
-    "seed": 1,
-    "orders": {}
-   },
    {
     "source": {
      "kind": "provided",
@@ -3843,19 +3196,6 @@
     "viewId": "m-friends_playing",
     "seed": 1,
     "orders": {}
-   },
-   {
-    "source": {
-     "kind": "provided",
-     "id": "friends_playing",
-     "family": "smart",
-     "items": []
-    },
-    "limit": 10,
-    "dedupeByName": false,
-    "viewId": "m-friends_playing",
-    "seed": 1,
-    "orders": {}
    }
   ],
   "state": "empty",
@@ -3864,30 +3204,6 @@
  {
   "id": "smart-custom",
   "requests": [
-   {
-    "source": {
-     "kind": "provided",
-     "id": "custom",
-     "family": "smart",
-     "items": [
-      1001,
-      1002,
-      1003,
-      1004,
-      1005,
-      1006,
-      1007,
-      1008,
-      1009,
-      1010
-     ]
-    },
-    "limit": 10,
-    "dedupeByName": false,
-    "viewId": "m-custom",
-    "seed": 1,
-    "orders": {}
-   },
    {
     "source": {
      "kind": "provided",
@@ -3946,23 +3262,6 @@
     "viewId": "m-low-battery-2",
     "seed": 1,
     "orders": {}
-   },
-   {
-    "source": {
-     "kind": "provided",
-     "id": "low_battery_mode",
-     "family": "smart",
-     "items": [
-      1017,
-      1025,
-      1016
-     ]
-    },
-    "limit": 10,
-    "dedupeByName": false,
-    "viewId": "m-low-battery-2",
-    "seed": 1,
-    "orders": {}
    }
   ],
   "state": "ready",
@@ -3975,24 +3274,6 @@
  {
   "id": "smart-params",
   "requests": [
-   {
-    "source": {
-     "kind": "provided",
-     "id": "quick_play",
-     "family": "smart",
-     "items": [
-      1025,
-      1005,
-      1024,
-      1017
-     ]
-    },
-    "limit": 10,
-    "dedupeByName": false,
-    "viewId": "m-params",
-    "seed": 1,
-    "orders": {}
-   },
    {
     "source": {
      "kind": "provided",
@@ -4023,39 +3304,6 @@
  {
   "id": "smart-filter-group",
   "requests": [
-   {
-    "source": {
-     "kind": "provided",
-     "id": "recently_played",
-     "family": "smart",
-     "items": [
-      1015,
-      1001,
-      1025,
-      1021,
-      1016,
-      3100000001,
-      1005,
-      3100000003,
-      1019,
-      1022
-     ],
-     "condition": {
-      "match": "all",
-      "conditions": [
-       {
-        "filter": "nonSteam",
-        "negate": true
-       }
-      ]
-     }
-    },
-    "limit": 10,
-    "dedupeByName": false,
-    "viewId": "m-filtered",
-    "seed": 1,
-    "orders": {}
-   },
    {
     "source": {
      "kind": "provided",
@@ -4135,37 +3383,6 @@
     "viewId": "m-sorted",
     "seed": 1,
     "orders": {}
-   },
-   {
-    "source": {
-     "kind": "provided",
-     "id": "on_deck",
-     "family": "smart",
-     "items": [
-      1015,
-      1001,
-      1025,
-      1016,
-      1005,
-      1019,
-      1022,
-      1008,
-      1020,
-      1024,
-      1021,
-      1002,
-      1006,
-      1017
-     ]
-    },
-    "limit": 10,
-    "sort": {
-     "keys": "alphabetical"
-    },
-    "dedupeByName": false,
-    "viewId": "m-sorted",
-    "seed": 1,
-    "orders": {}
    }
   ],
   "state": "ready",
@@ -4212,34 +3429,6 @@
     "viewId": "m-comp-u",
     "seed": 1,
     "orders": {}
-   },
-   {
-    "source": {
-     "kind": "provided",
-     "id": "recently_played",
-     "family": "smart",
-     "items": [
-      1015,
-      1003,
-      1001,
-      1018,
-      1025,
-      1024,
-      1021,
-      1009,
-      1016,
-      3100000001,
-      1005,
-      3100000003,
-      1019,
-      1022
-     ]
-    },
-    "limit": 10,
-    "dedupeByName": false,
-    "viewId": "m-comp-u",
-    "seed": 1,
-    "orders": {}
    }
   ],
   "state": "ready",
@@ -4259,29 +3448,6 @@
  {
   "id": "smart-composite-intersection",
   "requests": [
-   {
-    "source": {
-     "kind": "provided",
-     "id": "deck_picks",
-     "family": "smart",
-     "items": [
-      1015,
-      1001,
-      1025,
-      1016,
-      1005,
-      1019,
-      1022,
-      1008,
-      1020
-     ]
-    },
-    "limit": 10,
-    "dedupeByName": false,
-    "viewId": "m-comp-i",
-    "seed": 1,
-    "orders": {}
-   },
    {
     "source": {
      "kind": "provided",

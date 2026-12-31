@@ -55,7 +55,8 @@
    "fields": [],
    "device": false,
    "launches": false,
-   "time": false
+   "time": false,
+   "account": true
   },
   "checked": {
    "state": "ready",
@@ -155,7 +156,8 @@
    "fields": [],
    "device": false,
    "launches": false,
-   "time": false
+   "time": false,
+   "account": true
   },
   "checked": {
    "state": "ready",
@@ -268,7 +270,7 @@
   },
   "signature": "{\"condition\":{\"filter\":\"installed\"},\"request\":{\"autoCollapse\":{\"mode\":\"any\",\"rules\":[{\"kind\":\"externalDisplay\"}]},\"autoPin\":{\"mode\":\"any\",\"rules\":[{\"kind\":\"externalDisplay\"}]},\"compositeCombine\":\"union\",\"compositeModes\":[\"not_started\"],\"condition\":{\"conditions\":[{\"conditions\":[{\"filter\":\"nonSteam\",\"negate\":true}],\"match\":\"all\"},{\"filter\":\"installed\"}],\"match\":\"all\"},\"enabled\":true,\"hidden\":false,\"hiddenAppIds\":[1002],\"id\":\"m-every\",\"laterField\":\"kept\",\"limit\":500,\"mode\":\"recently_played\",\"randomHoldHours\":4,\"refreshIntervalMinutes\":30,\"smartParams\":{\"withinDays\":14},\"sort\":[\"alphabetical\"],\"sortReverse\":[false],\"title\":\"Every field\",\"visibility\":{\"mode\":\"any\",\"rules\":[{\"days\":[4],\"kind\":\"dayOfWeek\"}]},\"visibleDaysOfWeek\":[1,2,3,4,5],\"visibleHours\":[{\"end\":17,\"start\":9}]},\"smart\":true}",
   "reads": {
-   "everything": true,
+   "everything": false,
    "library": true,
    "libraryLists": [],
    "gameLists": [],
@@ -292,8 +294,9 @@
     "game.name"
    ],
    "device": false,
-   "launches": false,
-   "time": false
+   "launches": true,
+   "time": true,
+   "account": true
   },
   "checked": {
    "state": "ready",
@@ -327,8 +330,8 @@
   },
   "signature": "{\"condition\":null,\"request\":{\"enabled\":true,\"hidden\":false,\"id\":\"m-deck\",\"limit\":500,\"mode\":\"on_deck\",\"title\":\"On Deck\"},\"smart\":true}",
   "reads": {
-   "everything": true,
-   "library": false,
+   "everything": false,
+   "library": true,
    "libraryLists": [],
    "gameLists": [],
    "named": [
@@ -348,8 +351,9 @@
     "game.name"
    ],
    "device": false,
-   "launches": false,
-   "time": false
+   "launches": true,
+   "time": true,
+   "account": true
   },
   "checked": {
    "state": "ready",
@@ -415,7 +419,8 @@
    "fields": [],
    "device": false,
    "launches": false,
-   "time": false
+   "time": false,
+   "account": true
   },
   "checked": {
    "state": "ready",
@@ -446,8 +451,8 @@
   },
   "signature": "{\"condition\":null,\"request\":{\"compositeCombine\":\"intersection\",\"compositeModes\":[\"on_deck\"],\"enabled\":true,\"hidden\":false,\"id\":\"twin\",\"limit\":500,\"mode\":\"deck_picks\",\"title\":\"Twin smart shelf\"},\"smart\":true}",
   "reads": {
-   "everything": true,
-   "library": false,
+   "everything": false,
+   "library": true,
    "libraryLists": [],
    "gameLists": [],
    "named": [
@@ -467,8 +472,9 @@
     "game.name"
    ],
    "device": false,
-   "launches": false,
-   "time": false
+   "launches": true,
+   "time": true,
+   "account": true
   },
   "checked": {
    "state": "ready",
@@ -526,7 +532,8 @@
    "fields": [],
    "device": false,
    "launches": false,
-   "time": false
+   "time": false,
+   "account": true
   },
   "checked": {
    "state": "ready",
@@ -565,7 +572,7 @@
   },
   "signature": "{\"condition\":{\"filter\":\"installed\"},\"request\":{\"condition\":{\"filter\":\"installed\"},\"id\":\"a-saved-smart\",\"limit\":500,\"mode\":\"rediscover\",\"name\":\"Rediscover\",\"smartParams\":{\"minDaysSince\":30},\"sort\":[\"recent\"],\"sortReverse\":[true]},\"smart\":true}",
   "reads": {
-   "everything": true,
+   "everything": false,
    "library": true,
    "libraryLists": [],
    "gameLists": [],
@@ -589,7 +596,8 @@
    ],
    "device": false,
    "launches": true,
-   "time": false
+   "time": true,
+   "account": true
   },
   "checked": {
    "state": "ready",

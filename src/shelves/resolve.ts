@@ -46,7 +46,7 @@ import { type CanonicalShelf, canonicalShelf, requestParts } from "./canonical";
 import { schemaOf } from "./schema";
 import type { AnswerKey, RecipeAnswers } from "./answers";
 import { type DrawAsk, holdOf, keptOrder, type RandomDraws } from "./draws";
-import type { HeldAnswer } from "./held-answers";
+import { FOLLOWING_RECIPES, type HeldAnswer } from "./held-answers";
 import { passEmptyGroups } from "./empty-groups";
 import { clientTab, tabKey } from "./library-tabs";
 import { type Prepared, prepared } from "./prepared";
@@ -137,8 +137,6 @@ export interface ShelfResolver {
 
 const MAX_MODES = 5;
 const MINUTE = 60_000;
-// Friends' activity changes from one minute to the next.
-const NEVER_KEPT = new Set(["friends_playing"]);
 // A snapshot is read in one go: past this many cells, reading it would hold the client for seconds.
 const MAX_CELLS = 400_000;
 // The fewest and the most games a source is asked for.
@@ -734,7 +732,7 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
 
   async function askRecipe(ask: RecipeAsk): Promise<Answer> {
     const { recipe, key } = ask;
-    const kept = NEVER_KEPT.has(recipe.d.id) ? undefined : options.answers;
+    const kept = FOLLOWING_RECIPES.has(recipe.d.id) ? undefined : options.answers;
     const again = await reused(kept, ask);
     if (again) return { items: [...again] };
     const resolveWith = recipe.d.resolve as (
@@ -749,9 +747,11 @@ export function shelfResolver(options: ShelfResolverOptions): ShelfResolver {
     return answer;
   }
 
-  // The answer a recipe gave, when it is the one kept for its key.
+  // The answer a recipe gave, when it is the one kept for its key. One that follows its data holds
+  // for as long as the data does, which the live shelves follow.
   function noteHeld(ask: RecipeAsk) {
-    const at = NEVER_KEPT.has(ask.recipe.d.id) ? undefined : options.answers?.keptAt(ask.key);
+    if (FOLLOWING_RECIPES.has(ask.recipe.d.id)) return;
+    const at = options.answers?.keptAt(ask.key);
     if (at === undefined) ask.pass.held = undefined;
     else ask.pass.held?.push({ kind: "answer", key: ask.key, at, until: at + ask.maxAge });
   }

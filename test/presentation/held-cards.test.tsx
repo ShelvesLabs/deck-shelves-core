@@ -130,17 +130,30 @@ describe("the card grabbed in the preview", () => {
   });
 });
 
+// What the shelves' stylesheet declares for a selector, however the rule is written.
+function declared(selector: string) {
+  const style = document.head.appendChild(document.createElement("style"));
+  style.textContent = shelfCss;
+  const rules = [...(style.sheet?.cssRules ?? [])];
+  style.remove();
+  const rule = rules.find((r) => r instanceof CSSStyleRule && r.selectorText === selector);
+  return (rule as CSSStyleRule | undefined)?.style;
+}
+
 describe("the editor's preview at its scale", () => {
   it("shrinks its badges with its cards and keeps only a gap at its sides", async () => {
     const p = await byHand();
     const shelf = rowIn(p).closest(".ds-shelf") as HTMLElement;
     expect(shelf.style.getPropertyValue("--ds-card-scale")).toBe("0.582");
-    for (const rule of [
-      ".ds-editor-preview .ds-new-badge-band { transform: scale(var(--ds-card-scale, 1)); transform-origin: 50% 0; }",
-      ".ds-editor-preview .ds-row-scroll { padding-inline-start: var(--ds-card-gap, 12px); }",
-      ".ds-editor-preview .ds-row-end { min-width: var(--ds-card-gap, 12px); }",
-    ])
-      expect(shelfCss).toContain(rule);
+    const band = declared(".ds-editor-preview .ds-new-badge-band");
+    expect(band?.getPropertyValue("transform")).toBe("scale(var(--ds-card-scale, 1))");
+    expect(band?.getPropertyValue("transform-origin")).toBe("50% 0px");
+    expect(
+      declared(".ds-editor-preview .ds-row-scroll")?.getPropertyValue("padding-inline-start"),
+    ).toBe("var(--ds-card-gap, 12px)");
+    expect(declared(".ds-editor-preview .ds-row-end")?.getPropertyValue("min-width")).toBe(
+      "var(--ds-card-gap, 12px)",
+    );
     await p.close();
   });
 });

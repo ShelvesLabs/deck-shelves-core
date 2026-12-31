@@ -376,6 +376,30 @@ describe("the whole start", () => {
     await start.teardown();
   });
 
+  it("resolves a shelf that reads nothing of the account once, while the account becomes known", async () => {
+    const k = kit();
+    const start = startCore(k.bindings, { host: fakeHost() });
+    const { activation, features } = start;
+    if (!activation || !features) throw new Error("not started");
+    const resolved: string[] = [];
+    const resolve = activation.shelves.resolve;
+    Object.assign(activation.shelves, {
+      resolve: (...args: Parameters<typeof resolve>) => {
+        resolved.push(args[0].id);
+        return resolve(...args);
+      },
+    });
+    activation.live.subscribe("installed", () => {});
+    activation.live.subscribe("office", () => {});
+    await settled(k.env, features.started, 1_000);
+    await k.env.advance(10_000);
+    expect(features.accounts.currentKey()).toMatch(/^[0-9a-f]{16}$/);
+    expect(resolved.filter((id) => id === "installed")).toHaveLength(1);
+    expect(resolved.filter((id) => id === "office")).toHaveLength(2);
+    expect(activation.live.current("installed")?.ids).toEqual([10, 30]);
+    await start.teardown();
+  });
+
   it("resolves nothing when the library tells a change that moved nothing", async () => {
     const s = await started();
     const resolve = s.activation.shelves.resolve;
